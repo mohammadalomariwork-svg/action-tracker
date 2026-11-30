@@ -136,6 +136,8 @@ export class WorkspaceDetailComponent implements OnInit {
   // Drawer form
   showActionForm = false;
   editingActionId: string | null = null;
+  /** WO-2026-11 P-4: the edited project item's planned dates are frozen (its `plannedDatesFrozen`). */
+  editingActionDatesFrozen = false;
   actionSaving = false;
   actionForm: ActionItemFormData = this.emptyActionForm();
   assigneeDropdownOpen = false;
@@ -400,6 +402,7 @@ export class WorkspaceDetailComponent implements OnInit {
 
   openNewActionForm(): void {
     this.editingActionId = null;
+    this.editingActionDatesFrozen = false;
     this.actionForm = this.emptyActionForm();
     this.originalActionDates = { start: null, due: null };
     this.editingEscalations = [];
@@ -412,6 +415,7 @@ export class WorkspaceDetailComponent implements OnInit {
 
   openEditActionForm(item: ActionItem): void {
     this.editingActionId = item.id;
+    this.editingActionDatesFrozen = !!item.plannedDatesFrozen;   // WO-2026-11 P-4
     this.editingEscalations = [...(item.escalations ?? [])]
       .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 
@@ -953,7 +957,6 @@ export class WorkspaceDetailComponent implements OnInit {
   }
 
   private validateProjectMilestones(projectId: string, targetStatus: ProjectStatus, onValid: () => void): void {
-    const label = targetStatus === ProjectStatus.Completed ? 'Completed' : 'Active';
     const actionFilter: ActionItemFilter = {
       projectId,
       pageNumber:     1,
@@ -962,34 +965,15 @@ export class WorkspaceDetailComponent implements OnInit {
       sortDescending: false,
     };
 
+    // WO-2026-11 P-4 (AM-1, D4): no minimum number of milestones and no "every
+    // milestone has an action item" check any more — the server dropped both.
     forkJoin({
-      milestones: this.milestoneService.getByProject(projectId),
       actions:    this.actionService.getAll(actionFilter),
     })
     .pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
-      next: ({ milestones, actions }) => {
-        const msList     = milestones.data ?? [];
+      next: ({ actions }) => {
         const actionList = (actions.data as PagedResult<ActionItem>).items ?? [];
-
-        if (msList.length === 0) {
-          this.projectFormError = `Cannot set to ${label}: the project must have at least one milestone.`;
-          this.projectSaving = false;
-          return;
-        }
-
-        const emptyMilestones = msList.filter((ms: MilestoneResponse) =>
-          !actionList.some(a => a.milestoneId === ms.id)
-        );
-
-        if (emptyMilestones.length > 0) {
-          const names = emptyMilestones.map((m: MilestoneResponse) => `"${m.name}"`).join(', ');
-          this.projectFormError =
-            `Cannot set to ${label}: the following milestone(s) have no action items — ${names}. ` +
-            `Please add at least one action item to each milestone first.`;
-          this.projectSaving = false;
-          return;
-        }
 
         // When completing, all action items must be Done or Cancelled
         if (targetStatus === ProjectStatus.Completed) {

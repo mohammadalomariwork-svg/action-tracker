@@ -28,7 +28,7 @@
           <button class="btn btn-outline-secondary btn-sm" (click)="printToPDF()" title="Print / Save as PDF">
             <i class="bi bi-printer me-1"></i>Print
           </button>
-          @if (canManage) {
+          @if (canManageItems) {
             <button class="btn btn-primary btn-sm" (click)="openEditMilestoneForm()" [disabled]="showEditMilestoneForm">
               <i class="bi bi-pencil me-1"></i>Edit
             </button>
@@ -211,13 +211,21 @@
               />
               <label class="form-check-label small text-muted" for="showDeletedToggle">Show deleted</label>
             </div>
-            @if (canManage) {
+            @if (canManageItems) {
               <button class="btn btn-primary btn-sm" (click)="openNewActionForm()" [disabled]="showActionForm">
                 <i class="bi bi-plus-circle me-1"></i>New Action
               </button>
             }
           </div>
         </div>
+
+        <!-- WO-2026-11 P-4: why a manager sees no New Action / Edit (a closed project). -->
+        @if (canManage && !canManageItems && itemsLockedReason) {
+          <p class="md-locked-note" role="note">
+            <i class="bi bi-lock" aria-hidden="true"></i>
+            <span>{{ itemsLockedReason }}</span>
+          </p>
+        }
 
         @if (actionLoading) {
           <div class="text-center py-4">
@@ -304,7 +312,7 @@
                             [routerLink]="['/actions', item.id, 'view']"
                             title="View"
                           ><i class="bi bi-eye"></i></a>
-                          @if (item.statusCode !== ActionStatus.Done && item.canWork !== false) {
+                          @if (item.statusCode !== ActionStatus.Done && item.canEdit) {
                             <button *appHasPermission="'ActionItems'; action: 'Edit'"
                               class="btn btn-outline-primary btn-sm wa-action-btn"
                               (click)="openEditActionForm(item)"
@@ -391,7 +399,7 @@
                 @if (!item.isDeleted) {
                   <div class="wa-action-card__actions">
                     <a class="btn btn-outline-info btn-sm" [routerLink]="['/actions', item.id, 'view']"><i class="bi bi-eye me-1"></i>View</a>
-                    @if (item.statusCode !== ActionStatus.Done && item.canWork !== false) {
+                    @if (item.statusCode !== ActionStatus.Done && item.canEdit) {
                       <button *appHasPermission="'ActionItems'; action: 'Edit'" class="btn btn-outline-primary btn-sm" (click)="openEditActionForm(item)" [disabled]="showActionForm"><i class="bi bi-pencil me-1"></i>Edit</button>
                     }
                     @if (item.canDelete) {
@@ -498,8 +506,9 @@
 
       <!-- Phase -->
       <div class="mb-3">
-        <label class="form-label">Phase <span class="text-danger">*</span></label>
-        <select class="form-control" [(ngModel)]="milestoneEditForm.phase" [compareWith]="compareNumeric">
+        <label class="form-label" for="md-edit-phase">Phase</label>
+        <select id="md-edit-phase" class="form-control" [(ngModel)]="milestoneEditForm.phase" [compareWith]="comparePhase">
+          <option [ngValue]="null">{{ NO_PHASE_LABEL }}</option>
           @for (p of PHASE_OPTIONS; track p) {
             <option [ngValue]="p">{{ ProjectPhaseLabels[p] }}</option>
           }
@@ -510,13 +519,15 @@
       <div class="form-row">
         <div class="form-col">
           <label class="form-label">Planned Start <span class="text-danger">*</span></label>
-          <input type="date" class="form-control" [(ngModel)]="milestoneEditForm.plannedStartDate" />
+          <input type="date" class="form-control" [(ngModel)]="milestoneEditForm.plannedStartDate"
+                 [disabled]="projectDatesFrozen" [attr.aria-describedby]="projectDatesFrozen ? 'md-ms-dates-frozen' : null" />
           <app-working-day-hint field="Planned start date" [calendar]="calendar()" [date]="milestoneEditForm.plannedStartDate"
                                 [original]="originalMilestoneDates.start" (useDate)="milestoneEditForm.plannedStartDate = $event" />
         </div>
         <div class="form-col">
           <label class="form-label">Planned Due <span class="text-danger">*</span></label>
-          <input type="date" class="form-control" [(ngModel)]="milestoneEditForm.plannedDueDate" [min]="milestoneEditForm.plannedStartDate || ''" />
+          <input type="date" class="form-control" [(ngModel)]="milestoneEditForm.plannedDueDate" [min]="milestoneEditForm.plannedStartDate || ''"
+                 [disabled]="projectDatesFrozen" [attr.aria-describedby]="projectDatesFrozen ? 'md-ms-dates-frozen' : null" />
           @if (milestoneEditForm.plannedStartDate && milestoneEditForm.plannedDueDate && milestoneEditForm.plannedDueDate < milestoneEditForm.plannedStartDate) {
             <small class="text-danger">Due date must be after start date.</small>
           }
@@ -524,6 +535,11 @@
                                 [original]="originalMilestoneDates.due" (useDate)="milestoneEditForm.plannedDueDate = $event" />
         </div>
       </div>
+      @if (projectDatesFrozen) {
+        <p id="md-ms-dates-frozen" class="md-form-hint">
+          <i class="bi bi-lock me-1" aria-hidden="true"></i>Planned dates are frozen once the project has been submitted for approval.
+        </p>
+      }
       <app-working-days class="d-block mb-3" [calendar]="calendar()"
                         [start]="milestoneEditForm.plannedStartDate" [end]="milestoneEditForm.plannedDueDate" />
 
@@ -660,13 +676,15 @@
       <div class="form-row">
         <div class="form-col">
           <label class="form-label" for="md-planned-start">Planned start</label>
-          <input id="md-planned-start" type="date" class="form-control" [(ngModel)]="actionForm.startDate" />
+          <input id="md-planned-start" type="date" class="form-control" [(ngModel)]="actionForm.startDate"
+                 [disabled]="editingActionDatesFrozen" [attr.aria-describedby]="editingActionDatesFrozen ? 'md-ai-dates-frozen' : null" />
           <app-working-day-hint field="Planned start" [calendar]="calendar()" [date]="actionForm.startDate"
                                 [original]="originalActionDates.start" (useDate)="actionForm.startDate = $event" />
         </div>
         <div class="form-col">
           <label class="form-label" for="md-planned-end">Planned end <span class="text-danger">*</span></label>
-          <input id="md-planned-end" type="date" class="form-control" [(ngModel)]="actionForm.dueDate" [min]="actionForm.startDate || ''" />
+          <input id="md-planned-end" type="date" class="form-control" [(ngModel)]="actionForm.dueDate" [min]="actionForm.startDate || ''"
+                 [disabled]="editingActionDatesFrozen" [attr.aria-describedby]="editingActionDatesFrozen ? 'md-ai-dates-frozen' : null" />
           @if (actionForm.startDate && actionForm.dueDate && actionForm.dueDate < actionForm.startDate) {
             <small class="text-danger">Planned end must be same or after planned start.</small>
           }
@@ -674,6 +692,12 @@
                                 [original]="originalActionDates.due" (useDate)="actionForm.dueDate = $event" />
         </div>
       </div>
+      @if (editingActionDatesFrozen) {
+        <p id="md-ai-dates-frozen" class="md-form-hint">
+          <i class="bi bi-lock me-1" aria-hidden="true"></i>Planned dates are frozen once the project has been submitted for approval.
+          They change through a date-change request.
+        </p>
+      }
       <app-working-days class="d-block mb-3" [calendar]="calendar()"
                         [start]="actionForm.startDate" [end]="actionForm.dueDate" />
 

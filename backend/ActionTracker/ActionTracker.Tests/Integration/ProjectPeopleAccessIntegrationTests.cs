@@ -229,13 +229,7 @@ public class ProjectPeopleAccessIntegrationTests
                 { WorkspaceId = w.WorkspaceId, UserId = approver.UserId, UserName = approver.UserId, Order = 1 });
             // As today, an approver of a private workspace must be one of its members to see the request.
             db.WorkspaceMembers.Add(new WorkspaceMember { WorkspaceId = w.WorkspaceId, UserId = approver.UserId, UserName = approver.UserId });
-            // Submit needs a milestone in every phase, each with an action item.
-            foreach (var phase in Enum.GetValues<ProjectPhase>().Where(p => p != ProjectPhase.Initiation))
-            {
-                var m = NewMilestone(w.ProjectId, phase.ToString(), phase);
-                db.Milestones.Add(m);
-                db.ActionItems.Add(NewItem(w.WorkspaceId, w.ProjectId, m.Id, "Phase " + phase, w.Team.UserId));
-            }
+            // WO-2026-11 P-4 (AM-1): no milestone per phase is needed to submit any more.
             await db.SaveChangesAsync();
         }
 

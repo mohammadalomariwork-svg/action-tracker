@@ -4,10 +4,12 @@ using ActionTracker.Application.Common.Interfaces;
 using ActionTracker.Application.Features.ActionItems;
 using ActionTracker.Application.Features.Calendars;
 using ActionTracker.Application.Features.Calendars.Interfaces;
+using ActionTracker.Application.Features.Milestones;
 using ActionTracker.Application.Features.Notifications;
 using ActionTracker.Application.Features.Notifications.DTOs;
 using ActionTracker.Application.Features.ProjectPeople.Interfaces;
 using ActionTracker.Application.Features.ProjectPeople.Services;
+using ActionTracker.Application.Features.Projects;
 using ActionTracker.Application.Features.Workflow.DTOs;
 using ActionTracker.Application.Features.Workflow.Interfaces;
 using ActionTracker.Application.Helpers;
@@ -95,6 +97,10 @@ public class ActionItemWorkflowService : IActionItemWorkflowService
             ?? throw new KeyNotFoundException($"ActionItem {dto.ActionItemId} not found.");
         await _access.EnsureCanWorkOnItemAsync(actionItem.Id);
 
+        // WO-2026-11 P-4 (rule 3): a project item's request needs a Draft, Active or On
+        // Hold project (409).
+        await EnsureProjectAcceptsRequestAsync(actionItem, targetStatus: null);
+
         if (TerminalStatuses.Contains(actionItem.Status))
             throw new InvalidOperationException(
                 $"Cannot request date change for an action item with status '{actionItem.Status}'.");
@@ -115,6 +121,12 @@ public class ActionItemWorkflowService : IActionItemWorkflowService
             WorkingDateCheck.Changed("Requested planned start", dto.NewStartDate, actionItem.StartDate),
             WorkingDateCheck.Changed("Requested planned end",   dto.NewDueDate,   actionItem.DueDate),
         });
+
+        // WO-2026-11 P-4 (rule 5, D8): requested dates that change must stay inside the
+        // item's milestone — checked here, at request time, like the working-day rule;
+        // approval applies the request as it stands (the approval workflow is unchanged).
+        // A request never widens the General milestone.
+        await EnsureRequestedDatesNestAsync(actionItem, dto.NewStartDate, dto.NewDueDate);
 
         var requesterName = await GetUserDisplayNameAsync(requestedByUserId) ?? "Unknown User";
 
@@ -188,6 +200,10 @@ public class ActionItemWorkflowService : IActionItemWorkflowService
             .FirstOrDefaultAsync(a => a.Id == dto.ActionItemId)
             ?? throw new KeyNotFoundException($"ActionItem {dto.ActionItemId} not found.");
         await _access.EnsureCanWorkOnItemAsync(actionItem.Id);
+
+        // WO-2026-11 P-4 (rule 3): an open project, or closing an open item of a
+        // Cancelled one (carve-out b) — 409 otherwise.
+        await EnsureProjectAcceptsRequestAsync(actionItem, dto.NewStatus);
 
         if (!AllowedSourceStatuses.Contains(actionItem.Status))
             throw new InvalidOperationException(
@@ -1071,6 +1087,51 @@ public class ActionItemWorkflowService : IActionItemWorkflowService
             ["ReviewComment"]        = request.ReviewComment ?? "N/A",
             ["ItemUrl"]              = $"actions/{actionItem.Id}/view",
         };
+    }
+
+    // ── Project rules (WO-2026-11 P-4) ───────────────────────────────────────
+
+    /// <summary>
+    /// Rule 3 for a request on a project item: the project is Draft, Active or On Hold —
+    /// or, for a status request, it closes an open item of a Cancelled project
+    /// (carve-out b). 409 otherwise. Standalone items are not affected.
+    /// </summary>
+    private async Task EnsureProjectAcceptsRequestAsync(ActionItem item, ActionStatus? targetStatus)
+    {
+        if (item.ProjectId is not { } projectId) return;
+        var status = await _db.Projects.AsNoTracking()
+            .Where(p => p.Id == projectId && !p.IsDeleted)
+            .Select(p => (ProjectStatus?)p.Status)
+            .FirstOrDefaultAsync();
+        if (status is not { } s || ProjectContentRules.IsOpen(s)) return;
+        if (targetStatus is { } target && ProjectContentRules.AllowsClosing(s, item.Status, target)) return;
+        throw new ProjectClosedForChangesException(ProjectContentRules.ClosedReason(s)!);
+    }
+
+    /// <summary>
+    /// Rule 5 for a date-change request: each requested planned date that differs from
+    /// the item's must lie within its milestone (the General one included — a request
+    /// never widens it). An item without a live milestone of its project is not checked.
+    /// </summary>
+    private async Task EnsureRequestedDatesNestAsync(ActionItem item, DateTime? newStart, DateTime? newDue)
+    {
+        if (item.MilestoneId is not { } milestoneId || item.ProjectId is not { } projectId) return;
+        var startChanges = newStart.HasValue
+                           && (!item.StartDate.HasValue || newStart.Value.Date != item.StartDate.Value.Date);
+        var dueChanges = newDue.HasValue && newDue.Value.Date != item.DueDate.Date;
+        if (!startChanges && !dueChanges) return;
+
+        var milestone = await _db.Milestones.AsNoTracking()
+            .FirstOrDefaultAsync(m => m.Id == milestoneId && m.ProjectId == projectId);
+        if (milestone is null) return;
+
+        var problem = PlannedDateRules.ItemProblem(
+            startChanges ? newStart : null,
+            dueChanges ? newDue!.Value : milestone.PlannedStartDate,   // an unchanged end is not checked
+            GeneralMilestone.Ref(milestone),
+            "Requested planned start", "Requested planned end");
+        if (problem != null)
+            throw new PlannedDatesOutsideException(problem);
     }
 
     // ── Scoped DB helpers for use inside Task.Run ────────────────────────────

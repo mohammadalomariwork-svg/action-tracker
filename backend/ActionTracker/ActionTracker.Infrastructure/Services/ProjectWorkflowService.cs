@@ -117,38 +117,9 @@ public class ProjectWorkflowService : IProjectWorkflowService
         if (hasPending)
             throw new ArgumentException("A pending approval request already exists for this project.");
 
-        // Validate: milestones must cover all 5 project phases
-        var milestones = await _db.Milestones
-            .Where(m => m.ProjectId == dto.ProjectId)
-            .Select(m => new { m.Id, m.Phase })
-            .ToListAsync();
-
-        var allPhases = Enum.GetValues<ProjectPhase>();
-        var coveredPhases = milestones.Select(m => m.Phase).Distinct().ToHashSet();
-        var missingPhases = allPhases.Where(p => !coveredPhases.Contains(p)).ToList();
-        if (missingPhases.Count > 0)
-        {
-            var missing = string.Join(", ", missingPhases.Select(p => p.GetDescription()));
-            throw new ArgumentException($"The project must have at least one milestone in each phase before submitting for approval. Missing phases: {missing}.");
-        }
-
-        // Validate: every milestone must have at least one action item
-        var milestoneIds = milestones.Select(m => m.Id).ToList();
-        var milestonesWithActions = await _db.ActionItems
-            .Where(a => a.MilestoneId != null && milestoneIds.Contains(a.MilestoneId.Value))
-            .Select(a => a.MilestoneId!.Value)
-            .Distinct()
-            .ToListAsync();
-
-        var milestonesWithoutActions = milestoneIds.Except(milestonesWithActions).ToList();
-        if (milestonesWithoutActions.Count > 0)
-        {
-            var emptyNames = await _db.Milestones
-                .Where(m => milestonesWithoutActions.Contains(m.Id))
-                .Select(m => m.Name)
-                .ToListAsync();
-            throw new ArgumentException($"Every milestone must have at least one action item before submitting for approval. Milestones without action items: {string.Join(", ", emptyNames)}.");
-        }
+        // WO-2026-11 P-4 (AM-1): a project may be submitted with any number of
+        // milestones and action items, and milestone phases are optional — the
+        // five-phase check and the "every milestone has an action item" check are gone.
 
         var requesterName = project.ProjectManager?.FullName ?? "Unknown";
 
@@ -591,38 +562,8 @@ public class ProjectWorkflowService : IProjectWorkflowService
             }
         }
 
-        // Phase coverage
-        var milestones = await _db.Milestones
-            .Where(m => m.ProjectId == projectId)
-            .Select(m => new { m.Id, m.Phase, m.Name })
-            .ToListAsync();
-
-        var allPhases = Enum.GetValues<ProjectPhase>();
-        var coveredPhases = milestones.Select(m => m.Phase).Distinct().ToHashSet();
-        var missingPhases = allPhases.Where(p => !coveredPhases.Contains(p)).ToList();
-        if (missingPhases.Count > 0)
-        {
-            var missing = string.Join(", ", missingPhases.Select(p => p.GetDescription()));
-            result.Errors.Add($"The project must have at least one milestone in each phase. Missing phases: {missing}.");
-        }
-
-        // Each milestone must have action items
-        if (milestones.Count > 0)
-        {
-            var milestoneIds = milestones.Select(m => m.Id).ToList();
-            var milestonesWithActions = await _db.ActionItems
-                .Where(a => a.MilestoneId != null && milestoneIds.Contains(a.MilestoneId.Value))
-                .Select(a => a.MilestoneId!.Value)
-                .Distinct()
-                .ToListAsync();
-
-            var empty = milestones.Where(m => !milestonesWithActions.Contains(m.Id)).ToList();
-            if (empty.Count > 0)
-            {
-                var names = string.Join(", ", empty.Select(m => m.Name));
-                result.Errors.Add($"Every milestone must have at least one action item. Milestones without action items: {names}.");
-            }
-        }
+        // WO-2026-11 P-4 (AM-1): no phase requirement and no minimum number of
+        // milestones or action items (the two milestone checks were removed).
 
         result.IsValid = result.Errors.Count == 0;
         return result;

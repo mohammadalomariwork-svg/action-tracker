@@ -8,6 +8,7 @@ using ActionTracker.Application.Features.Notifications;
 using ActionTracker.Application.Features.Notifications.DTOs;
 using ActionTracker.Application.Features.ProjectPeople.Interfaces;
 using ActionTracker.Application.Features.ProjectPeople.Services;
+using ActionTracker.Application.Features.Projects;
 using ActionTracker.Domain.Entities;
 using ActionTracker.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -56,7 +57,9 @@ public class MilestoneService : IMilestoneService
             .ThenBy(m => m.PlannedStartDate)
             .ToListAsync(ct);
 
-        return milestones.Select(MapToDto).ToList();
+        var dtos = milestones.Select(MapToDto).ToList();
+        await FillMyAccessAsync(projectId, dtos, ct);
+        return dtos;
     }
 
     public async Task<MilestoneResponseDto?> GetByIdAsync(Guid milestoneId, CancellationToken ct)
@@ -65,7 +68,38 @@ public class MilestoneService : IMilestoneService
             .Include(m => m.Approver)
             .FirstOrDefaultAsync(m => m.Id == milestoneId, ct);
 
-        return milestone is null ? null : MapToDto(milestone);
+        if (milestone is null) return null;
+        var dto = MapToDto(milestone);
+        await FillMyAccessAsync(milestone.ProjectId, new[] { dto }, ct);
+        return dto;
+    }
+
+    /// <summary>
+    /// WO-2026-11 P-4: <c>canDelete</c> on each milestone — the same rule as
+    /// <see cref="DeleteAsync"/>: the caller may change the project's milestones and
+    /// items now (<see cref="ProjectAccess.CanManageItems"/>) and it holds no live item.
+    /// </summary>
+    private async Task FillMyAccessAsync(Guid projectId, IReadOnlyCollection<MilestoneResponseDto> dtos, CancellationToken ct)
+    {
+        if (dtos.Count == 0) return;
+        var access = await _access.GetAsync(projectId);
+        if (access?.CanManageItems != true) return;   // CanDelete stays false
+
+        var ids = dtos.Select(d => d.Id).ToList();
+        var withItems = (await _db.ActionItems
+            .Where(a => a.MilestoneId != null && ids.Contains(a.MilestoneId.Value))
+            .Select(a => a.MilestoneId!.Value)
+            .Distinct()
+            .ToListAsync(ct)).ToHashSet();
+        foreach (var d in dtos)
+            d.CanDelete = !withItems.Contains(d.Id);
+    }
+
+    /// <summary>A phase must be one of the five (P-4: or none); before P-4 an unknown value was stored.</summary>
+    private static void EnsureKnownPhase(ProjectPhase? phase)
+    {
+        if (phase is { } p && !Enum.IsDefined(p))
+            throw new ProjectRuleViolationException($"Unknown phase {(int)p}. Leave the phase empty or choose one of the five project phases.");
     }
 
     public async Task<MilestoneResponseDto> CreateAsync(Guid projectId, MilestoneCreateDto dto, CancellationToken ct)
@@ -76,8 +110,10 @@ public class MilestoneService : IMilestoneService
         // WO-2026-11 P-2: the workspace rule as today, or a project manager.
         await _access.EnsureCanManageAsync(projectId);
 
-        if (project.Status != ProjectStatus.Draft)
-            throw new ArgumentException("New milestones cannot be added after the project has been submitted for approval or activated.");
+        // WO-2026-11 P-4 (AM-3): Draft, Active and On Hold accept new milestones (409 otherwise).
+        ProjectContentRules.EnsureOpen(project.Status);
+
+        EnsureKnownPhase(dto.Phase);
 
         if (dto.PlannedDueDate < dto.PlannedStartDate)
             throw new ArgumentException("Planned due date must be on or after the planned start date.");
@@ -89,25 +125,12 @@ public class MilestoneService : IMilestoneService
             WorkingDateCheck.New("Planned due date",   dto.PlannedDueDate),
         }, ct);
 
-        // Generate a globally unique milestone code for the current year.
-        // We look at ALL milestones (across every project) that share the
-        // "MS-YYYY-" prefix, find the highest sequence already used, and
-        // increment it — this prevents collisions when multiple projects
-        // each receive their first milestone in the same year.
-        var year   = DateTime.UtcNow.Year;
-        var prefix = $"MS-{year}-";
-        var existingSequences = await _db.Milestones
-            .IgnoreQueryFilters()
-            .Where(m => m.MilestoneCode.StartsWith(prefix))
-            .Select(m => m.MilestoneCode)
-            .ToListAsync(ct);
+        // ── Planned dates nest (P-4, rule 5): within the project's planned dates ──
+        if (PlannedDateRules.MilestoneProblem(dto.PlannedStartDate, dto.PlannedDueDate,
+                project.PlannedStartDate, project.PlannedEndDate) is { } outside)
+            throw new PlannedDatesOutsideException(outside);
 
-        var nextSeq = existingSequences
-            .Select(code => int.TryParse(code[prefix.Length..], out var n) ? n : 0)
-            .DefaultIfEmpty(0)
-            .Max() + 1;
-
-        var milestoneCode = $"{prefix}{nextSeq:D3}";
+        var milestoneCode = await MilestoneCodes.NextAsync(_db, ct);
 
         var milestone = new Milestone
         {
@@ -194,8 +217,15 @@ public class MilestoneService : IMilestoneService
 
         var previousStatus = milestone.Status;
 
-        // Check if project is frozen (not Draft) — block date changes
         var project = await _db.Projects.FirstOrDefaultAsync(p => p.Id == projectId, ct);
+
+        // WO-2026-11 P-4 (AM-3): changes need a Draft, Active or On Hold project (409 otherwise).
+        if (project != null)
+            ProjectContentRules.EnsureOpen(project.Status);
+
+        EnsureKnownPhase(dto.Phase);
+
+        // Check if project is frozen (not Draft) — block date changes (the freeze, unchanged)
         if (project != null && project.Status != ProjectStatus.Draft)
         {
             if (milestone.PlannedStartDate != dto.PlannedStartDate ||
@@ -216,6 +246,10 @@ public class MilestoneService : IMilestoneService
             WorkingDateCheck.Changed("Planned start date", dto.PlannedStartDate, milestone.PlannedStartDate),
             WorkingDateCheck.Changed("Planned due date",   dto.PlannedDueDate,   milestone.PlannedDueDate),
         }, ct);
+
+        // ── Planned dates nest (P-4, rule 5) — only when the dates change ──────
+        if (project != null)
+            await EnsureDateChangeNestsAsync(milestone, project, dto.PlannedStartDate, dto.PlannedDueDate, ct);
 
         milestone.Name = dto.Name.Trim();
         milestone.Description = dto.Description?.Trim();
@@ -308,12 +342,65 @@ public class MilestoneService : IMilestoneService
 
         await _access.EnsureCanManageAsync(projectId);   // WO-2026-11 P-2
 
+        // WO-2026-11 P-4 (AM-3): Draft, Active and On Hold (409 otherwise) …
         var project = await _db.Projects.FirstOrDefaultAsync(p => p.Id == projectId, ct);
-        if (project != null && project.Status != ProjectStatus.Draft)
-            throw new ArgumentException("Milestones cannot be removed after the project has been submitted for approval or activated.");
+        if (project != null)
+            ProjectContentRules.EnsureOpen(project.Status);
+
+        // … and never while it holds live action items (D7 — before P-4 a Draft delete
+        // left them pointing at a deleted milestone, invisible on the project page).
+        var items = await _db.ActionItems.AsNoTracking()
+            .Where(a => a.MilestoneId == milestoneId)
+            .OrderBy(a => a.ActionId)
+            .Select(a => new { a.ActionId, a.Title })
+            .ToListAsync(ct);
+        if (items.Count > 0)
+        {
+            var names = string.Join(", ", items.Take(PlannedDateRules.MaxNamed).Select(i => $"{i.ActionId} \"{i.Title}\""));
+            if (items.Count > PlannedDateRules.MaxNamed) names += $" and {items.Count - PlannedDateRules.MaxNamed} more";
+            throw new MilestoneHasItemsException(
+                $"Milestone {milestone.MilestoneCode} \"{milestone.Name}\" still holds {(items.Count == 1 ? "1 action item" : $"{items.Count} action items")}: " +
+                $"{names}. Move or delete them first.");
+        }
 
         milestone.IsDeleted = true;
         await _db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// WO-2026-11 P-4, rule 5, on a milestone update: each planned date that changes must
+    /// lie within the project's planned dates (an unchanged legacy date is not checked —
+    /// the C-3 convention), and no live action item that the old dates held may fall
+    /// outside the new ones (refused, naming them; existing conflicts are reported by the
+    /// date-conflicts report, not refused).
+    /// </summary>
+    private async Task EnsureDateChangeNestsAsync(
+        Milestone milestone, Project project, DateTime newStart, DateTime newDue, CancellationToken ct)
+    {
+        var startChanges = PlannedDateRules.Day(newStart) != PlannedDateRules.Day(milestone.PlannedStartDate);
+        var dueChanges   = PlannedDateRules.Day(newDue)   != PlannedDateRules.Day(milestone.PlannedDueDate);
+        if (!startChanges && !dueChanges) return;
+
+        // Each changed date within the project (the unchanged one passes as it is).
+        var problem = PlannedDateRules.MilestoneProblem(
+            startChanges ? newStart : project.PlannedStartDate,
+            dueChanges   ? newDue   : project.PlannedEndDate,
+            project.PlannedStartDate, project.PlannedEndDate);
+        if (problem != null)
+            throw new PlannedDatesOutsideException(problem);
+
+        var items = await _db.ActionItems.AsNoTracking()
+            .Where(a => a.MilestoneId == milestone.Id)
+            .OrderBy(a => a.ActionId)
+            .Select(a => new PlannedDateRules.ItemRef(a.ActionId, a.Title, a.StartDate, a.DueDate))
+            .ToListAsync(ct);
+        var leftOutside = items
+            .Where(i => !PlannedDateRules.IsItemOutside(i.Start, i.Due, milestone.PlannedStartDate, milestone.PlannedDueDate)
+                     && PlannedDateRules.IsItemOutside(i.Start, i.Due, newStart, newDue))
+            .ToList();
+        if (leftOutside.Count > 0)
+            throw new PlannedDatesOutsideException(PlannedDateRules.ItemsLeftOutsideMessage(
+                new PlannedDateRules.MilestoneRef(milestone.MilestoneCode, milestone.Name, newStart, newDue), leftOutside));
     }
 
     public async Task BaselineMilestonesAsync(Guid projectId, CancellationToken ct)
@@ -433,6 +520,7 @@ public class MilestoneService : IMilestoneService
             ProjectId = m.ProjectId,
             SequenceOrder = m.SequenceOrder,
             Phase = m.Phase,
+            IsGeneral = m.IsGeneral,
             PlannedStartDate = m.PlannedStartDate,
             PlannedDueDate = m.PlannedDueDate,
             ActualCompletionDate = m.ActualCompletionDate,

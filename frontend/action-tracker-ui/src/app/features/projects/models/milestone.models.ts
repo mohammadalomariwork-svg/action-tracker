@@ -23,6 +23,26 @@ export const ProjectPhaseFromApi: Record<string, ProjectPhase> = {
   closing: ProjectPhase.Closing,
 };
 
+/** WO-2026-11 P-4 (AM-1): shown wherever a milestone has no phase. */
+export const NO_PHASE_LABEL = 'No phase';
+
+/**
+ * The phase a milestone has, as the numeric enum, or null for no phase (P-4).
+ * The API sends a camelCase string, leaves the property out for no phase, and
+ * a number is accepted as it is. Never falls back to Initiation.
+ */
+export function toProjectPhase(value: unknown): ProjectPhase | null {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value === 'number') return value in ProjectPhaseLabels ? value as ProjectPhase : null;
+  return ProjectPhaseFromApi[String(value)] ?? null;
+}
+
+/** The phase's label, or "No phase". */
+export function projectPhaseLabel(value: unknown): string {
+  const phase = toProjectPhase(value);
+  return phase === null ? NO_PHASE_LABEL : ProjectPhaseLabels[phase];
+}
+
 export enum MilestoneStatus {
   NotStarted = 1,
   InProgress = 2,
@@ -59,8 +79,14 @@ export interface MilestoneResponse {
   plannedDueDate: string;
   actualCompletionDate?: string;
   isDeadlineFixed: boolean;
-  phase: ProjectPhase;
+  /** Optional (WO-2026-11 P-4): absent = no phase. Arrives as a camelCase string — read it with `toProjectPhase`. */
+  phase?: ProjectPhase | string | null;
+  /** The phase's name, or "No phase". */
   phaseLabel: string;
+  /** P-4 (AM-2): the project's General milestone, where items added without a milestone go. */
+  isGeneral?: boolean;
+  /** P-4: the caller may delete it — they may change the project's milestones now and it holds no action item. */
+  canDelete?: boolean;
   status: MilestoneStatus;
   completionPercentage: number;
   approverUserId?: string;
@@ -77,7 +103,8 @@ export interface MilestoneCreate {
   name: string;
   description?: string;
   sequenceOrder: number;
-  phase: ProjectPhase;
+  /** Optional (WO-2026-11 P-4): null = no phase. */
+  phase: ProjectPhase | null;
   plannedStartDate: string;
   plannedDueDate: string;
   isDeadlineFixed: boolean;
@@ -96,7 +123,8 @@ export interface MilestoneUpdate {
   name: string;
   description?: string;
   sequenceOrder: number;
-  phase: ProjectPhase;
+  /** Optional (WO-2026-11 P-4): null = no phase. */
+  phase: ProjectPhase | null;
   plannedStartDate: string;
   plannedDueDate: string;
   actualCompletionDate?: string;

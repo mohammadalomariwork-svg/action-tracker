@@ -78,10 +78,24 @@ public class ActionItemResponseDto
     /// <summary>
     /// WO-2026-11 P-2b (fix 9): on a live item the delete would succeed, on a deleted one the
     /// restore (permission policies aside). A project item: the manage right on the project,
-    /// and the project still in Draft for a delete; a standalone item: its creator, the
+    /// and (P-4) the project Draft, Active or On Hold; a standalone item: its creator, the
     /// workspace's admins or an Admin.
     /// </summary>
     public bool CanDelete { get; set; }
+
+    /// <summary>
+    /// WO-2026-11 P-4: the caller may edit the item (PUT, status): <see cref="CanWork"/> and its
+    /// project accepts the change — Draft, Active or On Hold; on a Cancelled project an open item
+    /// may only be closed. Sub-items, updates and files follow <see cref="CanWork"/>, and so does
+    /// the actual-dates correction on a Done item.
+    /// </summary>
+    public bool CanEdit { get; set; }
+
+    /// <summary>
+    /// WO-2026-11 P-4: a project item whose project has left Draft — a direct change of its
+    /// planned dates is refused (the freeze, unchanged); they change through a date-change request.
+    /// </summary>
+    public bool PlannedDatesFrozen { get; set; }
 
     /// <summary>
     /// WO-2026-11 P-2b (B4): the caller may give direction now (the item is escalated and they

@@ -19,7 +19,8 @@ import {
   MilestoneUpdate,
   ProjectPhase,
   ProjectPhaseLabels,
-  ProjectPhaseFromApi,
+  NO_PHASE_LABEL,
+  toProjectPhase,
 } from '../../models/milestone.models';
 import {
   ActionItem, ActionItemCreate, ActionItemFilter,
@@ -82,6 +83,17 @@ export class MilestoneDetailComponent implements OnInit {
   readonly filesLockedNote = "Only the project's managers can add files to a milestone.";
 
   canManage = false;
+  /**
+   * WO-2026-11 P-4 (AM-3): the project's `canManageItems` — Edit milestone and New Action
+   * (the manage right on a Draft, Active or On Hold project).
+   */
+  canManageItems = false;
+  /** P-4: why a manager cannot change milestones / items (closed project), from the server. */
+  itemsLockedReason: string | null = null;
+  /** P-4: the project has left Draft — the milestone's planned dates are frozen. */
+  projectDatesFrozen = false;
+  /** P-4: the action item being edited has frozen planned dates (its `plannedDatesFrozen`). */
+  editingActionDatesFrozen = false;
   /** WO-2026-11 P-2: the caller sees the workspace only through a project role (no link; calendar through the project). */
   viaProjectRole = false;
 
@@ -135,13 +147,13 @@ export class MilestoneDetailComponent implements OnInit {
     { value: MilestoneStatus.Cancelled,  label: 'Cancelled'   },
   ];
 
-  private resolvePhase(val: unknown): ProjectPhase {
-    if (typeof val === 'number') return val;
-    return ProjectPhaseFromApi[String(val)] ?? ProjectPhase.Initiation;
-  }
-
   compareNumeric(a: any, b: any): boolean {
     return +a === +b;
+  }
+
+  /** Null-aware, so "No phase" (null) never matches a number (`+null` is 0). WO-2026-11 P-4. */
+  comparePhase(a: unknown, b: unknown): boolean {
+    return a == null || b == null ? a == null && b == null : +a === +b;
   }
 
   private resolveMilestoneStatus(val: unknown): MilestoneStatus {
@@ -230,6 +242,9 @@ export class MilestoneDetailComponent implements OnInit {
         next: (res) => {
           this.workspaceId = res.data?.workspaceId ?? null;
           this.canManage = !!res.data?.canManage;
+          this.canManageItems = !!res.data?.canManageItems;                        // WO-2026-11 P-4
+          this.itemsLockedReason = this.canManage ? res.data?.itemsLockedReason ?? null : null;
+          this.projectDatesFrozen = !!res.data?.plannedDatesFrozen;
           this.viaProjectRole = res.data?.canOpenWorkspace === false;
           this.calendarViaProject.set(this.viaProjectRole ? this.projectId : null);
           this.calendarWorkspaceId.set(this.workspaceId);
@@ -355,6 +370,7 @@ export class MilestoneDetailComponent implements OnInit {
 
   openNewActionForm(): void {
     this.editingActionId = null;
+    this.editingActionDatesFrozen = false;   // a new item's dates are set freely (P-4)
     this.actionForm = this.emptyActionForm();
     this.originalActionDates = { start: null, due: null };
     this.editingEscalations = [];
@@ -365,6 +381,7 @@ export class MilestoneDetailComponent implements OnInit {
 
   openEditActionForm(item: ActionItem): void {
     this.editingActionId = item.id;
+    this.editingActionDatesFrozen = !!item.plannedDatesFrozen;   // WO-2026-11 P-4
     this.actionForm = {
       title:       item.title,
       description: item.description,
@@ -516,6 +533,7 @@ export class MilestoneDetailComponent implements OnInit {
   // ── Milestone Edit Form ────────────────────────────────
   readonly ProjectPhase = ProjectPhase;
   readonly ProjectPhaseLabels = ProjectPhaseLabels;
+  readonly NO_PHASE_LABEL = NO_PHASE_LABEL;
   readonly PHASE_OPTIONS = [
     ProjectPhase.Initiation,
     ProjectPhase.Planning,
@@ -529,7 +547,7 @@ export class MilestoneDetailComponent implements OnInit {
       name: '',
       description: '',
       sequenceOrder: 1,
-      phase: ProjectPhase.Initiation,
+      phase: null,
       plannedStartDate: '',
       plannedDueDate: '',
       actualCompletionDate: '',
@@ -546,7 +564,8 @@ export class MilestoneDetailComponent implements OnInit {
       name: this.milestone.name,
       description: this.milestone.description ?? '',
       sequenceOrder: this.milestone.sequenceOrder,
-      phase: this.resolvePhase(this.milestone.phase),
+      // P-4: a milestone without a phase stays without one (before, it became Initiation).
+      phase: toProjectPhase(this.milestone.phase),
       plannedStartDate: this.milestone.plannedStartDate?.slice(0, 10) ?? '',
       plannedDueDate: this.milestone.plannedDueDate?.slice(0, 10) ?? '',
       actualCompletionDate: this.milestone.actualCompletionDate?.slice(0, 10) ?? '',
@@ -587,7 +606,8 @@ export class MilestoneDetailComponent implements OnInit {
       name: this.milestoneEditForm.name.trim(),
       description: this.milestoneEditForm.description?.trim() || undefined,
       sequenceOrder: +this.milestoneEditForm.sequenceOrder,
-      phase: +this.milestoneEditForm.phase as ProjectPhase,
+      // P-4: null = no phase (before, `+null` sent 0).
+      phase: this.milestoneEditForm.phase == null ? null : +this.milestoneEditForm.phase as ProjectPhase,
       plannedStartDate: this.milestoneEditForm.plannedStartDate,
       plannedDueDate: this.milestoneEditForm.plannedDueDate,
       actualCompletionDate: this.milestoneEditForm.actualCompletionDate || undefined,
@@ -758,7 +778,7 @@ interface MilestoneEditFormData {
   name: string;
   description: string;
   sequenceOrder: number;
-  phase: ProjectPhase;
+  phase: ProjectPhase | null;   // WO-2026-11 P-4: optional
   plannedStartDate: string;
   plannedDueDate: string;
   actualCompletionDate: string;

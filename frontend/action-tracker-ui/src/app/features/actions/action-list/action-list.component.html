@@ -353,7 +353,7 @@
                       [routerLink]="['/actions', item.id, 'view']"
                       title="View"
                     ><i class="bi bi-eye"></i></a>
-                    @if (item.statusCode !== ActionStatus.Done && item.canWork !== false) {
+                    @if (item.statusCode !== ActionStatus.Done && item.canEdit !== false) {
                       <button *appHasPermission="'ActionItems'; action: 'Edit'"
                               class="btn btn-outline-primary btn-sm wa-action-btn"
                               title="Edit" (click)="openEditActionForm(item)"
@@ -474,7 +474,7 @@
               <a class="btn btn-outline-info btn-sm"
                  [routerLink]="['/actions', item.id, 'view']"
               ><i class="bi bi-eye me-1"></i>View</a>
-              @if (item.statusCode !== ActionStatus.Done && item.canWork !== false) {
+              @if (item.statusCode !== ActionStatus.Done && item.canEdit !== false) {
                 <button *appHasPermission="'ActionItems'; action: 'Edit'"
                         class="btn btn-outline-primary btn-sm"
                         (click)="openEditActionForm(item)" [disabled]="showActionForm"
@@ -755,7 +755,7 @@
                        [routerLink]="['/actions', item.id, 'view']" title="View">
                       <i class="bi bi-eye"></i>
                     </a>
-                    @if (item.statusCode !== ActionStatus.Done && item.canWork !== false) {
+                    @if (item.statusCode !== ActionStatus.Done && item.canEdit !== false) {
                       <button *appHasPermission="'ActionItems'; action: 'Edit'"
                               class="btn btn-outline-primary btn-sm wa-action-btn"
                               title="Edit" (click)="openEditActionForm(item)"
@@ -833,7 +833,7 @@
             <a class="btn btn-outline-info btn-sm" [routerLink]="['/actions', item.id, 'view']">
               <i class="bi bi-eye me-1"></i>View
             </a>
-            @if (item.statusCode !== ActionStatus.Done && item.canWork !== false) {
+            @if (item.statusCode !== ActionStatus.Done && item.canEdit !== false) {
               <button *appHasPermission="'ActionItems'; action: 'Edit'"
                       class="btn btn-outline-primary btn-sm"
                       (click)="openEditActionForm(item)" [disabled]="showActionForm">
@@ -1009,14 +1009,16 @@
       <div class="row mb-3">
         <div class="col-6">
           <label class="form-label" for="al-planned-start">Planned start</label>
-          <input id="al-planned-start" type="date" class="form-control" [(ngModel)]="actionForm.startDate" />
+          <input id="al-planned-start" type="date" class="form-control" [(ngModel)]="actionForm.startDate"
+                 [disabled]="editingDatesFrozen" [attr.aria-describedby]="editingDatesFrozen ? 'al-dates-frozen' : null" />
           <app-working-day-hint field="Planned start" [calendar]="calendar()" [date]="actionForm.startDate"
                                 [original]="originalDates.start" (useDate)="actionForm.startDate = $event" />
         </div>
         <div class="col-6">
           <label class="form-label" for="al-planned-end">Planned end <span class="text-danger">*</span></label>
           <input id="al-planned-end" type="date" class="form-control" [(ngModel)]="actionForm.dueDate"
-                 [min]="actionForm.startDate || ''" />
+                 [min]="actionForm.startDate || ''"
+                 [disabled]="editingDatesFrozen" [attr.aria-describedby]="editingDatesFrozen ? 'al-dates-frozen' : null" />
           @if (actionForm.startDate && actionForm.dueDate && actionForm.dueDate < actionForm.startDate) {
             <small class="text-danger">Planned end must be same or after planned start.</small>
           }
@@ -1024,6 +1026,12 @@
                                 [original]="originalDates.due" (useDate)="actionForm.dueDate = $event" />
         </div>
         <div class="col-12">
+          @if (editingDatesFrozen) {
+            <p id="al-dates-frozen" class="al-form-hint">
+              <i class="bi bi-lock me-1" aria-hidden="true"></i>Planned dates are frozen once the project has been
+              submitted for approval. They change through a date-change request.
+            </p>
+          }
           <app-working-days [calendar]="calendar()" [start]="actionForm.startDate" [end]="actionForm.dueDate" />
         </div>
       </div>

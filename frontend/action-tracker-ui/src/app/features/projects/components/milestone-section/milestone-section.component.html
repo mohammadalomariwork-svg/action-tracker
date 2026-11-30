@@ -16,19 +16,26 @@
         <p class="ms-page-subtitle">Track and manage project milestones, deadlines, and progress.</p>
       </div>
     </div>
-    @if (!isProjectFrozen() && canManage()) {
+    @if (canManageItems()) {
       <div class="d-flex gap-2">
         <button *appHasPermission="'Projects'; action: 'Create'"
                 class="btn btn-primary" (click)="openCreateForm()" [disabled]="showForm()">
           <i class="bi bi-plus-circle me-1"></i>Add Milestone
         </button>
         <button *appHasPermission="'ActionItems'; action: 'Create'"
-                class="btn btn-outline-primary" (click)="openActionForm()" [disabled]="showActionForm() || milestones().length === 0">
+                class="btn btn-outline-primary" (click)="openActionForm()" [disabled]="showActionForm()">
           <i class="bi bi-plus-lg me-1"></i>Add Action Item
         </button>
       </div>
     }
   </div>
+
+  @if (lockedNote(); as note) {
+    <p class="ms-locked-note" role="note">
+      <i class="bi bi-lock" aria-hidden="true"></i>
+      <span>{{ note }}</span>
+    </p>
+  }
 
   <!-- ── Loading spinner ─────────────────────────────────────────────────── -->
   @if (loading()) {
@@ -145,9 +152,13 @@
                   </div>
                 </td>
 
-                <!-- Phase -->
+                <!-- Phase (P-4: optional) -->
                 <td>
-                  <span class="badge bg-info bg-opacity-10 text-info">{{ m.phaseLabel }}</span>
+                  @if (m.phase) {
+                    <span class="badge bg-info bg-opacity-10 text-info">{{ m.phaseLabel }}</span>
+                  } @else {
+                    <span class="ms-no-phase">{{ NO_PHASE_LABEL }}</span>
+                  }
                 </td>
 
                 <!-- Status -->
@@ -183,7 +194,7 @@
                        [routerLink]="['/projects', projectId(), 'milestones', m.id]" title="View">
                       <i class="bi bi-eye"></i> View
                     </a>
-                    @if (canManage()) {
+                    @if (canManageItems()) {
                       <button *appHasPermission="'Projects'; action: 'Edit'"
                               class="ms-action-btn"
                               (click)="openEditForm(m)" title="Edit"
@@ -191,7 +202,7 @@
                         <i class="bi bi-pencil-square"></i> Edit
                       </button>
                     }
-                    @if (canManage()) {
+                    @if (m.canDelete) {
                       <button *appHasPermission="'Projects'; action: 'Delete'"
                               class="ms-action-btn ms-action-btn--danger"
                               (click)="deleteMilestone(m)" title="Delete">
@@ -290,7 +301,11 @@
             <div class="ms-card-meta">
               <div class="ms-card-meta-row">
                 <span class="ms-card-meta-label">Phase</span>
-                <span class="badge bg-info bg-opacity-10 text-info">{{ m.phaseLabel }}</span>
+                @if (m.phase) {
+                  <span class="badge bg-info bg-opacity-10 text-info">{{ m.phaseLabel }}</span>
+                } @else {
+                  <span class="ms-no-phase">{{ NO_PHASE_LABEL }}</span>
+                }
               </div>
               <div class="ms-card-meta-row">
                 <span class="ms-card-meta-label">Progress</span>
@@ -313,13 +328,13 @@
               <a class="ms-action-btn" [routerLink]="['/projects', projectId(), 'milestones', m.id]">
                 <i class="bi bi-eye"></i> View
               </a>
-              @if (canManage()) {
+              @if (canManageItems()) {
                 <button *appHasPermission="'Projects'; action: 'Edit'"
                         class="ms-action-btn" (click)="openEditForm(m)" [disabled]="showForm()">
                   <i class="bi bi-pencil-square"></i> Edit
                 </button>
               }
-              @if (canManage()) {
+              @if (m.canDelete) {
                 <button *appHasPermission="'Projects'; action: 'Delete'"
                         class="ms-action-btn ms-action-btn--danger" (click)="deleteMilestone(m)">
                   <i class="bi bi-trash"></i> Delete
@@ -401,7 +416,7 @@
       <div class="ms-empty">
         <i class="bi bi-flag ms-empty-icon text-muted"></i>
         <p class="text-muted mt-3 mb-3">No milestones yet.</p>
-        @if (canManage()) {
+        @if (canManageItems()) {
           <button *appHasPermission="'Projects'; action: 'Create'"
                   class="btn btn-primary btn-sm" (click)="openCreateForm()">
             <i class="bi bi-plus-circle me-1"></i>Add First Milestone
@@ -464,12 +479,13 @@
                [ngModel]="formSequenceOrder()" (ngModelChange)="formSequenceOrder.set($event)">
       </div>
 
-      <!-- Phase -->
+      <!-- Phase (WO-2026-11 P-4: optional) -->
       <div class="mb-3">
-        <label class="form-label">Phase <span class="text-danger">*</span></label>
-        <select class="form-control"
+        <label class="form-label" for="ms-form-phase">Phase</label>
+        <select id="ms-form-phase" class="form-control"
                 [ngModel]="formPhase()" (ngModelChange)="formPhase.set($event)"
-                [compareWith]="compareNumeric">
+                [compareWith]="comparePhase">
+          <option [ngValue]="null">{{ NO_PHASE_LABEL }}</option>
           @for (p of phaseOptions; track p) {
             <option [ngValue]="p">{{ ProjectPhaseLabels[p] }}</option>
           }
@@ -479,24 +495,32 @@
       <!-- Planned Start & Due Date -->
       <div class="row mb-3">
         <div class="col-6">
-          <label class="form-label">Planned Start <span class="text-danger">*</span></label>
-          <input type="date" class="form-control"
+          <label class="form-label" for="ms-form-start">Planned Start <span class="text-danger">*</span></label>
+          <input id="ms-form-start" type="date" class="form-control"
                  [ngModel]="formPlannedStartDate()" (ngModelChange)="formPlannedStartDate.set($event)"
-                 [disabled]="isBaselined() && !!editingId()">
+                 [disabled]="editDatesFrozen()"
+                 [attr.aria-describedby]="editDatesFrozen() ? 'ms-form-dates-frozen' : null">
           <app-working-day-hint field="Planned start date" [calendar]="calendar()" [date]="formPlannedStartDate()"
                                 [original]="editingId() ? originalPlannedStartDate() : null"
                                 (useDate)="formPlannedStartDate.set($event)" />
         </div>
         <div class="col-6">
-          <label class="form-label">Planned Due <span class="text-danger">*</span></label>
-          <input type="date" class="form-control"
+          <label class="form-label" for="ms-form-due">Planned Due <span class="text-danger">*</span></label>
+          <input id="ms-form-due" type="date" class="form-control"
                  [ngModel]="formPlannedDueDate()" (ngModelChange)="formPlannedDueDate.set($event)"
-                 [disabled]="isBaselined() && !!editingId()">
+                 [disabled]="editDatesFrozen()"
+                 [attr.aria-describedby]="editDatesFrozen() ? 'ms-form-dates-frozen' : null">
           <app-working-day-hint field="Planned due date" [calendar]="calendar()" [date]="formPlannedDueDate()"
                                 [original]="editingId() ? originalPlannedDueDate() : null"
                                 (useDate)="formPlannedDueDate.set($event)" />
         </div>
         <div class="col-12">
+          @if (editDatesFrozen()) {
+            <p id="ms-form-dates-frozen" class="ms-form-hint">
+              <i class="bi bi-lock me-1" aria-hidden="true"></i>
+              Planned dates are frozen once the project has been submitted for approval.
+            </p>
+          }
           <app-working-days [calendar]="calendar()" [start]="formPlannedStartDate()" [end]="formPlannedDueDate()" />
         </div>
       </div>
@@ -577,16 +601,20 @@
         </div>
       }
 
-      <!-- Milestone selector -->
+      <!-- Milestone selector (WO-2026-11 P-4: optional — none = the project's General milestone) -->
       <div class="mb-3">
-        <label class="form-label">Milestone <span class="text-danger">*</span></label>
-        <select class="form-control"
+        <label class="form-label" for="ms-ai-milestone">Milestone</label>
+        <select id="ms-ai-milestone" class="form-control" aria-describedby="ms-ai-milestone-hint"
                 [ngModel]="aiMilestoneId()" (ngModelChange)="aiMilestoneId.set($event)">
-          <option value="">-- Select milestone --</option>
+          <option value="">None — the project's General milestone</option>
           @for (m of milestones(); track m.id) {
             <option [value]="m.id">{{ m.milestoneCode }} — {{ m.name }}</option>
           }
         </select>
+        <p id="ms-ai-milestone-hint" class="ms-form-hint">
+          The planned dates must lie within the milestone's dates. Without a milestone the item goes
+          into the General milestone, which is created when needed.
+        </p>
       </div>
 
       <!-- Title -->

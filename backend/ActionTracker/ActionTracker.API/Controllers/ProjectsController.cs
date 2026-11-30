@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using ActionTracker.API.Filters;
 using ActionTracker.API.Models;
+using ActionTracker.Application.Features.Projects;
 using ActionTracker.Application.Features.Projects.DTOs;
 using ActionTracker.Application.Features.Projects.Interfaces;
 using ActionTracker.Application.Helpers;
@@ -136,6 +137,23 @@ public class ProjectsController : ControllerBase
         return Ok(ApiResponse<ProjectStatsDto>.Ok(stats));
     }
 
+    /// <summary>
+    /// WO-2026-11 P-4 (rule 6): the project's existing records whose planned dates do not
+    /// nest — milestones outside the project, action items outside their milestone — plus
+    /// project items with no milestone (information). Read-only; 404 for a hidden project.
+    /// </summary>
+    [HttpGet("{id:guid}/date-conflicts")]
+    [Authorize(Policy = PermissionPolicies.ProjectsView)]
+    [ProducesResponseType(typeof(ApiResponse<ProjectDateConflictsDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<ProjectDateConflictsDto>), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<ProjectDateConflictsDto>>> GetDateConflicts(Guid id, CancellationToken ct)
+    {
+        var result = await _service.GetDateConflictsAsync(id, ct);
+        return result is null
+            ? NotFound(ApiResponse<ProjectDateConflictsDto>.Fail($"Project {id} not found."))
+            : Ok(ApiResponse<ProjectDateConflictsDto>.Ok(result));
+    }
+
     /// <summary>Returns strategic objectives scoped to the workspace's org unit (with parent fallback).</summary>
     [HttpGet("strategic-objectives-for-workspace/{workspaceId:guid}")]
     [Authorize(Policy = PermissionPolicies.ProjectsView)]   // WO-2026-11 P-2 (D11)
@@ -190,7 +208,7 @@ public class ProjectsController : ControllerBase
         {
             return NotFound(ApiResponse<object>.Fail(ex.Message));
         }
-        catch (InvalidOperationException ex)
+        catch (InvalidOperationException ex) when (ex is not ProjectRuleConflictException)
         {
             return BadRequest(ApiResponse<object>.Fail(ex.Message));
         }

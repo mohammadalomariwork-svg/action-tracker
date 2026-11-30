@@ -20,8 +20,22 @@ public class MilestoneResponseDto
 
     public bool IsDeadlineFixed { get; set; }
 
-    public ProjectPhase Phase { get; set; }
-    public string PhaseLabel => Phase.GetDescription();
+    /// <summary>Optional (WO-2026-11 P-4, AM-1); null — left out of the JSON — = no phase.</summary>
+    public ProjectPhase? Phase { get; set; }
+
+    /// <summary>The phase's name, or "No phase".</summary>
+    public string PhaseLabel => Phase is { } phase ? phase.GetDescription() : NoPhaseLabel;
+
+    public const string NoPhaseLabel = "No phase";
+
+    /// <summary>The project's General milestone (P-4, AM-2) — set by the server only.</summary>
+    public bool IsGeneral { get; set; }
+
+    /// <summary>
+    /// The caller may delete it (P-4): they may change the project's milestones and
+    /// action items now (<c>canManageItems</c>) and it holds no live action item.
+    /// </summary>
+    public bool CanDelete { get; set; }
 
     public MilestoneStatus Status { get; set; }
     public decimal CompletionPercentage { get; set; }
@@ -53,8 +67,8 @@ public class MilestoneCreateDto
 
     public int SequenceOrder { get; set; }
 
-    [Required]
-    public ProjectPhase Phase { get; set; }
+    /// <summary>Optional (WO-2026-11 P-4): null or missing = no phase; an undefined value is refused.</summary>
+    public ProjectPhase? Phase { get; set; }
 
     [Required]
     public DateTime PlannedStartDate { get; set; }
@@ -81,8 +95,11 @@ public class MilestoneUpdateDto
 
     public int SequenceOrder { get; set; }
 
-    [Required]
-    public ProjectPhase Phase { get; set; }
+    /// <summary>
+    /// Optional (WO-2026-11 P-4). The update replaces every field, so null or
+    /// missing = no phase; an undefined value is refused.
+    /// </summary>
+    public ProjectPhase? Phase { get; set; }
 
     public DateTime PlannedStartDate { get; set; }
     public DateTime PlannedDueDate { get; set; }

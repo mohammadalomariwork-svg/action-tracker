@@ -112,6 +112,11 @@ export class ActionDetailComponent implements OnInit {
    * or a team member on someone else's item.
    */
   readonly canWork = computed(() => this.item()?.canWork !== false);
+  /**
+   * WO-2026-11 P-4: the Edit drawer — `canWork` and the item's project accepts the change
+   * (closed projects refuse it; the actual-dates editor of a Done item stays on `canWork`).
+   */
+  readonly canEdit = computed(() => this.item()?.canEdit !== false);
   /** WO-2026-11 P-2: reached only through a project role — no workspace link, read-only tags (D5). */
   readonly viaProjectRole = computed(() => !!this.item()?.viaProjectRole);
 

@@ -1,0 +1,75 @@
+@if (visible()) {
+  @let d = data()!;
+  <section class="pdc" aria-labelledby="pdc-title">
+    <div class="pdc-head">
+      <i class="bi bi-calendar-x pdc-icon" aria-hidden="true"></i>
+      <div class="pdc-text">
+        <h2 id="pdc-title" class="pdc-title">Planned dates that do not fit</h2>
+        <p class="pdc-summary">{{ summary() }}</p>
+        <p class="pdc-note">
+          @if (d.plannedDatesFrozen) {
+            This project has left Draft, so these planned dates cannot be changed here: an action item's
+            dates change through a date-change request, milestone and project dates stay as they are.
+          } @else {
+            An action item's planned dates must lie within its milestone's, and a milestone's within the
+            project's ({{ d.projectPlannedStartDate | date:'MMM d, y' }} – {{ d.projectPlannedEndDate | date:'MMM d, y' }}).
+            Change the dates of the records below.
+          }
+          Nothing was changed automatically.
+        </p>
+      </div>
+      <button type="button" class="btn btn-sm pdc-toggle" (click)="toggle()"
+              [attr.aria-expanded]="expanded()" aria-controls="pdc-details">
+        <i class="bi me-1" [class.bi-chevron-down]="!expanded()" [class.bi-chevron-up]="expanded()" aria-hidden="true"></i>
+        {{ expanded() ? 'Hide' : 'Show' }} details
+      </button>
+    </div>
+
+    <div id="pdc-details" class="pdc-details" [hidden]="!expanded()">
+      @if (d.itemsOutsideMilestone.length) {
+        <h3 class="pdc-subtitle">Action items outside their milestone</h3>
+        <ul class="pdc-list">
+          @for (i of d.itemsOutsideMilestone; track i.actionItemId) {
+            <li>
+              <a [routerLink]="['/actions', i.actionItemId, 'view']">{{ i.actionId }} {{ i.title }}</a>
+              <span class="pdc-dates">
+                planned
+                @if (i.plannedStartDate) { {{ i.plannedStartDate | date:'MMM d, y' }} – }
+                {{ i.plannedEndDate | date:'MMM d, y' }}
+              </span>
+              <span class="pdc-side">{{ itemSide(i) }} {{ i.milestoneCode }} "{{ i.milestoneName }}"
+                ({{ i.milestonePlannedStartDate | date:'MMM d, y' }} – {{ i.milestonePlannedDueDate | date:'MMM d, y' }})</span>
+            </li>
+          }
+        </ul>
+      }
+      @if (d.milestonesOutsideProject.length) {
+        <h3 class="pdc-subtitle">Milestones outside the project</h3>
+        <ul class="pdc-list">
+          @for (m of d.milestonesOutsideProject; track m.milestoneId) {
+            <li>
+              <a [routerLink]="['/projects', d.projectId, 'milestones', m.milestoneId]">{{ m.milestoneCode }} {{ m.name }}</a>
+              <span class="pdc-dates">{{ m.plannedStartDate | date:'MMM d, y' }} – {{ m.plannedDueDate | date:'MMM d, y' }}</span>
+              <span class="pdc-side">{{ milestoneSide(m) }}</span>
+            </li>
+          }
+        </ul>
+      }
+      @if (d.itemsWithoutMilestone.length) {
+        <h3 class="pdc-subtitle">Action items without a milestone</h3>
+        <ul class="pdc-list">
+          @for (i of d.itemsWithoutMilestone; track i.actionItemId) {
+            <li>
+              <a [routerLink]="['/actions', i.actionItemId, 'view']">{{ i.actionId }} {{ i.title }}</a>
+              <span class="pdc-dates">
+                planned
+                @if (i.plannedStartDate) { {{ i.plannedStartDate | date:'MMM d, y' }} – }
+                {{ i.plannedEndDate | date:'MMM d, y' }}
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </section>
+}

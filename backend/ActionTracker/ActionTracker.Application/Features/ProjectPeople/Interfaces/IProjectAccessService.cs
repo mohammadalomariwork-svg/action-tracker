@@ -1,3 +1,4 @@
+using ActionTracker.Application.Features.Projects;
 using ActionTracker.Domain.Enums;
 
 namespace ActionTracker.Application.Features.ProjectPeople.Interfaces;
@@ -14,6 +15,7 @@ namespace ActionTracker.Application.Features.ProjectPeople.Interfaces;
 public sealed record ProjectAccess(
     Guid ProjectId,
     Guid WorkspaceId,
+    ProjectStatus Status,
     bool WorkspaceLevel,
     bool IsLeadProjectManager,
     bool IsAdditionalProjectManager,
@@ -40,6 +42,14 @@ public sealed record ProjectAccess(
     /// (P-2b, B5). Routing, reviewers and notifications do not depend on who submits.
     /// </summary>
     public bool CanSubmit => IsSystem || IsProjectManager || (WorkspaceLevel && HasAdminRole);
+
+    /// <summary>
+    /// WO-2026-11 P-4 (AM-3): may add, change and remove the project's milestones and
+    /// action items now — <see cref="CanManage"/> on a project that is Draft, Active or
+    /// On Hold (<see cref="ProjectContentRules.IsOpen"/>). The status part applies to
+    /// every caller, system context included.
+    /// </summary>
+    public bool CanManageItems => CanManage && ProjectContentRules.IsOpen(Status);
 
     /// <summary>The caller's roles on the project, lead PM first (wire names).</summary>
     public IReadOnlyList<string> Roles
@@ -76,7 +86,7 @@ public static class ProjectAccessRoles
 }
 
 /// <summary>What the batch project decision needs to know about one project of a response.</summary>
-public sealed record ProjectFacts(Guid ProjectId, Guid WorkspaceId, string? LeadProjectManagerUserId);
+public sealed record ProjectFacts(Guid ProjectId, Guid WorkspaceId, string? LeadProjectManagerUserId, ProjectStatus Status);
 
 /// <summary>What the batch item decision needs to know about one action item of a response.</summary>
 public sealed record ItemFacts(
@@ -84,15 +94,20 @@ public sealed record ItemFacts(
     Guid WorkspaceId,
     Guid? ProjectId,
     IReadOnlyCollection<string> AssigneeUserIds,
-    bool IsDeleted);
+    bool IsDeleted,
+    ActionStatus Status);
 
 /// <summary>
 /// The caller's rights on one action item, as on the item response:
 /// <see cref="CanWork"/> = <see cref="IProjectAccessService.EnsureCanWorkOnItemAsync"/> succeeds;
 /// <see cref="CanDelete"/> = on a live item the delete succeeds, on a deleted one the restore;
-/// <see cref="ViaProjectRole"/> = reached only through a role on its project (P-2).
+/// <see cref="ViaProjectRole"/> = reached only through a role on its project (P-2);
+/// <see cref="CanEdit"/> (P-4) = <see cref="CanWork"/> and the item's project accepts the edit
+/// (open, or closing an open item on a Cancelled project — <see cref="ProjectContentRules.AllowsItemEdit"/>);
+/// <see cref="PlannedDatesFrozen"/> (P-4) = a project item whose project has left Draft: a direct
+/// change of its planned dates is refused (the freeze, unchanged).
 /// </summary>
-public sealed record ItemRights(bool CanWork, bool CanDelete, bool ViaProjectRole);
+public sealed record ItemRights(bool CanWork, bool CanDelete, bool ViaProjectRole, bool CanEdit, bool PlannedDatesFrozen);
 
 /// <summary>
 /// WO-2026-11 P-2 / P-2b access decisions. Visibility itself is the query filters'

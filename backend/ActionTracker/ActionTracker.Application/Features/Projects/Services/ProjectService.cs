@@ -4,6 +4,7 @@ using ActionTracker.Application.Common.Interfaces;
 using ActionTracker.Application.Features.ActionItemSubItems;
 using ActionTracker.Application.Features.Calendars;
 using ActionTracker.Application.Features.Calendars.Interfaces;
+using ActionTracker.Application.Features.Milestones;
 using ActionTracker.Application.Features.Notifications;
 using ActionTracker.Application.Features.Notifications.DTOs;
 using ActionTracker.Application.Features.ProjectClassifications.Interfaces;
@@ -205,7 +206,7 @@ public class ProjectService : IProjectService
     {
         if (items.Count == 0) return;
         var access = await _access.GetManyAsync(items
-            .Select(i => new ProjectFacts(i.Id, i.WorkspaceId, i.ProjectManagerUserId)).ToList());
+            .Select(i => new ProjectFacts(i.Id, i.WorkspaceId, i.ProjectManagerUserId, i.Status)).ToList());
 
         foreach (var item in items)
         {
@@ -215,6 +216,10 @@ public class ProjectService : IProjectService
             item.CanSubmit = a.CanSubmit;
             item.CanOpenWorkspace = a.WorkspaceLevel;
             item.AllowedStatuses = ProjectStatusRules.AllowedTargets(item.Status).ToList();
+            // WO-2026-11 P-4
+            item.CanManageItems = a.CanManageItems;
+            item.ItemsLockedReason = a.CanManage ? ProjectContentRules.ClosedReason(item.Status) : null;
+            item.PlannedDatesFrozen = ProjectContentRules.PlannedDatesFrozen(item.Status);
         }
     }
 
@@ -452,6 +457,12 @@ public class ProjectService : IProjectService
             WorkingDateCheck.Changed("Planned end date",   dto.PlannedEndDate,   project.PlannedEndDate),
         }, ct);
 
+        // ── Planned dates nest (WO-2026-11 P-4, rule 5) ───────────────────────
+        // Only when the dates change (the freeze above allows that in Draft only).
+        if (PlannedDateRules.Day(dto.PlannedStartDate) != PlannedDateRules.Day(project.PlannedStartDate)
+            || PlannedDateRules.Day(dto.PlannedEndDate) != PlannedDateRules.Day(project.PlannedEndDate))
+            await ApplyProjectDateChangeAsync(project, dto.PlannedStartDate, dto.PlannedEndDate, ct);
+
         // ── Internal classification (WO-2026-11 P-1) ──────────────────────────
         // A label, not part of what was approved: changeable in every status this
         // update accepts, outside the date freeze. Null / missing keeps it.
@@ -469,7 +480,8 @@ public class ProjectService : IProjectService
             internalClassificationId = requestedClassification;
         }
 
-        // Validate milestones/phases/action items when transitioning to Active or Completed
+        // Completing needs every action item Done or Cancelled (P-4: no phase or
+        // per-milestone check any more on entering Active or Completed).
         if ((dto.Status == ProjectStatus.Active || dto.Status == ProjectStatus.Completed)
             && project.Status != dto.Status)
         {
@@ -686,6 +698,89 @@ public class ProjectService : IProjectService
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
+    public async Task<ProjectDateConflictsDto?> GetDateConflictsAsync(Guid projectId, CancellationToken ct)
+    {
+        // Through the query filters: a project the caller cannot see is null (404), and
+        // only live milestones and items the caller sees are reported. Read-only.
+        var project = await _db.Projects.AsNoTracking()
+            .Where(p => p.Id == projectId)
+            .Select(p => new { p.Id, p.Status, p.PlannedStartDate, p.PlannedEndDate })
+            .FirstOrDefaultAsync(ct);
+        if (project is null) return null;
+
+        var milestones = await _db.Milestones.AsNoTracking()
+            .Where(m => m.ProjectId == projectId)
+            .OrderBy(m => m.SequenceOrder).ThenBy(m => m.PlannedStartDate)
+            .Select(m => new { m.Id, m.MilestoneCode, m.Name, m.PlannedStartDate, m.PlannedDueDate })
+            .ToListAsync(ct);
+        var byId = milestones.ToDictionary(m => m.Id);
+
+        var items = await _db.ActionItems.AsNoTracking()
+            .Where(a => a.ProjectId == projectId)
+            .OrderBy(a => a.ActionId)
+            .Select(a => new { a.Id, a.ActionId, a.Title, a.StartDate, a.DueDate, a.MilestoneId })
+            .ToListAsync(ct);
+
+        var result = new ProjectDateConflictsDto
+        {
+            ProjectId               = project.Id,
+            ProjectPlannedStartDate = project.PlannedStartDate,
+            ProjectPlannedEndDate   = project.PlannedEndDate,
+            PlannedDatesFrozen      = ProjectContentRules.PlannedDatesFrozen(project.Status),
+        };
+
+        foreach (var m in milestones.Where(m => PlannedDateRules.IsMilestoneOutside(
+                     m.PlannedStartDate, m.PlannedDueDate, project.PlannedStartDate, project.PlannedEndDate)))
+        {
+            result.MilestonesOutsideProject.Add(new MilestoneDateConflictDto
+            {
+                MilestoneId         = m.Id,
+                MilestoneCode       = m.MilestoneCode,
+                Name                = m.Name,
+                PlannedStartDate    = m.PlannedStartDate,
+                PlannedDueDate      = m.PlannedDueDate,
+                StartsBeforeProject = PlannedDateRules.Day(m.PlannedStartDate) < PlannedDateRules.Day(project.PlannedStartDate),
+                EndsAfterProject    = PlannedDateRules.Day(m.PlannedDueDate) > PlannedDateRules.Day(project.PlannedEndDate),
+            });
+        }
+
+        foreach (var a in items)
+        {
+            if (a.MilestoneId is not { } milestoneId || !byId.TryGetValue(milestoneId, out var m))
+            {
+                result.ItemsWithoutMilestone.Add(new ItemWithoutMilestoneDto
+                {
+                    ActionItemId = a.Id, ActionId = a.ActionId, Title = a.Title,
+                    PlannedStartDate = a.StartDate, PlannedEndDate = a.DueDate,
+                });
+                continue;
+            }
+
+            var sides = PlannedDateRules.ItemAgainstMilestone(a.StartDate, a.DueDate, m.PlannedStartDate, m.PlannedDueDate);
+            if (!sides.Any) continue;
+            result.ItemsOutsideMilestone.Add(new ItemDateConflictDto
+            {
+                ActionItemId              = a.Id,
+                ActionId                  = a.ActionId,
+                Title                     = a.Title,
+                PlannedStartDate          = a.StartDate,
+                PlannedEndDate            = a.DueDate,
+                MilestoneId               = m.Id,
+                MilestoneCode             = m.MilestoneCode,
+                MilestoneName             = m.Name,
+                MilestonePlannedStartDate = m.PlannedStartDate,
+                MilestonePlannedDueDate   = m.PlannedDueDate,
+                StartBeforeMilestone      = sides.StartBeforeMilestone,
+                StartAfterMilestone       = sides.StartAfterMilestone,
+                EndBeforeMilestone        = sides.EndBeforeMilestone,
+                EndAfterMilestone         = sides.EndAfterMilestone,
+            });
+        }
+
+        return result;
+    }
+
     public async Task<ProjectStatsDto> GetStatsAsync(Guid projectId, CancellationToken ct)
     {
         var milestoneCount = await _db.Milestones
@@ -775,38 +870,59 @@ public class ProjectService : IProjectService
     }
 
     // ── Mapping helpers ─────────────────────────────────────
+    /// <summary>
+    /// WO-2026-11 P-4, rule 5, on a change of the project's planned dates: the General
+    /// milestone follows (D5 — each bound that equalled the project's moves with it) as
+    /// far as its action items allow; then no live milestone may be left outside the new
+    /// dates. Only conflicts this change creates are refused, naming the records; ones
+    /// that existed before (legacy) are reported by the date-conflicts report instead.
+    /// The changes are tracked and saved with the project.
+    /// </summary>
+    private async Task ApplyProjectDateChangeAsync(Project project, DateTime newStart, DateTime newEnd, CancellationToken ct)
+    {
+        var milestones = await _db.Milestones.Where(m => m.ProjectId == project.Id).ToListAsync(ct);
+        var oldDates = milestones.ToDictionary(m => m.Id, m => (Start: m.PlannedStartDate, Due: m.PlannedDueDate));
+
+        var general = milestones.FirstOrDefault(m => m.IsGeneral);
+        if (general != null
+            && GeneralMilestone.FollowProjectDates(general, project.PlannedStartDate, project.PlannedEndDate, newStart, newEnd))
+        {
+            var (oldStart, oldDue) = oldDates[general.Id];
+            var items = await _db.ActionItems.AsNoTracking()
+                .Where(a => a.MilestoneId == general.Id)
+                .Select(a => new PlannedDateRules.ItemRef(a.ActionId, a.Title, a.StartDate, a.DueDate))
+                .ToListAsync(ct);
+            var itemsLeftOutside = items
+                .Where(i => !PlannedDateRules.IsItemOutside(i.Start, i.Due, oldStart, oldDue)
+                         && PlannedDateRules.IsItemOutside(i.Start, i.Due, general.PlannedStartDate, general.PlannedDueDate))
+                .ToList();
+            if (itemsLeftOutside.Count > 0)
+                throw new PlannedDatesOutsideException(
+                    PlannedDateRules.ItemsLeftOutsideMessage(GeneralMilestone.Ref(general), itemsLeftOutside, followsProject: true));
+        }
+
+        var milestonesLeftOutside = milestones
+            .Where(m =>
+            {
+                var (oldStart, oldDue) = oldDates[m.Id];
+                var wasInside = !PlannedDateRules.IsMilestoneOutside(oldStart, oldDue, project.PlannedStartDate, project.PlannedEndDate);
+                return wasInside && PlannedDateRules.IsMilestoneOutside(m.PlannedStartDate, m.PlannedDueDate, newStart, newEnd);
+            })
+            .Select(GeneralMilestone.Ref)
+            .ToList();
+        if (milestonesLeftOutside.Count > 0)
+            throw new PlannedDatesOutsideException(PlannedDateRules.MilestonesLeftOutsideMessage(milestonesLeftOutside));
+    }
+
+    /// <summary>
+    /// Runs when a plain edit moves the project into Active (from On Hold) or Completed.
+    /// WO-2026-11 P-4 (AM-1, D4): the five-phase check and the "every milestone has an
+    /// action item" check are gone — a project submitted with any number of milestones
+    /// and items must also be able to resume and complete. What stays: completing needs
+    /// every action item Done or Cancelled.
+    /// </summary>
     private async Task ValidateProjectMilestonesAndActionsAsync(Guid projectId, ProjectStatus targetStatus, CancellationToken ct)
     {
-        var milestones = await _db.Milestones
-            .Where(m => m.ProjectId == projectId)
-            .Select(m => new { m.Id, m.Phase, m.Name })
-            .ToListAsync(ct);
-
-        // All 5 phases must be covered
-        var allPhases = Enum.GetValues<ProjectPhase>();
-        var coveredPhases = milestones.Select(m => m.Phase).Distinct().ToHashSet();
-        var missingPhases = allPhases.Where(p => !coveredPhases.Contains(p)).ToList();
-        if (missingPhases.Count > 0)
-        {
-            var missing = string.Join(", ", missingPhases.Select(p => p.GetDescription()));
-            throw new ArgumentException($"The project must have at least one milestone in each phase. Missing phases: {missing}.");
-        }
-
-        // Every milestone must have at least one action item
-        var milestoneIds = milestones.Select(m => m.Id).ToList();
-        var milestonesWithActions = await _db.ActionItems
-            .Where(a => a.MilestoneId != null && milestoneIds.Contains(a.MilestoneId.Value))
-            .Select(a => a.MilestoneId!.Value)
-            .Distinct()
-            .ToListAsync(ct);
-
-        var empty = milestones.Where(m => !milestonesWithActions.Contains(m.Id)).ToList();
-        if (empty.Count > 0)
-        {
-            var names = string.Join(", ", empty.Select(m => m.Name));
-            throw new ArgumentException($"Every milestone must have at least one action item. Milestones without action items: {names}.");
-        }
-
         // When completing a project, all action items must be Done or Cancelled
         if (targetStatus == ProjectStatus.Completed)
         {

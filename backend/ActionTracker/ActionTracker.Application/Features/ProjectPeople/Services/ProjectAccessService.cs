@@ -1,5 +1,6 @@
 using ActionTracker.Application.Common.Interfaces;
 using ActionTracker.Application.Features.ProjectPeople.Interfaces;
+using ActionTracker.Application.Features.Projects;
 using ActionTracker.Application.Helpers;
 using ActionTracker.Domain.Constants;
 using ActionTracker.Domain.Entities;
@@ -46,6 +47,7 @@ public class ProjectAccessService : IProjectAccessService
             {
                 p.Id,
                 p.WorkspaceId,
+                p.Status,
                 IsLead    = userId != null && p.ProjectManagerUserId == userId,
                 IsSponsor = userId != null && p.Sponsors.Any(s => s.UserId == userId),
                 Roles     = p.People.Where(m => m.UserId == userId).Select(m => m.Role).ToList(),
@@ -54,12 +56,13 @@ public class ProjectAccessService : IProjectAccessService
         if (row == null) return null;
 
         if (userId == null)
-            return new ProjectAccess(row.Id, row.WorkspaceId, true, false, false, false, false, false, IsSystem: true);
+            return new ProjectAccess(row.Id, row.WorkspaceId, row.Status, true, false, false, false, false, false, IsSystem: true);
 
         var workspaceLevel = await WorkspaceLevelAsync(userId, row.WorkspaceId);
         return new ProjectAccess(
             row.Id,
             row.WorkspaceId,
+            row.Status,
             workspaceLevel,
             row.IsLead,
             row.Roles.Contains(ProjectMemberRole.ProjectManager),
@@ -92,7 +95,7 @@ public class ProjectAccessService : IProjectAccessService
         if (userId == null)
         {
             foreach (var p in projects)
-                result[p.ProjectId] = new ProjectAccess(p.ProjectId, p.WorkspaceId, true, false, false, false, false, false, IsSystem: true);
+                result[p.ProjectId] = new ProjectAccess(p.ProjectId, p.WorkspaceId, p.Status, true, false, false, false, false, false, IsSystem: true);
             return result;
         }
 
@@ -116,6 +119,7 @@ public class ProjectAccessService : IProjectAccessService
             result[p.ProjectId] = new ProjectAccess(
                 p.ProjectId,
                 p.WorkspaceId,
+                p.Status,
                 level,
                 Same(p.LeadProjectManagerUserId, userId),
                 memberRoles.Contains((p.ProjectId, ProjectMemberRole.ProjectManager)),
@@ -183,9 +187,38 @@ public class ProjectAccessService : IProjectAccessService
         var result = new Dictionary<Guid, ItemRights>();
         if (items.Count == 0) return result;
         var userId = _db.CurrentUserId;
+
+        var projectIds = items.Where(i => i.ProjectId != null).Select(i => i.ProjectId!.Value).Distinct().ToList();
+        var projects = projectIds.Count == 0
+            ? new Dictionary<Guid, (Guid WorkspaceId, string LeadPm, ProjectStatus Status, bool IsDeleted)>()
+            : (await _db.Projects.IgnoreQueryFilters().AsNoTracking()
+                .Where(p => projectIds.Contains(p.Id))
+                .Select(p => new { p.Id, p.WorkspaceId, p.ProjectManagerUserId, p.Status, p.IsDeleted })
+                .ToListAsync())
+                .ToDictionary(p => p.Id, p => (WorkspaceId: p.WorkspaceId, LeadPm: p.ProjectManagerUserId, Status: p.Status, IsDeleted: p.IsDeleted));
+
+        // WO-2026-11 P-4: the project's state decides for every caller — the services
+        // apply ProjectContentRules in system context too. A live project is what the
+        // services load (a deleted one is skipped there, as here).
+        (bool Found, ProjectStatus Status) LiveProject(ItemFacts i) =>
+            i.ProjectId is { } pid && projects.TryGetValue(pid, out var p) && !p.IsDeleted
+                ? (true, p.Status) : (false, default);
+        bool StatusAllowsDelete(ItemFacts i) =>
+            LiveProject(i) is var (found, status) && found && ProjectContentRules.IsOpen(status);
+        bool StatusAllowsEdit(ItemFacts i) =>
+            LiveProject(i) is var (found, status) && (!found || ProjectContentRules.AllowsItemEdit(status, i.Status));
+        bool DatesFrozen(ItemFacts i) =>
+            LiveProject(i) is var (found, status) && found && ProjectContentRules.PlannedDatesFrozen(status);
+
         if (userId == null)
         {
-            foreach (var i in items) result[i.ItemId] = new ItemRights(true, true, false);
+            foreach (var i in items)
+                result[i.ItemId] = new ItemRights(
+                    CanWork: true,
+                    CanDelete: i.ProjectId == null || StatusAllowsDelete(i),
+                    ViaProjectRole: false,
+                    CanEdit: StatusAllowsEdit(i),
+                    PlannedDatesFrozen: DatesFrozen(i));
             return result;
         }
 
@@ -196,16 +229,8 @@ public class ProjectAccessService : IProjectAccessService
             .Select(a => new { a.Id, a.CreatedByUserId })
             .ToDictionaryAsync(a => a.Id, a => a.CreatedByUserId);
 
-        var projectIds = items.Where(i => i.ProjectId != null).Select(i => i.ProjectId!.Value).Distinct().ToList();
-        var projects = projectIds.Count == 0
-            ? new Dictionary<Guid, (Guid WorkspaceId, string LeadPm, ProjectStatus Status, bool IsDeleted)>()
-            : (await _db.Projects.IgnoreQueryFilters().AsNoTracking()
-                .Where(p => projectIds.Contains(p.Id))
-                .Select(p => new { p.Id, p.WorkspaceId, p.ProjectManagerUserId, p.Status, p.IsDeleted })
-                .ToListAsync())
-                .ToDictionary(p => p.Id, p => (WorkspaceId: p.WorkspaceId, LeadPm: p.ProjectManagerUserId, Status: p.Status, IsDeleted: p.IsDeleted));
         var projectAccess = await GetManyAsync(projects
-            .Select(p => new ProjectFacts(p.Key, p.Value.WorkspaceId, p.Value.LeadPm)).ToList());
+            .Select(p => new ProjectFacts(p.Key, p.Value.WorkspaceId, p.Value.LeadPm, p.Value.Status)).ToList());
 
         var workspaceIds = items.Select(i => i.WorkspaceId).Distinct().ToList();
         var workspaceLevel = await WorkspaceLevelSetAsync(userId, workspaceIds);
@@ -231,24 +256,24 @@ public class ProjectAccessService : IProjectAccessService
                 // P-2, unchanged: only through the project role.
                 canWork = liveProjectAccess != null
                     && (liveProjectAccess.IsProjectManager || (liveProjectAccess.IsTeamMember && assigned));
-                canDelete = liveProjectAccess?.CanManage == true
-                    && (i.IsDeleted || project.Status == ProjectStatus.Draft);
+                canDelete = liveProjectAccess?.CanManage == true && StatusAllowsDelete(i);
             }
             else if (i.ProjectId != null)
             {
                 canWork = creator || assigned || liveProjectAccess?.CanManage == true;
-                // Delete: also refused once the project left Draft; restore: refused while the project is deleted.
-                canDelete = liveProjectAccess?.CanManage == true
-                    && (i.IsDeleted || project.Status == ProjectStatus.Draft);
+                // Delete and restore (P-4): the manage right on a project that is Draft, Active or
+                // On Hold; restore is also refused while the project is deleted (no live access).
+                canDelete = liveProjectAccess?.CanManage == true && StatusAllowsDelete(i);
             }
             else
             {
+                // Standalone items: B3, unchanged by P-4.
                 var standaloneManager = isAdmin || workspaceAdmin.Contains(i.WorkspaceId);
                 canWork = creator || assigned || standaloneManager;
                 canDelete = creator || standaloneManager;
             }
 
-            result[i.ItemId] = new ItemRights(canWork, canDelete, !level);
+            result[i.ItemId] = new ItemRights(canWork, canDelete, !level, canWork && StatusAllowsEdit(i), DatesFrozen(i));
         }
         return result;
     }

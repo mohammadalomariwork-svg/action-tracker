@@ -1,13 +1,13 @@
 import {
   Component, OnInit, ChangeDetectionStrategy,
-  inject, signal, input, computed,
+  inject, signal, input, computed, output,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { HasPermissionDirective } from '../../../../shared';
 
-import { ProjectPhase, ProjectPhaseLabels, ProjectPhaseFromApi } from '../../models/milestone.models';
+import { ProjectPhase, ProjectPhaseLabels, NO_PHASE_LABEL, toProjectPhase } from '../../models/milestone.models';
 import { MilestoneService } from '../../services/milestone.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { injectWorkspaceCalendar } from '../../../../services/workspace-calendar.service';
@@ -44,10 +44,20 @@ import { showErrorHere } from '../../../../core/http/server-reason';
 export class MilestoneSectionComponent implements OnInit {
   readonly projectId = input.required<string>();
   readonly workspaceId = input<string>('');
-  readonly isBaselined = input<boolean>(false);
-  readonly projectStatus = input<string>('draft');
-  /** WO-2026-11 P-2: the caller may add / edit / delete milestones and add action items (the project's `canManage`). */
+  /** WO-2026-11 P-2: the caller manages the project (the project's `canManage`). */
   readonly canManage = input(true);
+  /**
+   * WO-2026-11 P-4 (AM-3): the caller may add, edit and delete milestones and add action
+   * items now — the project's `canManageItems` (the manage right on a Draft, Active or On
+   * Hold project). Delete also follows each milestone's own `canDelete`.
+   */
+  readonly canManageItems = input(true);
+  /** P-4: why milestones and items cannot change (a manager on a closed project), from the server. */
+  readonly itemsLockedReason = input<string | null | undefined>(null);
+  /** P-4: the project has left Draft — milestone planned dates are frozen (read-only when editing). */
+  readonly plannedDatesFrozen = input(false);
+  /** P-4: a milestone or action item was saved or removed (the page reloads its date-conflicts banner). */
+  readonly changed = output<void>();
   /** WO-2026-11 P-2: the caller sees the workspace only through a project role (calendar through the project). */
   readonly viaProjectRole = input(false);
 
@@ -60,7 +70,11 @@ export class MilestoneSectionComponent implements OnInit {
   private readonly actionItemSvc      = inject(ActionItemService);
   private readonly peopleSvc          = inject(ProjectPeopleService);
 
-  readonly isProjectFrozen = computed(() => this.projectStatus() !== 'draft');
+  /** P-4: a manager sees why the add / edit / delete controls are gone. */
+  readonly lockedNote = computed(() => (this.canManage() && !this.canManageItems() ? this.itemsLockedReason() ?? null : null));
+
+  /** P-4: the milestone being edited has frozen planned dates. */
+  readonly editDatesFrozen = computed(() => this.plannedDatesFrozen() && !!this.editingId());
 
   readonly milestones = signal<MilestoneResponse[]>([]);
   readonly loading = signal(false);
@@ -86,7 +100,8 @@ export class MilestoneSectionComponent implements OnInit {
   readonly originalPlannedStartDate = signal<string | null>(null);
   readonly originalPlannedDueDate = signal<string | null>(null);
   readonly formActualCompletionDate = signal('');
-  readonly formPhase = signal<ProjectPhase>(ProjectPhase.Initiation);
+  /** WO-2026-11 P-4 (AM-1): optional — null = no phase, the default for a new milestone. */
+  readonly formPhase = signal<ProjectPhase | null>(null);
   readonly formIsDeadlineFixed = signal(false);
   readonly formStatus = signal<MilestoneStatus>(MilestoneStatus.NotStarted);
   readonly formCompletionPercentage = signal(0);
@@ -94,6 +109,7 @@ export class MilestoneSectionComponent implements OnInit {
 
   readonly ProjectPhase = ProjectPhase;
   readonly ProjectPhaseLabels = ProjectPhaseLabels;
+  readonly NO_PHASE_LABEL = NO_PHASE_LABEL;
   readonly phaseOptions = [
     ProjectPhase.Initiation,
     ProjectPhase.Planning,
@@ -291,10 +307,8 @@ export class MilestoneSectionComponent implements OnInit {
     this.formName.set(m.name);
     this.formDescription.set(m.description ?? '');
     this.formSequenceOrder.set(m.sequenceOrder);
-    const phase = typeof m.phase === 'string'
-      ? (ProjectPhaseFromApi[m.phase] ?? ProjectPhase.Initiation)
-      : (m.phase ?? ProjectPhase.Initiation);
-    this.formPhase.set(phase);
+    // P-4: a milestone without a phase stays without one (before, it became Initiation).
+    this.formPhase.set(toProjectPhase(m.phase));
     this.formPlannedStartDate.set(m.plannedStartDate?.substring(0, 10) ?? '');
     this.formPlannedDueDate.set(m.plannedDueDate?.substring(0, 10) ?? '');
     this.originalPlannedStartDate.set(this.formPlannedStartDate() || null);
@@ -362,6 +376,7 @@ export class MilestoneSectionComponent implements OnInit {
         this.resetForm();
         this.submitting.set(false);
         this.toastSvc.success('Milestone created.');
+        this.changed.emit();
       },
       error: (err) => {
         this.submitting.set(false);
@@ -397,6 +412,7 @@ export class MilestoneSectionComponent implements OnInit {
         this.resetForm();
         this.submitting.set(false);
         this.toastSvc.success('Milestone updated.');
+        this.changed.emit();
       },
       error: (err) => {
         this.submitting.set(false);
@@ -413,8 +429,11 @@ export class MilestoneSectionComponent implements OnInit {
         this.milestones.update(list => list.filter(x => x.id !== m.id));
         this.applyFilters();
         this.toastSvc.success('Milestone deleted.');
+        this.changed.emit();
       },
-      error: () => this.toastSvc.error('Failed to delete milestone.'),
+      // P-4: the server's reason (closed project, items still in it); the
+      // interceptor's toast with the same text is dropped as a duplicate.
+      error: err => this.toastSvc.error(err?.error?.message ?? 'Failed to delete milestone.'),
     });
   }
 
@@ -605,10 +624,8 @@ export class MilestoneSectionComponent implements OnInit {
       this.actionFormError = 'Title is required.';
       return;
     }
-    if (!this.aiMilestoneId()) {
-      this.actionFormError = 'Please select a milestone.';
-      return;
-    }
+    // WO-2026-11 P-4 (AM-2): the milestone is optional — with none chosen the
+    // server places the item in the project's General milestone.
     if (!this.aiDueDate()) {
       this.actionFormError = 'Due date is required.';
       return;
@@ -636,7 +653,7 @@ export class MilestoneSectionComponent implements OnInit {
       description: this.aiDescription().trim(),
       workspaceId: this.workspaceId(),
       projectId: this.projectId(),
-      milestoneId: this.aiMilestoneId(),
+      milestoneId: this.aiMilestoneId() || undefined,
       isStandalone: false,
       assigneeIds: this.aiAssigneeIds(),
       priority: this.aiPriority(),
@@ -647,16 +664,24 @@ export class MilestoneSectionComponent implements OnInit {
     };
 
     this.actionItemSvc.create(dto).subscribe({
-      next: () => {
+      next: res => {
         this.actionSubmitting.set(false);
         this.showActionForm.set(false);
-        this.toastSvc.success('Action item created.');
-        // Force refresh action items for the selected milestone
-        const msId = this.aiMilestoneId();
-        this.actionsByMilestone.update(m => { const copy = { ...m }; delete copy[msId]; return copy; });
-        if (this.expandedIds().has(msId)) {
-          this.ensureActionsLoaded(msId);
+        // The milestone the server placed it in (the General one when none was chosen).
+        const msId = res?.data?.milestoneId ?? this.aiMilestoneId();
+        const general = !this.aiMilestoneId();
+        this.toastSvc.success(general ? 'Action item created in the General milestone.' : 'Action item created.');
+        // Force refresh action items for that milestone
+        if (msId) {
+          this.actionsByMilestone.update(m => { const copy = { ...m }; delete copy[msId]; return copy; });
+          if (this.expandedIds().has(msId)) {
+            this.ensureActionsLoaded(msId);
+          }
         }
+        // P-4: a General milestone may have been created or widened, and a
+        // milestone's canDelete changes once it holds an item.
+        this.loadMilestones();
+        this.changed.emit();
       },
       error: (err) => {
         this.actionSubmitting.set(false);
@@ -669,11 +694,16 @@ export class MilestoneSectionComponent implements OnInit {
     return +a === +b;
   }
 
+  /** Null-aware, so "No phase" (null) never matches a number (`+null` is 0). */
+  comparePhase(a: unknown, b: unknown): boolean {
+    return a == null || b == null ? a == null && b == null : +a === +b;
+  }
+
   private resetForm(): void {
     this.formName.set('');
     this.formDescription.set('');
     this.formSequenceOrder.set(1);
-    this.formPhase.set(ProjectPhase.Initiation);
+    this.formPhase.set(null);
     this.formPlannedStartDate.set('');
     this.formPlannedDueDate.set('');
     this.formActualCompletionDate.set('');

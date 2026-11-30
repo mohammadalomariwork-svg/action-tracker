@@ -296,7 +296,6 @@ export class ProjectFormComponent implements OnInit {
   }
 
   private validateBeforeSave(targetStatus: ProjectStatus, onValid: () => void): void {
-    const label = targetStatus === ProjectStatus.Completed ? 'Completed' : 'Active';
     const actionFilter: ActionItemFilter = {
       projectId:      this.projectId!,
       pageNumber:     1,
@@ -305,34 +304,15 @@ export class ProjectFormComponent implements OnInit {
       sortDescending: false,
     };
 
+    // WO-2026-11 P-4 (AM-1, D4): no minimum number of milestones and no "every
+    // milestone has an action item" check any more — the server dropped both.
     forkJoin({
-      milestones: this.milestoneSvc.getByProject(this.projectId!),
       actions:    this.actionItemSvc.getAll(actionFilter),
     })
     .pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
-      next: ({ milestones, actions }) => {
-        const msList     = milestones.data ?? [];
+      next: ({ actions }) => {
         const actionList = (actions.data as PagedResult<ActionItem>).items ?? [];
-
-        if (msList.length === 0) {
-          this.errorMessage = `Cannot set to ${label}: the project must have at least one milestone.`;
-          this.isLoading = false;
-          return;
-        }
-
-        const emptyMilestones = msList.filter((ms: MilestoneResponse) =>
-          !actionList.some(a => a.milestoneId === ms.id)
-        );
-
-        if (emptyMilestones.length > 0) {
-          const names = emptyMilestones.map((m: MilestoneResponse) => `"${m.name}"`).join(', ');
-          this.errorMessage =
-            `Cannot set to ${label}: the following milestone(s) have no action items — ${names}. ` +
-            `Please add at least one action item to each milestone first.`;
-          this.isLoading = false;
-          return;
-        }
 
         // When completing, all action items must be Done or Cancelled
         if (targetStatus === ProjectStatus.Completed) {

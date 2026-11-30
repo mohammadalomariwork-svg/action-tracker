@@ -1896,6 +1896,11 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
+                    b.Property<bool>("IsGeneral")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("MilestoneCode")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1906,8 +1911,7 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
-                    b.Property<int>("Phase")
-                        .ValueGeneratedOnAdd()
+                    b.Property<int?>("Phase")
                         .HasColumnType("int")
                         .HasDefaultValue(1);
 
@@ -1943,6 +1947,10 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                     b.HasIndex("Status");
 
                     b.HasIndex("ProjectId", "SequenceOrder");
+
+                    b.HasIndex(new[] { "ProjectId" }, "IX_Milestones_ProjectId_General")
+                        .IsUnique()
+                        .HasFilter("[IsGeneral] = 1 AND [IsDeleted] = 0");
 
                     b.ToTable("Milestones", (string)null);
                 });

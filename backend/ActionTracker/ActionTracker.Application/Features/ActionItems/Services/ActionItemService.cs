@@ -7,6 +7,7 @@ using ActionTracker.Application.Features.ActionItems.Interfaces;
 using ActionTracker.Application.Features.ActionItems.Mappers;
 using ActionTracker.Application.Features.Calendars;
 using ActionTracker.Application.Features.Calendars.Interfaces;
+using ActionTracker.Application.Features.Milestones;
 using ActionTracker.Application.Features.Notifications;
 using ActionTracker.Application.Features.Notifications.DTOs;
 using ActionTracker.Application.Features.Tags;
@@ -17,6 +18,7 @@ using ActionTracker.Application.Helpers;
 using ActionTracker.Application.Features.ProjectPeople;
 using ActionTracker.Application.Features.ProjectPeople.Interfaces;
 using ActionTracker.Application.Features.ProjectPeople.Services;
+using ActionTracker.Application.Features.Projects;
 using ActionTracker.Domain.Entities;
 using ActionTracker.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -265,7 +267,7 @@ public class ActionItemService : IActionItemService
     {
         if (items.Count == 0) return;
         var rights = await _access.GetItemRightsAsync(items
-            .Select(i => new ItemFacts(i.Id, i.WorkspaceId, i.ProjectId, i.Assignees.Select(a => a.UserId).ToList(), i.IsDeleted))
+            .Select(i => new ItemFacts(i.Id, i.WorkspaceId, i.ProjectId, i.Assignees.Select(a => a.UserId).ToList(), i.IsDeleted, i.Status))
             .ToList());
         foreach (var i in items)
         {
@@ -273,6 +275,8 @@ public class ActionItemService : IActionItemService
             i.CanWork = r.CanWork;
             i.CanDelete = r.CanDelete;
             i.ViaProjectRole = r.ViaProjectRole;
+            i.CanEdit = r.CanEdit;                       // WO-2026-11 P-4
+            i.PlannedDatesFrozen = r.PlannedDatesFrozen; // P-4
         }
     }
 
@@ -344,15 +348,20 @@ public class ActionItemService : IActionItemService
         if (!callerHasWorkspaceLevel && dto.Tags is { Count: > 0 })
             throw new ProjectAccessDeniedException(ProjectAccessDeniedException.TagsReadOnly);
 
-        // Block creation if linked to a non-Draft project
+        // ── Project rules (WO-2026-11 P-4) ────────────────────────────────────
+        // AM-3: a project item may be added while the project is Draft, Active or
+        // On Hold (409 otherwise; before P-4 only in Draft). A milestone belongs to a
+        // project, so an item without one has none.
+        GeneralMilestone.ProjectDates? project = null;
         if (dto.ProjectId.HasValue && dto.ProjectId.Value != Guid.Empty)
         {
-            var parentProject = await _dbContext.Projects
-                .Where(p => p.Id == dto.ProjectId.Value && !p.IsDeleted)
-                .Select(p => new { p.Status })
-                .FirstOrDefaultAsync(ct);
-            if (parentProject != null && parentProject.Status != ProjectStatus.Draft)
-                throw new ArgumentException("New action items cannot be added to a project after it has been submitted for approval or activated.");
+            project = await LoadProjectAsync(dto.ProjectId.Value, ct);
+            if (project != null)
+                ProjectContentRules.EnsureOpen(project.Status);
+        }
+        else if (dto.MilestoneId is { } orphanMilestone && orphanMilestone != Guid.Empty)
+        {
+            throw new ProjectRuleViolationException(MilestoneWithoutProject);
         }
 
         // ── Working-day rule (WO-2026-11 C-3) ─────────────────────────────────
@@ -361,6 +370,14 @@ public class ActionItemService : IActionItemService
             WorkingDateCheck.New("Planned start", dto.StartDate),
             WorkingDateCheck.New("Planned end",   dto.DueDate),
         }, ct);
+
+        // ── Milestone (P-4, AM-2 and rule 5) ──────────────────────────────────
+        // The named milestone must be a live one of the project and hold the item's
+        // planned dates; with none named the item goes into the project's General
+        // milestone (created on demand, saved with the item).
+        GeneralMilestone.Placement? placement = project is null
+            ? null
+            : await PlaceInProjectAsync(project, dto.MilestoneId, dto.StartDate, dto.DueDate, ct);
 
         // ── Tags (WO-2026-11 A-5) ─────────────────────────────────────────────
         // Looked up in (or added to) the item's workspace before the item is
@@ -383,7 +400,7 @@ public class ActionItemService : IActionItemService
             Description = dto.Description,
             WorkspaceId  = dto.WorkspaceId,
             ProjectId    = dto.ProjectId,
-            MilestoneId  = dto.MilestoneId,
+            MilestoneId  = placement?.Milestone.Id,   // P-4: always one for a project item
             // Follows the project link; dto.IsStandalone is ignored (WO-2026-11 A-1b).
             IsStandalone = ActionItemStandalone.ForProject(dto.ProjectId),
             Priority     = dto.Priority,
@@ -439,7 +456,7 @@ public class ActionItemService : IActionItemService
         }
 
         _dbContext.ActionItems.Add(item);
-        await _dbContext.SaveChangesAsync(ct);
+        await SaveWithGeneralAsync(item, placement, project, ct);
 
         // Re-fetch with navigations populated
         var created = await _dbContext.ActionItems
@@ -580,6 +597,36 @@ public class ActionItemService : IActionItemService
         if (item.Status == ActionStatus.Done && !(dto.ChangesOnlyActualDates() && dto.HasActualDates()))
             throw new InvalidOperationException("Completed action items cannot be edited.");
 
+        // ── Project rules (WO-2026-11 P-4, rule 3) ────────────────────────────
+        // An item of a closed project (Pending Approval, Completed, Cancelled) takes
+        // only its actual dates (A-1) or, on a Cancelled project, its closing (status
+        // → Done / Cancelled / Deferred) — 409 otherwise. A move needs both projects
+        // open: out of one is a removal, into one an addition.
+        var sourceProject = item.ProjectId is { } sourceId ? await LoadProjectAsync(sourceId, ct) : null;
+        var targetProject = movedProjectId is { } targetId
+            ? (targetId == item.ProjectId ? sourceProject : await LoadProjectAsync(targetId, ct))
+            : null;
+        if (sourceProject != null && !ProjectContentRules.IsOpen(sourceProject.Status)
+            && !ActionItemEditScope.AllowedOnClosedProject(
+                item, item.Assignees.Select(a => a.UserId).ToList(), dto, sourceProject.Status))
+            throw new ProjectClosedForChangesException(ProjectContentRules.ClosedReason(sourceProject.Status)!);
+        if (targetProject != null && targetProject.Id != item.ProjectId)
+            ProjectContentRules.EnsureOpen(targetProject.Status);
+        if (moves)
+        {
+            // An approval would otherwise write dates or a status onto an item that has
+            // changed project since the request was raised.
+            if (await _dbContext.ActionItemWorkflowRequests.AnyAsync(
+                    r => r.ActionItemId == id && r.Status == WorkflowRequestStatus.Pending, ct))
+                throw new ProjectRuleConflictException(MoveWithPendingRequest);
+            // A standalone item's date change becomes a request (below); moving it into a
+            // project in the same save would let that request land on a project item.
+            var redates = (dto.StartDate is not null && !ActionItemSubItemRules.SameDay(dto.StartDate, item.StartDate))
+                          || (dto.DueDate is not null && dto.DueDate.Value.Date != item.DueDate.Date);
+            if (item.IsStandalone && movedProjectId != null && redates)
+                throw new ProjectRuleViolationException(MoveAndRedate);
+        }
+
         // ── Date freeze for project-linked items ──────────────────────────────
         if (item.ProjectId.HasValue)
         {
@@ -630,6 +677,54 @@ public class ActionItemService : IActionItemService
                 item.ActualStartDate, item.ActualEndDate,
                 dto.ActualStartDate, dto.ClearActualStartDate == true, dto.ActualEndDate,
                 today);
+        }
+
+        // ── Milestone (WO-2026-11 P-4, AM-2 and rule 5) ───────────────────────
+        // Worked out before tags are resolved and before the standalone branch raises
+        // requests, so a refusal leaves nothing behind. An item outside a project has no
+        // milestone. In a project, a new milestone (named, cleared, or the old project's
+        // dropped on a move) is the named live one of that project or its General
+        // milestone, and must hold the item's planned dates; with the milestone unchanged,
+        // a changed planned date must stay inside it (unchanged legacy dates are not checked).
+        var newMilestoneId = item.MilestoneId;
+        GeneralMilestone.Placement? placement = null;
+        if (movedProjectId is null)
+        {
+            if (dto.MilestoneId is { } orphanMilestone && orphanMilestone != Guid.Empty)
+                throw new ProjectRuleViolationException(MilestoneWithoutProject);
+            newMilestoneId = null;
+        }
+        else if (targetProject != null)
+        {
+            var finalStart = dto.StartDate ?? item.StartDate;
+            var finalDue   = dto.DueDate   ?? item.DueDate;
+            var requested  = dto.MilestoneId;
+            if (movedProjectId != item.ProjectId
+                || requested == Guid.Empty
+                || (requested is { } named && named != item.MilestoneId))
+            {
+                placement = await PlaceInProjectAsync(
+                    targetProject, requested is { } r && r != Guid.Empty ? r : null, finalStart, finalDue, ct);
+                newMilestoneId = placement.Milestone.Id;
+            }
+            else if (item.MilestoneId is { } currentMilestoneId)
+            {
+                var startChanges = dto.StartDate is not null && !ActionItemSubItemRules.SameDay(dto.StartDate, item.StartDate);
+                var dueChanges   = dto.DueDate is not null && dto.DueDate.Value.Date != item.DueDate.Date;
+                if (startChanges || dueChanges)
+                {
+                    var current = await _dbContext.Milestones
+                        .FirstOrDefaultAsync(m => m.Id == currentMilestoneId && m.ProjectId == targetProject.Id, ct);
+                    if (current is { IsGeneral: true })
+                        EnsureItemFits(targetProject, current, finalStart, finalDue);
+                    else if (current != null
+                             && PlannedDateRules.ItemProblem(
+                                    startChanges ? finalStart : null,
+                                    dueChanges ? finalDue : current.PlannedStartDate,   // an unchanged end is not checked
+                                    GeneralMilestone.Ref(current)) is { } problem)
+                        throw new PlannedDatesOutsideException(problem);
+                }
+            }
         }
 
         // ── Tags (WO-2026-11 A-5) ─────────────────────────────────────────────
@@ -722,7 +817,7 @@ public class ActionItemService : IActionItemService
         if (dto.Description is not null) item.Description = dto.Description;
         if (dto.WorkspaceId is not null) item.WorkspaceId = dto.WorkspaceId.Value;
         if (dto.ProjectId   is not null) item.ProjectId   = dto.ProjectId.Value == Guid.Empty ? null : dto.ProjectId.Value;
-        if (dto.MilestoneId is not null) item.MilestoneId = dto.MilestoneId.Value == Guid.Empty ? null : dto.MilestoneId.Value;
+        item.MilestoneId = newMilestoneId;   // WO-2026-11 P-4: worked out above
         // The standalone flag follows the project link and changes only when this
         // save changes the link; dto.IsStandalone is ignored (WO-2026-11 A-1b).
         item.IsStandalone = ActionItemStandalone.AfterUpdate(item.IsStandalone, previousProjectId, item.ProjectId);
@@ -774,7 +869,7 @@ public class ActionItemService : IActionItemService
             }
         }
 
-        await _dbContext.SaveChangesAsync(ct);
+        await SaveWithGeneralAsync(item, placement, targetProject, ct);
 
         // Re-fetch so navigations reflect changes
         var updated = await _dbContext.ActionItems
@@ -849,15 +944,10 @@ public class ActionItemService : IActionItemService
         // project; a standalone item its creator, the workspace's admins or an Admin.
         await _access.EnsureCanDeleteItemAsync(item.WorkspaceId, item.ProjectId, item.CreatedByUserId);
 
-        if (item.ProjectId.HasValue)
-        {
-            var parentProject = await _dbContext.Projects
-                .Where(p => p.Id == item.ProjectId.Value && !p.IsDeleted)
-                .Select(p => new { p.Status })
-                .FirstOrDefaultAsync(ct);
-            if (parentProject != null && parentProject.Status != ProjectStatus.Draft)
-                throw new ArgumentException("Action items cannot be removed from a project after it has been submitted for approval or activated.");
-        }
+        // WO-2026-11 P-4 (AM-3): a project item may be removed while the project is
+        // Draft, Active or On Hold (409 otherwise; before P-4 only in Draft).
+        if (item.ProjectId.HasValue && await LoadProjectAsync(item.ProjectId.Value, ct) is { } parentProject)
+            ProjectContentRules.EnsureOpen(parentProject.Status);
 
         item.IsDeleted = true;
         // Sub-items go with their parent and come back with it (WO-2026-11 A-2, D2).
@@ -885,10 +975,31 @@ public class ActionItemService : IActionItemService
         // WO-2026-11 P-2 / P-2b (B3): the same right as deleting it.
         await _access.EnsureCanDeleteItemAsync(item.WorkspaceId, item.ProjectId, item.CreatedByUserId);
 
+        // WO-2026-11 P-4: back into a project only while it is Draft, Active or On Hold
+        // (409). An item whose milestone is gone (deleted, or of another project) comes
+        // back in the project's General milestone (D6). Its dates do not change, so rule 5
+        // is not applied: a conflict shows in the date-conflicts report instead.
+        GeneralMilestone.ProjectDates? project = null;
+        GeneralMilestone.Placement? placement = null;
+        if (item.ProjectId is { } projectId && item.Project != null)
+        {
+            ProjectContentRules.EnsureOpen(item.Project.Status);
+            project = new GeneralMilestone.ProjectDates(
+                item.Project.Id, item.Project.WorkspaceId, item.Project.Status,
+                item.Project.PlannedStartDate, item.Project.PlannedEndDate);
+            if (item.MilestoneId is { } milestoneId
+                && !await _dbContext.Milestones.AnyAsync(m => m.Id == milestoneId && m.ProjectId == projectId, ct))
+            {
+                placement = await GeneralMilestone.PlaceAsync(
+                    _dbContext, _calendars, project, item.StartDate, item.DueDate, checkDates: false, ct);
+                item.MilestoneId = placement.Milestone.Id;
+            }
+        }
+
         item.IsDeleted = false;
         // Only the sub-items deleted together with this item (WO-2026-11 A-2, D2).
         var subItemCount = await ActionItemSubItemCascade.RestoreWithParentsAsync(_dbContext, new[] { id }, ct);
-        await _dbContext.SaveChangesAsync(ct);
+        await SaveWithGeneralAsync(item, placement, project, ct, checkDates: false);
 
         _logger.LogInformation("ActionItem {Id} restored with {SubItemCount} sub-items", id, subItemCount);
     }
@@ -900,6 +1011,14 @@ public class ActionItemService : IActionItemService
             ?? throw new KeyNotFoundException($"ActionItem {id} not found.");
 
         await _access.EnsureCanWorkOnItemAsync(id);   // WO-2026-11 P-2
+
+        // WO-2026-11 P-4 (rule 3): on a closed project only closing an open item of a
+        // Cancelled project (carve-out b) — 409 otherwise.
+        if (item.ProjectId is { } projectId
+            && await LoadProjectAsync(projectId, ct) is { } project
+            && !ProjectContentRules.IsOpen(project.Status)
+            && !ProjectContentRules.AllowsClosing(project.Status, item.Status, newStatus))
+            throw new ProjectClosedForChangesException(ProjectContentRules.ClosedReason(project.Status)!);
 
         // ── Workflow auto-request for standalone items ─────────────────────────
         if (item.IsStandalone && newStatus != item.Status)
@@ -1058,6 +1177,85 @@ public class ActionItemService : IActionItemService
         _logger.LogInformation("Marked {Count} action items as Overdue", overdueItems.Count);
 
         return overdueItems.Count;
+    }
+
+    // -------------------------------------------------------------------------
+    // Project rules (WO-2026-11 P-4)
+    // -------------------------------------------------------------------------
+
+    public const string MilestoneOfAnotherProject = "The milestone is not one of this project's milestones.";
+    public const string MilestoneWithoutProject   = "An action item without a project cannot have a milestone.";
+    public const string MoveWithPendingRequest =
+        "This action item has a pending date or status change request. It can be moved once the request has been reviewed.";
+    public const string MoveAndRedate =
+        "Move the action item into the project first, then change its planned dates.";
+
+    /// <summary>The project as the placement and the project rules need it; null when hidden or deleted.</summary>
+    private async Task<GeneralMilestone.ProjectDates?> LoadProjectAsync(Guid projectId, CancellationToken ct) =>
+        await _dbContext.Projects.AsNoTracking()
+            .Where(p => p.Id == projectId && !p.IsDeleted)
+            .Select(p => new GeneralMilestone.ProjectDates(p.Id, p.WorkspaceId, p.Status, p.PlannedStartDate, p.PlannedEndDate))
+            .FirstOrDefaultAsync(ct);
+
+    /// <summary>
+    /// The milestone a project item goes into (P-4, AM-2 and rule 5): the named one — a
+    /// live milestone of this project, whose planned dates must hold the item's — or, when
+    /// none is named, the project's General milestone (created on demand; widened in
+    /// Draft, never once the project has left Draft).
+    /// </summary>
+    private async Task<GeneralMilestone.Placement> PlaceInProjectAsync(
+        GeneralMilestone.ProjectDates project, Guid? requestedMilestoneId, DateTime? start, DateTime due, CancellationToken ct)
+    {
+        if (requestedMilestoneId is not { } milestoneId || milestoneId == Guid.Empty)
+            return await GeneralMilestone.PlaceAsync(_dbContext, _calendars, project, start, due, checkDates: true, ct);
+
+        var milestone = await _dbContext.Milestones
+            .FirstOrDefaultAsync(m => m.Id == milestoneId && m.ProjectId == project.Id, ct)
+            ?? throw new ProjectRuleViolationException(MilestoneOfAnotherProject);
+        EnsureItemFits(project, milestone, start, due);
+        return new GeneralMilestone.Placement(milestone, Created: false);
+    }
+
+    /// <summary>Rule 5 for an item in <paramref name="milestone"/> (the General one is widened in Draft).</summary>
+    private static void EnsureItemFits(GeneralMilestone.ProjectDates project, Milestone milestone, DateTime? start, DateTime due)
+    {
+        if (milestone.IsGeneral)
+        {
+            if (PlannedDateRules.ItemOutsideProjectProblem(start, due, project.Start, project.End) is { } outside)
+                throw new PlannedDatesOutsideException(outside);
+            GeneralMilestone.Hold(milestone, project.Status, start, due);
+        }
+        else if (PlannedDateRules.ItemProblem(start, due, GeneralMilestone.Ref(milestone)) is { } problem)
+        {
+            throw new PlannedDatesOutsideException(problem);
+        }
+    }
+
+    /// <summary>
+    /// Saves. When this save adds a General milestone and another request created the
+    /// project's General milestone at the same moment (the filtered unique index refuses
+    /// the second), the item joins that one instead — re-checked against its dates — and
+    /// the save runs once more.
+    /// </summary>
+    private async Task SaveWithGeneralAsync(
+        ActionItem item, GeneralMilestone.Placement? placement, GeneralMilestone.ProjectDates? project,
+        CancellationToken ct, bool checkDates = true)
+    {
+        try
+        {
+            await _dbContext.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException) when (placement is { Created: true } && project != null)
+        {
+            _dbContext.Milestones.Remove(placement.Milestone);   // still Added: this detaches it
+            var existing = await GeneralMilestone.FindAsync(_dbContext, project.Id, ct);
+            if (existing is null) throw;
+            if (checkDates)
+                GeneralMilestone.Hold(existing, project.Status, item.StartDate, item.DueDate);
+            item.MilestoneId = existing.Id;
+            await _dbContext.SaveChangesAsync(ct);
+            _logger.LogInformation("ActionItem {Id} joined the General milestone created by another request", item.Id);
+        }
     }
 
     // -------------------------------------------------------------------------

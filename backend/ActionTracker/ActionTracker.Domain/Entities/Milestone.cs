@@ -24,8 +24,19 @@ public class Milestone
     /// <summary>Whether the due date is a hard deadline.</summary>
     public bool IsDeadlineFixed { get; set; }
 
-    /// <summary>Project phase this milestone belongs to.</summary>
-    public ProjectPhase Phase { get; set; }
+    /// <summary>
+    /// Project phase this milestone belongs to; null = no phase (WO-2026-11 P-4,
+    /// AM-1 — a phase is optional and no longer required for Submit).
+    /// </summary>
+    public ProjectPhase? Phase { get; set; }
+
+    /// <summary>
+    /// The project's General milestone (WO-2026-11 P-4, AM-2): where an action item
+    /// added to the project without a milestone goes. Created on demand, at most one
+    /// live per project (filtered unique index). An ordinary milestone otherwise —
+    /// it can be renamed and edited; it is found by this flag, never by its name.
+    /// </summary>
+    public bool IsGeneral { get; set; }
 
     public MilestoneStatus Status { get; set; } = MilestoneStatus.NotStarted;
 

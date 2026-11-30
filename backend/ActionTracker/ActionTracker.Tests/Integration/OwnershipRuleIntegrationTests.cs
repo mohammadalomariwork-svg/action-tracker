@@ -213,6 +213,7 @@ public class OwnershipRuleIntegrationTests
             $"/api/action-items/{w.ItemOtherId}", $"/api/action-items/{w.ItemOtherId}/sub-items", $"/api/action-items/{w.ItemTeamId}/updates",
             $"/api/documents?entityType=Project&entityId={w.ProjectId}", $"/api/documents/{w.ProjectDocId}/download",
             $"/api/comments?entityType=Project&entityId={w.ProjectId}", $"/api/action-items/{p.StandaloneId}", $"/api/projects/{w.ProjectId}/people",
+            $"/api/projects/{w.ProjectId}/date-conflicts",   // WO-2026-11 P-4
         })
             (await StatusAsync(HttpMethod.Get, url, me)).Should().Be(HttpStatusCode.OK, url);
 
@@ -547,7 +548,7 @@ public class OwnershipRuleIntegrationTests
     {
         var p = await BuildPublicAsync();
         var w = p.W;
-        await MakeSubmittableAsync(w, ProjectType.Operational);   // entering Active still checks milestones and items, as before
+        // WO-2026-11 P-4 (AM-1, D4): entering Active no longer needs a milestone in each phase or items in each milestone.
         await SetStatusAsync(w.ProjectId, ProjectStatus.Active);
 
         (await StatusAsync(HttpMethod.Put, $"/api/projects/{w.ProjectId}", w.Lead, StatusPut(w, "onHold"))).Should().Be(HttpStatusCode.OK);
@@ -560,20 +561,17 @@ public class OwnershipRuleIntegrationTests
         (await StatusAsync(HttpMethod.Put, $"/api/projects/{w.ProjectId}", w.Lead, StatusPut(w, "active"))).Should().Be(HttpStatusCode.BadRequest);
     }
 
-    /// <summary>A milestone in every phase, each with an action item, so Submit's checks pass.</summary>
-    private async Task MakeSubmittableAsync(World w, ProjectType type, string? name = null)
+    /// <summary>
+    /// The project's type (and name). WO-2026-11 P-4 (AM-1): Submit no longer needs a milestone
+    /// in each phase or an action item in each milestone, so nothing else is set up.
+    /// </summary>
+    private async Task SetProjectTypeAsync(World w, ProjectType type, string? name = null)
     {
         using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var project = await db.Projects.IgnoreQueryFilters().FirstAsync(x => x.Id == w.ProjectId);
         project.ProjectType = type;
         if (name != null) project.Name = name;
-        foreach (var phase in Enum.GetValues<ProjectPhase>().Where(ph => ph != ProjectPhase.Initiation))
-        {
-            var m = NewMilestone(w.ProjectId, phase.ToString(), phase);
-            db.Milestones.Add(m);
-            db.ActionItems.Add(NewItem(w.WorkspaceId, w.ProjectId, m.Id, "Phase " + phase, w.Team.UserId));
-        }
         await db.SaveChangesAsync();
     }
 
@@ -582,7 +580,7 @@ public class OwnershipRuleIntegrationTests
     {
         var p = await BuildPublicAsync();
         var w = p.W;
-        await MakeSubmittableAsync(w, ProjectType.Operational);
+        await SetProjectTypeAsync(w, ProjectType.Operational);
 
         (await ReadAsync<ProjectResponseDto>(await SendAsync(HttpMethod.Get, $"/api/projects/{w.ProjectId}", p.AdminRole))).CanSubmit.Should().BeTrue();
         (await ReadAsync<ProjectResponseDto>(await SendAsync(HttpMethod.Get, $"/api/projects/{w.ProjectId}", w.WsAdmin))).CanSubmit.Should().BeFalse(
@@ -603,7 +601,7 @@ public class OwnershipRuleIntegrationTests
     {
         var p = await BuildPublicAsync();
         var w = p.W;
-        await MakeSubmittableAsync(w, ProjectType.Strategic, name: "<b>Strategic</b> & co");
+        await SetProjectTypeAsync(w, ProjectType.Strategic, name: "<b>Strategic</b> & co");
         var approver = await SignInAsync("p2b.approver." + Guid.NewGuid().ToString("N")[..6], AppRoles.Admin);
         using (var scope = Factory.Services.CreateScope())
         {
@@ -639,7 +637,7 @@ public class OwnershipRuleIntegrationTests
     {
         var p = await BuildPublicAsync();
         var w = p.W;
-        await MakeSubmittableAsync(w, ProjectType.Strategic);
+        await SetProjectTypeAsync(w, ProjectType.Strategic);
 
         // No chain: validate-submit lists it, the submit is 422 with the same kind of reason (not only "Unprocessable Entity").
         var validation = await SendAsync(HttpMethod.Get, $"/api/projects/workflow/validate-submit/{w.ProjectId}", w.Lead);

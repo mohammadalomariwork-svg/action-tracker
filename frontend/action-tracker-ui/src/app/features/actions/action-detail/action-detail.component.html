@@ -109,6 +109,9 @@
           @if (!canWork()) {
             <!-- WO-2026-11 P-2: a viewer / sponsor, or a team member on someone else's item -->
             <span class="ad-readonly-hint"><i class="bi bi-eye" aria-hidden="true"></i> Read-only for you</span>
+          } @else if (ai.statusCode !== ActionStatus.Done && !canEdit()) {
+            <!-- WO-2026-11 P-4: the item's project is Pending Approval, Completed or Cancelled -->
+            <span class="ad-readonly-hint"><i class="bi bi-lock" aria-hidden="true"></i> Its project does not accept changes now</span>
           } @else if (ai.statusCode !== ActionStatus.Done) {
             <button *appHasPermission="'ActionItems'; action: 'Edit'"
                     class="btn btn-primary btn-sm" (click)="openEditForm()" [disabled]="showEditForm">
@@ -542,13 +545,17 @@
       <div class="row mb-3">
         <div class="col-6">
           <label class="form-label" for="ad-edit-planned-start">Planned start</label>
-          <input id="ad-edit-planned-start" type="date" class="form-control" [(ngModel)]="editForm.startDate" />
+          <input id="ad-edit-planned-start" type="date" class="form-control" [(ngModel)]="editForm.startDate"
+                 [disabled]="!!item()?.plannedDatesFrozen"
+                 [attr.aria-describedby]="item()?.plannedDatesFrozen ? 'ad-edit-dates-frozen' : null" />
           <app-working-day-hint field="Planned start" [calendar]="calendar()" [date]="editForm.startDate"
                                 [original]="originalStartDate()" (useDate)="editForm.startDate = $event" />
         </div>
         <div class="col-6">
           <label class="form-label" for="ad-edit-planned-end">Planned end <span class="text-danger">*</span></label>
-          <input id="ad-edit-planned-end" type="date" class="form-control" [(ngModel)]="editForm.dueDate" [min]="editForm.startDate || ''" />
+          <input id="ad-edit-planned-end" type="date" class="form-control" [(ngModel)]="editForm.dueDate" [min]="editForm.startDate || ''"
+                 [disabled]="!!item()?.plannedDatesFrozen"
+                 [attr.aria-describedby]="item()?.plannedDatesFrozen ? 'ad-edit-dates-frozen' : null" />
           @if (editForm.startDate && editForm.dueDate && editForm.dueDate < editForm.startDate) {
             <small class="text-danger">Planned end must be same or after planned start.</small>
           }
@@ -556,6 +563,12 @@
                                 [original]="originalDueDate()" (useDate)="editForm.dueDate = $event" />
         </div>
         <div class="col-12">
+          @if (item()?.plannedDatesFrozen) {
+            <p id="ad-edit-dates-frozen" class="ad-form-hint">
+              <i class="bi bi-lock me-1" aria-hidden="true"></i>Planned dates are frozen once the project has been
+              submitted for approval. They change through a date-change request.
+            </p>
+          }
           <app-working-days [calendar]="calendar()" [start]="editForm.startDate" [end]="editForm.dueDate" />
         </div>
       </div>

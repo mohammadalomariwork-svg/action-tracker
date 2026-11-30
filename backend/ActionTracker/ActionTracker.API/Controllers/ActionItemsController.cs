@@ -3,6 +3,7 @@ using ActionTracker.API.Models;
 using ActionTracker.Application.Features.ActionItems.DTOs;
 using ActionTracker.Application.Features.ActionItems.Interfaces;
 using ActionTracker.Application.Features.Calendars;
+using ActionTracker.Application.Features.Projects;
 using ActionTracker.Application.Features.Tags;
 using ActionTracker.Application.Helpers;
 using ActionTracker.Infrastructure.Authorization;
@@ -323,8 +324,9 @@ public class ActionItemsController : ControllerBase
         {
             return NotFound(ApiResponse<object>.Fail(ex.Message));
         }
-        catch (InvalidOperationException ex)
+        catch (InvalidOperationException ex) when (ex is not ProjectRuleConflictException)
         {
+            // A closed project (WO-2026-11 P-4) is a 409 from the middleware, with its reason.
             return BadRequest(ApiResponse<object>.Fail(ex.Message));
         }
     }

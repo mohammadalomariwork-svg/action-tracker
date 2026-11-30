@@ -28,6 +28,7 @@ import { BreadcrumbComponent } from '../../../../shared/components/breadcrumb/br
 import { CommentsSectionComponent } from '../../../../shared/components/comments-section/comments-section.component';
 import { DocumentsSectionComponent } from '../../../../shared/components/documents-section/documents-section.component';
 import { MilestoneSectionComponent } from '../milestone-section/milestone-section.component';
+import { ProjectDateConflictsComponent } from '../project-date-conflicts/project-date-conflicts.component';
 import { RiskRegisterSectionComponent } from '../../risk-register-section/risk-register-section.component';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { WorkingDayHintComponent } from '../../../../shared/components/working-day-hint/working-day-hint.component';
@@ -75,7 +76,7 @@ interface EditFormData {
     CommentsSectionComponent, DocumentsSectionComponent,
     MilestoneSectionComponent, RiskRegisterSectionComponent, BreadcrumbComponent, HasPermissionDirective,
     WorkingDayHintComponent, WorkingDaysComponent, ProjectClassificationSelectComponent,
-    ProjectPeoplePanelComponent, ProjectPeopleFieldsComponent,
+    ProjectPeoplePanelComponent, ProjectPeopleFieldsComponent, ProjectDateConflictsComponent,
   ],
   templateUrl: './project-detail.component.html',
   styleUrl: './project-detail.component.scss',
@@ -161,6 +162,9 @@ export class ProjectDetailComponent implements OnInit {
   showApprovalHistory = true;
   showSubmitModal = false;
   submitReason = '';
+
+  /** WO-2026-11 P-4: bumped after a milestone / item save so the date-conflicts banner reloads. */
+  dateConflictsToken = 0;
   submittingApproval = false;
   submitError: string | null = null;
   submitValidationErrors: string[] = [];
@@ -596,7 +600,6 @@ export class ProjectDetailComponent implements OnInit {
   }
 
   private validateMilestoneStructure(targetStatus: ProjectStatus, onValid: () => void): void {
-    const label = targetStatus === ProjectStatus.Completed ? 'Completed' : 'Active';
     const actionFilter: ActionItemFilter = {
       projectId:      this.projectId,
       pageNumber:     1,
@@ -605,34 +608,15 @@ export class ProjectDetailComponent implements OnInit {
       sortDescending: false,
     };
 
+    // WO-2026-11 P-4 (AM-1, D4): no minimum number of milestones and no "every
+    // milestone has an action item" check any more — the server dropped both.
     forkJoin({
-      milestones: this.milestoneService.getByProject(this.projectId),
       actions:    this.actionService.getAll(actionFilter),
     })
     .pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
-      next: ({ milestones, actions }) => {
-        const msList     = milestones.data ?? [];
+      next: ({ actions }) => {
         const actionList = (actions.data as PagedResult<ActionItem>).items ?? [];
-
-        if (msList.length === 0) {
-          this.saveEditError = `Cannot set to ${label}: the project must have at least one milestone.`;
-          this.saving = false;
-          return;
-        }
-
-        const emptyMilestones = msList.filter(ms =>
-          !actionList.some(a => a.milestoneId === ms.id)
-        );
-
-        if (emptyMilestones.length > 0) {
-          const names = emptyMilestones.map(m => `"${m.name}"`).join(', ');
-          this.saveEditError =
-            `Cannot set to ${label}: the following milestone(s) have no action items — ${names}. ` +
-            `Please add at least one action item to each milestone first.`;
-          this.saving = false;
-          return;
-        }
 
         // When completing, all action items must be Done or Cancelled
         if (targetStatus === ProjectStatus.Completed) {

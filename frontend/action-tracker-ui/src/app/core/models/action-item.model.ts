@@ -84,10 +84,23 @@ export interface ActionItem {
   /**
    * WO-2026-11 P-2b (fix 9): on a live item the delete would succeed, on a deleted
    * one the restore (the `ActionItems.Delete` / `Edit` permission is needed on top).
-   * A project item: the caller manages the project (and, for a delete, it is still
-   * Draft); a standalone item: its creator, the workspace's admins or an Admin.
+   * A project item: the caller manages the project and (WO-2026-11 P-4) it is
+   * Draft, Active or On Hold; a standalone item: its creator, the workspace's
+   * admins or an Admin.
    */
   canDelete?: boolean;
+  /**
+   * WO-2026-11 P-4: the caller may edit the item (Edit drawer, status) — `canWork`
+   * and its project accepts it: Draft, Active or On Hold (on a Cancelled project an
+   * open item may only be closed). Sub-items, updates, files and the actual-dates
+   * correction on a Done item still follow `canWork`.
+   */
+  canEdit?: boolean;
+  /**
+   * P-4: a project item whose project has left Draft — its planned dates are frozen
+   * (a direct change is refused); the date inputs are shown read-only.
+   */
+  plannedDatesFrozen?: boolean;
   /**
    * WO-2026-11 P-2b (B4): the item is escalated and the caller may give direction
    * (its creator, a line manager of an assignee, or whoever manages it). Only on

@@ -31,9 +31,18 @@ public class MilestoneConfiguration : IEntityTypeConfiguration<Milestone>
         builder.Property(m => m.Description)
             .HasMaxLength(5000);
 
+        // WO-2026-11 P-4 (AM-1): optional. The column keeps its default 1 only for
+        // older code that leaves the column out of an INSERT during the switch-over;
+        // ValueGeneratedNever makes EF always write the value, NULL included —
+        // without it a null phase equals the sentinel and SQL Server would store 1.
         builder.Property(m => m.Phase)
             .HasConversion<int>()
-            .HasDefaultValue(ProjectPhase.Initiation);
+            .HasDefaultValue(ProjectPhase.Initiation)
+            .ValueGeneratedNever();
+
+        // WO-2026-11 P-4 (AM-2): the project's General milestone.
+        builder.Property(m => m.IsGeneral)
+            .HasDefaultValue(false);
 
         builder.Property(m => m.Status)
             .HasConversion<int>()
@@ -71,6 +80,13 @@ public class MilestoneConfiguration : IEntityTypeConfiguration<Milestone>
         builder.HasIndex(m => m.ProjectId);
         builder.HasIndex(m => m.Status);
         builder.HasIndex(m => new { m.ProjectId, m.SequenceOrder });
+
+        // At most one live General milestone per project (P-4). The named overload
+        // matters: an unnamed HasIndex(m => m.ProjectId) is the same index as the one
+        // above and would replace IX_Milestones_ProjectId.
+        builder.HasIndex(m => m.ProjectId, "IX_Milestones_ProjectId_General")
+            .IsUnique()
+            .HasFilter("[IsGeneral] = 1 AND [IsDeleted] = 0");
 
         // Query filter for soft delete
         builder.HasQueryFilter(m => !m.IsDeleted);

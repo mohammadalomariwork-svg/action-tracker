@@ -35,6 +35,9 @@ public class ExceptionMiddleware : IMiddleware
         {
             // WO-2026-11 P-2: visible project, link does not allow the change (before its base type).
             ActionTracker.Application.Features.ProjectPeople.ProjectAccessDeniedException => (StatusCodes.Status403Forbidden, "Forbidden"),
+            // WO-2026-11 P-4: the project's state refuses the write (closed project, milestone
+            // still holding items) — before InvalidOperationException's 422.
+            ActionTracker.Application.Features.Projects.ProjectRuleConflictException => (StatusCodes.Status409Conflict, "Conflict"),
             UnauthorizedAccessException => (StatusCodes.Status401Unauthorized,          "Unauthorized"),
             ArgumentException           => (StatusCodes.Status400BadRequest,            "Bad Request"),
             KeyNotFoundException        => (StatusCodes.Status404NotFound,              "Not Found"),
@@ -57,7 +60,9 @@ public class ExceptionMiddleware : IMiddleware
         };
 
         // WO-2026-11 P-2: the project-access reason is written for users; the client shows `message`.
-        if (ex is ActionTracker.Application.Features.ProjectPeople.ProjectAccessDeniedException)
+        // WO-2026-11 P-4: so are the project-rule refusals (409 / 400) — every environment.
+        if (ex is ActionTracker.Application.Features.ProjectPeople.ProjectAccessDeniedException
+            or ActionTracker.Application.Features.Projects.IUserFacingException)
             problemDetails.Extensions["message"] = ex.Message;
 
         // Stack trace only in non-production environments

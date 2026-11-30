@@ -171,6 +171,8 @@ export class ActionListComponent implements OnInit, OnDestroy {
   // ── Offcanvas form state ──────────────────────────────
   showActionForm    = false;
   editingActionId: string | null = null;
+  /** WO-2026-11 P-4: the edited project item's planned dates are frozen (its `plannedDatesFrozen`). */
+  editingDatesFrozen = false;
   actionSaving      = false;
   actionForm: ActionItemFormData = this.emptyActionForm();
   assigneeDropdownOpen  = false;
@@ -514,6 +516,7 @@ export class ActionListComponent implements OnInit, OnDestroy {
 
   openNewActionForm(): void {
     this.editingActionId = null;
+    this.editingDatesFrozen = false;
     this.actionForm = this.emptyActionForm();
     this.formWorkspaceId.set('');
     this.formViaProjectRole.set(false);
@@ -534,6 +537,7 @@ export class ActionListComponent implements OnInit, OnDestroy {
 
   openEditActionForm(item: ActionItem): void {
     this.editingActionId = item.id;
+    this.editingDatesFrozen = !!item.plannedDatesFrozen;   // WO-2026-11 P-4
     this.editingEscalations = [...(item.escalations ?? [])]
       .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 

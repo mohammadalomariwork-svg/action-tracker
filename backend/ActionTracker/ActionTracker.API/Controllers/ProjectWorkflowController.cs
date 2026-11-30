@@ -29,7 +29,8 @@ public class ProjectWorkflowController : ControllerBase
 
     /// <summary>
     /// Submit a project for start-approval (Draft → PendingApproval). 400 for a rule
-    /// (status, who may submit, milestones), 422 with the reason for the approver chain.
+    /// (status, who may submit, a pending request), 422 with the reason for the approver
+    /// chain. WO-2026-11 P-4 (AM-1): any number of milestones and action items, no phases needed.
     /// </summary>
     [HttpPost("submit")]
     [Authorize(Policy = PermissionPolicies.ProjectsEdit)]

@@ -8,6 +8,7 @@ import {
   ProjectUpdate,
   ProjectFilter,
   ProjectStats,
+  ProjectDateConflicts,
   StrategicObjectiveOption,
 } from '../models/project.models';
 import { ApiResponse, PagedResult } from '../../../core/models/api-response.model';
@@ -64,6 +65,11 @@ export class ProjectService {
 
   getStats(projectId: string): Observable<ApiResponse<ProjectStats>> {
     return this.http.get<ApiResponse<ProjectStats>>(`${this.apiUrl}/${projectId}/stats`);
+  }
+
+  /** WO-2026-11 P-4 (rule 6): existing records whose planned dates do not nest — read-only. */
+  getDateConflicts(projectId: string): Observable<ApiResponse<ProjectDateConflicts>> {
+    return this.http.get<ApiResponse<ProjectDateConflicts>>(`${this.apiUrl}/${projectId}/date-conflicts`);
   }
 
   getStrategicObjectivesForWorkspace(workspaceId: string): Observable<ApiResponse<StrategicObjectiveOption[]>> {

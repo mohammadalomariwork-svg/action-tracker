@@ -78,11 +78,75 @@ export interface ProjectResponse {
    * Submit for Approval.
    */
   allowedStatuses?: ProjectStatus[];
+  /**
+   * WO-2026-11 P-4 (AM-3): the caller may add, change and remove the project's
+   * milestones and action items now — the manage right on a Draft, Active or On
+   * Hold project. Add Milestone / Add Action Item / milestone Edit follow it.
+   */
+  canManageItems?: boolean;
+  /** P-4: for a manager of a Pending Approval, Completed or Cancelled project, why milestones and items cannot change. */
+  itemsLockedReason?: string | null;
+  /**
+   * P-4: the project has left Draft — its planned dates and its milestones' and
+   * items' planned dates are frozen (direct changes are refused).
+   */
+  plannedDatesFrozen?: boolean;
   createdAt: string;
   updatedAt?: string;
   projectTypeLabel: string;
   statusLabel: string;
   priorityLabel: string;
+}
+
+/**
+ * WO-2026-11 P-4 (rule 6): `GET /projects/:id/date-conflicts` — existing records
+ * whose planned dates do not nest. Read-only.
+ */
+export interface ProjectDateConflicts {
+  projectId: string;
+  projectPlannedStartDate: string;
+  projectPlannedEndDate: string;
+  plannedDatesFrozen: boolean;
+  milestonesOutsideProject: MilestoneDateConflict[];
+  itemsOutsideMilestone: ItemDateConflict[];
+  /** Information, not a conflict: project items with no milestone. */
+  itemsWithoutMilestone: ItemWithoutMilestone[];
+  conflictCount: number;
+}
+
+export interface MilestoneDateConflict {
+  milestoneId: string;
+  milestoneCode: string;
+  name: string;
+  plannedStartDate: string;
+  plannedDueDate: string;
+  startsBeforeProject: boolean;
+  endsAfterProject: boolean;
+}
+
+export interface ItemDateConflict {
+  actionItemId: string;
+  actionId: string;
+  title: string;
+  plannedStartDate?: string | null;
+  plannedEndDate: string;
+  milestoneId: string;
+  milestoneCode: string;
+  milestoneName: string;
+  milestonePlannedStartDate: string;
+  milestonePlannedDueDate: string;
+  startBeforeMilestone: boolean;
+  startAfterMilestone: boolean;
+  endBeforeMilestone: boolean;
+  endAfterMilestone: boolean;
+}
+
+export interface ItemWithoutMilestone {
+  actionItemId: string;
+  actionId: string;
+  title: string;
+  plannedStartDate?: string | null;
+  plannedEndDate: string;
 }
 
 export interface ProjectCreate {

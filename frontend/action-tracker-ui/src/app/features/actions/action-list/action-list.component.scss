@@ -704,3 +704,10 @@ app-page-header {
 
   &__body { color: var(--t2); }
 }
+
+// WO-2026-11 P-4: the frozen-dates hint in the edit panel (--t2: 4.5:1 in both themes).
+.al-form-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.78rem;
+  color: var(--t2);
+}

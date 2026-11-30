@@ -179,15 +179,17 @@
                 Planned start
                 @if (areDatesLocked()) {
                   <i class="bi bi-lock-fill text-warning ms-1" title="Dates are locked for standalone items"></i>
+                } @else if (projectDatesFrozen()) {
+                  <i class="bi bi-lock-fill text-warning ms-1" title="Frozen once the project has been submitted for approval"></i>
                 }
               </label>
               <input
                 id="startDate"
                 type="date"
                 class="field__input"
-                [class.field__input--locked]="areDatesLocked()"
+                [class.field__input--locked]="areDatesLocked() || projectDatesFrozen()"
                 formControlName="startDate"
-                [readonly]="areDatesLocked()"
+                [readonly]="areDatesLocked() || projectDatesFrozen()"
               />
               <app-working-day-hint
                 field="Planned start"
@@ -203,6 +205,8 @@
                 Planned end <span class="req">*</span>
                 @if (areDatesLocked()) {
                   <i class="bi bi-lock-fill text-warning ms-1" title="Dates are locked for standalone items"></i>
+                } @else if (projectDatesFrozen()) {
+                  <i class="bi bi-lock-fill text-warning ms-1" title="Frozen once the project has been submitted for approval"></i>
                 }
               </label>
               <input
@@ -210,10 +214,10 @@
                 type="date"
                 class="field__input"
                 [class.field__input--error]="isInvalid('dueDate')"
-                [class.field__input--locked]="areDatesLocked()"
+                [class.field__input--locked]="areDatesLocked() || projectDatesFrozen()"
                 formControlName="dueDate"
                 [min]="isEditMode() ? '' : TODAY"
-                [readonly]="areDatesLocked()"
+                [readonly]="areDatesLocked() || projectDatesFrozen()"
               />
               @if (isInvalid('dueDate')) {
                 <span class="field__error">Planned end is required.</span>
@@ -228,6 +232,9 @@
                 [calendar]="calendar()"
                 [start]="form.get('startDate')?.value"
                 [end]="form.get('dueDate')?.value" />
+              @if (projectDatesFrozen() && !areDatesLocked()) {
+                <span class="field__hint">Planned dates are frozen once the project has been submitted for approval.</span>
+              }
               @if (areDatesLocked()) {
                 <button type="button" class="btn-wf-request mt-1" (click)="openDateChangeDialog()">
                   <i class="bi bi-calendar-event"></i> Request Date Change

@@ -55,8 +55,16 @@ public class OwnershipRuleTests
         Standalone = Guid.NewGuid(), StandaloneDeleted = Guid.NewGuid(), PrivItem = Guid.NewGuid(), PrivStandalone = Guid.NewGuid(),
         SubOfStandalone = Guid.NewGuid();
 
-    private static readonly Guid[] LiveItems = { ItemTeam, ItemOther, ItemActive, Standalone, PrivItem, PrivStandalone };
-    private static readonly Guid[] DeletedItems = { ItemDeleted, StandaloneDeleted };
+    // WO-2026-11 P-4: a project in every other status, each with an item, and milestones (empty / holding an item).
+    private static readonly Guid OnHoldProject = Guid.NewGuid(), PendingProject = Guid.NewGuid(),
+        CompletedProject = Guid.NewGuid(), CancelledProject = Guid.NewGuid(),
+        ItemOnHold = Guid.NewGuid(), ItemPending = Guid.NewGuid(), ItemCompleted = Guid.NewGuid(), ItemCancelled = Guid.NewGuid(),
+        ItemCompletedDeleted = Guid.NewGuid(), ItemInMilestone = Guid.NewGuid(),
+        MsDraftEmpty = Guid.NewGuid(), MsDraftHeld = Guid.NewGuid(), MsActiveEmpty = Guid.NewGuid(), MsCompletedEmpty = Guid.NewGuid();
+
+    private static readonly Guid[] LiveItems =
+        { ItemTeam, ItemOther, ItemActive, Standalone, PrivItem, PrivStandalone, ItemOnHold, ItemPending, ItemCompleted, ItemCancelled, ItemInMilestone };
+    private static readonly Guid[] DeletedItems = { ItemDeleted, StandaloneDeleted, ItemCompletedDeleted };
 
     private sealed class Ctx : IDisposable
     {
@@ -107,7 +115,12 @@ public class OwnershipRuleTests
         var active = Project(ActiveProject, Pub, Lead, ProjectStatus.Active);
         var privProject = Project(PrivProject, Priv, PrivLead, ProjectStatus.Draft);
         privProject.People.Add(new ProjectMember { Id = Guid.NewGuid(), ProjectId = PrivProject, UserId = PrivTeam, Role = ProjectMemberRole.TeamMember });
-        db.Projects.AddRange(draft, active, privProject);
+        db.Projects.AddRange(draft, active, privProject,
+            Project(OnHoldProject, Pub, Lead, ProjectStatus.OnHold), Project(PendingProject, Pub, Lead, ProjectStatus.PendingApproval),
+            Project(CompletedProject, Pub, Lead, ProjectStatus.Completed), Project(CancelledProject, Pub, Lead, ProjectStatus.Cancelled));
+        db.Milestones.AddRange(
+            Milestone(MsDraftEmpty, DraftProject), Milestone(MsDraftHeld, DraftProject),
+            Milestone(MsActiveEmpty, ActiveProject), Milestone(MsCompletedEmpty, CompletedProject));
 
         db.ActionItems.AddRange(
             Item(ItemTeam, Pub, DraftProject, creator: null, Team),
@@ -117,7 +130,13 @@ public class OwnershipRuleTests
             Item(Standalone, Pub, null, creator: Creator, Assignee),
             Item(StandaloneDeleted, Pub, null, creator: Creator, Assignee, deleted: true),
             Item(PrivItem, Priv, PrivProject, creator: PrivMember, PrivTeam),
-            Item(PrivStandalone, Priv, null, creator: PrivMember, PrivMember));
+            Item(PrivStandalone, Priv, null, creator: PrivMember, PrivMember),
+            Item(ItemOnHold, Pub, OnHoldProject, creator: Creator, Assignee),
+            Item(ItemPending, Pub, PendingProject, creator: Creator, Assignee),
+            Item(ItemCompleted, Pub, CompletedProject, creator: Creator, Assignee),
+            Item(ItemCancelled, Pub, CancelledProject, creator: Creator, Assignee),
+            Item(ItemCompletedDeleted, Pub, CompletedProject, creator: Creator, Assignee, deleted: true),
+            Item(ItemInMilestone, Pub, DraftProject, creator: Creator, Assignee, milestone: MsDraftHeld));
         var sub = new ActionItemSubItem { Id = SubOfStandalone, ActionItemId = Standalone, Title = "Sub", EndDate = new DateTime(2030, 6, 28) };
         sub.Assignees.Add(new ActionItemSubItemAssignee { SubItemId = SubOfStandalone, UserId = SubAssignee });
         db.ActionItemSubItems.Add(sub);
@@ -131,11 +150,12 @@ public class OwnershipRuleTests
         PlannedStartDate = new DateTime(2030, 6, 3), PlannedEndDate = new DateTime(2030, 6, 28), CreatedAt = DateTime.UtcNow,
     };
 
-    private static ActionItem Item(Guid id, Guid ws, Guid? project, string? creator, string assignee, bool deleted = false)
+    private static ActionItem Item(Guid id, Guid ws, Guid? project, string? creator, string assignee, bool deleted = false, Guid? milestone = null)
     {
         var item = new ActionItem
         {
             Id = id, ActionId = "ACT-" + id.ToString("N")[..6], Title = "Item", Description = "", WorkspaceId = ws, ProjectId = project,
+            MilestoneId = milestone,
             IsStandalone = project == null, Status = ActionStatus.ToDo, Priority = ActionPriority.Medium, DueDate = new DateTime(2030, 6, 28),
             CreatedByUserId = creator, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow, IsDeleted = deleted,
         };
@@ -143,18 +163,42 @@ public class OwnershipRuleTests
         return item;
     }
 
+    private static Milestone Milestone(Guid id, Guid project) => new()
+    {
+        Id = id, MilestoneCode = "MS-" + id.ToString("N")[..6], Name = "M " + id.ToString("N")[..4], ProjectId = project,
+        SequenceOrder = 1, PlannedStartDate = new DateTime(2030, 6, 3), PlannedDueDate = new DateTime(2030, 6, 28), CreatedAt = DateTime.UtcNow,
+    };
+
     private static ActionItemService ItemService(AppDbContext db) => new(
         db, NullLogger<ActionItemService>.Instance, Mock.Of<IEmailSender>(), Mock.Of<INotificationService>(),
-        Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost" }), Mock.Of<IServiceScopeFactory>(),
+        Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost" }), WorkflowScope(),
         Mock.Of<IWorkCalendarService>(), TagTestHelpers.NewTagService(db));
+
+    /// <summary>The standalone edit path resolves the workflow service from a scope (P-4 edits standalone items).</summary>
+    private static IServiceScopeFactory WorkflowScope()
+    {
+        var provider = new Mock<IServiceProvider>();
+        provider.Setup(p => p.GetService(typeof(ActionTracker.Application.Features.Workflow.Interfaces.IActionItemWorkflowService)))
+            .Returns(Mock.Of<ActionTracker.Application.Features.Workflow.Interfaces.IActionItemWorkflowService>());
+        var scope = new Mock<IServiceScope>();
+        scope.SetupGet(s => s.ServiceProvider).Returns(provider.Object);
+        var factory = new Mock<IServiceScopeFactory>();
+        factory.Setup(f => f.CreateScope()).Returns(scope.Object);
+        return factory.Object;
+    }
+
+    private static MilestoneService MilestoneSvc(AppDbContext db) => new(
+        db, NullLogger<MilestoneService>.Instance, Mock.Of<IEmailSender>(), Mock.Of<INotificationService>(),
+        Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost" }), Mock.Of<IServiceScopeFactory>(),
+        Mock.Of<IWorkCalendarService>());
 
     private static async Task<bool> Succeeds(Func<Task> act)
     {
         try { await act(); return true; }
         catch (ProjectAccessDeniedException) { return false; }
         catch (KeyNotFoundException) { return false; }
-        catch (ArgumentException) { return false; }          // a project item outside Draft
-        catch (InvalidOperationException) { return false; }  // restore of an item whose project is deleted
+        catch (ArgumentException) { return false; }          // a rule refusal (400)
+        catch (InvalidOperationException) { return false; }  // a closed project (409), a deleted parent project
     }
 
     private static async Task<List<ItemFacts>> VisibleFactsAsync(AppDbContext db, bool deleted)
@@ -163,7 +207,7 @@ public class OwnershipRuleTests
             ? db.ActionItems.IgnoreQueryFilters().Where(a => a.IsDeleted).WhereWorkspaceVisibleTo(db)
             : db.ActionItems.AsQueryable();
         return await query.AsNoTracking()
-            .Select(a => new ItemFacts(a.Id, a.WorkspaceId, a.ProjectId, a.Assignees.Select(x => x.UserId).ToList(), a.IsDeleted))
+            .Select(a => new ItemFacts(a.Id, a.WorkspaceId, a.ProjectId, a.Assignees.Select(x => x.UserId).ToList(), a.IsDeleted, a.Status))
             .ToListAsync();
     }
 
@@ -242,7 +286,7 @@ public class OwnershipRuleTests
             var db = ctx.As(user);
             var access = new ProjectAccessService(db);
             var projects = await db.Projects.AsNoTracking()
-                .Select(p => new ProjectFacts(p.Id, p.WorkspaceId, p.ProjectManagerUserId)).ToListAsync();
+                .Select(p => new ProjectFacts(p.Id, p.WorkspaceId, p.ProjectManagerUserId, p.Status)).ToListAsync();
             var many = await access.GetManyAsync(projects);
             foreach (var p in projects)
             {
@@ -323,6 +367,133 @@ public class OwnershipRuleTests
         (await Can(Lead, Pub, project: false)).Should().BeFalse();
     }
 
+    // ── WO-2026-11 P-4: the flags that follow the project's status ───────────
+
+    private static readonly DateTime P4Start = new(2030, 6, 3), P4End = new(2030, 6, 28);
+
+    [Fact]
+    public async Task P4_canManageItems_equals_the_real_milestone_and_project_item_creates_in_every_status()
+    {
+        var mismatches = new List<string>();
+        foreach (var user in People)
+        {
+            using var ctx = new Ctx();
+            var db = ctx.As(user);
+            var projects = await db.Projects.AsNoTracking()
+                .Select(p => new ProjectFacts(p.Id, p.WorkspaceId, p.ProjectManagerUserId, p.Status)).ToListAsync();
+            var many = await new ProjectAccessService(db).GetManyAsync(projects);
+
+            foreach (var p in projects)
+            {
+                using var copy1 = new Ctx();
+                var milestone = await Succeeds(() => MilestoneSvc(copy1.As(user)).CreateAsync(p.ProjectId,
+                    new() { Name = "New", SequenceOrder = 9, PlannedStartDate = P4Start, PlannedDueDate = P4End }, default));
+                if (many[p.ProjectId].CanManageItems != milestone)
+                    mismatches.Add($"{user} add milestone {Name(p.ProjectId)}: flag {many[p.ProjectId].CanManageItems}, server {milestone}");
+
+                using var copy2 = new Ctx();
+                var item = await Succeeds(() => ItemService(copy2.As(user)).CreateAsync(new()
+                {
+                    Title = "New", WorkspaceId = p.WorkspaceId, ProjectId = p.ProjectId, AssigneeIds = new() { user },
+                    Priority = ActionPriority.Medium, Status = ActionStatus.ToDo, StartDate = P4Start, DueDate = P4End,
+                }, user, default));
+                if (many[p.ProjectId].CanManageItems != item)
+                    mismatches.Add($"{user} add item {Name(p.ProjectId)}: flag {many[p.ProjectId].CanManageItems}, server {item}");
+            }
+        }
+        mismatches.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task P4_canEdit_equals_the_real_edit_for_everyone()
+    {
+        var mismatches = new List<string>();
+        foreach (var user in People)
+        {
+            using var ctx = new Ctx();
+            var db = ctx.As(user);
+            var facts = await VisibleFactsAsync(db, deleted: false);
+            var rights = await new ProjectAccessService(db).GetItemRightsAsync(facts);
+
+            foreach (var f in facts)
+            {
+                // A project item: closing it (the one edit a Cancelled project still takes);
+                // a standalone one: a title change (closing it would go for approval).
+                using var copy = new Ctx();
+                var did = await Succeeds(() => ItemService(copy.As(user)).UpdateAsync(f.ItemId, f.ProjectId != null
+                    ? new() { Id = f.ItemId, Status = ActionStatus.Cancelled }
+                    : new() { Id = f.ItemId, Title = "Renamed" }, user, default));
+                if (rights[f.ItemId].CanEdit != did)
+                    mismatches.Add($"{user} edit {Name(f.ItemId)}: flag {rights[f.ItemId].CanEdit}, server {did}");
+            }
+        }
+        mismatches.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task P4_milestone_canDelete_equals_the_real_delete_for_everyone()
+    {
+        var mismatches = new List<string>();
+        foreach (var user in People)
+        {
+            using var ctx = new Ctx();
+            var db = ctx.As(user);
+            foreach (var projectId in await db.Projects.AsNoTracking().Select(p => p.Id).ToListAsync())
+            {
+                foreach (var m in await MilestoneSvc(db).GetByProjectAsync(projectId, default))
+                {
+                    using var copy = new Ctx();
+                    var did = await Succeeds(() => MilestoneSvc(copy.As(user)).DeleteAsync(projectId, m.Id, default));
+                    if (m.CanDelete != did) mismatches.Add($"{user} delete milestone {Name(m.Id)}: flag {m.CanDelete}, server {did}");
+                }
+            }
+        }
+        mismatches.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task P4_the_status_table_is_as_approved()
+    {
+        using var ctx = new Ctx();
+        async Task<bool> ManagesItems(string user, Guid project) =>
+            (await new ProjectAccessService(ctx.As(user)).GetAsync(project))?.CanManageItems == true;
+        async Task<ItemRights> Rights(string user, Guid item)
+        {
+            var db = ctx.As(user);
+            var facts = await VisibleFactsAsync(db, deleted: false);
+            facts.AddRange(await VisibleFactsAsync(db, deleted: true));
+            return (await new ProjectAccessService(db).GetItemRightsAsync(facts))[item];
+        }
+
+        // Open = Draft, Active, On Hold; closed = Pending Approval, Completed, Cancelled (D1).
+        foreach (var u in new[] { Lead, WsAdmin, AdminRole, PmoHead })
+        {
+            foreach (var open in new[] { DraftProject, ActiveProject, OnHoldProject }) (await ManagesItems(u, open)).Should().BeTrue($"{u} {Name(open)}");
+            foreach (var closed in new[] { PendingProject, CompletedProject, CancelledProject }) (await ManagesItems(u, closed)).Should().BeFalse($"{u} {Name(closed)}");
+        }
+        foreach (var u in new[] { Member, Sponsor, Viewer, Team, Creator, Assignee, Outsider, PmoAnalyst })
+            (await ManagesItems(u, ActiveProject)).Should().BeFalse(u + " does not manage the project");
+
+        // Delete on an open project — Active newly (AM-3) — never on a closed one; restore likewise.
+        (await Rights(Lead, ItemActive)).CanDelete.Should().BeTrue("AM-3: an Active project's items can be deleted");
+        (await Rights(Lead, ItemOnHold)).CanDelete.Should().BeTrue();
+        (await Rights(Lead, ItemCompleted)).CanDelete.Should().BeFalse();
+        (await Rights(Lead, ItemCompletedDeleted)).CanDelete.Should().BeFalse("no restore into a closed project");
+
+        // Edit: the item's workers; closed projects only the closing on a Cancelled one (D1 b).
+        (await Rights(Assignee, ItemActive)).CanEdit.Should().BeTrue();
+        (await Rights(Assignee, ItemCancelled)).CanEdit.Should().BeTrue("an open item of a Cancelled project may be closed");
+        (await Rights(Assignee, ItemCompleted)).CanEdit.Should().BeFalse();
+        (await Rights(Assignee, ItemPending)).CanEdit.Should().BeFalse();
+        (await Rights(Assignee, ItemCompleted)).CanWork.Should().BeTrue("updates, files and sub-items still follow canWork");
+        (await Rights(Member, ItemActive)).CanEdit.Should().BeFalse("no link to the item");
+
+        // The freeze, unchanged: a project item's planned dates are frozen once its project left Draft.
+        (await Rights(Assignee, ItemActive)).PlannedDatesFrozen.Should().BeTrue();
+        (await Rights(Assignee, ItemOther)).PlannedDatesFrozen.Should().BeFalse();
+        (await Rights(Assignee, Standalone)).PlannedDatesFrozen.Should().BeFalse();
+    }
+
     [Theory]
     [InlineData(ProjectStatus.Draft, new[] { ProjectStatus.Draft, ProjectStatus.Cancelled })]
     [InlineData(ProjectStatus.PendingApproval, new[] { ProjectStatus.PendingApproval })]
@@ -355,8 +526,16 @@ public class OwnershipRuleTests
         m["MilestoneCode"].Should().Be("M&lt;1&gt;");
     }
 
-    private static string Name(Guid id) =>
-        id == ItemTeam ? "ItemTeam" : id == ItemOther ? "ItemOther" : id == ItemActive ? "ItemActive" : id == ItemDeleted ? "ItemDeleted"
-        : id == Standalone ? "Standalone" : id == StandaloneDeleted ? "StandaloneDeleted" : id == PrivItem ? "PrivItem"
-        : id == PrivStandalone ? "PrivStandalone" : id.ToString();
+    private static readonly Dictionary<Guid, string> Names = new()
+    {
+        [ItemTeam] = "ItemTeam", [ItemOther] = "ItemOther", [ItemActive] = "ItemActive", [ItemDeleted] = "ItemDeleted",
+        [Standalone] = "Standalone", [StandaloneDeleted] = "StandaloneDeleted", [PrivItem] = "PrivItem", [PrivStandalone] = "PrivStandalone",
+        [ItemOnHold] = "ItemOnHold", [ItemPending] = "ItemPending", [ItemCompleted] = "ItemCompleted", [ItemCancelled] = "ItemCancelled",
+        [ItemCompletedDeleted] = "ItemCompletedDeleted", [ItemInMilestone] = "ItemInMilestone",
+        [DraftProject] = "DraftProject", [ActiveProject] = "ActiveProject", [PrivProject] = "PrivProject", [OnHoldProject] = "OnHoldProject",
+        [PendingProject] = "PendingProject", [CompletedProject] = "CompletedProject", [CancelledProject] = "CancelledProject",
+        [MsDraftEmpty] = "MsDraftEmpty", [MsDraftHeld] = "MsDraftHeld", [MsActiveEmpty] = "MsActiveEmpty", [MsCompletedEmpty] = "MsCompletedEmpty",
+    };
+
+    private static string Name(Guid id) => Names.TryGetValue(id, out var n) ? n : id.ToString();
 }

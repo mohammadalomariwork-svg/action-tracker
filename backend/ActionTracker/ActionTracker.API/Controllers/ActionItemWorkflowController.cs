@@ -33,7 +33,12 @@ public class ActionItemWorkflowController : ControllerBase
     // POST api/action-items/workflow/date-change-request
     // -------------------------------------------------------------------------
 
-    /// <summary>Creates a date change request for a standalone action item.</summary>
+    /// <summary>
+    /// Creates a date change request for an action item — standalone or of a project (the
+    /// route by which a frozen project item's planned dates change). WO-2026-11 P-4: a project
+    /// item's project must be Draft, Active or On Hold (409), and changed dates must stay
+    /// inside its milestone (400, checked now; approval applies the request as it stands).
+    /// </summary>
     [HttpPost("date-change-request")]
     [Authorize(Policy = PermissionPolicies.ActionItemsEdit)]
     [ProducesResponseType(typeof(ApiResponse<WorkflowRequestResponseDto>), StatusCodes.Status200OK)]

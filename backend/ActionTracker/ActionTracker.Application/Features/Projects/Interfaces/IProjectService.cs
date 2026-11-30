@@ -13,4 +13,10 @@ public interface IProjectService
     Task RestoreAsync(Guid id, CancellationToken ct);
     Task<List<StrategicObjectiveOptionDto>> GetStrategicObjectivesForWorkspaceAsync(Guid workspaceId, CancellationToken ct);
     Task<ProjectStatsDto> GetStatsAsync(Guid projectId, CancellationToken ct);
+
+    /// <summary>
+    /// WO-2026-11 P-4, rule 6: the project's existing records that break the
+    /// planned-date nesting rule, read-only; null when the project is hidden or missing.
+    /// </summary>
+    Task<ProjectDateConflictsDto?> GetDateConflictsAsync(Guid projectId, CancellationToken ct);
 }

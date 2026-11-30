@@ -633,7 +633,7 @@
                               [routerLink]="['/actions', item.id, 'view']"
                               title="View"
                             ><i class="bi bi-eye"></i></a>
-                            @if (item.statusCode !== ActionStatus.Done && item.canWork !== false) {
+                            @if (item.statusCode !== ActionStatus.Done && item.canEdit !== false) {
                               <button *appHasPermission="'ActionItems'; action: 'Edit'"
                                 class="btn btn-outline-primary btn-sm wa-action-btn"
                                 (click)="openEditActionForm(item)"
@@ -755,7 +755,7 @@
                         class="btn btn-outline-info btn-sm"
                         [routerLink]="['/actions', item.id, 'view']"
                       ><i class="bi bi-eye me-1"></i>View</a>
-                      @if (item.statusCode !== ActionStatus.Done && item.canWork !== false) {
+                      @if (item.statusCode !== ActionStatus.Done && item.canEdit !== false) {
                         <button *appHasPermission="'ActionItems'; action: 'Edit'"
                           class="btn btn-outline-primary btn-sm"
                           (click)="openEditActionForm(item)"
@@ -943,13 +943,15 @@
       <div class="row mb-3">
         <div class="col-6">
           <label class="form-label" for="wd-planned-start">Planned start</label>
-          <input id="wd-planned-start" type="date" class="form-control" [(ngModel)]="actionForm.startDate" />
+          <input id="wd-planned-start" type="date" class="form-control" [(ngModel)]="actionForm.startDate"
+                 [disabled]="editingActionDatesFrozen" [attr.aria-describedby]="editingActionDatesFrozen ? 'wd-ai-dates-frozen' : null" />
           <app-working-day-hint field="Planned start" [calendar]="calendar()" [date]="actionForm.startDate"
                                 [original]="originalActionDates.start" (useDate)="actionForm.startDate = $event" />
         </div>
         <div class="col-6">
           <label class="form-label" for="wd-planned-end">Planned end <span class="text-danger">*</span></label>
-          <input id="wd-planned-end" type="date" class="form-control" [(ngModel)]="actionForm.dueDate" [min]="actionForm.startDate || ''" />
+          <input id="wd-planned-end" type="date" class="form-control" [(ngModel)]="actionForm.dueDate" [min]="actionForm.startDate || ''"
+                 [disabled]="editingActionDatesFrozen" [attr.aria-describedby]="editingActionDatesFrozen ? 'wd-ai-dates-frozen' : null" />
           @if (actionForm.startDate && actionForm.dueDate && actionForm.dueDate < actionForm.startDate) {
             <small class="text-danger">Planned end must be same or after planned start.</small>
           }
@@ -957,6 +959,12 @@
                                 [original]="originalActionDates.due" (useDate)="actionForm.dueDate = $event" />
         </div>
         <div class="col-12">
+          @if (editingActionDatesFrozen) {
+            <p id="wd-ai-dates-frozen" class="wd-form-hint">
+              <i class="bi bi-lock me-1" aria-hidden="true"></i>Planned dates are frozen once the project has been
+              submitted for approval. They change through a date-change request.
+            </p>
+          }
           <app-working-days [calendar]="calendar()" [start]="actionForm.startDate" [end]="actionForm.dueDate" />
         </div>
       </div>

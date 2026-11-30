@@ -595,3 +595,10 @@
   padding: 0.25rem 0.65rem; border: 1px solid var(--bd); border-radius: 999px;
   color: var(--t2); font-size: 0.8125rem;
 }
+
+// WO-2026-11 P-4: the frozen-dates hint in the edit drawer (--t2: 4.5:1 in both themes).
+.ad-form-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.78rem;
+  color: var(--t2);
+}

@@ -817,7 +817,6 @@ export class MyProjectsComponent implements OnInit {
   }
 
   private validateEditBeforeSave(targetStatus: ProjectStatus, onValid: () => void): void {
-    const label = targetStatus === ProjectStatus.Completed ? 'Completed' : 'Active';
     const actionFilter: ActionItemFilter = {
       projectId:      this.editProjectId!,
       pageNumber:     1,
@@ -826,36 +825,15 @@ export class MyProjectsComponent implements OnInit {
       sortDescending: false,
     };
 
+    // WO-2026-11 P-4 (AM-1, D4): no minimum number of milestones and no "every
+    // milestone has an action item" check any more — the server dropped both.
     forkJoin({
-      milestones: this.milestoneSvc.getByProject(this.editProjectId!),
       actions:    this.actionItemSvc.getAll(actionFilter),
     })
     .pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
-      next: ({ milestones, actions }) => {
-        const msList     = milestones.data ?? [];
+      next: ({ actions }) => {
         const actionList = (actions.data as PagedResult<ActionItem>).items ?? [];
-
-        if (msList.length === 0) {
-          this.editDrawerError = `Cannot set to ${label}: the project must have at least one milestone.`;
-          this.editDrawerSaving = false;
-          this.cdr.markForCheck();
-          return;
-        }
-
-        const emptyMilestones = msList.filter((ms: MilestoneResponse) =>
-          !actionList.some(a => a.milestoneId === ms.id)
-        );
-
-        if (emptyMilestones.length > 0) {
-          const names = emptyMilestones.map((m: MilestoneResponse) => `"${m.name}"`).join(', ');
-          this.editDrawerError =
-            `Cannot set to ${label}: the following milestone(s) have no action items — ${names}. ` +
-            `Please add at least one action item to each milestone first.`;
-          this.editDrawerSaving = false;
-          this.cdr.markForCheck();
-          return;
-        }
 
         if (targetStatus === ProjectStatus.Completed) {
           const doneStatuses: (string | number)[] = [

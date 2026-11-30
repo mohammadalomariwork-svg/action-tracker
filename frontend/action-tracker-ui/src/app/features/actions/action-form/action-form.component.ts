@@ -96,6 +96,8 @@ export class ActionFormComponent implements OnInit, OnDestroy {
 
   // ── Workflow state ────────────────────────────────────
   readonly areDatesLocked      = signal(false);
+  /** WO-2026-11 P-4: a project item whose project has left Draft — its planned dates are frozen (read-only). */
+  readonly projectDatesFrozen  = signal(false);
   readonly pendingRequests     = signal<WorkflowRequest[]>([]);
   readonly canReview           = signal(false);
   readonly showDateChangeDialog   = signal(false);
@@ -277,6 +279,13 @@ export class ActionFormComponent implements OnInit, OnDestroy {
           return;
         }
 
+        // WO-2026-11 P-4: its project is Pending Approval, Completed or Cancelled.
+        if (item.canEdit === false) {
+          this.toastSvc.error('This action item\'s project does not accept changes now.');
+          this.router.navigate(['/actions', item.id, 'view']);
+          return;
+        }
+
         this.editItem.set(item);
         this.originalTags = (item.tags ?? []).map(t => t.name);
         this.tags.set([...this.originalTags]);
@@ -296,6 +305,8 @@ export class ActionFormComponent implements OnInit, OnDestroy {
         });
         if (item.projectId) this.form.get('workspaceId')!.disable({ emitEvent: false });
         this.loadingItem.set(false);
+
+        this.projectDatesFrozen.set(!!item.plannedDatesFrozen);   // WO-2026-11 P-4
 
         // Workflow: lock dates for standalone items
         if (item.isStandalone) {

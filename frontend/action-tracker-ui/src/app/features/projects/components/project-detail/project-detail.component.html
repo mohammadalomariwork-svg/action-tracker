@@ -120,6 +120,9 @@
       </div>
     }
 
+    <!-- ── Planned dates that do not nest (WO-2026-11 P-4, rule 6) ── -->
+    <app-project-date-conflicts [projectId]="project.id" [reloadToken]="dateConflictsToken + ':' + (project.updatedAt ?? '')" />
+
     <!-- ── Stats Cards ────────────────────────────────── -->
     @if (stats) {
       <div class="stats-grid mb-4">
@@ -540,7 +543,14 @@
                   <span>{{ submitError }}</span>
                 </div>
               }
-              <p class="text-muted">Provide a justification for starting this project. This will be sent to all sponsors and your line manager for review.</p>
+              <p class="text-muted">
+                Provide a justification for starting this project.
+                @if (project.projectType === ProjectType.Strategic) {
+                  It will be sent to the first approver of the workspace's Strategic Project Approvers for review.
+                } @else {
+                  An operational project becomes Active as soon as you submit it.
+                }
+              </p>
               <textarea class="form-control" rows="4" [(ngModel)]="submitReason" placeholder="Reason for approval..." maxlength="2000"></textarea>
             </div>
             <div class="modal-footer">
@@ -591,10 +601,12 @@
       <app-milestone-section
         [projectId]="project.id"
         [workspaceId]="project.workspaceId"
-        [isBaselined]="project.isBaselined"
-        [projectStatus]="project.status"
         [canManage]="canManage"
+        [canManageItems]="!!project.canManageItems"
+        [itemsLockedReason]="project.itemsLockedReason"
+        [plannedDatesFrozen]="!!project.plannedDatesFrozen"
         [viaProjectRole]="!canOpenWorkspace"
+        (changed)="dateConflictsToken = dateConflictsToken + 1"
       />
     </div>
 

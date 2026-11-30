@@ -63,6 +63,24 @@ public class ProjectResponseDto
     public bool CanOpenWorkspace { get; set; }
 
     /// <summary>
+    /// WO-2026-11 P-4 (AM-3): the caller may add, change and remove the project's milestones
+    /// and action items now — <see cref="CanManage"/> on a Draft, Active or On Hold project.
+    /// </summary>
+    public bool CanManageItems { get; set; }
+
+    /// <summary>
+    /// P-4: for a caller with <see cref="CanManage"/> on a Pending Approval, Completed or
+    /// Cancelled project, why milestones and action items cannot be changed; null otherwise.
+    /// </summary>
+    public string? ItemsLockedReason { get; set; }
+
+    /// <summary>
+    /// P-4: the project has left Draft — direct changes to its planned dates and to its
+    /// milestones' and items' planned dates are refused (the freeze, unchanged).
+    /// </summary>
+    public bool PlannedDatesFrozen { get; set; }
+
+    /// <summary>
     /// P-2b (B5): the caller may press Submit for Approval: a PM of the project or the
     /// Admin role. Whether the project is ready (Draft, milestones, approvers) is
     /// checked by validate-submit and the submit itself.

@@ -429,3 +429,19 @@ Common settings for every widget: title, column span, workspace narrowing, audie
 | Projects 5 (right-hand details panel) | P-3 |
 | Projects 6 (action dates within milestone) | P-4 |
 | Projects 7 (risk record) | P-5 — pending Q16 |
+
+---
+
+## Amendments — owner decisions, 27 November 2026
+
+These decisions override Sections 3 and 5 wherever they differ.
+
+| # | Decision | Replaces |
+|---|---|---|
+| AM-1 | **Submit rule.** A project may be submitted with any number of milestones and action items. Milestone phases are no longer required for submission, and a milestone may have no phase. | The five-phase check in the existing submit validation |
+| AM-2 | **General milestone.** An action item added directly to a project (no milestone chosen) goes into the project's "General" milestone, created automatically when missing. It is an ordinary milestone the user can rename and edit. | P-4 "default milestone" wording |
+| AM-3 | **Active projects are editable.** Milestones and action items can be added and changed on projects that are no longer Draft. The rule "new action items cannot be added after a project is submitted or activated" is removed. | Q20 default |
+| AM-4 | **Bars can be dragged.** On the Gantt, a bar can be dragged to move it and resized to change its dates, in addition to drag-and-drop to add. | Q18 default; Section 8 "drag-to-move / resize" exclusion |
+| AM-5 | **Order.** P-4 (project rules) is brought forward and runs before P-3 (Gantt), so the Gantt is built on the final rules. P-4 now also carries AM-1 to AM-3. | Section 4 order |
+
+Also completed outside the numbered packages: **A-1b** (isStandalone fix, edit and create permissions) and **P-2b** (ownership rule for writes in every workspace, status transitions on a plain edit, workspace-settings rights).
