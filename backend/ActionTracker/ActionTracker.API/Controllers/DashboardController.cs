@@ -27,13 +27,18 @@ public class DashboardController : ControllerBase
     }
 
     // -------------------------------------------------------------------------
-    // GET api/dashboard/kpis   [Admin, Manager]
+    // GET api/dashboard/kpis   [Reports.View]
     // -------------------------------------------------------------------------
 
-    /// <summary>Returns high-level KPI metrics. Restricted to Admin and Manager roles.</summary>
+    /// <summary>
+    /// Returns organisation-wide KPI metrics (private-workspace filters only). Called by
+    /// the Reports page, so it needs the permission that page needs: <c>Reports.View</c>
+    /// (WO-2026-11 D-1 step 2; was <c>Dashboard.View</c>, held by every user).
+    /// </summary>
     [HttpGet("kpis")]
-    [Authorize(Policy = PermissionPolicies.DashboardView)]
+    [Authorize(Policy = PermissionPolicies.ReportsView)]
     [ProducesResponseType(typeof(ApiResponse<DashboardKpiDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<ApiResponse<DashboardKpiDto>>> GetKpis(CancellationToken ct)
     {
         var kpis = await _dashboardService.GetKpisAsync(ct);
@@ -44,17 +49,20 @@ public class DashboardController : ControllerBase
     }
 
     // -------------------------------------------------------------------------
-    // GET api/dashboard/management   [Admin, Manager]
+    // GET api/dashboard/management   [ManagementDashboard.View]
     // -------------------------------------------------------------------------
 
     /// <summary>
     /// Returns the full management dashboard: KPIs, status breakdown, team workload,
-    /// at-risk items, recent activity, and critical actions.
-    /// Restricted to Admin and Manager roles.
+    /// at-risk items, recent activity, and critical actions — organisation-wide
+    /// (private-workspace filters only). Called by the <c>/management</c> page, so it
+    /// needs that page's permission: <c>ManagementDashboard.View</c> (WO-2026-11 D-1
+    /// step 2; was <c>Dashboard.View</c>, held by every user).
     /// </summary>
     [HttpGet("management")]
-    [Authorize(Policy = PermissionPolicies.DashboardView)]
+    [Authorize(Policy = PermissionPolicies.ManagementDashboardView)]
     [ProducesResponseType(typeof(ApiResponse<ManagementDashboardDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<ApiResponse<ManagementDashboardDto>>> GetManagementDashboard(
         CancellationToken ct)
     {
@@ -66,12 +74,18 @@ public class DashboardController : ControllerBase
     }
 
     // -------------------------------------------------------------------------
-    // GET api/dashboard/team-workload   [All authenticated users]
+    // GET api/dashboard/team-workload   [ManagementDashboard.View]
     // -------------------------------------------------------------------------
 
-    /// <summary>Returns per-user workload statistics. Available to all authenticated users.</summary>
+    /// <summary>
+    /// Returns organisation-wide per-user workload (private-workspace filters only). No
+    /// screen calls it; it is part of the management dashboard's data, so it needs
+    /// <c>ManagementDashboard.View</c> (WO-2026-11 D-1 step 2; had no policy).
+    /// </summary>
     [HttpGet("team-workload")]
+    [Authorize(Policy = PermissionPolicies.ManagementDashboardView)]
     [ProducesResponseType(typeof(ApiResponse<List<TeamWorkloadDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<ApiResponse<List<TeamWorkloadDto>>>> GetTeamWorkload(
         CancellationToken ct)
     {
@@ -83,12 +97,18 @@ public class DashboardController : ControllerBase
     }
 
     // -------------------------------------------------------------------------
-    // GET api/dashboard/status-breakdown   [All authenticated users]
+    // GET api/dashboard/status-breakdown   [Reports.View]
     // -------------------------------------------------------------------------
 
-    /// <summary>Returns action item counts grouped by status. Available to all authenticated users.</summary>
+    /// <summary>
+    /// Returns organisation-wide action-item counts by status (private-workspace filters
+    /// only). Called by the Reports page, so it needs <c>Reports.View</c> (WO-2026-11 D-1
+    /// step 2; had no policy).
+    /// </summary>
     [HttpGet("status-breakdown")]
+    [Authorize(Policy = PermissionPolicies.ReportsView)]
     [ProducesResponseType(typeof(ApiResponse<List<StatusBreakdownDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<ApiResponse<List<StatusBreakdownDto>>>> GetStatusBreakdown(
         CancellationToken ct)
     {

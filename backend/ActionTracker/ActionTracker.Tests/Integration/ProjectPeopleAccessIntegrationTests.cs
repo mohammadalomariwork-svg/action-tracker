@@ -341,8 +341,15 @@ public class ProjectPeopleAccessIntegrationTests
         (await actions.Content.ReadAsStringAsync()).Should().NotContain(w.SiblingTitle);
         var drill = await (await SendAsync(HttpMethod.Get, "/api/action-items?openOnly=true&pageSize=500", viewer)).Content.ReadAsStringAsync();
         drill.Should().Contain(w.ItemTeamId.ToString()).And.NotContain(w.SiblingItemId.ToString());
+        // WO-2026-11 D-1 step 2: these organisation-wide endpoints need ManagementDashboard.View
+        // or Reports.View — give the viewer both, so the leak check still reads real responses.
+        await GrantOrganisationDashboardsAsync(viewer);
         foreach (var url in new[] { "/api/dashboard/kpis", "/api/dashboard/management", "/api/dashboard/team-activity", "/api/dashboard/status-breakdown", "/api/dashboard/team-workload" })
-            (await (await SendAsync(HttpMethod.Get, url, viewer)).Content.ReadAsStringAsync()).Should().NotContain(w.SiblingTitle, url);
+        {
+            var response = await SendAsync(HttpMethod.Get, url, viewer);
+            response.StatusCode.Should().Be(HttpStatusCode.OK, url);
+            (await response.Content.ReadAsStringAsync()).Should().NotContain(w.SiblingTitle, url);
+        }
 
         // Reports (Admin system role: Reports.View / Export) — privileged, still only the permitted project.
         var adminViewer = await SignInAsync("p2.adminviewer." + Guid.NewGuid().ToString("N")[..6], AppRoles.Admin);
@@ -353,6 +360,30 @@ public class ProjectPeopleAccessIntegrationTests
         (await (await SendAsync(HttpMethod.Get, "/api/workspaces", adminViewer)).Content.ReadAsStringAsync()).Should().NotContain(w.WorkspaceId.ToString());
         (await (await SendAsync(HttpMethod.Get, "/api/dashboard/projects", adminViewer)).Content.ReadAsStringAsync())
             .Should().Contain(w.ProjectId.ToString()).And.NotContain(w.SiblingId.ToString());
+    }
+
+    /// <summary>An extra role holding ManagementDashboard.View and Reports.View (WO-2026-11 D-1 step 2).</summary>
+    private async Task GrantOrganisationDashboardsAsync(Session user)
+    {
+        var name = "P2 Organisation Dashboards " + Guid.NewGuid().ToString("N")[..6];
+        using (var scope = Factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.RoleManager<Microsoft.AspNetCore.Identity.IdentityRole>>()
+                .CreateAsync(new Microsoft.AspNetCore.Identity.IdentityRole(name));
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            foreach (var (areaId, area) in new[]
+                     {
+                         (PermissionCatalogSeeder.AreaManagementDashboard, "ManagementDashboard"),
+                         (PermissionCatalogSeeder.AreaReports, "Reports"),
+                     })
+                db.RolePermissions.Add(new ActionTracker.Application.Permissions.RolePermission
+                {
+                    Id = Guid.NewGuid(), RoleName = name, AreaId = areaId, AreaName = area,
+                    ActionId = PermissionCatalogSeeder.ActionView, ActionName = "View", IsActive = true, CreatedBy = "test",
+                });
+            await db.SaveChangesAsync();
+        }
+        await AddRoleAsync(user, name);
     }
 
     // ── No link: private as before; public read-only since P-2b ─────────────
