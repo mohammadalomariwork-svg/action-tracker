@@ -1,0 +1,171 @@
+namespace ActionTracker.Application.Features.Dashboards.Widgets;
+
+/// <summary>Palette groups of the dashboard builder (WO-2026-11 Appendix A).</summary>
+public enum WidgetCategory
+{
+    Strategy         = 1,
+    Projects         = 2,
+    Tasks            = 3,
+    StaffPerformance = 4,
+    Risks            = 5,
+}
+
+/// <summary>Kinds of widget setting. D-1 needs whole numbers only.</summary>
+public enum WidgetSettingType
+{
+    Integer = 1,
+}
+
+/// <summary>One setting a widget accepts in its <c>ConfigJson</c>: name, label, type, range and default.</summary>
+public sealed record WidgetSettingDefinition(
+    string Name, string Label, WidgetSettingType Type, int Min, int Max, int Default);
+
+/// <summary>
+/// One catalogue entry. <see cref="RequiredPermission"/> ("Area.Action") is held on
+/// top of <c>Dashboard.View</c>, which every viewer route needs; a widget is shown
+/// only to users who hold it. Data providers arrive with WO-2026-11 D-2.
+/// </summary>
+public sealed record WidgetDefinition(
+    string Key,
+    WidgetCategory Category,
+    string Title,
+    string Description,
+    string RequiredPermission,
+    int DefaultColSpan,
+    IReadOnlyList<WidgetSettingDefinition> Settings);
+
+/// <summary>
+/// The permission names the catalogue uses — the same strings as
+/// <c>PermissionPolicies</c> in Infrastructure (a test keeps them equal).
+/// </summary>
+public static class WidgetPermissions
+{
+    public const string DashboardView           = "Dashboard.View";
+    public const string StrategicPlansView      = "StrategicPlans.View";
+    public const string ProjectsView            = "Projects.View";
+    public const string ManagementDashboardView = "ManagementDashboard.View";
+}
+
+/// <summary>
+/// The widget catalogue (WO-2026-11 D-1, Appendix A): the only keys a dashboard may
+/// reference, each with its category, required permission, default width and
+/// settings schema. Definitions only — D-2 adds the data providers and may add
+/// settings (an added optional setting keeps every stored configuration valid).
+/// <list type="bullet">
+/// <item>Strategy widgets need <c>StrategicPlans.View</c> — the policy of <c>/api/dashboard/strategy</c>.</item>
+/// <item>Project, task and the two existing staff widgets need <c>Dashboard.View</c> — the policy of today's endpoints.</item>
+/// <item>The three new staff-performance widgets need <c>ManagementDashboard.View</c> (WO-2026-11 D-5).</item>
+/// <item>Risk widgets need <c>Projects.View</c> — what the risk endpoints check.</item>
+/// </list>
+/// </summary>
+public static class WidgetCatalog
+{
+    public const int MinColSpan = 1;
+    public const int MaxColSpan = 3;
+
+    /// <summary>"Rows shown" — the length of a ranked list or table.</summary>
+    public static WidgetSettingDefinition TopN(int defaultValue) =>
+        new("topN", "Rows shown", WidgetSettingType.Integer, 1, 50, defaultValue);
+
+    /// <summary>"Weeks" — the length of a weekly trend.</summary>
+    public static readonly WidgetSettingDefinition Weeks =
+        new("weeks", "Weeks", WidgetSettingType.Integer, 4, 26, 8);
+
+    private static readonly WidgetSettingDefinition[] None = [];
+
+    private static WidgetDefinition W(
+        string key, WidgetCategory category, string title, string description, string permission,
+        int span, params WidgetSettingDefinition[] settings) =>
+        new(key, category, title, description, permission, span, settings.Length == 0 ? None : settings);
+
+    private const WidgetCategory Strategy = WidgetCategory.Strategy;
+    private const WidgetCategory Projects = WidgetCategory.Projects;
+    private const WidgetCategory Tasks    = WidgetCategory.Tasks;
+    private const WidgetCategory Staff    = WidgetCategory.StaffPerformance;
+    private const WidgetCategory Risks    = WidgetCategory.Risks;
+
+    private const string Dash   = WidgetPermissions.DashboardView;
+    private const string Plans  = WidgetPermissions.StrategicPlansView;
+    private const string Proj   = WidgetPermissions.ProjectsView;
+    private const string Mgmt   = WidgetPermissions.ManagementDashboardView;
+
+    /// <summary>Every widget, in palette order.</summary>
+    public static IReadOnlyList<WidgetDefinition> All { get; } =
+    [
+        // ── Strategy (StrategyDashboardComponent) ────────────────────────────
+        W("strategy.stats",             Strategy, "Strategy at a glance",
+          "Plans, objectives, KPIs, average achievement, KPIs reporting, strategic projects and actuals awaiting approval.", Plans, 3),
+        W("strategy.kpi-health",        Strategy, "KPI health",
+          "KPIs by achievement band: on track, at risk, off track, no data.", Plans, 1),
+        W("strategy.objectives-ranked", Strategy, "Objectives by KPI health",
+          "Strategic objectives ranked by the health of their KPIs.", Plans, 1, TopN(6)),
+        W("strategy.kpis-weakest",      Strategy, "Weakest KPIs",
+          "KPIs with the lowest achievement first.", Plans, 2, TopN(8)),
+        W("strategy.projects",          Strategy, "Strategic project delivery",
+          "Projects linked to strategic objectives, with progress and health.", Plans, 2, TopN(8)),
+        W("strategy.plans",             Strategy, "Strategic plans",
+          "Plans in scope with their cycle, status and KPI achievement.", Plans, 3),
+
+        // ── Projects (ProjectsDashboardComponent) ────────────────────────────
+        W("projects.stats",               Projects, "Portfolio at a glance",
+          "Total, active, completed, on track, at risk and delayed projects, and average progress.", Dash, 3),
+        W("projects.health",              Projects, "Project health",
+          "Projects by health: on track, at risk, delayed.", Dash, 1),
+        W("projects.status",              Projects, "Projects by status", "Projects by status.", Dash, 1),
+        W("projects.type-split",          Projects, "Strategic vs operational",
+          "Projects by global classification.", Dash, 1),
+        W("projects.progress-bands",      Projects, "Progress of projects under way",
+          "Active projects by progress band.", Dash, 1),
+        W("projects.health-by-workspace", Projects, "Project health by workspace",
+          "Each workspace's projects by health.", Dash, 1, TopN(8)),
+        W("projects.attention",           Projects, "Projects needing attention",
+          "Delayed and at-risk projects first.", Dash, 2, TopN(8)),
+        W("projects.milestones",          Projects, "Late and upcoming milestones",
+          "Milestones past their planned date or due soon.", Dash, 2, TopN(8)),
+        W("projects.by-classification",   Projects, "Projects by internal classification",
+          "Projects by their workspace's internal classification.", Dash, 1),
+
+        // ── Tasks (ActionsDashboardComponent, TeamDashboardComponent) ────────
+        W("actions.stats",                Tasks, "Action items at a glance",
+          "Total, open, completed, overdue and escalated items, completion and on-time rates.", Dash, 3),
+        W("actions.status",               Tasks, "Action items by status", "Action items by status.", Dash, 1),
+        W("actions.created-vs-completed", Tasks, "Created vs completed",
+          "Items created and completed per week.", Dash, 2, Weeks),
+        W("actions.by-priority",          Tasks, "Open items by priority", "Open action items by priority.", Dash, 1),
+        W("actions.by-due",               Tasks, "Open items by due date",
+          "Open action items by due window: overdue, next 7 days, next 30 days, later.", Dash, 1),
+        W("actions.by-age",               Tasks, "Open items by age", "Open action items by age.", Dash, 1),
+        W("actions.by-workspace",         Tasks, "Action items by workspace",
+          "Each workspace's action items by state.", Dash, 1, TopN(8)),
+        W("actions.my-actions",           Tasks, "My actions",
+          "The viewer's own assignments by status, priority and due date.", Dash, 2),
+        W("actions.recent",               Tasks, "Recent action items",
+          "The most recently created action items.", Dash, 2, TopN(5)),
+        W("actions.by-tag",               Tasks, "Action items by tag",
+          "Action items by custom tag.", Dash, 1, TopN(8)),
+
+        // ── Staff performance (TeamDashboardComponent, D-5) ──────────────────
+        W("staff.team-activity",     Staff, "Team activity",
+          "Action items per person, busiest first.", Dash, 1, TopN(10)),
+        W("staff.workload",          Staff, "Team workload",
+          "Open and overdue action items per person.", Dash, 1, TopN(8)),
+        W("staff.on-time-ranking",   Staff, "On-time completion by person",
+          "People ranked by the share of items completed on time.", Mgmt, 1, TopN(10)),
+        W("staff.overdue-by-person", Staff, "Overdue by person",
+          "Overdue action items per person.", Mgmt, 1, TopN(10)),
+        W("staff.scorecard",         Staff, "Person scorecard",
+          "Assigned, completed, completed on time, overdue, average days late and open workload per person.", Mgmt, 2),
+
+        // ── Risks (ProjectRiskService stats) ─────────────────────────────────
+        W("risks.by-rating", Risks, "Risks by rating", "Open risks by rating.", Proj, 1),
+        W("risks.top-open",  Risks, "Top open risks",
+          "The highest-scored open risks.", Proj, 2, TopN(8)),
+    ];
+
+    private static readonly Dictionary<string, WidgetDefinition> ByKey =
+        All.ToDictionary(w => w.Key, StringComparer.Ordinal);
+
+    /// <summary>The entry for <paramref name="key"/> (exact, case-sensitive), or null when the catalogue has none.</summary>
+    public static WidgetDefinition? Find(string? key) =>
+        key is not null && ByKey.TryGetValue(key, out var widget) ? widget : null;
+}

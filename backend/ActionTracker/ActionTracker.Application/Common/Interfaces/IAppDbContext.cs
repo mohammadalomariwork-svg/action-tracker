@@ -1,6 +1,7 @@
 using ActionTracker.Application.Permissions;
 using ActionTracker.Application.Permissions.Domain;
 using ActionTracker.Domain.Entities;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 
@@ -71,6 +72,24 @@ public interface IAppDbContext
 
     // ── Notification feature sets ────────────────────────────────────────────
     DbSet<AppNotification>   AppNotifications     { get; }
+
+    // ── Dashboards (WO-2026-11 D-1) ──────────────────────────────────────────
+    DbSet<Dashboard>                Dashboards                { get; }
+    DbSet<DashboardWidget>          DashboardWidgets          { get; }
+    DbSet<DashboardAssignment>      DashboardAssignments      { get; }
+    DbSet<DashboardWidgetAudience>  DashboardWidgetAudiences  { get; }
+    DbSet<DashboardWorkspace>       DashboardWorkspaces       { get; }
+    DbSet<DashboardWidgetWorkspace> DashboardWidgetWorkspaces { get; }
+    DbSet<UserGroup>                UserGroups                { get; }
+    DbSet<UserGroupMember>          UserGroupMembers          { get; }
+
+    /// <summary>
+    /// ASP.NET Identity roles and user-role links (WO-2026-11 D-1): dashboard and
+    /// widget targets name a role by <c>AspNetRoles.Id</c>, so the resolution reads
+    /// a user's role ids, and the admin checks and names role targets. Read only.
+    /// </summary>
+    DbSet<IdentityRole>             Roles                     { get; }
+    DbSet<IdentityUserRole<string>> UserRoles                 { get; }
 
     // ── Workflow feature sets ────────────────────────────────────────────────
     DbSet<ActionItemWorkflowRequest> ActionItemWorkflowRequests { get; }

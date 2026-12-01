@@ -180,6 +180,16 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
     public DbSet<WorkCalendarDay>       WorkCalendarDays       => Set<WorkCalendarDay>();
     public DbSet<WorkCalendarException> WorkCalendarExceptions => Set<WorkCalendarException>();
 
+    // ── Dashboards (WO-2026-11 D-1) ──────────────────────────────────────────
+    public DbSet<Dashboard>                Dashboards                => Set<Dashboard>();
+    public DbSet<DashboardWidget>          DashboardWidgets          => Set<DashboardWidget>();
+    public DbSet<DashboardAssignment>      DashboardAssignments      => Set<DashboardAssignment>();
+    public DbSet<DashboardWidgetAudience>  DashboardWidgetAudiences  => Set<DashboardWidgetAudience>();
+    public DbSet<DashboardWorkspace>       DashboardWorkspaces       => Set<DashboardWorkspace>();
+    public DbSet<DashboardWidgetWorkspace> DashboardWidgetWorkspaces => Set<DashboardWidgetWorkspace>();
+    public DbSet<UserGroup>                UserGroups                => Set<UserGroup>();
+    public DbSet<UserGroupMember>          UserGroupMembers          => Set<UserGroupMember>();
+
     // ── Notification feature sets ────────────────────────────────────────────
     public DbSet<AppNotification>   AppNotifications     => Set<AppNotification>();
 
@@ -328,6 +338,12 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
                 || m.Project.Workspace.Members.Any(wm => wm.UserId == CurrentUserId)
                 || ProjectRoleProjectIds.Contains(m.ProjectId)));
         modelBuilder.Entity<EmailTemplate>().HasQueryFilter(e => !e.IsDeleted);
+
+        // Dashboards and user groups (WO-2026-11 D-1): soft delete only. They hang
+        // off no workspace; their workspace links have no filter at all (see
+        // DashboardConfiguration) so a private link is never lost from a read.
+        modelBuilder.Entity<Dashboard>().HasQueryFilter(d => !d.IsDeleted);
+        modelBuilder.Entity<UserGroup>().HasQueryFilter(g => !g.IsDeleted);
         modelBuilder.Entity<ProjectRisk>().HasQueryFilter(r => !r.IsDeleted
             && (CurrentUserId == null || !r.Project.Workspace.IsPrivate
                 || r.Project.Workspace.Admins.Any(a => a.AdminUserId == CurrentUserId)

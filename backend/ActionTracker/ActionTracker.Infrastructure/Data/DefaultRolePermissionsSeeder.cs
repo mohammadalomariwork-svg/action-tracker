@@ -294,6 +294,14 @@ public static class DefaultRolePermissionsSeeder
         // Workspace Admin: View only (needed to pick a calendar for a workspace).
         // ══════════════════════════════════════════════════════════════════════
         yield return P(AppRoles.WorkspaceAdmin, calendars, view);
+
+        // ══════════════════════════════════════════════════════════════════════
+        // Dashboards Management (WO-2026-11 D-1) — Admin only, and only the five
+        // actions the catalogue maps (so not through the allAreas × allActions loop).
+        // ══════════════════════════════════════════════════════════════════════
+        var dashMgmt = (PermissionCatalogSeeder.AreaDashboardManagement, "DashboardManagement");
+        foreach (var action in new[] { view, create, edit, delete, assign })
+            yield return P(AppRoles.Admin, dashMgmt, action);
     }
 
     // ─────────────────────────────────────────────────────────────────────────

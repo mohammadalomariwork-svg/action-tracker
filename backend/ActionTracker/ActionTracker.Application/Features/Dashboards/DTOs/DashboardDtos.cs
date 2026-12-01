@@ -1,0 +1,285 @@
+using System.Text.Json;
+using ActionTracker.Application.Features.Dashboards.Widgets;
+using ActionTracker.Domain.Enums;
+
+namespace ActionTracker.Application.Features.Dashboards.DTOs;
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Viewer (GET /api/dashboards/mine, /api/dashboards/{id})
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// <summary>One dashboard assigned to the caller, with the closest way it reaches them.</summary>
+public class MyDashboardDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public bool IsSystem { get; set; }
+    public string? SystemKey { get; set; }
+    public int SortOrder { get; set; }
+
+    /// <summary>User, Group or Role — the best-ranked assignment that names the caller.</summary>
+    public DashboardTargetType AssignedVia { get; set; }
+}
+
+/// <summary>A dashboard as the caller may see it: only the widgets shown to them.</summary>
+public class DashboardViewDto : MyDashboardDto
+{
+    public List<DashboardViewWidgetDto> Widgets { get; set; } = new();
+}
+
+public class DashboardViewWidgetDto
+{
+    public Guid Id { get; set; }
+    public string WidgetKey { get; set; } = string.Empty;
+    public WidgetCategory Category { get; set; }
+
+    /// <summary>The override, else the catalogue's title.</summary>
+    public string Title { get; set; } = string.Empty;
+    public int ColSpan { get; set; }
+    public int SortOrder { get; set; }
+    public JsonElement Settings { get; set; }
+}
+
+/// <summary>
+/// The data a dashboard or widget may show to the caller (WO-2026-11 D-1, for D-2).
+/// Never wider than the caller's own access: <see cref="WorkspaceIds"/> ⊆ what
+/// <c>IWorkspaceAccessResolver</c> returns for them and <see cref="ProjectIds"/> ⊆ their
+/// project-role projects.
+/// </summary>
+public sealed class DashboardDataScope
+{
+    /// <summary>
+    /// Null = not narrowed: no workspace is linked and the resolver itself answered
+    /// "unrestricted", so the caller's own scope applies exactly as today. Otherwise
+    /// the workspaces (possibly none) whose data may be shown.
+    /// </summary>
+    public IReadOnlyList<Guid>? WorkspaceIds { get; init; }
+
+    /// <summary>Projects the caller reaches only through a project role (lead PM, sponsor, project member), inside the scope.</summary>
+    public IReadOnlyList<Guid> ProjectIds { get; init; } = Array.Empty<Guid>();
+
+    public bool IsEmpty => WorkspaceIds is { Count: 0 } && ProjectIds.Count == 0;
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Widget catalogue (GET /api/dashboards/widget-catalog)
+// ═════════════════════════════════════════════════════════════════════════════
+
+public class WidgetCatalogEntryDto
+{
+    public string Key { get; set; } = string.Empty;
+    public WidgetCategory Category { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string RequiredPermission { get; set; } = string.Empty;
+    public int DefaultColSpan { get; set; }
+    public List<WidgetSettingDto> Settings { get; set; } = new();
+}
+
+public class WidgetSettingDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
+    public WidgetSettingType Type { get; set; }
+    public int Min { get; set; }
+    public int Max { get; set; }
+    public int Default { get; set; }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Administration (/api/admin/dashboards)
+// ═════════════════════════════════════════════════════════════════════════════
+
+public class CreateDashboardDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public bool IsActive { get; set; } = true;
+
+    /// <summary>Null = after the last dashboard.</summary>
+    public int? SortOrder { get; set; }
+}
+
+public class UpdateDashboardDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public int SortOrder { get; set; }
+}
+
+public class SetDashboardActiveDto
+{
+    public bool IsActive { get; set; }
+}
+
+public class CloneDashboardDto
+{
+    /// <summary>Null or empty = "Copy of …".</summary>
+    public string? Name { get; set; }
+}
+
+public class AddDashboardWidgetDto
+{
+    public string WidgetKey { get; set; } = string.Empty;
+    public string? Title { get; set; }
+
+    /// <summary>Null = the catalogue's default width.</summary>
+    public int? ColSpan { get; set; }
+    public JsonElement? Settings { get; set; }
+    public bool IsVisible { get; set; } = true;
+}
+
+public class UpdateDashboardWidgetDto
+{
+    public string? Title { get; set; }
+    public int ColSpan { get; set; }
+    public JsonElement? Settings { get; set; }
+    public bool IsVisible { get; set; } = true;
+}
+
+public class ReorderDashboardWidgetsDto
+{
+    public List<Guid> WidgetIds { get; set; } = new();
+}
+
+public class DashboardTargetInputDto
+{
+    public DashboardTargetType TargetType { get; set; }
+    public string TargetId { get; set; } = string.Empty;
+}
+
+/// <summary>The full list of assignments, or of a widget's audience (empty = everyone who sees the dashboard).</summary>
+public class DashboardTargetsDto
+{
+    public List<DashboardTargetInputDto> Targets { get; set; } = new();
+}
+
+/// <summary>The workspaces the caller can see that the dashboard / widget should be limited to; links the caller cannot see are kept.</summary>
+public class DashboardWorkspacesDto
+{
+    public List<Guid> WorkspaceIds { get; set; } = new();
+}
+
+public class DashboardSummaryDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public bool IsSystem { get; set; }
+    public string? SystemKey { get; set; }
+    public bool IsActive { get; set; }
+    public bool IsDeleted { get; set; }
+    public int SortOrder { get; set; }
+    public int WidgetCount { get; set; }
+    public int RoleCount { get; set; }
+    public int UserCount { get; set; }
+    public int GroupCount { get; set; }
+
+    /// <summary>Linked workspaces the caller can see.</summary>
+    public int WorkspaceCount { get; set; }
+
+    /// <summary>Linked workspaces the caller cannot see (private ones they are not part of) — counted, never named.</summary>
+    public int HiddenWorkspaceCount { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+}
+
+public class DashboardDetailDto : DashboardSummaryDto
+{
+    public string? CreatedByUserId { get; set; }
+    public string? UpdatedByUserId { get; set; }
+    public List<DashboardTargetViewDto> Assignments { get; set; } = new();
+    public List<DashboardWorkspaceViewDto> Workspaces { get; set; } = new();
+    public List<DashboardWidgetAdminDto> Widgets { get; set; } = new();
+}
+
+/// <summary>An assignment or audience row with the name of what it points at.</summary>
+public class DashboardTargetViewDto
+{
+    public DashboardTargetType TargetType { get; set; }
+    public string TargetId { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? Email { get; set; }
+
+    /// <summary>False = matches nobody now: the role no longer exists, the user is inactive or missing, the group is deleted.</summary>
+    public bool IsAvailable { get; set; }
+    public string? Note { get; set; }
+}
+
+public class DashboardWorkspaceViewDto
+{
+    public Guid WorkspaceId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public bool IsActive { get; set; }
+}
+
+public class DashboardWidgetAdminDto
+{
+    public Guid Id { get; set; }
+    public string WidgetKey { get; set; } = string.Empty;
+
+    /// <summary>False = the key is no longer in the catalogue; the widget is shown to nobody.</summary>
+    public bool InCatalog { get; set; }
+    public WidgetCategory? Category { get; set; }
+    public string? CatalogTitle { get; set; }
+    public string? RequiredPermission { get; set; }
+    public string? Title { get; set; }
+    public int ColSpan { get; set; }
+    public int SortOrder { get; set; }
+    public bool IsVisible { get; set; }
+    public JsonElement Settings { get; set; }
+    public List<DashboardTargetViewDto> Audience { get; set; } = new();
+    public List<DashboardWorkspaceViewDto> Workspaces { get; set; } = new();
+    public int HiddenWorkspaceCount { get; set; }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// User groups (/api/admin/user-groups)
+// ═════════════════════════════════════════════════════════════════════════════
+
+public class CreateUserGroupDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+}
+
+public class UpdateUserGroupDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+}
+
+public class AddUserGroupMembersDto
+{
+    public List<string> UserIds { get; set; } = new();
+}
+
+public class UserGroupSummaryDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public int MemberCount { get; set; }
+    public int ActiveMemberCount { get; set; }
+
+    /// <summary>Live dashboards whose assignments or widget audiences name the group.</summary>
+    public int DashboardCount { get; set; }
+    public bool IsDeleted { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+}
+
+public class UserGroupDetailDto : UserGroupSummaryDto
+{
+    public List<UserGroupMemberDto> Members { get; set; } = new();
+}
+
+public class UserGroupMemberDto
+{
+    public string UserId { get; set; } = string.Empty;
+    public string FullName { get; set; } = string.Empty;
+    public string? Email { get; set; }
+    public bool IsActive { get; set; }
+    public DateTime AddedAt { get; set; }
+}

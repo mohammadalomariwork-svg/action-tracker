@@ -129,4 +129,13 @@ public static class PermissionPolicies
 
     // ── Management Dashboard (Team Actions page) ──────────────────────────────
     public const string ManagementDashboardView = "ManagementDashboard.View";
+
+    // ── Dashboards Management (WO-2026-11 D-1; Admin only by default) ─────────
+    // Definitions, widgets, workspace links and user groups; Assign = dashboard
+    // assignments and widget audiences (who sees what).
+    public const string DashboardManagementView   = "DashboardManagement.View";
+    public const string DashboardManagementCreate = "DashboardManagement.Create";
+    public const string DashboardManagementEdit   = "DashboardManagement.Edit";
+    public const string DashboardManagementDelete = "DashboardManagement.Delete";
+    public const string DashboardManagementAssign = "DashboardManagement.Assign";
 }

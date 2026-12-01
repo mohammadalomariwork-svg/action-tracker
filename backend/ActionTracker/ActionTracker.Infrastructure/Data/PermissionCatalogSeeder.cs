@@ -34,6 +34,7 @@ public static class PermissionCatalogSeeder
     public static readonly Guid AreaMailServerConfig         = new("10000019-0000-0000-0000-000000000000");
     public static readonly Guid AreaDataSync                 = new("1000001a-0000-0000-0000-000000000000");
     public static readonly Guid AreaCalendars                = new("1000001b-0000-0000-0000-000000000000");
+    public static readonly Guid AreaDashboardManagement      = new("1000001c-0000-0000-0000-000000000000");   // WO-2026-11 D-1
 
     // ── Action IDs (stable across re-runs) ───────────────────────────────────
 
@@ -95,6 +96,7 @@ public static class PermissionCatalogSeeder
             Area(AreaMailServerConfig,      "MailServerConfig",      "Mail Server Config",    19),
             Area(AreaDataSync,              "DataSync",              "Data Sync",             20),
             Area(AreaCalendars,             "Calendars",             "Calendars",             21),
+            Area(AreaDashboardManagement,   "DashboardManagement",   "Dashboards Management", 22),
         };
 
         var toInsert = areas.Where(a => !existingIds.Contains(a.Id)).ToList();
@@ -282,6 +284,15 @@ public static class PermissionCatalogSeeder
             (AreaCalendars, "Calendars", 21, ActionCreate, "Create", 2),
             (AreaCalendars, "Calendars", 21, ActionEdit,   "Edit",   3),
             (AreaCalendars, "Calendars", 21, ActionDelete, "Delete", 4),
+
+            // Dashboards Management (WO-2026-11 D-1, Admin Panel): View, Create, Edit,
+            // Delete, Assign (Edit also covers restore, widgets, workspace links and
+            // group members; Assign = dashboard assignments and widget audiences).
+            (AreaDashboardManagement, "DashboardManagement", 22, ActionView,   "View",   1),
+            (AreaDashboardManagement, "DashboardManagement", 22, ActionCreate, "Create", 2),
+            (AreaDashboardManagement, "DashboardManagement", 22, ActionEdit,   "Edit",   3),
+            (AreaDashboardManagement, "DashboardManagement", 22, ActionDelete, "Delete", 4),
+            (AreaDashboardManagement, "DashboardManagement", 22, ActionAssign, "Assign", 7),
         };
 
         var toInsert = desiredMappings

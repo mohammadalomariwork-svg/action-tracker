@@ -131,6 +131,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IActionItemTagService,     ActionItemTagService>();
         services.AddScoped<IDashboardService,  DashboardService>();
         services.AddScoped<IDashboardAnalyticsService, DashboardAnalyticsService>();
+        // Dashboard definitions, assignments and user groups (WO-2026-11 D-1)
+        services.AddScoped<ActionTracker.Application.Features.Dashboards.Interfaces.IDashboardViewerService, ActionTracker.Application.Features.Dashboards.Services.DashboardViewerService>();
+        services.AddScoped<ActionTracker.Application.Features.Dashboards.Interfaces.IDashboardAdminService,  ActionTracker.Application.Features.Dashboards.Services.DashboardAdminService>();
+        services.AddScoped<ActionTracker.Application.Features.Dashboards.Interfaces.IUserGroupService,       ActionTracker.Application.Features.Dashboards.Services.UserGroupService>();
         services.AddScoped<IReportService,     ReportService>();
         services.AddScoped<IDocumentService,    DocumentService>();
         services.AddScoped<ICommentService,     CommentService>();
