@@ -424,350 +424,12 @@ $stat-purple:  var(--accent2, #7C5CFC);
   }
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-// ── Gantt Chart ──────────────────────────────────────────────────────────────
-// ══════════════════════════════════════════════════════════════════════════════
-$gantt-label-w: 240px;
-$gantt-row-h:   2.5rem;
-$gantt-bar-h:   1.35rem;
-
-.gantt-scroll-wrapper {
-  overflow-x: auto;
-  overflow-y: visible;
-  border: 1px solid var(--bd);
-  border-radius: var(--border-radius, 0.5rem);
-  background: transparent;
-}
-
-.gantt-inner {
-  min-width: 860px;
-  position: relative;
-}
-
-// ── Rows ──────────────────────────────────────────────────────────────────────
-.gantt-row {
-  display: flex;
-  align-items: stretch;
-  border-bottom: 1px solid rgba(var(--ar), 0.06);
-  min-height: $gantt-row-h;
-
-  &:last-child { border-bottom: none; }
-  &:hover { background: var(--sfh); }
-
-  &--header {
-    background: var(--el);
-    border-bottom: 2px solid var(--bd);
-    min-height: 2rem;
-    font-size: 0.7rem;
-    font-weight: 700;
-    color: var(--t2);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    &:hover { background: var(--el); }
-  }
-
-  &--project {
-    background: rgba(var(--ar), 0.04);
-    font-weight: 600;
-    min-height: 2.75rem;
-    &:hover { background: rgba(var(--ar), 0.07); }
-  }
-
-  &--milestone {
-    background: rgba(var(--a2r, 124,92,252), 0.04);
-    font-weight: 500;
-    min-height: 2.75rem;
-    &:hover { background: rgba(var(--a2r, 124,92,252), 0.07); }
-  }
-
-  &--action { min-height: 2.25rem; }
-
-  &--section-label {
-    background: rgba(var(--warnr), 0.06);
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--warn);
-    min-height: 1.75rem;
-    &:hover { background: rgba(var(--warnr), 0.1); }
-  }
-}
-
-// ── Label column ──────────────────────────────────────────────────────────────
-.gantt-label-col {
-  flex: 0 0 $gantt-label-w;
-  min-width: $gantt-label-w;
-  max-width: $gantt-label-w;
-  display: flex;
-  align-items: center;
-  padding: 0.3rem 0.75rem;
-  font-size: 0.8rem;
-  color: var(--t2);
-  border-right: 2px solid var(--bd);
-  overflow: hidden;
-
-  &--project {
-    color: var(--accent);
-    font-weight: 600;
-    font-size: 0.82rem;
-  }
-
-  &--milestone {
-    padding-left: 1.25rem;
-    color: var(--accent2, #7C5CFC);
-  }
-
-  &--action {
-    padding-left: 2.25rem;
-    font-size: 0.75rem;
-    gap: 0.35rem;
-    flex-wrap: nowrap;
-  }
-}
-
-.gantt-link {
-  color: inherit;
-  text-decoration: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  &:hover { text-decoration: underline; }
-}
-
-.gantt-action-id {
-  flex-shrink: 0;
-  font-size: 0.68rem;
-  color: var(--t3);
-  font-family: monospace;
-}
-
-.gantt-action-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-// ── Track column ──────────────────────────────────────────────────────────────
-.gantt-track-col {
-  flex: 1 1 auto;
-  position: relative;
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-}
-
-// ── Month markers ─────────────────────────────────────────────────────────────
-.gantt-month {
-  position: absolute;
-  top: 0;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-left: 1px solid rgba(var(--ar), 0.06);
-  font-size: 0.68rem;
-  font-weight: 700;
-  color: var(--t2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 0 0.2rem;
-  background: transparent;
-}
-
-// ── Today line ────────────────────────────────────────────────────────────────
-.gantt-today {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: rgba(var(--errr), 0.50);
-  z-index: 3;
-  pointer-events: none;
-  border-left: 1px dashed rgba(var(--errr), 0.50);
-}
-
-// ── Bars ──────────────────────────────────────────────────────────────────────
-.gantt-bar {
-  position: absolute;
-  height: $gantt-bar-h;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-  z-index: 2;
-  min-width: 4px;
-  transition: filter 0.15s, box-shadow 0.15s;
-  cursor: default;
-
-  &:hover {
-    filter: brightness(1.15);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  }
-
-  &__label {
-    padding: 0 0.45rem;
-    font-size: 0.65rem;
-    font-weight: 600;
-    color: #fff;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-  }
-
-  // Project -- accent gradient, taller
-  &--project {
-    background: linear-gradient(90deg, var(--accent), var(--accent2));
-    height: 1.6rem;
-    border-radius: 5px;
-  }
-
-  // Milestone -- active: accent gradient, completed: green, delayed: red
-  &--milestone {
-    background: linear-gradient(90deg, var(--accent), var(--accent2));
-    height: 1.5rem;
-  }
-
-  // Action items -- status colours
-  &--todo {
-    background: linear-gradient(90deg, #6b7280, #9ca3af);
-
-    // Light theme: translucent tint with muted label
-    :host-context([data-theme="light"]) & {
-      background: rgba(100, 116, 139, 0.15);
-      .gantt-bar__label { color: var(--t2); text-shadow: none; }
-    }
-  }
-  &--inprogress { background: linear-gradient(90deg, var(--accent), rgba(var(--ar), 0.6)); }
-  &--inreview {
-    background: linear-gradient(90deg, #d97706, #fbbf24);
-
-    // Light theme: translucent tint with warn-coloured label
-    :host-context([data-theme="light"]) & {
-      background: rgba(var(--warnr), 0.15);
-      .gantt-bar__label { color: var(--warn); text-shadow: none; }
-    }
-  }
-  &--done       { background: linear-gradient(90deg, #059669, var(--ok)); }
-  &--overdue    { background: linear-gradient(90deg, #dc2626, var(--err)); }
-}
-
-// ── Legend ────────────────────────────────────────────────────────────────────
-.gantt-legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.6rem 0.75rem;
-  border-top: 1px solid var(--bd);
-  font-size: 0.75rem;
-  color: var(--t2);
-
-  &__item {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-
-  &__swatch {
-    display: inline-block;
-    width: 1.1rem;
-    height: 0.6rem;
-    border-radius: 2px;
-
-    &--project   { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
-    &--milestone { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
-    &--inprogress{ background: linear-gradient(90deg, var(--accent), rgba(var(--ar), 0.6)); }
-    &--inreview  { background: linear-gradient(90deg, #d97706, #fbbf24); }
-    &--done      { background: linear-gradient(90deg, #059669, var(--ok)); }
-    &--overdue   { background: linear-gradient(90deg, #dc2626, var(--err)); }
-    &--todo      { background: #9ca3af; }
-
-    // Light theme: translucent tint swatches to match the light bar style
-    :host-context([data-theme="light"]) &--inreview { background: rgba(var(--warnr), 0.15); }
-    :host-context([data-theme="light"]) &--todo     { background: rgba(100, 116, 139, 0.15); }
-  }
-
-  &__today-line {
-    display: inline-block;
-    width: 2px;
-    height: 1rem;
-    background: rgba(var(--errr), 0.50);
-    border-radius: 1px;
-  }
-}
-
-// ── Gantt tooltip ─────────────────────────────────────────────────────────────
-.gantt-tooltip {
-  position: fixed;
-  z-index: 9999;
-  pointer-events: none;
-  background: var(--el);
-  color: var(--t1);
-  border: 1px solid var(--bd);
-  border-radius: 10px;
-  box-shadow: var(--sh-drop);
-  min-width: 220px;
-  max-width: 300px;
-  font-size: 0.78rem;
-  overflow: hidden;
-  animation: gantt-tooltip-in 0.12s ease-out;
-  backdrop-filter: blur(16px);
-
-  &__header {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.45rem;
-    padding: 0.55rem 0.75rem;
-    background: rgba(var(--ar), 0.06);
-    border-bottom: 1px solid var(--bd);
-    font-weight: 600;
-    font-size: 0.8rem;
-    line-height: 1.35;
-
-    i { flex-shrink: 0; margin-top: 2px; color: var(--t3); font-size: 0.9rem; }
-    span { word-break: break-word; }
-  }
-
-  &__body {
-    padding: 0.5rem 0.75rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-  }
-
-  &__row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 0.5rem;
-  }
-
-  &__label {
-    color: var(--t3);
-    flex-shrink: 0;
-    font-size: 0.73rem;
-  }
-
-  &__value {
-    color: var(--t1);
-    text-align: right;
-    font-size: 0.75rem;
-    word-break: break-word;
-  }
-}
-
-@keyframes gantt-tooltip-in {
-  from { opacity: 0; transform: translateY(4px) scale(0.97); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-
 // ── Print / PDF styles ────────────────────────────────────────────────────────
 @media print {
+  // WO-2026-11 P-3: the active view (Gantt or List) prints; the switch itself does not.
   app-breadcrumb,
   .wd-merged-header__actions,
-  .gantt-scroll-wrapper,
-  .gantt-legend,
+  .pd-view-bar,
   app-comments-section,
   app-documents-section {
     display: none !important;
@@ -818,4 +480,49 @@ $gantt-bar-h:   1.35rem;
   margin-top: 0.25rem;
   font-size: 0.8rem;
   color: var(--t2);
+}
+
+// WO-2026-11 P-3: Gantt | List switch above the project's milestones (aria-pressed buttons).
+.pd-view-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.pd-view-switch {
+  display: inline-flex;
+  padding: 0.2rem;
+  gap: 0.2rem;
+  border: 1px solid var(--bd);
+  border-radius: 0.5rem;
+  background: var(--sf);
+
+  &__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.85rem;
+    border: 0;
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--t1);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+
+    &:hover { background: var(--sfh); }
+
+    // Pressed: an accent tint with heading text and an accent edge. (White on --accent-fill
+    // is 4.39:1 at its lighter stop in the dark theme — short of 4.5 for this text size.)
+    &.is-active {
+      background: rgba(var(--ar), 0.18);
+      color: var(--th);
+      font-weight: 600;
+      box-shadow: inset 0 0 0 1px var(--accent);
+      &:hover { background: rgba(var(--ar), 0.24); }
+    }
+  }
 }

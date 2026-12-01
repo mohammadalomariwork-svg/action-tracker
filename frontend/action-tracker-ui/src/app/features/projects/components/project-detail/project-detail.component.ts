@@ -1,13 +1,12 @@
 import { Component, OnInit, DestroyRef, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin } from 'rxjs';
 import * as XLSX from 'xlsx';
 
 import { ProjectService } from '../../services/project.service';
-import { MilestoneService } from '../../services/milestone.service';
 import { ActionItemService } from '../../../../core/services/action-item.service';
 import { WorkspaceService } from '../../../workspaces/services/workspace.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -19,7 +18,6 @@ import {
   StrategicObjectiveOption,
 } from '../../models/project.models';
 import { ProjectApprovalRequest } from '../../models/project-approval.models';
-import { MilestoneResponse } from '../../models/milestone.models';
 import {
   ActionItem, ActionItemFilter, ActionStatus, AssignableUser,
 } from '../../../../core/models/action-item.model';
@@ -35,7 +33,6 @@ import { WorkingDayHintComponent } from '../../../../shared/components/working-d
 import { WorkingDaysComponent } from '../../../../shared/components/working-days/working-days.component';
 import { nonWorkingDatesMessage } from '../../../../shared/validators/working-day.validator';
 import { injectWorkspaceCalendar } from '../../../../services/workspace-calendar.service';
-import { varianceLabel } from '../../../../shared/utils/actual-dates.util';
 import {
   CurrentProjectClassification, ProjectClassificationSelectComponent,
 } from '../../../../shared/components/project-classification-select/project-classification-select.component';
@@ -72,6 +69,10 @@ import { ScheduleReasonComponent } from '../../../../shared/components/schedule-
 import { BaselineVarianceComponent } from '../../../../shared/components/baseline-variance/baseline-variance.component';
 import { ProjectScheduleChangesComponent } from '../project-schedule-changes/project-schedule-changes.component';
 import { plannedDatesChanged, reasonRequiredForProjectEnd, scheduleReasonProblem, scheduleReasonValue } from '../../../../shared/utils/schedule-baseline.util';
+import { ProjectGanttComponent } from '../project-gantt/project-gantt.component';
+import {
+  ProjectView, readStoredProjectView, resolveProjectView, storeProjectView,
+} from '../../../../shared/utils/project-view.util';
 
 @Component({
   selector: 'app-project-detail',
@@ -83,18 +84,19 @@ import { plannedDatesChanged, reasonRequiredForProjectEnd, scheduleReasonProblem
     WorkingDayHintComponent, WorkingDaysComponent, ProjectClassificationSelectComponent,
     ProjectPeoplePanelComponent, ProjectPeopleFieldsComponent, ProjectDateConflictsComponent,
     ScheduleReasonComponent, BaselineVarianceComponent, ProjectScheduleChangesComponent,
+    ProjectGanttComponent,
   ],
   templateUrl: './project-detail.component.html',
   styleUrl: './project-detail.component.scss',
 })
 export class ProjectDetailComponent implements OnInit {
   private readonly projectService     = inject(ProjectService);
-  private readonly milestoneService   = inject(MilestoneService);
   private readonly actionService      = inject(ActionItemService);
   private readonly workspaceSvc       = inject(WorkspaceService);
   private readonly workflowService    = inject(ProjectWorkflowService);
   private readonly authService        = inject(AuthService);
   private readonly route              = inject(ActivatedRoute);
+  private readonly router             = inject(Router);
   private readonly destroyRef         = inject(DestroyRef);
   private readonly toastSvc           = inject(ToastService);
   private readonly peopleSvc          = inject(ProjectPeopleService);
@@ -111,33 +113,9 @@ export class ProjectDetailComponent implements OnInit {
   isLoading = false;
   errorMessage: string | null = null;
 
-  // ── Gantt ───────────────────────────────────────────────
-  showGantt      = false;
-  ganttLoading   = false;
-  ganttLoaded    = false;
-  ganttMilestones: MilestoneResponse[] = [];
-  ganttActions:    ActionItem[]        = [];
-
-  // Gantt tooltip
-  ganttTooltip: {
-    type: 'project' | 'milestone' | 'action';
-    title: string;
-    status: string;
-    startDate: string | null;
-    endDate: string | null;
-    progress?: number;
-    priority?: string;
-    assignees?: string[];
-    /** Action items only (WO-2026-11 A-1). */
-    actualStartDate?: string | null;
-    /** Action items only (WO-2026-11 A-2): sub-items, shown as "x of y done". */
-    subItemCount?: number;
-    subItemDoneCount?: number;
-    actualEndDate?: string | null;
-    varianceDays?: number | null;
-    x: number;
-    y: number;
-  } | null = null;
+  // ── View: Gantt (default) or List (WO-2026-11 P-3) ─────
+  /** `?view=` wins, then the last choice in this browser, then the Gantt. */
+  readonly view = signal<ProjectView>(resolveProjectView(null, readStoredProjectView()));
 
   readonly ProjectType = ProjectType;
   readonly ProjectStatus = ProjectStatus;
@@ -196,6 +174,9 @@ export class ProjectDetailComponent implements OnInit {
 
   ngOnInit(): void {
     this.projectId = this.route.snapshot.paramMap.get('id')!;
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.view.set(resolveProjectView(params.get('view'), readStoredProjectView()));
+    });
     this.loadProject();
     this.loadStats();
     this.loadApprovalRequests();
@@ -714,182 +695,17 @@ export class ProjectDetailComponent implements OnInit {
       });
   }
 
-  // ── Gantt ───────────────────────────────────────────────
-  toggleGantt(): void {
-    this.showGantt = !this.showGantt;
-    if (this.showGantt && !this.ganttLoaded) {
-      this.loadGanttData();
-    }
-  }
-
-  private loadGanttData(): void {
-    this.ganttLoading = true;
-    const actionFilter: ActionItemFilter = {
-      projectId: this.projectId,
-      pageNumber: 1,
-      pageSize: 500,
-      sortBy: 'dueDate',
-      sortDescending: false,
-    };
-    forkJoin({
-      milestones: this.milestoneService.getByProject(this.projectId),
-      actions:    this.actionService.getAll(actionFilter),
-    })
-    .pipe(takeUntilDestroyed(this.destroyRef))
-    .subscribe({
-      next: ({ milestones, actions }) => {
-        this.ganttMilestones = (milestones.data ?? [])
-          .sort((a, b) => a.sequenceOrder - b.sequenceOrder);
-        this.ganttActions = (actions.data as PagedResult<ActionItem>).items ?? [];
-        this.ganttLoaded  = true;
-        this.ganttLoading = false;
-      },
-      error: () => { this.ganttLoading = false; },
+  // ── View switch (WO-2026-11 P-3) ───────────────────────
+  /** A choice on the switch is remembered in this browser and written to `?view=` (no history entry). */
+  setView(view: ProjectView): void {
+    storeProjectView(view);
+    this.view.set(view);
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { view },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
     });
-  }
-
-  get ganttRange(): { start: Date; end: Date; totalMs: number } {
-    const prj = this.project!;
-    let start = new Date(prj.plannedStartDate);
-    let end   = new Date(prj.plannedEndDate);
-
-    for (const ms of this.ganttMilestones) {
-      if (ms.plannedStartDate) { const d = new Date(ms.plannedStartDate); if (d < start) start = d; }
-      if (ms.plannedDueDate)   { const d = new Date(ms.plannedDueDate);   if (d > end)   end   = d; }
-    }
-    for (const a of this.ganttActions) {
-      if (a.startDate) { const d = new Date(a.startDate); if (d < start) start = d; }
-      if (a.dueDate)   { const d = new Date(a.dueDate);   if (d > end)   end   = d; }
-    }
-    // 5-day padding on each side
-    start = new Date(start.getTime() - 5 * 86_400_000);
-    end   = new Date(end.getTime()   + 5 * 86_400_000);
-    return { start, end, totalMs: end.getTime() - start.getTime() };
-  }
-
-  ganttBarStyle(startStr: string | null, endStr: string | null): Record<string, string> {
-    if (!endStr) return { display: 'none' };
-    const { start, totalMs } = this.ganttRange;
-    const s = startStr ? new Date(startStr) : new Date(endStr);
-    const e = new Date(endStr);
-    const leftMs  = Math.max(0, s.getTime() - start.getTime());
-    const widthMs = Math.max(86_400_000, e.getTime() - s.getTime()); // min 1 day
-    return {
-      left:  `${(leftMs  / totalMs * 100).toFixed(2)}%`,
-      width: `${(widthMs / totalMs * 100).toFixed(2)}%`,
-    };
-  }
-
-  get ganttMonths(): { label: string; left: number; width: number }[] {
-    const { start, end, totalMs } = this.ganttRange;
-    const months: { label: string; left: number; width: number }[] = [];
-    const cur = new Date(start.getFullYear(), start.getMonth(), 1);
-    while (cur <= end) {
-      const mStart = new Date(cur);
-      const mEnd   = new Date(cur.getFullYear(), cur.getMonth() + 1, 1);
-      const left   = Math.max(0,   (mStart.getTime() - start.getTime()) / totalMs * 100);
-      const right  = Math.min(100, (mEnd.getTime()   - start.getTime()) / totalMs * 100);
-      if (right > left) {
-        months.push({
-          label: mStart.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
-          left,
-          width: right - left,
-        });
-      }
-      cur.setMonth(cur.getMonth() + 1);
-    }
-    return months;
-  }
-
-  get todayLeft(): number {
-    const { start, totalMs } = this.ganttRange;
-    return Math.max(0, Math.min(100,
-      (Date.now() - start.getTime()) / totalMs * 100
-    ));
-  }
-
-  ganttActionsForMilestone(milestoneId: string): ActionItem[] {
-    return this.ganttActions.filter(a => a.milestoneId === milestoneId);
-  }
-
-  get ganttStandaloneActions(): ActionItem[] {
-    return this.ganttActions.filter(a => !a.milestoneId);
-  }
-
-  ganttActionBarClass(item: ActionItem): string {
-    const STATUS_MAP: Record<string, ActionStatus> = {
-      todo: ActionStatus.ToDo, inprogress: ActionStatus.InProgress,
-      inreview: ActionStatus.InReview, done: ActionStatus.Done,
-      overdue: ActionStatus.Overdue,
-    };
-    const st = typeof item.status === 'number'
-      ? item.status
-      : STATUS_MAP[String(item.status).toLowerCase()] ?? ActionStatus.ToDo;
-    switch (st) {
-      case ActionStatus.Done:       return 'gantt-bar--done';
-      case ActionStatus.Overdue:    return 'gantt-bar--overdue';
-      case ActionStatus.InProgress: return 'gantt-bar--inprogress';
-      case ActionStatus.InReview:   return 'gantt-bar--inreview';
-      default:                      return 'gantt-bar--todo';
-    }
-  }
-
-  showGanttTooltip(
-    event: MouseEvent,
-    type: 'project' | 'milestone' | 'action',
-    title: string,
-    status: string,
-    startDate: string | null,
-    endDate: string | null,
-    extra?: {
-      progress?: number; priority?: string; assignees?: string[];
-      actualStartDate?: string | null; actualEndDate?: string | null; varianceDays?: number | null;
-    },
-  ): void {
-    this.ganttTooltip = { type, title, status, startDate, endDate, ...extra, ...this.tooltipPos(event) };
-  }
-
-  moveGanttTooltip(event: MouseEvent): void {
-    if (this.ganttTooltip) {
-      Object.assign(this.ganttTooltip, this.tooltipPos(event));
-    }
-  }
-
-  hideGanttTooltip(): void {
-    this.ganttTooltip = null;
-  }
-
-  /** Tooltip details of an action bar: assignees plus its actual dates (WO-2026-11 A-1). */
-  actionTooltipExtra(action: ActionItem) {
-    return {
-      progress: action.progress,
-      priority: action.priorityLabel,
-      assignees: this.actionAssigneeNames(action),
-      actualStartDate: action.actualStartDate,
-      actualEndDate: action.actualEndDate,
-      varianceDays: action.actualEndVarianceDays,
-      subItemCount: action.subItemCount,
-      subItemDoneCount: action.subItemDoneCount,
-    };
-  }
-
-  readonly varianceLabel = varianceLabel;
-
-  actionAssigneeNames(action: ActionItem): string[] {
-    return action.assignees.map(a => a.fullName);
-  }
-
-  private tooltipPos(event: MouseEvent): { x: number; y: number } {
-    const offset = 14;
-    const tw = 280; // approx tooltip width
-    const th = 200; // approx tooltip height
-    const x = (event.clientX + offset + tw > window.innerWidth)
-      ? event.clientX - tw - offset
-      : event.clientX + offset;
-    const y = (event.clientY + offset + th > window.innerHeight)
-      ? event.clientY - th - offset
-      : event.clientY + offset;
-    return { x, y };
   }
 
   // ── Export ─────────────────────────────────────────────

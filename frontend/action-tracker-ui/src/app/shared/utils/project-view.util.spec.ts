@@ -1,0 +1,43 @@
+import {
+  DEFAULT_PROJECT_VIEW, PROJECT_VIEW_STORAGE_KEY, parseProjectView, readStoredProjectView,
+  resolveProjectView, storeProjectView,
+} from './project-view.util';
+
+describe('project-view.util (WO-2026-11 P-3)', () => {
+  it('opens on the Gantt by default', () => {
+    expect(DEFAULT_PROJECT_VIEW).toBe('gantt');
+    expect(resolveProjectView(null, null)).toBe('gantt');
+    expect(resolveProjectView(undefined, undefined)).toBe('gantt');
+  });
+
+  it('takes ?view= first (deep link), then the stored choice', () => {
+    expect(resolveProjectView('list', 'gantt')).toBe('list');
+    expect(resolveProjectView('gantt', 'list')).toBe('gantt');
+    expect(resolveProjectView(null, 'list')).toBe('list');
+  });
+
+  it('ignores unknown values, case and spaces', () => {
+    expect(parseProjectView(' List ')).toBe('list');
+    expect(parseProjectView('GANTT')).toBe('gantt');
+    expect(parseProjectView('kanban')).toBeNull();
+    expect(parseProjectView(1)).toBeNull();
+    expect(resolveProjectView('kanban', 'list')).toBe('list');
+    expect(resolveProjectView('kanban', 'board')).toBe('gantt');
+  });
+
+  it('remembers a choice under its own key and reads it back', () => {
+    const store = new Map<string, string>();
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } };
+    storeProjectView('list', storage);
+    expect(store.get(PROJECT_VIEW_STORAGE_KEY)).toBe('list');
+    expect(readStoredProjectView(storage)).toBe('list');
+  });
+
+  it('works without storage or when storage throws', () => {
+    const throwing = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
+    expect(readStoredProjectView(null)).toBeNull();
+    expect(readStoredProjectView(throwing)).toBeNull();
+    expect(() => storeProjectView('list', throwing)).not.toThrow();
+    expect(() => storeProjectView('list', null)).not.toThrow();
+  });
+});

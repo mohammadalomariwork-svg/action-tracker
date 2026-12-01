@@ -1,0 +1,48 @@
+/**
+ * WO-2026-11 P-3: which view the project page opens with — the Gantt chart (default)
+ * or the List (the milestone grid). A `?view=` in the URL wins (deep link); otherwise
+ * the last view the user chose in this browser (localStorage); otherwise the Gantt.
+ * Only a choice made on the switch is remembered, not a deep link.
+ */
+export type ProjectView = 'gantt' | 'list';
+
+export const DEFAULT_PROJECT_VIEW: ProjectView = 'gantt';
+export const PROJECT_VIEW_STORAGE_KEY = 'ku-project-view';
+
+/** The view a value names (case and surrounding spaces ignored), or null. */
+export function parseProjectView(value: unknown): ProjectView | null {
+  if (typeof value !== 'string') return null;
+  const v = value.trim().toLowerCase();
+  return v === 'gantt' || v === 'list' ? v : null;
+}
+
+/** `?view=` first, then the stored choice, then the Gantt. Unknown values are ignored. */
+export function resolveProjectView(queryValue: string | null | undefined, storedValue: string | null | undefined): ProjectView {
+  return parseProjectView(queryValue) ?? parseProjectView(storedValue) ?? DEFAULT_PROJECT_VIEW;
+}
+
+/** The stored choice; null when storage is unavailable (private mode, blocked). */
+export function readStoredProjectView(storage: Pick<Storage, 'getItem'> | null = browserStorage()): string | null {
+  try {
+    return storage?.getItem(PROJECT_VIEW_STORAGE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Remembers a choice; silently does nothing when storage is unavailable. */
+export function storeProjectView(view: ProjectView, storage: Pick<Storage, 'setItem'> | null = browserStorage()): void {
+  try {
+    storage?.setItem(PROJECT_VIEW_STORAGE_KEY, view);
+  } catch {
+    /* storage blocked or full: the choice simply is not remembered */
+  }
+}
+
+function browserStorage(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
