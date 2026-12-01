@@ -5,6 +5,8 @@ import { CommonModule } from '@angular/common';
 export interface BreadcrumbItem {
   label: string;
   route?: string;
+  /** Optional query parameters of the link (e.g. `{ view: 'risks' }` — WO-2026-11 P-5). */
+  queryParams?: Record<string, string>;
 }
 
 @Component({

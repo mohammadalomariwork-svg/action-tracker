@@ -93,7 +93,13 @@
 </div>
 
 <!-- ── Risk table ─────────────────────────────────────────────────────────── -->
-@if (loading()) {
+@if (loadError(); as e) {
+  <div class="risk-load-error" role="alert">
+    <i class="bi bi-exclamation-octagon risk-load-error__icon" aria-hidden="true"></i>
+    <span class="flex-grow-1">{{ e }}</span>
+    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="loadRisks()">Try again</button>
+  </div>
+} @else if (loading()) {
   <div class="text-center py-4">
     <div class="spinner-border spinner-border-sm text-primary" role="status">
       <span class="visually-hidden">Loading...</span>

@@ -1,4 +1,4 @@
-import { Component, OnInit, DestroyRef, inject, signal } from '@angular/core';
+import { Component, OnInit, DestroyRef, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -10,6 +10,8 @@ import { ActionItemService } from '../../../../core/services/action-item.service
 import { WorkspaceService } from '../../../workspaces/services/workspace.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ProjectWorkflowService } from '../../../../services/project-workflow.service';
+import { ProjectRiskService } from '../../../../services/project-risk.service';
+import { ProjectRiskStats } from '../../../../models/project-risk.model';
 import { AuthService } from '../../../../core/services/auth.service';
 import {
   ProjectResponse, ProjectUpdate, ProjectStats,
@@ -99,6 +101,7 @@ export class ProjectDetailComponent implements OnInit {
   private readonly destroyRef         = inject(DestroyRef);
   private readonly toastSvc           = inject(ToastService);
   private readonly peopleSvc          = inject(ProjectPeopleService);
+  private readonly riskService        = inject(ProjectRiskService);
 
   projectId!: string;
   project: ProjectResponse | null = null;
@@ -112,9 +115,18 @@ export class ProjectDetailComponent implements OnInit {
   isLoading = false;
   errorMessage: string | null = null;
 
-  // ── View: Gantt (default) or List (WO-2026-11 P-3) ─────
+  // ── View: Gantt (default), List (WO-2026-11 P-3) or Risks (P-5) ─────
   /** `?view=` wins, then the last choice in this browser, then the Gantt. */
   readonly view = signal<ProjectView>(resolveProjectView(null, readStoredProjectView()));
+
+  /**
+   * WO-2026-11 P-5: the project's risk stats — one `GET /projects/:id/risks/stats` per page load
+   * (the call the risk section used to make itself), shown as the open count on the Risks tab and
+   * passed to the section. Null while loading or after a failed load (the tab then has no number).
+   */
+  readonly riskStats = signal<ProjectRiskStats | null>(null);
+  /** The Risks tab's number: `openRisks` — the same figure as the register's "Open" card. */
+  readonly openRiskCount = computed(() => this.riskStats()?.openRisks ?? null);
 
   readonly ProjectType = ProjectType;
   readonly ProjectStatus = ProjectStatus;
@@ -178,6 +190,7 @@ export class ProjectDetailComponent implements OnInit {
     });
     this.loadProject();
     this.loadStats();
+    this.loadRiskStats();
     this.loadApprovalRequests();
     this.loadCanReview();
     this.authService.currentUser$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(u => {
@@ -217,6 +230,16 @@ export class ProjectDetailComponent implements OnInit {
       .subscribe({
         next: (res) => { this.stats = res.data ?? null; },
         error: () => {},
+      });
+  }
+
+  /** WO-2026-11 P-5: on load and after a risk is added, changed or deleted in the Risks view. */
+  loadRiskStats(): void {
+    this.riskService.getRiskStats(this.projectId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: res => this.riskStats.set(res.success ? res.data ?? null : null),
+        error: () => this.riskStats.set(null),
       });
   }
 
@@ -712,7 +735,7 @@ export class ProjectDetailComponent implements OnInit {
     }
   }
 
-  // ── View switch (WO-2026-11 P-3) ───────────────────────
+  // ── View switch (WO-2026-11 P-3; Risks P-5) ────────────
   /** A choice on the switch is remembered in this browser and written to `?view=` (no history entry). */
   setView(view: ProjectView): void {
     storeProjectView(view);

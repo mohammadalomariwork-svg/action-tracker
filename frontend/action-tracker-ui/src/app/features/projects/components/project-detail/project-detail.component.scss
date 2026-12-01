@@ -482,7 +482,8 @@ $stat-purple:  var(--accent2, #7C5CFC);
   color: var(--t2);
 }
 
-// WO-2026-11 P-3: Gantt | List switch above the project's milestones (aria-pressed buttons).
+// WO-2026-11 P-3: Gantt | List switch above the project's milestones (aria-pressed buttons);
+// P-5 adds Risks with the number of open risks.
 .pd-view-bar {
   display: flex;
   align-items: center;
@@ -523,6 +524,30 @@ $stat-purple:  var(--accent2, #7C5CFC);
       font-weight: 600;
       box-shadow: inset 0 0 0 1px var(--accent);
       &:hover { background: rgba(var(--ar), 0.24); }
+    }
+  }
+
+  // WO-2026-11 P-5: open risks on the Risks button — a small pill in the text colour on a
+  // neutral tint, so it reads the same pressed or not (no colour-only meaning).
+  &__count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.35rem;
+    height: 1.25rem;
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    border: 1px solid var(--bd);
+    background: var(--el);
+    color: var(--th);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+
+    &--none {
+      color: var(--t2);
+      font-weight: 600;
     }
   }
 }

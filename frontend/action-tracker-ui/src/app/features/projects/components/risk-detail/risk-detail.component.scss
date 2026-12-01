@@ -6,7 +6,15 @@
 
 code {
   font-size: 0.9em;
-  color: #6f42c1;
+  // Theme token (2026-12-01): #6f42c1 was below 4.5:1 in the dark theme.
+  color: var(--t2);
+}
+
+// --t2 is a light grey in the dark theme: on paper the code prints dark.
+@media print {
+  code {
+    color: #222;
+  }
 }
 
 .white-space-pre-wrap {

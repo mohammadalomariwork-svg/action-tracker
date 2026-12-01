@@ -1,6 +1,6 @@
 import {
   Component, OnInit, ViewChild,
-  inject, signal, input,
+  inject, signal, input, output,
 } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -17,6 +17,7 @@ import { RiskRatingBadgeComponent } from '../../../shared/components/risk-rating
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { RiskFormComponent } from '../risk-form/risk-form.component';
+import { showErrorHere } from '../../../core/http/server-reason';
 
 const STATUS_COLORS: Record<string, string> = {
   Open:        '#0d6efd',
@@ -52,6 +53,13 @@ export class RiskRegisterSectionComponent implements OnInit {
   readonly canManage = input(true);
   /** WO-2026-11 P-2: the caller sees the workspace only through a project role. */
   readonly viaProjectRole = input(false);
+  /**
+   * WO-2026-11 P-5: the project's risk stats (`GET /projects/:id/risks/stats`), loaded once by the
+   * project page — which also shows the open count on its Risks tab — instead of by this section.
+   */
+  readonly stats = input<ProjectRiskStats | null>(null);
+  /** WO-2026-11 P-5: a risk was added, changed or deleted — the page reloads the stats. */
+  readonly changed = output<void>();
 
   @ViewChild('deleteConfirm') deleteConfirm!: ConfirmDialogComponent;
 
@@ -64,8 +72,9 @@ export class RiskRegisterSectionComponent implements OnInit {
 
   // Data
   readonly risks    = signal<ProjectRiskSummary[]>([]);
-  readonly stats    = signal<ProjectRiskStats | null>(null);
   readonly loading  = signal(false);
+  /** WO-2026-11 P-5: a failed load is said (with the server's reason), not shown as "No risks". */
+  readonly loadError = signal<string | null>(null);
 
   // Pagination
   readonly page      = signal(1);
@@ -89,20 +98,14 @@ export class RiskRegisterSectionComponent implements OnInit {
   readonly matrixCells = this.buildMatrix();
 
   ngOnInit(): void {
-    this.loadStats();
     this.loadRisks();
   }
 
   // ── Data loading ──────────────────────────────────────
 
-  loadStats(): void {
-    this.riskService.getRiskStats(this.projectId()).subscribe({
-      next: res => { if (res.success) this.stats.set(res.data); },
-    });
-  }
-
   loadRisks(): void {
     this.loading.set(true);
+    this.loadError.set(null);
     const status   = this.filterStatus() || undefined;
     const rating   = this.filterRating() || undefined;
     const category = this.filterCategory() || undefined;
@@ -118,8 +121,8 @@ export class RiskRegisterSectionComponent implements OnInit {
         }
         this.loading.set(false);
       },
-      error: () => {
-        this.toast.error('Failed to load risks.');
+      error: err => {
+        this.loadError.set(showErrorHere(err) ?? 'The risks could not be loaded.');
         this.loading.set(false);
       },
     });
@@ -151,7 +154,7 @@ export class RiskRegisterSectionComponent implements OnInit {
           this.showForm.set(true);
         }
       },
-      error: () => this.toast.error('Failed to load risk.'),
+      error: err => this.toast.error(showErrorHere(err) ?? 'Failed to load risk.'),
     });
   }
 
@@ -176,7 +179,8 @@ export class RiskRegisterSectionComponent implements OnInit {
     if (!confirmed) return;
     this.riskService.deleteRisk(this.projectId(), this.deleteTargetId).subscribe({
       next: () => { this.toast.success('Risk deleted.'); this.refresh(); },
-      error: () => this.toast.error('Failed to delete risk.'),
+      // WO-2026-11 P-5: one toast with the server's reason (before: the interceptor's and this one).
+      error: err => this.toast.error(showErrorHere(err) ?? 'Failed to delete risk.'),
     });
   }
 
@@ -220,7 +224,7 @@ export class RiskRegisterSectionComponent implements OnInit {
   }
 
   private refresh(): void {
-    this.loadStats();
+    this.changed.emit();
     this.loadRisks();
   }
 

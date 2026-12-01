@@ -23,7 +23,8 @@
 
 .stat-card--medium {
   border-left: 3px solid #ffc107;
-  .stat-value { color: #856404; }
+  // Theme token (2026-12-01): #856404 was 2.71:1 on the dark card.
+  .stat-value { color: var(--warn); }
 }
 
 .stat-card--info {
@@ -112,7 +113,8 @@
 // ── Table ────────────────────────────────────────────────
 code {
   font-size: 0.82em;
-  color: #6f42c1;
+  // Theme token (2026-12-01): #6f42c1 was 2.56:1 on the dark table.
+  color: var(--t2);
 }
 
 // ── Modal backdrop fix ───────────────────────────────────
@@ -126,9 +128,51 @@ code {
   z-index: 1050;
 }
 
+// ── Failed load (WO-2026-11 P-5) ─────────────────────────
+// Body text in --t1 on an --err tint: the red alone is under 4.5:1 on the dark surface.
+.risk-load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border-left: 3px solid var(--err);
+  border-radius: 0.25rem;
+  background: rgba(var(--errr), 0.1);
+  color: var(--t1);
+  font-size: 0.875rem;
+
+  &__icon { color: var(--err); }
+}
+
 // ── Print styles ─────────────────────────────────────────
 @media print {
   .btn, .form-select, .pagination, .modal-backdrop, .modal {
     display: none !important;
+  }
+
+  // WO-2026-11 P-5: the register prints as the project page's Risks view — dark text on
+  // paper in either theme, the rating and status colours kept.
+  h5, .stat-label, .risk-matrix-label-y, .risk-matrix-label-x,
+  .table, .table th, .table td, .table a, .risk-load-error, code {
+    color: #222 !important;
+  }
+  // The screen token (--warn) is a light amber in the dark theme: on paper keep the dark amber.
+  .stat-card--medium .stat-value {
+    color: #92400E !important;
+  }
+  .table, .table thead, .table th, .table td {
+    background: transparent !important;
+  }
+  .stat-card {
+    background: #fff;
+    border-color: #ccc;
+  }
+  .stat-card, .table tr {
+    break-inside: avoid;
+  }
+  .matrix-cell, .matrix-dot, .badge, .stat-card {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }

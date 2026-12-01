@@ -477,9 +477,9 @@
       </div>
     }
 
-    <!-- ── Milestones: Gantt (default) or List (WO-2026-11 P-3) ── -->
+    <!-- ── Views: Gantt (default) or List (WO-2026-11 P-3), Risks (P-5) ── -->
     <div class="pd-view-bar mb-3">
-      <div class="pd-view-switch" role="group" aria-label="Show the milestones as">
+      <div class="pd-view-switch" role="group" aria-label="Project view">
         <button type="button" id="pd-view-gantt" class="pd-view-switch__btn" [class.is-active]="view() === 'gantt'"
                 [attr.aria-pressed]="view() === 'gantt'" (click)="setView('gantt')">
           <i class="bi bi-bar-chart-steps" aria-hidden="true"></i>Gantt
@@ -488,6 +488,17 @@
                 [attr.aria-pressed]="view() === 'list'" (click)="setView('list')">
           <i class="bi bi-list-ul" aria-hidden="true"></i>List
         </button>
+        <button type="button" id="pd-view-risks" class="pd-view-switch__btn" [class.is-active]="view() === 'risks'"
+                [attr.aria-pressed]="view() === 'risks'" (click)="setView('risks')">
+          <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Risks
+          @if (openRiskCount(); as n) {
+            <span class="pd-view-switch__count" aria-hidden="true">{{ n }}</span>
+            <span class="visually-hidden">({{ n }} open)</span>
+          } @else if (openRiskCount() === 0) {
+            <span class="pd-view-switch__count pd-view-switch__count--none" aria-hidden="true">0</span>
+            <span class="visually-hidden">(none open)</span>
+          }
+        </button>
       </div>
     </div>
 
@@ -495,6 +506,13 @@
       <app-project-gantt class="mb-4" [project]="project" [completionRate]="stats?.completionRate"
                          [projectEditOpen]="showEditForm"
                          (changed)="onGanttChanged()" (editProject)="openEditFromGantt($event)" />
+    } @else if (view() === 'risks') {
+      <!-- WO-2026-11 P-5: the risk register is the Risks view (it used to sit below Schedule changes) -->
+      <div class="mb-4 pd-risks-view">
+        <app-risk-register-section [projectId]="project.id" [workspaceId]="project.workspaceId"
+                                   [canManage]="canManage" [viaProjectRole]="!canOpenWorkspace"
+                                   [stats]="riskStats()" (changed)="loadRiskStats()" />
+      </div>
     } @else {
       <div class="mb-4">
         <app-milestone-section
@@ -514,12 +532,6 @@
     <!-- ── Schedule changes (WO-2026-11 P-4b, rule 6) ─────── -->
     <app-project-schedule-changes [projectId]="project.id"
                                   [reloadToken]="dateConflictsToken + ':' + (project.updatedAt ?? '')" />
-
-    <!-- ── Risk Register Section ─────────────────────── -->
-    <div class="mb-4">
-      <app-risk-register-section [projectId]="project.id" [workspaceId]="project.workspaceId"
-                                 [canManage]="canManage" [viaProjectRole]="!canOpenWorkspace" />
-    </div>
 
     <!-- ── Comments Section ───────────────────────────── -->
     <div class="mb-4">

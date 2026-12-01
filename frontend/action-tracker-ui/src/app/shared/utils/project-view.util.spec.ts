@@ -33,6 +33,18 @@ describe('project-view.util (WO-2026-11 P-3)', () => {
     expect(readStoredProjectView(storage)).toBe('list');
   });
 
+  it('knows the Risks view (WO-2026-11 P-5): deep link, stored choice, any case', () => {
+    expect(parseProjectView('risks')).toBe('risks');
+    expect(parseProjectView(' RISKS ')).toBe('risks');
+    expect(resolveProjectView('risks', 'gantt')).toBe('risks');
+    expect(resolveProjectView(null, 'risks')).toBe('risks');
+    expect(resolveProjectView('list', 'risks')).toBe('list');
+    expect(resolveProjectView('risk', null)).toBe('gantt');
+    const store = new Map<string, string>();
+    storeProjectView('risks', { setItem: (k: string, v: string) => { store.set(k, v); } });
+    expect(store.get(PROJECT_VIEW_STORAGE_KEY)).toBe('risks');
+  });
+
   it('works without storage or when storage throws', () => {
     const throwing = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
     expect(readStoredProjectView(null)).toBeNull();

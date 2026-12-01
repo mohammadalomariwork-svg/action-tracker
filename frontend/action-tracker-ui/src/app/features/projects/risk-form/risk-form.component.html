@@ -105,10 +105,18 @@
           </select>
         </div>
 
-        <!-- Due Date -->
+        <!-- Due Date — WO-2026-11 P-5: a new risk's due date must be in the future (server rule) -->
         <div class="col-md-6">
-          <label class="form-label fw-semibold">Due Date</label>
-          <input type="date" class="form-control" formControlName="dueDate" />
+          <label class="form-label fw-semibold" for="riskDueDate">Due Date</label>
+          <input type="date" id="riskDueDate" class="form-control" formControlName="dueDate"
+                 [attr.min]="dueDateMin()"
+                 [attr.aria-invalid]="dueDateProblem ? 'true' : null"
+                 [attr.aria-describedby]="dueDateProblem ? 'riskDueDateError' : null" />
+          @if (dueDateProblem; as p) {
+            <div id="riskDueDateError" class="risk-field-problem" role="alert">
+              <i class="bi bi-calendar-x risk-field-problem__icon" aria-hidden="true"></i>{{ p }}
+            </div>
+          }
         </div>
 
         <!-- Mitigation Plan -->
@@ -142,6 +150,13 @@
         </div>
 
       </div>
+
+      @if (saveError(); as e) {
+        <div #saveErrorEl class="risk-save-error mt-4" role="alert" tabindex="-1">
+          <i class="bi bi-exclamation-octagon risk-save-error__icon" aria-hidden="true"></i>
+          <span>{{ e }}</span>
+        </div>
+      }
 
       <!-- Actions -->
       <div class="d-flex gap-2 justify-content-end mt-4">

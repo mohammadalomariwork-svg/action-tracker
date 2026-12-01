@@ -3,8 +3,11 @@
  * or the List (the milestone grid). A `?view=` in the URL wins (deep link); otherwise
  * the last view the user chose in this browser (localStorage); otherwise the Gantt.
  * Only a choice made on the switch is remembered, not a deep link.
+ * WO-2026-11 P-5: a third view, Risks (the project's risk register).
  */
-export type ProjectView = 'gantt' | 'list';
+export type ProjectView = 'gantt' | 'list' | 'risks';
+
+export const PROJECT_VIEWS: readonly ProjectView[] = ['gantt', 'list', 'risks'];
 
 export const DEFAULT_PROJECT_VIEW: ProjectView = 'gantt';
 export const PROJECT_VIEW_STORAGE_KEY = 'ku-project-view';
@@ -13,7 +16,7 @@ export const PROJECT_VIEW_STORAGE_KEY = 'ku-project-view';
 export function parseProjectView(value: unknown): ProjectView | null {
   if (typeof value !== 'string') return null;
   const v = value.trim().toLowerCase();
-  return v === 'gantt' || v === 'list' ? v : null;
+  return (PROJECT_VIEWS as readonly string[]).includes(v) ? v as ProjectView : null;
 }
 
 /** `?view=` first, then the stored choice, then the Gantt. Unknown values are ignored. */

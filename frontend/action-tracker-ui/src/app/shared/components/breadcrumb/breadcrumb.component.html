@@ -4,7 +4,7 @@
     @for (item of items; track item.label; let last = $last) {
       <li class="breadcrumb-item" [class.active]="last" [attr.aria-current]="last ? 'page' : null">
         @if (!last && item.route) {
-          <a [routerLink]="item.route">{{ item.label }}</a>
+          <a [routerLink]="item.route" [queryParams]="item.queryParams">{{ item.label }}</a>
         } @else {
           {{ item.label }}
         }

@@ -1,10 +1,14 @@
 import {
   Component,
+  ElementRef,
+  Injector,
   Input,
   OnInit,
+  afterNextRender,
   inject,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormControl, FormGroup, Validators } from '@angular/forms';
@@ -16,6 +20,10 @@ import { ToastService } from '../../../core/services/toast.service';
 import { ProjectRisk, RISK_CATEGORIES, RISK_STATUSES } from '../../../models/project-risk.model';
 import { AssignableUser } from '../../../core/models/action-item.model';
 import { RiskRatingBadgeComponent } from '../../../shared/components/risk-rating-badge/risk-rating-badge.component';
+import { showErrorHere } from '../../../core/http/server-reason';
+import {
+  closedDateToKeep, firstAcceptedNewRiskDueDate, newRiskDueDateProblem,
+} from '../../../shared/utils/risk-form.util';
 
 
 const PROB_LABELS: Record<number, string> = {
@@ -65,6 +73,13 @@ export class RiskFormComponent implements OnInit {
   private readonly workspaceSvc = inject(WorkspaceService);
   private readonly peopleSvc    = inject(ProjectPeopleService);
   private readonly toast        = inject(ToastService);
+  private readonly injector     = inject(Injector);
+
+  /** WO-2026-11 P-5: a refused save shows the server's reason here (no toast). */
+  readonly saveError = signal<string | null>(null);
+  private readonly saveErrorEl = viewChild<ElementRef<HTMLElement>>('saveErrorEl');
+  /** WO-2026-11 P-5: the first due date the server accepts for a new risk (null on edit — no rule). */
+  readonly dueDateMin = signal<string | null>(null);
 
   readonly categories  = RISK_CATEGORIES;
   readonly statuses    = RISK_STATUSES;
@@ -106,6 +121,15 @@ export class RiskFormComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    // WO-2026-11 P-5: the create validator refuses a due date that is not in the future
+    // (server's UTC clock); an edit has no such rule.
+    if (!this.risk) {
+      this.dueDateMin.set(firstAcceptedNewRiskDueDate());
+      this.form.controls.dueDate.addValidators(
+        c => newRiskDueDateProblem(c.value) ? { pastDueDate: true } : null);
+      this.form.controls.dueDate.updateValueAndValidity({ emitEvent: false });
+    }
+
     if (this.viaProjectRole && this.projectId) {
       this.peopleSvc.assignableUsers(this.projectId).subscribe({
         next: res => { if (res.success) this.users.set(res.data); },
@@ -133,13 +157,25 @@ export class RiskFormComponent implements OnInit {
     }
   }
 
+  /** The due-date problem to show under the field (create only), once the field was used. */
+  get dueDateProblem(): string | null {
+    const c = this.form.controls.dueDate;
+    return !this.isEdit && (c.touched || c.dirty) ? newRiskDueDateProblem(c.value) : null;
+  }
+
   submit(): void {
+    // The clock may have passed midnight UTC since the form opened.
+    if (!this.isEdit) {
+      this.dueDateMin.set(firstAcceptedNewRiskDueDate());
+      this.form.controls.dueDate.updateValueAndValidity({ emitEvent: false });
+    }
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
 
     this.saving.set(true);
+    this.saveError.set(null);
     const v = this.form.getRawValue();
 
     if (this.isEdit) {
@@ -152,6 +188,8 @@ export class RiskFormComponent implements OnInit {
         status:          v.status,
         riskOwnerUserId: v.riskOwnerUserId || undefined,
         dueDate:         v.dueDate || undefined,
+        // WO-2026-11 P-5: the server copies this field; without it a risk that stays Closed lost its closed date.
+        closedDate:      closedDateToKeep(this.risk, v.status),
         mitigationPlan:  v.mitigationPlan || undefined,
         contingencyPlan: v.contingencyPlan || undefined,
         notes:           v.notes || undefined,
@@ -163,7 +201,7 @@ export class RiskFormComponent implements OnInit {
             this.saved.emit(res.data);
           }
         },
-        error: () => { this.saving.set(false); this.toast.error('Failed to update risk.'); },
+        error: err => this.showSaveError(err, 'Failed to update risk.'),
       });
     } else {
       this.riskService.createRisk(this.projectId, {
@@ -187,9 +225,16 @@ export class RiskFormComponent implements OnInit {
             this.saved.emit(res.data);
           }
         },
-        error: () => { this.saving.set(false); this.toast.error('Failed to create risk.'); },
+        error: err => this.showSaveError(err, 'Failed to create risk.'),
       });
     }
+  }
+
+  /** WO-2026-11 P-5: the server's reason in the form (focus on it), instead of two toasts. */
+  private showSaveError(err: unknown, fallback: string): void {
+    this.saving.set(false);
+    this.saveError.set(showErrorHere(err) ?? fallback);
+    afterNextRender(() => this.saveErrorEl()?.nativeElement.focus(), { injector: this.injector });
   }
 
   close(): void {

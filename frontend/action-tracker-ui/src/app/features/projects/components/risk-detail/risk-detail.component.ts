@@ -15,6 +15,7 @@ import { ConfirmDialogComponent } from '../../../../shared/components/confirm-di
 import { RiskRatingBadgeComponent } from '../../../../shared/components/risk-rating-badge/risk-rating-badge.component';
 import { RiskFormComponent } from '../../risk-form/risk-form.component';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
+import { showErrorHere } from '../../../../core/http/server-reason';
 
 const RATING_COLORS: Record<string, string> = {
   Critical: '#dc3545', High: '#fd7e14', Medium: '#ffc107', Low: '#198754',
@@ -99,7 +100,8 @@ export class RiskDetailComponent implements OnInit {
           this.breadcrumbs = [
             { label: 'Projects', route: '/projects/my' },
             { label: res.data.projectName, route: `/projects/${this.projectId}` },
-            { label: 'Risk Register', route: `/projects/${this.projectId}` },
+            // WO-2026-11 P-5: the register is the project page's Risks view.
+            { label: 'Risk Register', route: `/projects/${this.projectId}`, queryParams: { view: 'risks' } },
             { label: res.data.riskCode },
           ];
         } else {
@@ -139,14 +141,16 @@ export class RiskDetailComponent implements OnInit {
     this.riskService.deleteRisk(this.projectId, this.riskId).subscribe({
       next: () => {
         this.toast.success('Risk deleted.');
-        this.router.navigate(['/projects', this.projectId]);
+        this.router.navigate(['/projects', this.projectId], { queryParams: { view: 'risks' } });
       },
-      error: () => this.toast.error('Failed to delete risk.'),
+      // WO-2026-11 P-5: one toast with the server's reason (before: the interceptor's and this one).
+      error: err => this.toast.error(showErrorHere(err) ?? 'Failed to delete risk.'),
     });
   }
 
+  /** Back to the register: the project page's Risks view (WO-2026-11 P-5). */
   goBack(): void {
-    this.router.navigate(['/projects', this.projectId]);
+    this.router.navigate(['/projects', this.projectId], { queryParams: { view: 'risks' } });
   }
 
   // ── Helpers ──────────────────────────────────────────

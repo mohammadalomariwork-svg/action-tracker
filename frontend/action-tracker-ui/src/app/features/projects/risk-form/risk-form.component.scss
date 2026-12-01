@@ -19,3 +19,30 @@ textarea {
   max-width: 90vw;
   z-index: 1045;
 }
+
+// WO-2026-11 P-5: the due-date rule under its field and a refused save above the buttons —
+// body text in --t1 on an --err tint (the red alone is under 4.5:1 on the dark surface).
+.risk-field-problem,
+.risk-save-error {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  border-left: 3px solid var(--err);
+  border-radius: 0.25rem;
+  background: rgba(var(--errr), 0.1);
+  color: var(--t1);
+  line-height: 1.35;
+
+  &__icon { color: var(--err); }
+}
+
+.risk-field-problem {
+  margin-top: 0.25rem;
+  padding: 0.375rem 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.risk-save-error {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+}
