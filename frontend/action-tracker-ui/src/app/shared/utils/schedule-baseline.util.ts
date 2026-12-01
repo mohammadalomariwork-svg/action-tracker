@@ -82,6 +82,7 @@ export function scheduleCauseLabel(cause: string | null | undefined): string | n
     case 'approvedRequest': return 'Approved date-change request';
     case 'followsProject':  return "Followed the project's dates";
     case 'widenedForItem':  return 'Widened to hold an action item';
+    case 'followsMilestone': return 'Moved with its milestone';   // WO-2026-11 P-3 (item 7)
     default:                return null;
   }
 }

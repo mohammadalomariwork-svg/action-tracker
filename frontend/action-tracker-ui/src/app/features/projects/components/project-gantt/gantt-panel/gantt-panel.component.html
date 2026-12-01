@@ -1,0 +1,130 @@
+<aside #root class="gp" role="dialog" aria-modal="true" aria-labelledby="gp-title"
+       (keydown)="onKeydown($event); onTab($event)">
+  <header class="gp-header">
+    <div class="gp-header__text">
+      <span class="gp-kind">
+        <i class="bi" [class.bi-flag-fill]="!isItem()" [class.bi-check2-square]="isItem()" aria-hidden="true"></i>
+        {{ isItem() ? 'Action item' : 'Milestone' }}{{ code() ? ' · ' + code() : '' }}
+        @if (creating()) { <span class="gp-badge">Not saved yet</span> }
+      </span>
+      <h2 id="gp-title" #heading class="gp-title" tabindex="-1">{{ title() }}</h2>
+      @if (recordLink(); as link) {
+        <a class="gp-link" [routerLink]="link">Open the {{ isItem() ? 'action item' : 'milestone' }} page<span class="visually-hidden"> (leaves the chart)</span></a>
+      }
+    </div>
+    <button type="button" class="btn-close gp-close" aria-label="Close the panel" (click)="closeRequested.emit()"></button>
+  </header>
+
+  @if (isItem()) {
+    <div class="gp-tabs" role="tablist" aria-label="Action item">
+      @for (t of tabs; track t.id) {
+        <button type="button" role="tab" class="gp-tab" [id]="tabId(t.id)"
+                [attr.aria-selected]="tab() === t.id" [attr.aria-controls]="panelId(t.id)"
+                [attr.tabindex]="tab() === t.id ? 0 : -1" [disabled]="tabDisabled(t.id)"
+                [attr.title]="tabDisabled(t.id) ? 'Available once the action item is saved' : null"
+                (click)="selectTab(t.id)" (keydown)="onTabKey($event, t.id)">
+          {{ t.label }}
+        </button>
+      }
+    </div>
+  }
+
+  <div class="gp-body">
+    @if (readOnlyNote(); as note) {
+      <p class="gp-note" role="note"><i class="bi bi-lock me-1" aria-hidden="true"></i>{{ note }}</p>
+    }
+
+    <!-- Details (always kept, so switching tabs never loses typed values) -->
+    <div [id]="panelId('details')" [attr.role]="isItem() ? 'tabpanel' : null" [attr.aria-labelledby]="isItem() ? tabId('details') : null"
+         [hidden]="isItem() && tab() !== 'details'">
+      @if (isItem()) {
+        <app-gantt-item-form idPrefix="gp-item"
+                             [item]="target().item ?? null" [initial]="target().itemInitial ?? null"
+                             [project]="project()" [milestones]="milestones()" [calendar]="calendar()"
+                             [assignableUsers]="assignableUsers()" [canEditFields]="canEditItemFields()"
+                             [canEditActual]="canEditItemActual()" [datesFrozen]="!!item()?.plannedDatesFrozen"
+                             [showErrors]="triedSave()" (datesChange)="onDatesChange($event)" />
+        @if (canRequestDates()) {
+          <div class="gp-request">
+            <p class="gp-hint mb-2">You cannot change these planned dates directly. You can ask the project's managers to change them.</p>
+            <button type="button" id="gp-request-dates" class="btn btn-outline-primary btn-sm" (click)="showDateRequest.set(true)">
+              <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Request date change
+            </button>
+          </div>
+        }
+      } @else {
+        <app-milestone-form idPrefix="gp-ms"
+                            [milestone]="target().milestone ?? null" [initial]="target().milestoneInitial ?? null"
+                            [calendar]="calendar()" [datesFrozen]="!!project().plannedDatesFrozen"
+                            [projectHasBaseline]="!!project().hasBaseline" [readOnly]="!canChangeMilestone()"
+                            [movableItemCount]="target().movableItemCount ?? 0" [moveItemsInitially]="!!target().moveItemsInitially"
+                            [showErrors]="triedSave()" (datesChange)="onDatesChange({ start: $event.start, due: $event.due })" />
+      }
+    </div>
+
+    @if (isItem()) {
+      <!-- Tags: saved with the action item (Save) -->
+      <div [id]="panelId('tags')" role="tabpanel" [attr.aria-labelledby]="tabId('tags')" [hidden]="tab() !== 'tags'">
+        @if (itemForm(); as form) {
+          <app-tag-input inputId="gp-item-tags" [tags]="form.tags()" (tagsChange)="form.tags.set($event)"
+                         [workspaceId]="viaProjectRole() ? null : project().workspaceId"
+                         [disabled]="!!tagsLockedNote()" [lockedNote]="tagsLockedNote()" />
+          <p class="gp-hint">Tags are saved with the action item when you press Save.</p>
+        }
+      </div>
+
+      @if (item(); as ai) {
+        <!-- These sections save their own changes, as on the action page -->
+        <div [id]="panelId('subitems')" role="tabpanel" [attr.aria-labelledby]="tabId('subitems')" [hidden]="tab() !== 'subitems'">
+          @if (visited().has('subitems')) {
+            <p class="gp-hint">Changes to sub-items are saved as you make them.</p>
+            <app-sub-items-section [actionItem]="ai" />
+          }
+        </div>
+        <div [id]="panelId('updates')" role="tabpanel" [attr.aria-labelledby]="tabId('updates')" [hidden]="tab() !== 'updates'">
+          @if (visited().has('updates')) {
+            <app-action-updates-section [actionItemId]="ai.id" [canWrite]="ai.canWork !== false" [compact]="true" />
+          }
+        </div>
+        <div [id]="panelId('files')" role="tabpanel" [attr.aria-labelledby]="tabId('files')" [hidden]="tab() !== 'files'">
+          @if (visited().has('files')) {
+            <app-documents-section entityType="ActionItem" [entityId]="ai.id" [canUpload]="canUploadItemFiles()"
+                                   [lockedNote]="itemFilesLockedNote()" [maxFiles]="10" [compact]="true" />
+          }
+        </div>
+      }
+    }
+  </div>
+
+  <footer class="gp-footer">
+    @if (error(); as message) {
+      <div class="gp-error" role="alert" tabindex="-1">
+        <i class="bi bi-exclamation-triangle-fill flex-shrink-0" aria-hidden="true"></i>
+        <span>{{ message }}</span>
+      </div>
+    }
+    <div class="gp-actions">
+      <button type="button" id="gp-cancel" class="btn btn-outline-secondary" (click)="canSave() ? cancelled.emit() : closeRequested.emit()" [disabled]="saving()">
+        {{ canSave() ? 'Cancel' : 'Close' }}
+      </button>
+      @if (canSave()) {
+        <button type="button" id="gp-save" class="btn btn-primary d-inline-flex align-items-center gap-2" (click)="save()" [disabled]="saving()">
+          @if (saving()) {
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Saving…
+          } @else {
+            <i class="bi bi-check-lg" aria-hidden="true"></i> Save
+          }
+        </button>
+      }
+    </div>
+  </footer>
+</aside>
+
+<!-- P-4b: outside the panel, so the panel's focus trap leaves the dialog alone -->
+@if (item(); as ai) {
+  @if (canRequestDates()) {
+    <app-date-change-request-dialog [(open)]="showDateRequest" [actionItemId]="ai.id"
+                                    [originalStart]="ai.startDate" [originalEnd]="ai.dueDate"
+                                    [calendar]="calendar()" (submitted)="onRequestSent()" />
+  }
+}

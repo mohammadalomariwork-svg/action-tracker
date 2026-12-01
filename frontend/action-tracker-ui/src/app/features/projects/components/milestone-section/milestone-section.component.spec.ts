@@ -102,7 +102,7 @@ describe('MilestoneSectionComponent (WO-2026-11 P-4)', () => {
     fixture.detectChanges();
     const select = host.querySelector('#ms-form-phase') as HTMLSelectElement;
     expect(select.options[0].textContent?.trim()).toBe('No phase');
-    expect(comp.formPhase()).toBeNull();
+    expect(comp.milestoneForm()!.formPhase()).toBeNull();
 
     comp.submitForm();
     expect(milestones.update).toHaveBeenCalled();
@@ -118,7 +118,7 @@ describe('MilestoneSectionComponent (WO-2026-11 P-4)', () => {
     expect((host.querySelector('#ms-form-start') as HTMLInputElement).disabled).toBeTrue();
     // WO-2026-11 P-4b: the hint says who may change them (the flag is per caller now).
     expect(host.querySelector('#ms-form-dates-frozen')?.textContent).toContain("Only the project's managers");
-    expect(comp.formPhase()).toBe(2);
+    expect(comp.milestoneForm()!.formPhase()).toBe(2);
   });
 
   it('P-4b: after the baseline a manager changes the dates with an optional reason, and the list shows the variance', async () => {
@@ -133,10 +133,10 @@ describe('MilestoneSectionComponent (WO-2026-11 P-4)', () => {
     comp.openEditForm(comp.milestones()[0]);
     fixture.detectChanges();
     expect(host.querySelector('#ms-form-schedule-reason')).toBeNull('no reason until a date changes');
-    comp.formPlannedDueDate.set('2030-06-19');
+    comp.milestoneForm()!.formPlannedDueDate.set('2030-06-19');
     fixture.detectChanges();
     expect(host.querySelector('#ms-form-schedule-reason')).not.toBeNull();
-    comp.scheduleReason = '  Testing takes longer ';
+    comp.milestoneForm()!.scheduleReason = '  Testing takes longer ';
     comp.submitForm();
     expect(milestones.update.calls.mostRecent().args[2].scheduleChangeReason).toBe('Testing takes longer');
   });

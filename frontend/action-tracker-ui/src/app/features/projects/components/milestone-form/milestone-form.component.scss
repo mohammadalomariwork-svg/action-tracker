@@ -1,0 +1,25 @@
+:host { display: block; }
+
+.msf {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+// The same hint as the List drawer had (--t2: 4.5:1 in both themes).
+.ms-form-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.78rem;
+  color: var(--t2);
+}
+
+// WO-2026-11 P-3 (item 7): moving the milestone's action items with it.
+.msf-move {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid rgba(var(--ar), 0.35);
+  border-radius: 0.5rem;
+  background: rgba(var(--ar), 0.06);
+
+  .form-check-label { color: var(--t1); }
+}

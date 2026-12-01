@@ -88,12 +88,14 @@ export class WorkspaceCalendarService {
    * `GET /projects/:id/calendar`, for callers who see the project only through
    * a project role and get 404 on the workspace route. Cached per project.
    */
-  getViaProject(projectId: string): Observable<WorkspaceCalendarRules | null> {
-    const key = `project:${projectId}`;
+  getViaProject(projectId: string, window?: { from: string; to: string } | null): Observable<WorkspaceCalendarRules | null> {
+    // WO-2026-11 P-3: the Gantt asks for the days it shows (`from` / `to`); forms take the server's default window.
+    const key = window ? `project:${projectId}:${window.from}:${window.to}` : `project:${projectId}`;
     const cached = this.cache.get(key);
     if (cached && Date.now() - cached.loadedAt < CACHE_TTL_MS) return cached.rules$;
 
-    const rules$ = this.http.get<ApiResponse<WorkspaceCalendar>>(`${environment.apiUrl}/projects/${projectId}/calendar`).pipe(
+    const query = window ? `?from=${window.from}&to=${window.to}` : '';
+    const rules$ = this.http.get<ApiResponse<WorkspaceCalendar>>(`${environment.apiUrl}/projects/${projectId}/calendar${query}`).pipe(
       map(res => (res?.data ? toWorkspaceCalendarRules(res.data) : null)),
       catchError(() => {
         this.cache.delete(key);

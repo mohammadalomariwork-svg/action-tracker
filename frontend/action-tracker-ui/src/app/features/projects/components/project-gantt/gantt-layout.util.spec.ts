@@ -1,192 +1,222 @@
-import { barGeometry, barStyle, DAY_MS, ganttRange, monthTicks, todayPosition } from './gantt-layout.util';
-import { GanttRange, GanttSpan } from './gantt.model';
+import { createCalendarRules } from '../../../../shared/utils/work-calendar.util';
+import {
+  EVERY_DAY_WORKS, barGeometry, barStyle, dayAtFraction, dayPosition, dragDays, dragMove, dragResizeEnd,
+  dragResizeStart, firstWorkingDayIn, ganttScale, headerTicks, lastWorkingDayIn, moveSpan, nonWorkingBands,
+  pinsOf, placeNew, pureShift, signedWorkingDays, toDay, todayPosition, unitEnd, unitStart, WorkingDays,
+} from './gantt-layout.util';
 
 /**
- * WO-2026-11 P-3 step 1: the geometry moved out of ProjectDetailComponent must give
- * exactly what the component gave. The `legacy*` functions below are the component's
- * code before the move, copied verbatim (only `this.` removed), and every result is
- * compared with them; the named cases pin the numbers themselves.
+ * WO-2026-11 P-3: the Gantt's geometry, working-day snapping and clamping inside a parent.
+ * Calendar: Monday–Friday with a holiday on Wednesday 12 June 2030. June 2030: Mon 3, Fri 7,
+ * Mon 10, Fri 14, Mon 17, Fri 21, Mon 24, Fri 28.
  */
-interface LegacyMs { plannedStartDate: string | null; plannedDueDate: string | null }
-interface LegacyAction { startDate: string | null; dueDate: string | null }
-
-function legacyRange(prj: { plannedStartDate: string; plannedEndDate: string }, ganttMilestones: LegacyMs[], ganttActions: LegacyAction[]) {
-  let start = new Date(prj.plannedStartDate);
-  let end   = new Date(prj.plannedEndDate);
-
-  for (const ms of ganttMilestones) {
-    if (ms.plannedStartDate) { const d = new Date(ms.plannedStartDate); if (d < start) start = d; }
-    if (ms.plannedDueDate)   { const d = new Date(ms.plannedDueDate);   if (d > end)   end   = d; }
-  }
-  for (const a of ganttActions) {
-    if (a.startDate) { const d = new Date(a.startDate); if (d < start) start = d; }
-    if (a.dueDate)   { const d = new Date(a.dueDate);   if (d > end)   end   = d; }
-  }
-  start = new Date(start.getTime() - 5 * 86_400_000);
-  end   = new Date(end.getTime()   + 5 * 86_400_000);
-  return { start, end, totalMs: end.getTime() - start.getTime() };
-}
-
-function legacyBarStyle(range: GanttRange, startStr: string | null, endStr: string | null): Record<string, string> {
-  if (!endStr) return { display: 'none' };
-  const { start, totalMs } = range;
-  const s = startStr ? new Date(startStr) : new Date(endStr);
-  const e = new Date(endStr);
-  const leftMs  = Math.max(0, s.getTime() - start.getTime());
-  const widthMs = Math.max(86_400_000, e.getTime() - s.getTime());
-  return {
-    left:  `${(leftMs  / totalMs * 100).toFixed(2)}%`,
-    width: `${(widthMs / totalMs * 100).toFixed(2)}%`,
-  };
-}
-
-function legacyMonths(range: GanttRange): { label: string; left: number; width: number }[] {
-  const { start, end, totalMs } = range;
-  const months: { label: string; left: number; width: number }[] = [];
-  const cur = new Date(start.getFullYear(), start.getMonth(), 1);
-  while (cur <= end) {
-    const mStart = new Date(cur);
-    const mEnd   = new Date(cur.getFullYear(), cur.getMonth() + 1, 1);
-    const left   = Math.max(0,   (mStart.getTime() - start.getTime()) / totalMs * 100);
-    const right  = Math.min(100, (mEnd.getTime()   - start.getTime()) / totalMs * 100);
-    if (right > left) {
-      months.push({
-        label: mStart.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
-        left,
-        width: right - left,
-      });
-    }
-    cur.setMonth(cur.getMonth() + 1);
-  }
-  return months;
-}
-
-function legacyToday(range: GanttRange, now: number): number {
-  const { start, totalMs } = range;
-  return Math.max(0, Math.min(100, (now - start.getTime()) / totalMs * 100));
-}
-
-const spansOf = (ms: LegacyMs[], actions: LegacyAction[]): GanttSpan[] => [
-  ...ms.map(m => ({ start: m.plannedStartDate, end: m.plannedDueDate })),
-  ...actions.map(a => ({ start: a.startDate, end: a.dueDate })),
-];
-
 describe('gantt-layout.util (WO-2026-11 P-3)', () => {
-  // Local wire dates (no zone), as the API sends them; the results do not depend on the zone.
-  const project = { plannedStartDate: '2030-06-03T00:00:00', plannedEndDate: '2030-07-05T00:00:00' };
+  const day = (dow: string, working: boolean) =>
+    ({ dayOfWeek: dow, isWorkingDay: working, startTime: working ? '08:00:00' : null, endTime: working ? '17:00:00' : null });
+  const rules: WorkingDays = createCalendarRules(
+    [day('sunday', false), day('monday', true), day('tuesday', true), day('wednesday', true), day('thursday', true), day('friday', true), day('saturday', false)] as any,
+    [{ id: 'H', name: 'Holiday', startDate: '2030-06-12', endDate: '2030-06-12', isWorkingDay: false, startTime: null, endTime: null }] as any);
 
-  describe('ganttRange', () => {
-    it('pads the project dates by five days when nothing lies outside them', () => {
-      const r = ganttRange(project.plannedStartDate, project.plannedEndDate, []);
-      expect(r.start.getTime()).toBe(new Date('2030-05-29T00:00:00').getTime());
-      expect(r.end.getTime()).toBe(new Date('2030-07-10T00:00:00').getTime());
-      expect(r.totalMs).toBe(r.end.getTime() - r.start.getTime());
+  describe('days', () => {
+    it('reads the calendar day of a wire date', () => {
+      expect(toDay('2030-06-03T00:00:00')).toBe('2030-06-03');
+      expect(toDay('2030-06-03T00:00:00Z')).toBe('2030-06-03');
+      expect(toDay(null)).toBeNull();
+      expect(toDay('soon')).toBeNull();
     });
 
-    it('widens to a milestone or item that starts earlier or ends later', () => {
-      const r = ganttRange(project.plannedStartDate, project.plannedEndDate, [
-        { start: '2030-05-20T00:00:00', end: '2030-06-10T00:00:00' },
-        { start: '2030-06-10T00:00:00', end: '2030-07-20T00:00:00' },
-      ]);
-      expect(r.start.getTime()).toBe(new Date('2030-05-15T00:00:00').getTime());
-      expect(r.end.getTime()).toBe(new Date('2030-07-25T00:00:00').getTime());
-    });
-
-    it('uses a start only to widen the start and an end only to widen the end (as before)', () => {
-      // A record that starts after the project's end does not push the end out.
-      const r = ganttRange(project.plannedStartDate, project.plannedEndDate, [
-        { start: '2030-08-01T00:00:00', end: null },
-        { start: null, end: '2030-05-01T00:00:00' },
-      ]);
-      expect(r.start.getTime()).toBe(new Date('2030-05-29T00:00:00').getTime());
-      expect(r.end.getTime()).toBe(new Date('2030-07-10T00:00:00').getTime());
+    it('aligns to whole weeks (Monday), months and quarters', () => {
+      expect(unitStart('week', '2030-06-05')).toBe('2030-06-03');
+      expect(unitEnd('week', '2030-06-05')).toBe('2030-06-09');
+      expect(unitStart('week', '2030-06-09')).toBe('2030-06-03');   // a Sunday belongs to the week before
+      expect(unitStart('month', '2030-06-17')).toBe('2030-06-01');
+      expect(unitEnd('month', '2030-02-10')).toBe('2030-02-28');
+      expect(unitStart('quarter', '2030-05-20')).toBe('2030-04-01');
+      expect(unitEnd('quarter', '2030-05-20')).toBe('2030-06-30');
     });
   });
 
-  describe('barGeometry / barStyle', () => {
-    const range = ganttRange(project.plannedStartDate, project.plannedEndDate, []);   // 42 days
+  describe('scale and bars', () => {
+    const project = { start: '2030-06-03', end: '2030-06-28' };
 
-    it('places a bar as percentages of the range', () => {
-      const g = barGeometry(range, '2030-06-03T00:00:00', '2030-06-24T00:00:00')!;
-      expect(g.left).toBeCloseTo(5 / 42 * 100, 10);
-      expect(g.width).toBeCloseTo(21 / 42 * 100, 10);
-      expect(barStyle(g)).toEqual({ left: '11.90%', width: '50.00%' });
+    it('covers the project and every record, padded and aligned to the zoom, at its pixels per day', () => {
+      const week = ganttScale('week', project, [{ start: '2030-05-29', end: '2030-07-02' }]);
+      expect([week.startDay, week.endDay].map(n => new Date(n * 86_400_000).toISOString().slice(0, 10)))
+        .toEqual(['2030-05-20', '2030-07-07']);
+      expect(week.days).toBe(49);
+      expect(week.width).toBe(49 * 36);
+      const month = ganttScale('month', project, []);
+      expect(month.days).toBe(92);   // May, June and July (the padding reaches 31 May and 1 July)
+      const quarter = ganttScale('quarter', project, []);
+      expect(quarter.days).toBe(91 + 92);   // Q2 and Q3 (padding reaches 1 Jul)
+      expect(quarter.pxPerDay).toBe(5);
     });
 
-    it('hides a bar without an end', () => {
-      expect(barGeometry(range, '2030-06-03T00:00:00', null)).toBeNull();
+    it('widens to today when it lies outside', () => {
+      const s = ganttScale('month', project, [], '2030-08-15');
+      expect(new Date(s.endDay * 86_400_000).toISOString().slice(0, 10)).toBe('2030-08-31');
+    });
+
+    it('draws a bar over its start and end day (inclusive)', () => {
+      const s = ganttScale('week', project, []);   // 27 May – 7 Jul: 42 days
+      expect(s.days).toBe(42);
+      const g = barGeometry(s, '2030-06-03T00:00:00', '2030-06-14T00:00:00')!;
+      expect(g.left).toBeCloseTo(7 / 42 * 100, 10);
+      expect(g.width).toBeCloseTo(12 / 42 * 100, 10);
+      expect(barStyle(g)).toEqual({ left: '16.6667%', width: '28.5714%' });
+      expect(dayPosition(s, '2030-06-03')).toBeCloseTo(g.left, 10);
+    });
+
+    it('draws one day on the end without a start, nothing without an end, one day when the end is before the start', () => {
+      const s = ganttScale('week', project, []);
+      expect(barGeometry(s, null, '2030-06-14')!.width).toBeCloseTo(100 / 42, 10);
+      expect(barGeometry(s, '2030-06-03', null)).toBeNull();
       expect(barStyle(null)).toEqual({ display: 'none' });
+      expect(barGeometry(s, '2030-06-20', '2030-06-14')!.width).toBeCloseTo(100 / 42, 10);
     });
 
-    it('starts a bar without a start at its end, one day wide', () => {
-      const g = barGeometry(range, null, '2030-06-24T00:00:00')!;
-      expect(g.left).toBeCloseTo(26 / 42 * 100, 10);
-      expect(g.width).toBeCloseTo(1 / 42 * 100, 10);
-    });
-
-    it('is at least one day wide and never starts before the range', () => {
-      const sameDay = barGeometry(range, '2030-06-10T00:00:00', '2030-06-10T00:00:00')!;
-      expect(sameDay.width).toBeCloseTo(DAY_MS / range.totalMs * 100, 10);
-      const early = barGeometry(range, '2030-01-01T00:00:00', '2030-06-10T00:00:00')!;
-      expect(early.left).toBe(0);
-    });
-  });
-
-  describe('monthTicks', () => {
-    it('lists each month the range touches, clipped to it, with a short label', () => {
-      const range = ganttRange(project.plannedStartDate, project.plannedEndDate, []);   // 29 May – 10 Jul 2030
-      const ticks = monthTicks(range);
-      expect(ticks.map(t => t.label)).toEqual(['May 30', 'Jun 30', 'Jul 30']);
-      expect(ticks[0].left).toBe(0);
-      const total = ticks.reduce((sum, t) => sum + t.width, 0);
-      expect(total).toBeCloseTo(100, 10);
-      expect(ticks[1].left).toBeCloseTo(3 / 42 * 100, 1);
+    it('turns a point and a drag into days, and puts today in the middle of its column', () => {
+      const s = ganttScale('week', project, []);
+      expect(dayAtFraction(s, 0)).toBe('2030-05-27');
+      expect(dayAtFraction(s, 7.5 / 42)).toBe('2030-06-03');
+      expect(dayAtFraction(s, 1)).toBe('2030-07-07');
+      expect(dayAtFraction(s, -3)).toBe('2030-05-27');
+      expect(dragDays(s, 36 * 3 + 10, s.width)).toBe(3);
+      expect(dragDays(s, -36 * 2 + 20, s.width)).toBe(-1);
+      expect(todayPosition(s, '2030-06-03')).toBeCloseTo(7.5 / 42 * 100, 10);
+      expect(todayPosition(s, '2031-01-01')).toBeNull();
     });
   });
 
-  describe('todayPosition', () => {
-    const range = ganttRange(project.plannedStartDate, project.plannedEndDate, []);
-    it('is the share of the range before the moment, kept between 0 and 100', () => {
-      expect(todayPosition(range, range.start.getTime() + 21 * DAY_MS)).toBeCloseTo(50, 10);
-      expect(todayPosition(range, range.start.getTime() - DAY_MS)).toBe(0);
-      expect(todayPosition(range, range.end.getTime() + DAY_MS)).toBe(100);
+  describe('header and shading', () => {
+    it('labels months over days (week), months over weeks (month), quarters over months (quarter)', () => {
+      const week = headerTicks(ganttScale('week', { start: '2030-06-03', end: '2030-06-14' }, []));
+      expect(week.top.map(t => t.label)).toEqual(['May 2030', 'Jun 2030']);
+      expect(week.bottom[0]).toEqual(jasmine.objectContaining({ label: 'M 27', title: 'Mon 27 May 2030' }));
+      const total = (ticks: { width: number }[]) => ticks.reduce((n, t) => n + t.width, 0);
+      expect(total(week.bottom)).toBeCloseTo(100, 8);
+      expect(total(week.top)).toBeCloseTo(100, 8);
+
+      const month = headerTicks(ganttScale('month', { start: '2030-06-03', end: '2030-06-14' }, []));
+      expect(month.top.map(t => t.label)).toEqual(['May 2030', 'Jun 2030']);
+      expect(month.bottom[0].title).toBe('Week of 29 Apr 2030');   // clipped to 1 May
+      expect(month.bottom[0].left).toBe(0);
+      expect(total(month.bottom)).toBeCloseTo(100, 8);
+
+      const quarter = headerTicks(ganttScale('quarter', { start: '2030-06-03', end: '2030-06-14' }, []));
+      expect(quarter.top.map(t => t.label)).toEqual(['Q2 2030']);
+      expect(quarter.bottom.map(t => t.label)).toEqual(['Apr', 'May', 'Jun']);
+    });
+
+    it('shades runs of non-working days the calendar knows, names holidays, skips what it does not cover', () => {
+      const s = ganttScale('week', { start: '2030-06-03', end: '2030-06-14' }, []);   // 27 May – 23 Jun (28 days)
+      const bands = nonWorkingBands(s, rules, d => d >= '2030-06-01', d => (d === '2030-06-12' ? 'Holiday' : null));
+      expect(bands.map(b => b.title)).toEqual([
+        'Non-working: Sat 1 Jun 2030 – Sun 2 Jun 2030',
+        'Non-working: Sat 8 Jun 2030 – Sun 9 Jun 2030',
+        'Holiday: Wed 12 Jun 2030',
+        'Non-working: Sat 15 Jun 2030 – Sun 16 Jun 2030',
+        'Non-working: Sat 22 Jun 2030 – Sun 23 Jun 2030',
+      ]);
+      expect(bands[2].holiday).toBeTrue();
+      expect(bands[0].left).toBeCloseTo(5 / 28 * 100, 10);
+      expect(bands[0].width).toBeCloseTo(2 / 28 * 100, 10);
+      expect(nonWorkingBands(s, null, () => true)).toEqual([]);
     });
   });
 
-  describe('same results as the code it replaces', () => {
-    // Deterministic pseudo-random data sets: dates around 2026–2031, some missing.
-    let seed = 20261201;
-    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-    const day = (base: number, spread: number) => {
-      const d = new Date(2026, 0, 1 + Math.floor(base + rnd() * spread));
-      const p = (n: number) => String(n).padStart(2, '0');
-      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T00:00:00`;
-    };
-    const maybe = (v: string) => (rnd() < 0.15 ? null : v);
+  describe('snapping a drop inside the parent', () => {
+    const june = { start: '2030-06-03', end: '2030-06-28' };
 
-    for (let set = 0; set < 40; set++) {
-      it(`data set ${set + 1}`, () => {
-        const base = rnd() * 1500;
-        const prj = { plannedStartDate: day(base, 20), plannedEndDate: day(base + 60, 200) };
-        const ms: LegacyMs[] = Array.from({ length: Math.floor(rnd() * 6) }, () =>
-          ({ plannedStartDate: maybe(day(base - 30, 200)), plannedDueDate: maybe(day(base + 30, 260)) }));
-        const actions: LegacyAction[] = Array.from({ length: Math.floor(rnd() * 12) }, () =>
-          ({ startDate: maybe(day(base - 40, 240)), dueDate: maybe(day(base + 20, 280)) }));
+    it('finds the first and last working day of a span', () => {
+      expect(firstWorkingDayIn(rules, { start: '2030-06-08', end: '2030-06-20' })).toBe('2030-06-10');
+      expect(lastWorkingDayIn(rules, { start: '2030-06-03', end: '2030-06-16' })).toBe('2030-06-14');
+      expect(firstWorkingDayIn(rules, { start: '2030-06-15', end: '2030-06-16' })).toBeNull();
+    });
 
-        const legacy = legacyRange(prj, ms, actions);
-        const range = ganttRange(prj.plannedStartDate, prj.plannedEndDate, spansOf(ms, actions));
-        expect(range.start.getTime()).toBe(legacy.start.getTime());
-        expect(range.end.getTime()).toBe(legacy.end.getTime());
-        expect(range.totalMs).toBe(legacy.totalMs);
+    it('starts on the next working day and counts the length in working days, skipping weekends and holidays', () => {
+      // Dropped on Saturday 8 June: starts Monday 10; 5 working days skip the holiday on the 12th.
+      expect(placeNew(rules, '2030-06-08', 5, june)).toEqual({ start: '2030-06-10', end: '2030-06-17' });
+      // A 10-working-day milestone from Monday 3 June ends Monday 17 (the holiday counts as off).
+      expect(placeNew(rules, '2030-06-03', 10, june)).toEqual({ start: '2030-06-03', end: '2030-06-17' });
+    });
 
-        for (const s of [...ms.map(m => [m.plannedStartDate, m.plannedDueDate]), ...actions.map(a => [a.startDate, a.dueDate]),
-          [prj.plannedStartDate, prj.plannedEndDate]] as [string | null, string | null][]) {
-          expect(barStyle(barGeometry(range, s[0], s[1]))).toEqual(legacyBarStyle(legacy, s[0], s[1]));
-        }
-        expect(monthTicks(range)).toEqual(legacyMonths(legacy));
-        const now = range.start.getTime() + rnd() * (range.totalMs * 1.4) - range.totalMs * 0.2;
-        expect(todayPosition(range, now)).toBe(legacyToday(legacy, now));
-      });
-    }
+    it('is clamped into the parent: pulled earlier when the length does not fit, filling a short parent', () => {
+      expect(placeNew(rules, '2030-06-26', 5, june)).toEqual({ start: '2030-06-24', end: '2030-06-28' });
+      expect(placeNew(rules, '2030-07-15', 5, june)).toEqual({ start: '2030-06-24', end: '2030-06-28' });
+      expect(placeNew(rules, '2030-05-01', 5, june)).toEqual({ start: '2030-06-03', end: '2030-06-07' });
+      expect(placeNew(rules, '2030-06-05', 10, { start: '2030-06-03', end: '2030-06-07' })).toEqual({ start: '2030-06-03', end: '2030-06-07' });
+      expect(placeNew(rules, '2030-06-15', 5, { start: '2030-06-15', end: '2030-06-16' })).toBeNull();
+    });
+
+    it('treats every day as working without a calendar', () => {
+      expect(placeNew(EVERY_DAY_WORKS, '2030-06-08', 5, june)).toEqual({ start: '2030-06-08', end: '2030-06-12' });
+    });
+  });
+
+  describe('moving and resizing', () => {
+    const june = { start: '2030-06-03', end: '2030-06-28' };
+    const item = { start: '2030-06-10', end: '2030-06-14' };
+
+    it('counts working days between two days like the server', () => {
+      expect(signedWorkingDays(rules, '2030-06-10', '2030-06-17')).toBe(4);   // 11, 13, 14, 17 (12 is a holiday)
+      expect(signedWorkingDays(rules, '2030-06-10', '2030-06-07')).toBe(-1);
+      expect(signedWorkingDays(rules, '2030-06-10', '2030-06-10')).toBe(0);
+      expect(signedWorkingDays(rules, '2030-06-10', '2030-06-15')).toBeNull();
+    });
+
+    it('moves both ends by the same working days, keeping a missing start missing', () => {
+      expect(moveSpan(rules, item, 2)).toEqual({ start: '2030-06-13', end: '2030-06-18' });
+      expect(moveSpan(rules, { start: null, end: '2030-06-14' }, -2)).toEqual({ start: null, end: '2030-06-11' });
+    });
+
+    it('recognises a pure shift (the move the server accepts with the items) and nothing else', () => {
+      expect(pureShift(rules, { start: '2030-06-10', end: '2030-06-21' }, { start: '2030-06-13', end: '2030-06-25' })).toBe(2);
+      expect(pureShift(rules, { start: '2030-06-10', end: '2030-06-21' }, { start: '2030-06-13', end: '2030-06-24' })).toBeNull();
+      expect(pureShift(rules, { start: '2030-06-10', end: '2030-06-21' }, { start: '2030-06-10', end: '2030-06-21' })).toBeNull();
+    });
+
+    it('drags a bar by the working days the pointer passed, snapped to working days', () => {
+      // 5 calendar days right of Monday 10: Saturday 15 → 3 working days (11, 13, 14).
+      expect(dragMove(rules, item, 5, { parent: june })).toEqual({ span: { start: '2030-06-14', end: '2030-06-19' }, workingDays: 3 });
+      // 3 calendar days left of Monday 10 is Friday 7: one working day.
+      expect(dragMove(rules, item, -3, { parent: june })).toEqual({ span: { start: '2030-06-07', end: '2030-06-13' }, workingDays: -1 });
+      expect(dragMove(rules, item, 0, { parent: june }).workingDays).toBe(0);
+    });
+
+    it('cannot drag a bar outside its parent', () => {
+      const r = dragMove(rules, item, 60, { parent: june });
+      expect(r.span.end <= '2030-06-28').toBeTrue();
+      // The item spans the holiday (4 working days); moved 10 working days it keeps 4.
+      expect(r.span).toEqual({ start: '2030-06-25', end: '2030-06-28' });
+      expect(dragMove(rules, item, -60, { parent: june }).span).toEqual({ start: '2030-06-03', end: '2030-06-06' });
+    });
+
+    it('keeps children that would not move inside a moved milestone', () => {
+      const milestone = { start: '2030-06-10', end: '2030-06-21' };
+      const pins = pinsOf([{ start: '2030-06-13', end: '2030-06-18' }, { start: '2030-05-01', end: '2030-05-02' }], milestone);
+      expect(pins).toEqual({ pinStart: '2030-06-13', pinEnd: '2030-06-18' });   // the one outside is ignored
+      const r = dragMove(rules, milestone, 30, { parent: june, ...pins });
+      expect(r.span.start! <= '2030-06-13').toBeTrue();
+      expect(r.span).toEqual({ start: '2030-06-13', end: '2030-06-25' });
+    });
+
+    it('resizes the start on working days, inside the parent and not past the end or a child', () => {
+      expect(dragResizeStart(rules, item, -2, { parent: june })).toEqual({ start: '2030-06-10', end: '2030-06-14' });   // Saturday → Monday
+      expect(dragResizeStart(rules, item, -3, { parent: june })).toEqual({ start: '2030-06-07', end: '2030-06-14' });
+      expect(dragResizeStart(rules, item, -30, { parent: june })).toEqual({ start: '2030-06-03', end: '2030-06-14' });
+      expect(dragResizeStart(rules, item, 30, { parent: june })).toEqual({ start: '2030-06-14', end: '2030-06-14' });
+      expect(dragResizeStart(rules, item, 30, { parent: june, pinStart: '2030-06-11' })).toEqual({ start: '2030-06-11', end: '2030-06-14' });
+      expect(dragResizeStart(rules, { start: null, end: '2030-06-14' }, -4, { parent: june })).toEqual({ start: '2030-06-10', end: '2030-06-14' });
+    });
+
+    it('resizes the end on working days, inside the parent and not before the start or a child', () => {
+      expect(dragResizeEnd(rules, item, 1, { parent: june })).toEqual({ start: '2030-06-10', end: '2030-06-14' });     // Saturday → Friday
+      expect(dragResizeEnd(rules, item, 3, { parent: june })).toEqual({ start: '2030-06-10', end: '2030-06-17' });
+      expect(dragResizeEnd(rules, item, 30, { parent: june })).toEqual({ start: '2030-06-10', end: '2030-06-28' });
+      expect(dragResizeEnd(rules, item, -30, { parent: june })).toEqual({ start: '2030-06-10', end: '2030-06-10' });
+      expect(dragResizeEnd(rules, item, -30, { parent: june, pinEnd: '2030-06-13' })).toEqual({ start: '2030-06-10', end: '2030-06-13' });
+      expect(dragResizeEnd(rules, item, -2, { parent: june })).toEqual({ start: '2030-06-10', end: '2030-06-11' });   // skips the holiday
+    });
   });
 });

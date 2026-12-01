@@ -14,12 +14,18 @@ public class MilestonesController : ControllerBase
 {
     private readonly IMilestoneService _service;
     private readonly ILogger<MilestonesController> _logger;
+    private readonly IAuthorizationService _authorization;
 
-    public MilestonesController(IMilestoneService service, ILogger<MilestonesController> logger)
+    public MilestonesController(IMilestoneService service, ILogger<MilestonesController> logger, IAuthorizationService authorization)
     {
         _service = service;
         _logger = logger;
+        _authorization = authorization;
     }
+
+    /// <summary>WO-2026-11 P-3 (item 7): moving the action items with the milestone changes them — the items' own edit policy.</summary>
+    public const string MoveItemsNeedsEdit =
+        "Moving the milestone's action items with it needs the permission to edit action items (ActionItems.Edit).";
 
     /// <summary>Returns all milestones for a project, ordered by sequence.</summary>
     [HttpGet]
@@ -75,10 +81,16 @@ public class MilestonesController : ControllerBase
     [HttpPut("{milestoneId:guid}")]
     // WO-2026-11 P-2 (D11): no policy on purpose — the milestone detail page offers Edit to
     // every user, and 1,673 active users (Team Member) lack Milestones.Edit in production.
+    // WO-2026-11 P-3 (item 7): `moveActionItems: true` moves the milestone's items with it and
+    // then needs ActionItems.Edit (the policy of an item's own PUT) — 403 otherwise.
     [ProducesResponseType(typeof(ApiResponse<MilestoneResponseDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(Guid projectId, Guid milestoneId, [FromBody] MilestoneUpdateDto dto, CancellationToken ct)
     {
+        if (dto.MoveActionItems && !(await _authorization.AuthorizeAsync(User, PermissionPolicies.ActionItemsEdit)).Succeeded)
+            return StatusCode(StatusCodes.Status403Forbidden, ApiResponse<MilestoneResponseDto>.Fail(MoveItemsNeedsEdit));
+
         try
         {
             var updated = await _service.UpdateAsync(projectId, milestoneId, dto, ct);

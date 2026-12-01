@@ -134,4 +134,13 @@ public class MilestoneUpdateDto
     /// </summary>
     [MaxLength(1000)]
     public string? ScheduleChangeReason { get; set; }
+
+    /// <summary>
+    /// WO-2026-11 P-3 (item 7): move the milestone's action items (and their sub-items) with it.
+    /// Accepted only when both planned dates move by the same number of working days; every
+    /// live item whose planned dates the caller could change moves by that number, in the same
+    /// save; the others stay and must still fit. Needs <c>ActionItems.Edit</c> (checked by the
+    /// controller). False or missing = the rule as before (items that would fall outside refuse the change).
+    /// </summary>
+    public bool MoveActionItems { get; set; }
 }

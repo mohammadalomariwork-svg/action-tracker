@@ -43,6 +43,7 @@ describe('schedule-baseline.util (WO-2026-11 P-4b)', () => {
     expect(shiftLabel(-1)).toBe('−1 day');
     expect(shiftLabel(0)).toBe('unchanged');
     expect(scheduleCauseLabel('approvedRequest')).toBe('Approved date-change request');
+    expect(scheduleCauseLabel('followsMilestone')).toBe('Moved with its milestone');   // WO-2026-11 P-3 (item 7)
     expect(scheduleCauseLabel('direct')).toBeNull();
   });
 });

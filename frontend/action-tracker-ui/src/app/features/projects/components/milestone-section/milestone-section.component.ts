@@ -1,13 +1,14 @@
 import {
   Component, OnInit, ChangeDetectionStrategy,
-  inject, signal, input, computed, output,
+  inject, signal, input, computed, output, viewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { HasPermissionDirective } from '../../../../shared';
 
-import { ProjectPhase, ProjectPhaseLabels, NO_PHASE_LABEL, toProjectPhase } from '../../models/milestone.models';
+import { NO_PHASE_LABEL } from '../../models/milestone.models';
+import { MilestoneFormComponent, MilestoneFormInitial } from '../milestone-form/milestone-form.component';
 import { MilestoneService } from '../../services/milestone.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { injectWorkspaceCalendar } from '../../../../services/workspace-calendar.service';
@@ -22,27 +23,25 @@ import {
   MilestoneCreate,
   MilestoneUpdate,
   MilestoneStatus,
-  MilestoneStatusLabels,
-  MilestoneStatusFromApi,
 } from '../../models/milestone.models';
 import {
   AssignableUser, ActionItem, ActionItemCreate, ActionStatus, ActionPriority,
 } from '../../../../core/models/action-item.model';
-import { PagedResult } from '../../../../core/models/api-response.model';
 import { SubItemCountComponent } from '../../../../shared/components/sub-item-count/sub-item-count.component';
 import { showErrorHere } from '../../../../core/http/server-reason';
+import { loadAllActionItems, missingCount, shortfallMessage } from '../../../../shared/utils/load-all-pages.util';
 
-import { ScheduleReasonComponent } from '../../../../shared/components/schedule-reason/schedule-reason.component';
 import { BaselineVarianceComponent } from '../../../../shared/components/baseline-variance/baseline-variance.component';
-import { plannedDatesChanged, scheduleReasonValue } from '../../../../shared/utils/schedule-baseline.util';
+
+/** WO-2026-11 P-3: shown instead of "No action items" when the items could not be loaded. */
+const ITEMS_LOAD_FAILED = 'The action items could not be loaded. Reload the page to try again.';
 
 @Component({
   selector: 'app-milestone-section',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, FormsModule, RouterLink, HasPermissionDirective, WorkingDayHintComponent, WorkingDaysComponent,
-    ScheduleReasonComponent, BaselineVarianceComponent,
-            SubItemCountComponent],
+    BaselineVarianceComponent, SubItemCountComponent, MilestoneFormComponent],
   templateUrl: './milestone-section.component.html',
   styleUrl: './milestone-section.component.scss',
 })
@@ -63,8 +62,6 @@ export class MilestoneSectionComponent implements OnInit {
   readonly plannedDatesFrozen = input(false);
   /** WO-2026-11 P-4b: the project has a baseline — a change of planned dates is recorded (with a reason). */
   readonly projectHasBaseline = input(false);
-  /** P-4b: reason kept with the schedule change. */
-  scheduleReason = '';
   /** P-4: a milestone or action item was saved or removed (the page reloads its date-conflicts banner). */
   readonly changed = output<void>();
   /** WO-2026-11 P-2: the caller sees the workspace only through a project role (calendar through the project). */
@@ -82,16 +79,11 @@ export class MilestoneSectionComponent implements OnInit {
   /** P-4: a manager sees why the add / edit / delete controls are gone. */
   readonly lockedNote = computed(() => (this.canManage() && !this.canManageItems() ? this.itemsLockedReason() ?? null : null));
 
-  /** P-4: the milestone being edited has frozen planned dates. */
-  readonly editDatesFrozen = computed(() => this.plannedDatesFrozen() && !!this.editingId());
-
-  /** P-4b: editing a milestone of a baselined project whose planned dates change in this save. */
-  editDatesRecorded(): boolean {
-    return !!this.editingId() && this.projectHasBaseline() && !this.editDatesFrozen()
-      && plannedDatesChanged(
-        { start: this.originalPlannedStartDate(), end: this.originalPlannedDueDate() },
-        { start: this.formPlannedStartDate(), end: this.formPlannedDueDate() });
-  }
+  /** WO-2026-11 P-3: the drawer's form (MilestoneFormComponent, shared with the Gantt's details panel). */
+  readonly milestoneForm = viewChild(MilestoneFormComponent);
+  /** The milestone being edited (null = a new one) and a new one's defaults. */
+  readonly editingMilestone = signal<MilestoneResponse | null>(null);
+  readonly createInitial = signal<Partial<MilestoneFormInitial> | null>(null);
 
   readonly milestones = signal<MilestoneResponse[]>([]);
   readonly loading = signal(false);
@@ -106,43 +98,11 @@ export class MilestoneSectionComponent implements OnInit {
   readonly expandedIds        = signal<Set<string>>(new Set());
   readonly actionsByMilestone = signal<Record<string, ActionItem[]>>({});
   readonly loadingActionIds   = signal<Set<string>>(new Set());
+  /** WO-2026-11 P-3: per milestone, a shortfall or a failed load of its items (never a silent partial list). */
+  readonly itemsNoticeByMilestone = signal<Record<string, string>>({});
 
-  // Form model
-  readonly formName = signal('');
-  readonly formDescription = signal('');
-  readonly formSequenceOrder = signal(1);
-  readonly formPlannedStartDate = signal('');
-  readonly formPlannedDueDate = signal('');
-  /** Planned dates of the milestone being edited; unchanged dates are never flagged (Q8). */
-  readonly originalPlannedStartDate = signal<string | null>(null);
-  readonly originalPlannedDueDate = signal<string | null>(null);
-  readonly formActualCompletionDate = signal('');
-  /** WO-2026-11 P-4 (AM-1): optional — null = no phase, the default for a new milestone. */
-  readonly formPhase = signal<ProjectPhase | null>(null);
-  readonly formIsDeadlineFixed = signal(false);
-  readonly formStatus = signal<MilestoneStatus>(MilestoneStatus.NotStarted);
-  readonly formCompletionPercentage = signal(0);
-  readonly formApproverUserId = signal('');
-
-  readonly ProjectPhase = ProjectPhase;
-  readonly ProjectPhaseLabels = ProjectPhaseLabels;
   readonly NO_PHASE_LABEL = NO_PHASE_LABEL;
-  readonly phaseOptions = [
-    ProjectPhase.Initiation,
-    ProjectPhase.Planning,
-    ProjectPhase.Execution,
-    ProjectPhase.MonitoringAndControlling,
-    ProjectPhase.Closing,
-  ];
   readonly MilestoneStatus = MilestoneStatus;
-  readonly MilestoneStatusLabels = MilestoneStatusLabels;
-  readonly statusOptions = [
-    MilestoneStatus.NotStarted,
-    MilestoneStatus.InProgress,
-    MilestoneStatus.Completed,
-    MilestoneStatus.Delayed,
-    MilestoneStatus.Cancelled,
-  ];
 
   // ── Action Item form state ─────────────────────────────
   readonly showActionForm = signal(false);
@@ -309,88 +269,54 @@ export class MilestoneSectionComponent implements OnInit {
 
   openCreateForm(): void {
     this.editingId.set(null);
-    this.resetForm();
-    this.originalPlannedStartDate.set(null);
-    this.originalPlannedDueDate.set(null);
+    this.editingMilestone.set(null);
     const nextSeq = this.milestones().length > 0
       ? Math.max(...this.milestones().map(m => m.sequenceOrder)) + 1
       : 1;
-    this.formSequenceOrder.set(nextSeq);
+    this.createInitial.set({ sequenceOrder: nextSeq });
     this.showForm.set(true);
   }
 
   openEditForm(m: MilestoneResponse): void {
     this.editingId.set(m.id);
-    this.formName.set(m.name);
-    this.formDescription.set(m.description ?? '');
-    this.formSequenceOrder.set(m.sequenceOrder);
-    // P-4: a milestone without a phase stays without one (before, it became Initiation).
-    this.formPhase.set(toProjectPhase(m.phase));
-    this.formPlannedStartDate.set(m.plannedStartDate?.substring(0, 10) ?? '');
-    this.formPlannedDueDate.set(m.plannedDueDate?.substring(0, 10) ?? '');
-    this.originalPlannedStartDate.set(this.formPlannedStartDate() || null);
-    this.originalPlannedDueDate.set(this.formPlannedDueDate() || null);
-    this.formActualCompletionDate.set(m.actualCompletionDate?.substring(0, 10) ?? '');
-    this.formIsDeadlineFixed.set(m.isDeadlineFixed);
-    const status = typeof m.status === 'string'
-      ? (MilestoneStatusFromApi[m.status] ?? MilestoneStatus.NotStarted)
-      : m.status;
-    this.formStatus.set(status);
-    this.formCompletionPercentage.set(m.completionPercentage);
-    this.formApproverUserId.set(m.approverUserId ?? '');
+    this.editingMilestone.set(m);
+    this.createInitial.set(null);
     this.showForm.set(true);
   }
 
   cancelForm(): void {
     this.showForm.set(false);
     this.editingId.set(null);
-    this.resetForm();
+    this.editingMilestone.set(null);
   }
 
   submitForm(): void {
-    if (!this.formName().trim()) {
-      this.toastSvc.warning('Name is required.');
-      return;
-    }
-
-    // Working-day rule on the planned dates — the server applies the same check.
-    const dateProblem = nonWorkingDatesMessage(this.calendar(), [
-      { field: 'Planned start date', value: this.formPlannedStartDate(), original: this.editingId() ? this.originalPlannedStartDate() : null },
-      { field: 'Planned due date',   value: this.formPlannedDueDate(),   original: this.editingId() ? this.originalPlannedDueDate() : null },
-    ]);
-    if (dateProblem) {
-      this.toastSvc.error(dateProblem);
+    const form = this.milestoneForm();
+    if (!form) return;
+    // Required name, dates, and the working-day rule — the server applies the same checks.
+    const problem = form.problem();
+    if (problem) {
+      if (problem === 'Name is required.') this.toastSvc.warning(problem);
+      else this.toastSvc.error(problem);
       return;
     }
 
     this.submitting.set(true);
     const editing = this.editingId();
     if (editing) {
-      this.doUpdate(editing);
+      this.doUpdate(editing, form.updatePayload());
     } else {
-      this.doCreate();
+      this.doCreate(form.createPayload());
     }
   }
 
-  private doCreate(): void {
-    const dto: MilestoneCreate = {
-      name: this.formName().trim(),
-      description: this.formDescription().trim() || undefined,
-      sequenceOrder: this.formSequenceOrder(),
-      phase: this.formPhase(),
-      plannedStartDate: this.formPlannedStartDate(),
-      plannedDueDate: this.formPlannedDueDate(),
-      isDeadlineFixed: this.formIsDeadlineFixed(),
-      completionPercentage: this.formCompletionPercentage(),
-      approverUserId: this.formApproverUserId() || undefined,
-    };
+  private doCreate(dto: MilestoneCreate): void {
 
     this.milestoneSvc.create(this.projectId(), dto).subscribe({
       next: r => {
         this.milestones.update(list => [...list, r.data].sort((a, b) => a.sequenceOrder - b.sequenceOrder));
         this.applyFilters();
         this.showForm.set(false);
-        this.resetForm();
         this.submitting.set(false);
         this.toastSvc.success('Milestone created.');
         this.changed.emit();
@@ -402,21 +328,7 @@ export class MilestoneSectionComponent implements OnInit {
     });
   }
 
-  private doUpdate(milestoneId: string): void {
-    const dto: MilestoneUpdate = {
-      name: this.formName().trim(),
-      description: this.formDescription().trim() || undefined,
-      sequenceOrder: this.formSequenceOrder(),
-      phase: this.formPhase(),
-      plannedStartDate: this.formPlannedStartDate(),
-      plannedDueDate: this.formPlannedDueDate(),
-      actualCompletionDate: this.formActualCompletionDate() || undefined,
-      isDeadlineFixed: this.formIsDeadlineFixed(),
-      status: this.formStatus(),
-      completionPercentage: this.formCompletionPercentage(),
-      approverUserId: this.formApproverUserId() || undefined,
-      scheduleChangeReason: this.editDatesRecorded() ? scheduleReasonValue(this.scheduleReason) : undefined,   // P-4b
-    };
+  private doUpdate(milestoneId: string, dto: MilestoneUpdate): void {
 
     this.milestoneSvc.update(this.projectId(), milestoneId, dto).subscribe({
       next: r => {
@@ -427,7 +339,7 @@ export class MilestoneSectionComponent implements OnInit {
         this.applyFilters();
         this.showForm.set(false);
         this.editingId.set(null);
-        this.resetForm();
+        this.editingMilestone.set(null);
         this.submitting.set(false);
         this.toastSvc.success('Milestone updated.');
         this.changed.emit();
@@ -502,19 +414,18 @@ export class MilestoneSectionComponent implements OnInit {
     loading.add(milestoneId);
     this.loadingActionIds.set(loading);
 
-    this.actionItemSvc.getAll({
-      milestoneId,
-      pageNumber: 1, pageSize: 200,
-      sortBy: 'dueDate', sortDescending: false,
-    }).subscribe({
-      next: res => {
-        const items = (res.data as PagedResult<ActionItem>).items ?? [];
-        this.actionsByMilestone.update(m => ({ ...m, [milestoneId]: items }));
+    // WO-2026-11 P-3: every item of the milestone, page by page (the API caps a page at 100;
+    // the 200 asked for before stopped at 100 without saying so).
+    loadAllActionItems(this.actionItemSvc, { milestoneId }).subscribe({
+      next: all => {
+        this.actionsByMilestone.update(m => ({ ...m, [milestoneId]: all.items }));
+        this.setItemsNotice([milestoneId], missingCount(all) ? shortfallMessage(all.items.length, all.totalCount) : null);
         const l = new Set(this.loadingActionIds()); l.delete(milestoneId);
         this.loadingActionIds.set(l);
       },
       error: () => {
         this.actionsByMilestone.update(m => ({ ...m, [milestoneId]: [] }));
+        this.setItemsNotice([milestoneId], ITEMS_LOAD_FAILED);
         const l = new Set(this.loadingActionIds()); l.delete(milestoneId);
         this.loadingActionIds.set(l);
       },
@@ -530,16 +441,16 @@ export class MilestoneSectionComponent implements OnInit {
     missing.forEach(m => loading.add(m.id));
     this.loadingActionIds.set(loading);
 
-    this.actionItemSvc.getAll({
-      projectId: this.projectId(),
-      pageNumber: 1, pageSize: 500,
-      sortBy: 'dueDate', sortDescending: false,
-    }).subscribe({
-      next: res => {
-        const items = (res.data as PagedResult<ActionItem>).items ?? [];
+    // WO-2026-11 P-3: every item of the project, page by page (the 500 asked for before stopped at 100).
+    loadAllActionItems(this.actionItemSvc, { projectId: this.projectId() }).subscribe({
+      next: all => {
+        const items = all.items;
         const grouped: Record<string, ActionItem[]> = {};
         missing.forEach(m => { grouped[m.id] = items.filter(a => a.milestoneId === m.id); });
         this.actionsByMilestone.update(map => ({ ...map, ...grouped }));
+        // Which milestone lacks items is unknown: each expanded one says the project's list is short.
+        this.setItemsNotice(missing.map(m => m.id),
+          missingCount(all) ? shortfallMessage(all.items.length, all.totalCount, "of the project's action items") : null);
         const l = new Set(this.loadingActionIds());
         missing.forEach(m => l.delete(m.id));
         this.loadingActionIds.set(l);
@@ -548,10 +459,26 @@ export class MilestoneSectionComponent implements OnInit {
         const grouped: Record<string, ActionItem[]> = {};
         missing.forEach(m => { grouped[m.id] = []; });
         this.actionsByMilestone.update(map => ({ ...map, ...grouped }));
+        this.setItemsNotice(missing.map(m => m.id), ITEMS_LOAD_FAILED);
         const l = new Set(this.loadingActionIds());
         missing.forEach(m => l.delete(m.id));
         this.loadingActionIds.set(l);
       },
+    });
+  }
+
+  /** WO-2026-11 P-3: the milestone's shortfall / failed-load notice, or null. */
+  itemsNotice(milestoneId: string): string | null {
+    return this.itemsNoticeByMilestone()[milestoneId] ?? null;
+  }
+
+  private setItemsNotice(milestoneIds: string[], notice: string | null): void {
+    this.itemsNoticeByMilestone.update(map => {
+      const next = { ...map };
+      for (const id of milestoneIds) {
+        if (notice) next[id] = notice; else delete next[id];
+      }
+      return next;
     });
   }
 
@@ -708,26 +635,4 @@ export class MilestoneSectionComponent implements OnInit {
     });
   }
 
-  compareNumeric(a: any, b: any): boolean {
-    return +a === +b;
-  }
-
-  /** Null-aware, so "No phase" (null) never matches a number (`+null` is 0). */
-  comparePhase(a: unknown, b: unknown): boolean {
-    return a == null || b == null ? a == null && b == null : +a === +b;
-  }
-
-  private resetForm(): void {
-    this.formName.set('');
-    this.formDescription.set('');
-    this.formSequenceOrder.set(1);
-    this.formPhase.set(null);
-    this.formPlannedStartDate.set('');
-    this.formPlannedDueDate.set('');
-    this.formActualCompletionDate.set('');
-    this.formIsDeadlineFixed.set(false);
-    this.formStatus.set(MilestoneStatus.NotStarted);
-    this.formCompletionPercentage.set(0);
-    this.formApproverUserId.set('');
-  }
 }

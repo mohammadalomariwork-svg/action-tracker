@@ -492,7 +492,9 @@
     </div>
 
     @if (view() === 'gantt') {
-      <app-project-gantt class="mb-4" [project]="project" [completionRate]="stats?.completionRate" />
+      <app-project-gantt class="mb-4" [project]="project" [completionRate]="stats?.completionRate"
+                         [projectEditOpen]="showEditForm"
+                         (changed)="onGanttChanged()" (editProject)="openEditFromGantt($event)" />
     } @else {
       <div class="mb-4">
         <app-milestone-section

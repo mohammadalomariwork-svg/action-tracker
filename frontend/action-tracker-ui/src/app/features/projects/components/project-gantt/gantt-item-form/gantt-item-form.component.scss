@@ -1,0 +1,15 @@
+:host { display: block; }
+
+.gif {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+// --t2: 4.5:1 in both themes.
+.gif-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.78rem;
+  color: var(--t2);
+}

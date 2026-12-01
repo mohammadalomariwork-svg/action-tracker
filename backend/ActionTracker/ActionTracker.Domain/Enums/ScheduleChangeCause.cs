@@ -14,4 +14,11 @@ public enum ScheduleChangeCause
 
     /// <summary>The General milestone widened to hold an item a manager added or moved (rule 5).</summary>
     WidenedForItem = 4,
+
+    /// <summary>
+    /// WO-2026-11 P-3 (item 7): an action item moved with its milestone — the milestone moved
+    /// by a number of working days and its items followed by the same number. Stored as an
+    /// int like the others (no migration).
+    /// </summary>
+    FollowsMilestone = 5,
 }

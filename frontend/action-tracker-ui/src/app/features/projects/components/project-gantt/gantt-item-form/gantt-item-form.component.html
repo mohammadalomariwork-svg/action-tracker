@@ -1,0 +1,114 @@
+<fieldset class="gif" [disabled]="!canEditFields()">
+  <legend class="visually-hidden">{{ editing() ? 'Action item details' : 'New action item' }}</legend>
+
+  <div class="mb-3">
+    <label class="form-label" [for]="id('title')">Title <span class="text-danger" aria-hidden="true">*</span></label>
+    <input [id]="id('title')" type="text" class="form-control" maxlength="255" aria-required="true"
+           [ngModel]="title()" (ngModelChange)="title.set($event)" placeholder="What needs to be done?">
+  </div>
+
+  <div class="mb-3">
+    <label class="form-label" [for]="id('description')">Description</label>
+    <textarea [id]="id('description')" class="form-control" rows="3" maxlength="5000"
+              [ngModel]="description()" (ngModelChange)="description.set($event)"></textarea>
+  </div>
+
+  <div class="mb-3">
+    <label class="form-label" [for]="id('milestone')">Milestone</label>
+    <select [id]="id('milestone')" class="form-select" [attr.aria-describedby]="id('milestone-hint')"
+            [ngModel]="milestoneId()" (ngModelChange)="milestoneId.set($event)">
+      @if (!editing() || !item()?.milestoneId) {
+        <option [ngValue]="null">None — the project's General milestone</option>
+      }
+      @for (m of milestones(); track m.id) {
+        <option [ngValue]="m.id">{{ m.name }}{{ m.isGeneral ? ' (General)' : '' }}</option>
+      }
+    </select>
+    <p [id]="id('milestone-hint')" class="gif-hint">
+      @if (editing()) {
+        Its planned dates must lie inside the milestone's.
+      } @else {
+        Without a milestone, the item goes into the project's General milestone.
+      }
+    </p>
+  </div>
+
+  <div class="row mb-3">
+    <div class="col-6">
+      <label class="form-label" [for]="id('priority')">Priority</label>
+      <select [id]="id('priority')" class="form-select" [compareWith]="compareNumeric"
+              [ngModel]="priority()" (ngModelChange)="priority.set(+$event)">
+        @for (p of PRIORITY_OPTIONS; track p.value) {
+          <option [ngValue]="p.value">{{ p.label }}</option>
+        }
+      </select>
+    </div>
+    @if (editing()) {
+      <div class="col-6">
+        <label class="form-label" [for]="id('status')">Status</label>
+        <select [id]="id('status')" class="form-select" [compareWith]="compareNumeric"
+                [ngModel]="status()" (ngModelChange)="onStatusChange($event)">
+          @for (s of STATUS_OPTIONS; track s.value) {
+            <option [ngValue]="s.value">{{ s.label }}</option>
+          }
+        </select>
+      </div>
+    }
+  </div>
+
+  @if (editing()) {
+    <div class="mb-3">
+      <label class="form-label" [for]="id('progress')">Progress (%)</label>
+      <input [id]="id('progress')" type="number" class="form-control" min="0" max="100" step="5"
+             [ngModel]="progress()" (ngModelChange)="progress.set($event)">
+    </div>
+  }
+
+  <div class="mb-3">
+    <app-person-picker [inputId]="id('assignees')" label="Assignees" [required]="true" [showErrors]="showErrors()"
+                       requiredMessage="At least one assignee is required."
+                       [options]="assigneeOptions()" [selected]="assignees()" (selectedChange)="assignees.set($event)"
+                       [disabled]="!canEditFields()" lockedNote="You cannot change this action item." />
+  </div>
+
+  <!-- Planned dates (WO-2026-11 A-1 labels; C-3 working days; P-4b per-caller freeze) -->
+  <div class="row mb-2">
+    <div class="col-6">
+      <label class="form-label" [for]="id('start')">Planned start</label>
+      <input [id]="id('start')" type="date" class="form-control"
+             [ngModel]="startDate()" (ngModelChange)="startDate.set($event)"
+             [disabled]="datesLocked()" [attr.aria-describedby]="editing() && datesFrozen() ? id('dates-frozen') : null">
+      <app-working-day-hint field="Planned start" [calendar]="calendar()" [date]="startDate()"
+                            [original]="editing() ? originalStart() : null" (useDate)="startDate.set($event)" />
+    </div>
+    <div class="col-6">
+      <label class="form-label" [for]="id('due')">Planned end <span class="text-danger" aria-hidden="true">*</span></label>
+      <input [id]="id('due')" type="date" class="form-control" aria-required="true"
+             [ngModel]="dueDate()" (ngModelChange)="dueDate.set($event)"
+             [disabled]="datesLocked()" [attr.aria-describedby]="editing() && datesFrozen() ? id('dates-frozen') : null">
+      <app-working-day-hint field="Planned end" [calendar]="calendar()" [date]="dueDate()"
+                            [original]="editing() ? originalDue() : null" (useDate)="dueDate.set($event)" />
+    </div>
+    <div class="col-12">
+      @if (editing() && datesFrozen()) {
+        <p [id]="id('dates-frozen')" class="gif-hint">
+          <i class="bi bi-lock me-1" aria-hidden="true"></i>
+          On a project that has left Draft only its managers change planned dates; the others request a change.
+        </p>
+      }
+      <app-working-days [calendar]="calendar()" [start]="startDate()" [end]="dueDate()" />
+    </div>
+  </div>
+  @if (datesRecorded()) {
+    <app-schedule-reason [inputId]="id('schedule-reason')" [(reason)]="scheduleReason" [showErrors]="showErrors()" />
+  }
+</fieldset>
+
+@if (editing()) {
+  <fieldset class="gif mt-2" [disabled]="!canEditActual()">
+    <legend class="visually-hidden">Actual dates</legend>
+    <app-actual-dates-fields [idPrefix]="id('actual')" [start]="actualStart()" (startChange)="actualStart.set($event)"
+                             [end]="actualEnd()" (endChange)="actualEnd.set($event)"
+                             [endEditable]="actualEndEditable() && canEditActual()" [today]="today()" />
+  </fieldset>
+}

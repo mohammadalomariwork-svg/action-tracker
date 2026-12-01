@@ -1,8 +1,58 @@
-<!-- The card draws its own surface: its backdrop blur would trap the fixed tooltip, which sits outside it. -->
+<!-- The card draws its own surface: its backdrop blur would trap the fixed tooltip and panel, which sit outside it. -->
 <section class="pg-card" aria-labelledby="pg-title">
   <div class="pg-card__header">
     <h5 class="mb-0" id="pg-title"><i class="bi bi-bar-chart-steps me-2 text-primary" aria-hidden="true"></i>Gantt Chart</h5>
+
+    <div class="pg-toolbar">
+      @if (canAddMilestone() || canAddItem()) {
+        <!-- Palette: drag a chip onto the timeline (CDK), or press it to add one starting today -->
+        <div class="pg-palette" role="group" aria-labelledby="pg-palette-label">
+          <span id="pg-palette-label" class="pg-palette__label">Add</span>
+          @if (canAddMilestone()) {
+            <button type="button" id="pg-add-milestone" class="pg-chip pg-chip--milestone"
+                    cdkDrag [cdkDragDisabled]="busy()" [cdkDragStartDelay]="{ touch: 300, mouse: 0 }"
+                    (cdkDragMoved)="onPaletteMoved('milestone', $event)" (cdkDragEnded)="onPaletteEnded('milestone', $event)"
+                    [disabled]="busy()" (click)="addMilestone($any($event.currentTarget))"
+                    aria-label="Add milestone — or drag it onto the timeline" title="Drag onto the timeline, or press to add">
+              <i class="bi bi-grip-vertical pg-chip__grip" aria-hidden="true"></i>
+              <i class="bi bi-flag-fill" aria-hidden="true"></i>Milestone
+            </button>
+          }
+          @if (canAddItem()) {
+            <button type="button" id="pg-add-item" class="pg-chip pg-chip--item"
+                    cdkDrag [cdkDragDisabled]="busy()" [cdkDragStartDelay]="{ touch: 300, mouse: 0 }"
+                    (cdkDragMoved)="onPaletteMoved('item', $event)" (cdkDragEnded)="onPaletteEnded('item', $event)"
+                    [disabled]="busy()" (click)="addItem(null, $any($event.currentTarget))"
+                    aria-label="Add action item — or drag it onto a milestone" title="Drag onto a milestone, or press to add">
+              <i class="bi bi-grip-vertical pg-chip__grip" aria-hidden="true"></i>
+              <i class="bi bi-check2-square" aria-hidden="true"></i>Action item
+            </button>
+          }
+        </div>
+      }
+
+      <div class="pg-zoom" role="group" aria-label="Zoom">
+        @for (z of zooms; track z) {
+          <button type="button" class="pg-seg" [id]="'pg-zoom-' + z" [class.is-active]="zoom() === z"
+                  [attr.aria-pressed]="zoom() === z" (click)="setZoom(z)">{{ zoomLabels[z] }}</button>
+        }
+      </div>
+      <button type="button" id="pg-today" class="pg-seg pg-seg--solo" (click)="scrollToToday()" [disabled]="todayLeft() === null">
+        <i class="bi bi-crosshair me-1" aria-hidden="true"></i>Today
+      </button>
+      @if (milestones().length > 0) {
+        <button type="button" id="pg-expand" class="pg-seg pg-seg--solo" (click)="allExpanded() ? collapseAll() : expandAll()">
+          <i class="bi me-1" [class.bi-arrows-collapse]="allExpanded()" [class.bi-arrows-expand]="!allExpanded()" aria-hidden="true"></i>
+          {{ allExpanded() ? 'Collapse all' : 'Expand all' }}
+        </button>
+      }
+    </div>
   </div>
+
+  @if (lockedNote(); as note) {
+    <p class="pg-notice pg-notice--locked" role="note"><i class="bi bi-lock me-1" aria-hidden="true"></i>{{ note }}</p>
+  }
+  <div class="visually-hidden" role="status" aria-live="polite">{{ liveMessage() }}</div>
 
   @if (loading()) {
     <div class="text-center py-4" role="status">
@@ -23,109 +73,181 @@
     }
 
     @let prj = project();
-    <div class="gantt-scroll-wrapper">
-      <div class="gantt-inner">
+    @let pKey = projectKey();
+    <div class="gantt-scroll-wrapper" #scroller (contextmenu)="onContextMenu($event)" [class.is-dragging]="drag()?.active">
+      <div class="gantt-inner" [style.--pg-track-w.px]="scale().width">
 
-        <!-- ── Month header ── -->
-        <div class="gantt-row gantt-row--header">
-          <div class="gantt-label-col"></div>
-          <div class="gantt-track-col">
-            @for (m of months(); track m.label) {
-              <div class="gantt-month" [style.left.%]="m.left" [style.width.%]="m.width">
-                {{ m.label }}
-              </div>
+        <!-- ── Header: two bands ── -->
+        <div class="gantt-row gantt-row--header" aria-hidden="true">
+          <div class="gantt-label-col">Plan</div>
+          <div class="gantt-track-col" #trackRef>
+            <div class="gantt-ticks gantt-ticks--top">
+              @for (t of ticks().top; track t.left) {
+                <div class="gantt-tick" [style.left.%]="t.left" [style.width.%]="t.width" [title]="t.title">{{ t.label }}</div>
+              }
+            </div>
+            <div class="gantt-ticks gantt-ticks--bottom">
+              @for (t of ticks().bottom; track t.left) {
+                <div class="gantt-tick" [style.left.%]="t.left" [style.width.%]="t.width" [title]="t.title">{{ t.label }}</div>
+              }
+            </div>
+            @if (todayLeft() !== null) {
+              <div class="gantt-today-flag" [style.left.%]="todayLeft()">Today</div>
             }
-            <!-- Today line -->
-            <div class="gantt-today" [style.left.%]="todayLeft" title="Today"></div>
           </div>
         </div>
 
-        <!-- ── Project bar ── -->
-        <div class="gantt-row gantt-row--project">
-          <div class="gantt-label-col gantt-label-col--project">
-            <i class="bi bi-kanban me-1"></i>{{ prj.name }}
+        <div class="gantt-body">
+          <!-- Non-working days, today, the drop preview: one layer behind every row -->
+          <div class="gantt-overlay" aria-hidden="true">
+            @for (b of bands(); track b.left) {
+              <div class="gantt-nonworking" [class.gantt-nonworking--holiday]="b.holiday" [style.left.%]="b.left" [style.width.%]="b.width" [title]="b.title"></div>
+            }
+            @if (todayLeft() !== null) {
+              <div class="gantt-today" [style.left.%]="todayLeft()"></div>
+            }
+            @if (paletteTarget()?.span; as s) {
+              <div class="gantt-drop-preview" [ngStyle]="styleOf(s.start, s.end)"></div>
+            }
           </div>
-          <div class="gantt-track-col">
-            <div class="gantt-bar gantt-bar--project" [ngStyle]="barStyle(prj.plannedStartDate, prj.plannedEndDate)"
-                 (mouseenter)="showTooltip($event, 'project', prj.name, prj.statusLabel, prj.plannedStartDate, prj.plannedEndDate, { progress: completionRate() ?? undefined })"
-                 (mousemove)="moveTooltip($event)"
-                 (mouseleave)="hideTooltip()">
-              <span class="gantt-bar__label">{{ prj.statusLabel }}</span>
+
+          <!-- ── Project ── -->
+          @let pSpan = spanOf(pKey, prj.plannedStartDate, prj.plannedEndDate);
+          <div class="gantt-row gantt-row--project">
+            <div class="gantt-label-col gantt-label-col--project">
+              <i class="bi bi-kanban me-1" aria-hidden="true"></i><span class="gantt-name">{{ prj.name }}</span>
             </div>
-            <div class="gantt-today" [style.left.%]="todayLeft"></div>
+            <div class="gantt-track-col">
+              @if (prj.hasBaseline && prj.baselinePlannedEndDate) {
+                <div class="gantt-baseline" [ngStyle]="styleOf(prj.baselinePlannedStartDate, prj.baselinePlannedEndDate)" aria-hidden="true"></div>
+              }
+              <button type="button" class="gantt-bar gantt-bar--project" [attr.data-bar-key]="pKey" [ngStyle]="barStyleFor(pSpan)"
+                      [class.is-draft]="isDrafted(pKey)" [class.is-static]="!canEditProject()"
+                      [attr.aria-label]="projectLabel()"
+                      (click)="onProjectBar()"
+                      (pointerdown)="onBarPointerDown($event, pKey, 'move', pSpan)"
+                      (mouseenter)="showTooltip($event, 'project', prj.name, prj.statusLabel, pSpan?.start ?? null, pSpan?.end ?? null, { progress: completionRate() ?? undefined, baselineStart: prj.baselinePlannedStartDate ?? null, baselineEnd: prj.baselinePlannedEndDate ?? null })"
+                      (mousemove)="moveTooltip($event)" (mouseleave)="hideTooltip()">
+                <span class="gantt-bar__label">{{ prj.statusLabel }}</span>
+                @if (projectResizable()) {
+                  <span class="gantt-handle gantt-handle--start" aria-hidden="true"
+                        (pointerdown)="onBarPointerDown($event, pKey, 'start', pSpan)" (pointermove)="onBarPointerMove($event)"
+                        (pointerup)="onBarPointerUp($event)" (pointercancel)="onBarPointerCancel()"></span>
+                  <span class="gantt-handle gantt-handle--end" aria-hidden="true"
+                        (pointerdown)="onBarPointerDown($event, pKey, 'end', pSpan)" (pointermove)="onBarPointerMove($event)"
+                        (pointerup)="onBarPointerUp($event)" (pointercancel)="onBarPointerCancel()"></span>
+                }
+              </button>
+            </div>
           </div>
+
+          <!-- ── Milestones, each with its action items ── -->
+          @for (ms of orderedMilestones(); track ms.id) {
+            @let mKey = 'm:' + ms.id;
+            @let mSpan = spanOf(mKey, ms.plannedStartDate, ms.plannedDueDate);
+            @let msItems = itemsOf(ms.id);
+            <div class="gantt-row gantt-row--milestone" [attr.data-milestone-row]="ms.id" [class.is-drop-target]="isDropRow(ms.id)">
+              <div class="gantt-label-col gantt-label-col--milestone">
+                <button type="button" class="gantt-toggle" [attr.aria-expanded]="!isCollapsed(ms.id)" [attr.aria-controls]="'pg-items-' + ms.id"
+                        [attr.aria-label]="(isCollapsed(ms.id) ? 'Show' : 'Hide') + ' the action items of ' + ms.name" (click)="toggleRow(ms.id)">
+                  <i class="bi" [class.bi-chevron-down]="!isCollapsed(ms.id)" [class.bi-chevron-right]="isCollapsed(ms.id)" aria-hidden="true"></i>
+                </button>
+                <i class="bi bi-flag-fill me-1" aria-hidden="true"></i>
+                <a [routerLink]="['/projects', prj.id, 'milestones', ms.id]" class="gantt-link">{{ ms.name }}</a>
+                @if (ms.isGeneral) { <span class="gantt-chip">General</span> }
+                @if (ms.addedAfterBaseline) { <span class="gantt-chip gantt-chip--new" title="Added after approval">New</span> }
+                <span class="gantt-count">{{ msItems.length }}</span>
+                @if (canAddItem()) {
+                  <button type="button" class="gantt-row-add" [disabled]="busy()" (click)="addItem(ms.id, $any($event.currentTarget))"
+                          [attr.aria-label]="'Add an action item to ' + ms.name" title="Add an action item to this milestone">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                  </button>
+                }
+              </div>
+              <div class="gantt-track-col">
+                @if (ms.baselinePlannedDueDate) {
+                  <div class="gantt-baseline" [ngStyle]="styleOf(ms.baselinePlannedStartDate, ms.baselinePlannedDueDate)" aria-hidden="true"></div>
+                }
+                <button type="button" class="gantt-bar gantt-bar--milestone" [attr.data-bar-key]="mKey" [ngStyle]="barStyleFor(mSpan)"
+                        [class.is-draft]="isDrafted(mKey)" [class.is-draggable]="milestoneDraggable()" [class.is-added]="ms.addedAfterBaseline"
+                        [attr.aria-label]="milestoneLabel(ms)"
+                        (click)="openMilestone(ms, $any($event.currentTarget))"
+                        (pointerdown)="onBarPointerDown($event, mKey, 'move', mSpan)" (pointermove)="onBarPointerMove($event)"
+                        (pointerup)="onBarPointerUp($event)" (pointercancel)="onBarPointerCancel()"
+                        (mouseenter)="showTooltip($event, 'milestone', ms.name, ms.statusLabel, mSpan?.start ?? null, mSpan?.end ?? null, milestoneTooltipExtra(ms))"
+                        (mousemove)="moveTooltip($event)" (mouseleave)="hideTooltip()">
+                  <span class="gantt-bar__label">{{ ms.statusLabel }} · {{ ms.completionPercentage }}%</span>
+                  @if (milestoneDraggable()) {
+                    <span class="gantt-handle gantt-handle--start" aria-hidden="true"
+                          (pointerdown)="onBarPointerDown($event, mKey, 'start', mSpan)" (pointermove)="onBarPointerMove($event)"
+                          (pointerup)="onBarPointerUp($event)" (pointercancel)="onBarPointerCancel()"></span>
+                    <span class="gantt-handle gantt-handle--end" aria-hidden="true"
+                          (pointerdown)="onBarPointerDown($event, mKey, 'end', mSpan)" (pointermove)="onBarPointerMove($event)"
+                          (pointerup)="onBarPointerUp($event)" (pointercancel)="onBarPointerCancel()"></span>
+                  }
+                </button>
+                @if (ms.actualCompletionDate) {
+                  <div class="gantt-milestone-done" [ngStyle]="styleOf(ms.actualCompletionDate, ms.actualCompletionDate)"
+                       [title]="'Completed ' + shortDayLabel(ms.actualCompletionDate.slice(0, 10))" aria-hidden="true"><span></span></div>
+                }
+              </div>
+            </div>
+
+            <div class="gantt-group" [id]="'pg-items-' + ms.id" [class.is-collapsed]="isCollapsed(ms.id)" role="group" [attr.aria-label]="'Action items of ' + ms.name">
+              @for (a of msItems; track a.id) {
+                <ng-container *ngTemplateOutlet="itemRow; context: { $implicit: a, milestoneId: ms.id }" />
+              }
+              @if (newBar()?.kind === 'item' && newItemMilestoneId() === ms.id) {
+                <ng-container *ngTemplateOutlet="newItemRow; context: { milestoneId: ms.id }" />
+              }
+            </div>
+          }
+
+          <!-- ── A new milestone (not saved yet) ── -->
+          @if (newBar()?.kind === 'milestone') {
+            <div class="gantt-row gantt-row--milestone gantt-row--new">
+              <div class="gantt-label-col gantt-label-col--milestone">
+                <i class="bi bi-flag me-1" aria-hidden="true"></i><span class="gantt-name">New milestone</span>
+                <span class="gantt-chip gantt-chip--new">Not saved</span>
+              </div>
+              <div class="gantt-track-col">
+                <button type="button" class="gantt-bar gantt-bar--milestone is-new" data-bar-key="new-m" [ngStyle]="barStyleFor(newBar()!.span)"
+                        [attr.aria-label]="'New milestone, not saved: ' + shortDayLabel(newBar()!.span.start!) + ' to ' + shortDayLabel(newBar()!.span.end) + '. Its details are open in the panel.'">
+                  <span class="gantt-bar__label">New</span>
+                </button>
+              </div>
+            </div>
+          }
+
+          <!-- ── A new item for a General milestone that does not exist yet ── -->
+          @if (newBar()?.kind === 'item' && !newItemMilestoneId()) {
+            <div class="gantt-row gantt-row--section-label">
+              <div class="gantt-label-col">General milestone (created when you save)</div>
+              <div class="gantt-track-col"></div>
+            </div>
+            <ng-container *ngTemplateOutlet="newItemRow; context: { milestoneId: null }" />
+          }
+
+          <!-- ── The project's items without a milestone (legacy) ── -->
+          @if (itemsWithoutMilestone().length > 0) {
+            <div class="gantt-row gantt-row--section-label" data-milestone-row="">
+              <div class="gantt-label-col">Without a milestone</div>
+              <div class="gantt-track-col"></div>
+            </div>
+            @for (a of itemsWithoutMilestone(); track a.id) {
+              <ng-container *ngTemplateOutlet="itemRow; context: { $implicit: a, milestoneId: '' }" />
+            }
+          }
+
+          @if (!loadFailed() && milestones().length === 0 && actions().length === 0 && !newBar()) {
+            <div class="pg-empty">
+              No milestones or action items yet.
+              @if (canAddMilestone() || canAddItem()) { Drag a chip from “Add” onto the timeline, or press it. }
+            </div>
+          }
         </div>
-
-        <!-- ── Milestones & their actions ── -->
-        @for (ms of milestones(); track ms.id) {
-          <div class="gantt-row gantt-row--milestone">
-            <div class="gantt-label-col gantt-label-col--milestone">
-              <i class="bi bi-flag-fill me-1"></i>
-              <a [routerLink]="['/projects', prj.id, 'milestones', ms.id]" class="gantt-link">{{ ms.name }}</a>
-            </div>
-            <div class="gantt-track-col">
-              <div class="gantt-bar gantt-bar--milestone" [ngStyle]="barStyle(ms.plannedStartDate, ms.plannedDueDate)"
-                   (mouseenter)="showTooltip($event, 'milestone', ms.name, ms.statusLabel, ms.plannedStartDate, ms.plannedDueDate, { progress: ms.completionPercentage })"
-                   (mousemove)="moveTooltip($event)"
-                   (mouseleave)="hideTooltip()">
-                <span class="gantt-bar__label">{{ ms.statusLabel }} · {{ ms.completionPercentage }}%</span>
-              </div>
-              <div class="gantt-today" [style.left.%]="todayLeft"></div>
-            </div>
-          </div>
-
-          @for (action of actionsForMilestone(ms.id); track action.id) {
-            <div class="gantt-row gantt-row--action">
-              <div class="gantt-label-col gantt-label-col--action">
-                <span class="gantt-action-id">{{ action.actionId }}</span>
-                <span class="gantt-action-title">{{ action.title }}</span>
-              </div>
-              <div class="gantt-track-col">
-                <div class="gantt-bar" [ngClass]="actionBarClass(action)" [ngStyle]="barStyle(action.startDate, action.dueDate)"
-                     (mouseenter)="showTooltip($event, 'action', action.title, action.statusLabel, action.startDate, action.dueDate, actionTooltipExtra(action))"
-                     (mousemove)="moveTooltip($event)"
-                     (mouseleave)="hideTooltip()">
-                  <span class="gantt-bar__label">{{ action.progress }}%</span>
-                </div>
-                <div class="gantt-today" [style.left.%]="todayLeft"></div>
-              </div>
-            </div>
-          }
-        }
-
-        <!-- ── The project's items without a milestone ── -->
-        @if (itemsWithoutMilestone().length > 0) {
-          <div class="gantt-row gantt-row--section-label">
-            <div class="gantt-label-col">Standalone Actions</div>
-            <div class="gantt-track-col">
-              <div class="gantt-today" [style.left.%]="todayLeft"></div>
-            </div>
-          </div>
-          @for (action of itemsWithoutMilestone(); track action.id) {
-            <div class="gantt-row gantt-row--action">
-              <div class="gantt-label-col gantt-label-col--action">
-                <span class="gantt-action-id">{{ action.actionId }}</span>
-                <span class="gantt-action-title">{{ action.title }}</span>
-              </div>
-              <div class="gantt-track-col">
-                <div class="gantt-bar" [ngClass]="actionBarClass(action)" [ngStyle]="barStyle(action.startDate, action.dueDate)"
-                     (mouseenter)="showTooltip($event, 'action', action.title, action.statusLabel, action.startDate, action.dueDate, actionTooltipExtra(action))"
-                     (mousemove)="moveTooltip($event)"
-                     (mouseleave)="hideTooltip()">
-                  <span class="gantt-bar__label">{{ action.progress }}%</span>
-                </div>
-                <div class="gantt-today" [style.left.%]="todayLeft"></div>
-              </div>
-            </div>
-          }
-        }
-
-        @if (!loadFailed() && milestones().length === 0 && actions().length === 0) {
-          <div class="text-center py-4 text-muted">No milestones or action items found.</div>
-        }
-
-      </div><!-- /gantt-inner -->
-    </div><!-- /gantt-scroll-wrapper -->
+      </div>
+    </div>
 
     <!-- Legend -->
     <div class="gantt-legend">
@@ -136,12 +258,78 @@
       <span class="gantt-legend__item"><span class="gantt-legend__swatch gantt-legend__swatch--done"></span>Done</span>
       <span class="gantt-legend__item"><span class="gantt-legend__swatch gantt-legend__swatch--overdue"></span>Overdue</span>
       <span class="gantt-legend__item"><span class="gantt-legend__swatch gantt-legend__swatch--todo"></span>To Do / Other</span>
+      <span class="gantt-legend__item"><span class="gantt-legend__swatch gantt-legend__swatch--baseline"></span>Baseline</span>
+      <span class="gantt-legend__item"><span class="gantt-legend__swatch gantt-legend__swatch--actual"></span>Actual dates</span>
+      <span class="gantt-legend__item"><span class="gantt-legend__swatch gantt-legend__swatch--nonworking"></span>Non-working day</span>
+      <span class="gantt-legend__item"><span class="gantt-chip gantt-chip--new">New</span>Added after approval</span>
       <span class="gantt-legend__item gantt-legend__item--today"><span class="gantt-legend__today-line"></span>Today</span>
     </div>
   }
 </section>
 
-<!-- ── Tooltip (outside the card: fixed to the window) ── -->
+<!-- One action item row (in a milestone, or without one) -->
+<ng-template #itemRow let-a let-milestoneId="milestoneId">
+  @let iKey = 'i:' + a.id;
+  @let iSpan = spanOf(iKey, a.startDate, a.dueDate);
+  @let actual = actualSpan(a);
+  <div class="gantt-row gantt-row--action" [attr.data-milestone-row]="milestoneId" [class.is-drop-target]="milestoneId && isDropRow(milestoneId)">
+    <div class="gantt-label-col gantt-label-col--action">
+      <span class="gantt-action-id">{{ a.actionId }}</span>
+      <span class="gantt-action-title">{{ a.title }}</span>
+      <app-sub-item-count [done]="a.subItemDoneCount" [total]="a.subItemCount" />
+      @if (a.addedAfterBaseline) { <span class="gantt-chip gantt-chip--new" title="Added after approval">New</span> }
+    </div>
+    <div class="gantt-track-col">
+      @if (a.baselineDueDate) {
+        <div class="gantt-baseline" [ngStyle]="styleOf(a.baselineStartDate, a.baselineDueDate)" aria-hidden="true"></div>
+      }
+      <button type="button" class="gantt-bar" [ngClass]="itemBarClass(a)" [attr.data-bar-key]="iKey" [ngStyle]="barStyleFor(iSpan)"
+              [class.is-draft]="isDrafted(iKey)" [class.is-draggable]="itemDraggable(a)" [class.is-added]="a.addedAfterBaseline"
+              [attr.aria-label]="itemLabel(a)"
+              (click)="openItem(a, $any($event.currentTarget))"
+              (pointerdown)="onBarPointerDown($event, iKey, 'move', iSpan)" (pointermove)="onBarPointerMove($event)"
+              (pointerup)="onBarPointerUp($event)" (pointercancel)="onBarPointerCancel()"
+              (mouseenter)="showTooltip($event, 'action', a.title, a.statusLabel, iSpan?.start ?? null, iSpan?.end ?? null, itemTooltipExtra(a))"
+              (mousemove)="moveTooltip($event)" (mouseleave)="hideTooltip()">
+        <span class="gantt-bar__label">{{ a.progress }}%@if (a.subItemCount) { · {{ a.subItemDoneCount }}/{{ a.subItemCount }}}</span>
+        @if (itemDraggable(a)) {
+          <span class="gantt-handle gantt-handle--start" aria-hidden="true"
+                (pointerdown)="onBarPointerDown($event, iKey, 'start', iSpan)" (pointermove)="onBarPointerMove($event)"
+                (pointerup)="onBarPointerUp($event)" (pointercancel)="onBarPointerCancel()"></span>
+          <span class="gantt-handle gantt-handle--end" aria-hidden="true"
+                (pointerdown)="onBarPointerDown($event, iKey, 'end', iSpan)" (pointermove)="onBarPointerMove($event)"
+                (pointerup)="onBarPointerUp($event)" (pointercancel)="onBarPointerCancel()"></span>
+        }
+      </button>
+      @if (actual) {
+        <div class="gantt-actual" [class.gantt-actual--open]="actual.open" [ngStyle]="styleOf(actual.start, actual.end)" aria-hidden="true"></div>
+      }
+    </div>
+  </div>
+</ng-template>
+
+<!-- A new action item (not saved yet) -->
+<ng-template #newItemRow let-milestoneId="milestoneId">
+  <div class="gantt-row gantt-row--action gantt-row--new" [attr.data-milestone-row]="milestoneId ?? ''">
+    <div class="gantt-label-col gantt-label-col--action">
+      <span class="gantt-action-title">New action item</span>
+      <span class="gantt-chip gantt-chip--new">Not saved</span>
+    </div>
+    <div class="gantt-track-col">
+      <button type="button" class="gantt-bar gantt-bar--todo is-new" data-bar-key="new-i" [ngStyle]="barStyleFor(newBar()!.span)"
+              [attr.aria-label]="'New action item, not saved: ' + shortDayLabel(newBar()!.span.start ?? newBar()!.span.end) + ' to ' + shortDayLabel(newBar()!.span.end) + '. Its details are open in the panel.'">
+        <span class="gantt-bar__label">New</span>
+      </button>
+    </div>
+  </div>
+</ng-template>
+
+<!-- ── While a chip is dragged: where it would land, next to the pointer (fixed, so nothing on the page moves) ── -->
+@if (paletteHint(); as h) {
+  <p class="pg-drop-hint" aria-hidden="true" [style.left.px]="h.x" [style.top.px]="h.y">{{ h.text }}</p>
+}
+
+<!-- ── Tooltip (mouse; outside the card: fixed to the window) ── -->
 @if (tooltip(); as tip) {
   <div class="gantt-tooltip" [style.left.px]="tip.x" [style.top.px]="tip.y">
     <div class="gantt-tooltip__header">
@@ -151,31 +339,23 @@
       <span>{{ tip.title }}</span>
     </div>
     <div class="gantt-tooltip__body">
-      <div class="gantt-tooltip__row">
-        <span class="gantt-tooltip__label">Status</span>
-        <span class="gantt-tooltip__value">{{ tip.status }}</span>
-      </div>
+      <div class="gantt-tooltip__row"><span class="gantt-tooltip__label">Status</span><span class="gantt-tooltip__value">{{ tip.status }}</span></div>
       @if (tip.startDate) {
-        <div class="gantt-tooltip__row">
-          <span class="gantt-tooltip__label">Planned start</span>
-          <span class="gantt-tooltip__value">{{ tip.startDate | date:'mediumDate' }}</span>
-        </div>
+        <div class="gantt-tooltip__row"><span class="gantt-tooltip__label">Planned start</span><span class="gantt-tooltip__value">{{ tip.startDate | date:'mediumDate' }}</span></div>
       }
       @if (tip.endDate) {
-        <div class="gantt-tooltip__row">
-          <span class="gantt-tooltip__label">Planned end</span>
-          <span class="gantt-tooltip__value">{{ tip.endDate | date:'mediumDate' }}</span>
-        </div>
+        <div class="gantt-tooltip__row"><span class="gantt-tooltip__label">Planned end</span><span class="gantt-tooltip__value">{{ tip.endDate | date:'mediumDate' }}</span></div>
+      }
+      @if (tip.baselineEnd) {
+        <div class="gantt-tooltip__row"><span class="gantt-tooltip__label">Baseline</span>
+          <span class="gantt-tooltip__value">{{ (tip.baselineStart ?? tip.baselineEnd) | date:'mediumDate' }} – {{ tip.baselineEnd | date:'mediumDate' }}</span></div>
       }
       @if (tip.actualStartDate) {
-        <div class="gantt-tooltip__row">
-          <span class="gantt-tooltip__label">Actual start</span>
-          <span class="gantt-tooltip__value">{{ tip.actualStartDate | date:'mediumDate' }}</span>
-        </div>
+        <div class="gantt-tooltip__row"><span class="gantt-tooltip__label">Actual start</span><span class="gantt-tooltip__value">{{ tip.actualStartDate | date:'mediumDate' }}</span></div>
       }
       @if (tip.actualEndDate) {
         <div class="gantt-tooltip__row">
-          <span class="gantt-tooltip__label">Actual end</span>
+          <span class="gantt-tooltip__label">{{ tip.type === 'milestone' ? 'Completed' : 'Actual end' }}</span>
           <span class="gantt-tooltip__value">
             {{ tip.actualEndDate | date:'mediumDate' }}
             @if (varianceLabel(tip.varianceDays); as variance) { ({{ variance }}) }
@@ -183,29 +363,33 @@
         </div>
       }
       @if (tip.subItemCount) {
-        <div class="gantt-tooltip__row">
-          <span class="gantt-tooltip__label">Sub-items</span>
-          <span class="gantt-tooltip__value">{{ tip.subItemDoneCount ?? 0 }} of {{ tip.subItemCount }} done</span>
-        </div>
+        <div class="gantt-tooltip__row"><span class="gantt-tooltip__label">Sub-items</span><span class="gantt-tooltip__value">{{ tip.subItemDoneCount ?? 0 }} of {{ tip.subItemCount }} done</span></div>
       }
       @if (tip.progress != null) {
-        <div class="gantt-tooltip__row">
-          <span class="gantt-tooltip__label">Progress</span>
-          <span class="gantt-tooltip__value">{{ tip.progress }}%</span>
-        </div>
+        <div class="gantt-tooltip__row"><span class="gantt-tooltip__label">Progress</span><span class="gantt-tooltip__value">{{ tip.progress }}%</span></div>
       }
       @if (tip.priority) {
-        <div class="gantt-tooltip__row">
-          <span class="gantt-tooltip__label">Priority</span>
-          <span class="gantt-tooltip__value">{{ tip.priority }}</span>
-        </div>
+        <div class="gantt-tooltip__row"><span class="gantt-tooltip__label">Priority</span><span class="gantt-tooltip__value">{{ tip.priority }}</span></div>
       }
       @if (tip.assignees?.length) {
-        <div class="gantt-tooltip__row">
-          <span class="gantt-tooltip__label">Assignees</span>
-          <span class="gantt-tooltip__value">{{ tip.assignees!.join(', ') }}</span>
-        </div>
+        <div class="gantt-tooltip__row"><span class="gantt-tooltip__label">Assignees</span><span class="gantt-tooltip__value">{{ tip.assignees!.join(', ') }}</span></div>
+      }
+      @if (tip.addedAfterBaseline) {
+        <div class="gantt-tooltip__row"><span class="gantt-tooltip__label">Baseline</span><span class="gantt-tooltip__value">Added after approval</span></div>
       }
     </div>
   </div>
 }
+
+<!-- ── The details panel (re-created for each record) ── -->
+@for (target of panelTargets(); track target) {
+  <app-gantt-panel [target]="target" [project]="project()" [milestones]="orderedMilestones()" [calendar]="calendar()"
+                   [assignableUsers]="assignableUsers()"
+                   (closeRequested)="onPanelCloseRequested()" (cancelled)="onPanelCancelled()" (saved)="onPanelSaved($event)"
+                   (datesChange)="onPanelDates($event)" (requestSent)="onRequestSent()" />
+}
+
+<app-confirm-dialog #discardDialog title="Discard your changes?"
+                    message="The changes in the panel have not been saved. Discard them and put the bar back?"
+                    confirmLabel="Discard changes" cancelLabel="Keep editing" [danger]="true"
+                    (confirmed)="onDiscardAnswer($event)" />

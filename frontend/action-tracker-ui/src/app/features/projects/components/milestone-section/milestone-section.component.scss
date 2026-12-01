@@ -906,3 +906,14 @@ select.form-control {
   font-size: 0.78rem;
   color: var(--t2);
 }
+
+// WO-2026-11 P-3: a shortfall or a failed load of a milestone's items (--t1 on a tint: 4.5:1 in both themes).
+.ms-items-notice {
+  margin: 0 0 0.5rem;
+  padding: 0.4rem 0.65rem;
+  border-radius: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--t1);
+  background: rgba(var(--warnr), 0.12);
+  border: 1px solid rgba(var(--warnr), 0.35);
+}

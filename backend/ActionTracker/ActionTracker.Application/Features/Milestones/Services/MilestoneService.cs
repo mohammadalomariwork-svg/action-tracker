@@ -2,6 +2,7 @@ using ActionTracker.Application.Common;
 using ActionTracker.Application.Common.Interfaces;
 using ActionTracker.Application.Features.Calendars;
 using ActionTracker.Application.Features.Calendars.Interfaces;
+using ActionTracker.Application.Features.Calendars.Services;
 using ActionTracker.Application.Features.Milestones.DTOs;
 using ActionTracker.Application.Features.Milestones.Interfaces;
 using ActionTracker.Application.Features.Notifications;
@@ -254,8 +255,16 @@ public class MilestoneService : IMilestoneService
         }, ct);
 
         // ── Planned dates nest (P-4, rule 5) — only when the dates change ──────
+        // WO-2026-11 P-3 (item 7): with MoveActionItems the items move with the milestone,
+        // so nesting is checked at their new dates (PlanItemMoveAsync); without it, as before.
+        ItemMovePlan? itemMove = null;
         if (project != null)
-            await EnsureDateChangeNestsAsync(milestone, project, dto.PlannedStartDate, dto.PlannedDueDate, ct);
+        {
+            if (dto.MoveActionItems)
+                itemMove = await PlanItemMoveAsync(milestone, project, dto.PlannedStartDate, dto.PlannedDueDate, ct);
+            else
+                await EnsureDateChangeNestsAsync(milestone, project, dto.PlannedStartDate, dto.PlannedDueDate, ct);
+        }
 
         milestone.Name = dto.Name.Trim();
         milestone.Description = dto.Description?.Trim();
@@ -269,6 +278,8 @@ public class MilestoneService : IMilestoneService
                 ScheduleChangeRecordType.Milestone, milestone.Id, milestone.MilestoneCode, milestone.Name,
                 oldPlannedStart, oldPlannedDue, milestone.PlannedStartDate, milestone.PlannedDueDate,
                 ScheduleChangeCause.Direct, scheduleReason);
+        if (itemMove != null && project != null)
+            ApplyItemMove(itemMove, project, scheduleReason);
         milestone.ActualCompletionDate = dto.ActualCompletionDate;
         milestone.IsDeadlineFixed = dto.IsDeadlineFixed;
         milestone.Status = dto.Status;
@@ -393,13 +404,7 @@ public class MilestoneService : IMilestoneService
         var dueChanges   = PlannedDateRules.Day(newDue)   != PlannedDateRules.Day(milestone.PlannedDueDate);
         if (!startChanges && !dueChanges) return;
 
-        // Each changed date within the project (the unchanged one passes as it is).
-        var problem = PlannedDateRules.MilestoneProblem(
-            startChanges ? newStart : project.PlannedStartDate,
-            dueChanges   ? newDue   : project.PlannedEndDate,
-            project.PlannedStartDate, project.PlannedEndDate);
-        if (problem != null)
-            throw new PlannedDatesOutsideException(problem);
+        EnsureChangedDatesInsideProject(milestone, project, newStart, newDue);
 
         var items = await _db.ActionItems.AsNoTracking()
             .Where(a => a.MilestoneId == milestone.Id)
@@ -413,6 +418,158 @@ public class MilestoneService : IMilestoneService
         if (leftOutside.Count > 0)
             throw new PlannedDatesOutsideException(PlannedDateRules.ItemsLeftOutsideMessage(
                 new PlannedDateRules.MilestoneRef(milestone.MilestoneCode, milestone.Name, newStart, newDue), leftOutside));
+    }
+
+    /// <summary>P-4 rule 5: each changed planned date of a milestone lies within the project's (the unchanged one passes as it is).</summary>
+    private static void EnsureChangedDatesInsideProject(Milestone milestone, Project project, DateTime newStart, DateTime newDue)
+    {
+        var startChanges = PlannedDateRules.Day(newStart) != PlannedDateRules.Day(milestone.PlannedStartDate);
+        var dueChanges   = PlannedDateRules.Day(newDue)   != PlannedDateRules.Day(milestone.PlannedDueDate);
+        var problem = PlannedDateRules.MilestoneProblem(
+            startChanges ? newStart : project.PlannedStartDate,
+            dueChanges   ? newDue   : project.PlannedEndDate,
+            project.PlannedStartDate, project.PlannedEndDate);
+        if (problem != null)
+            throw new PlannedDatesOutsideException(problem);
+    }
+
+    // ── Moving a milestone with its action items (WO-2026-11 P-3, item 7) ─────
+
+    public const string MoveNotAShift =
+        "To move the milestone's action items with it, both of its planned dates must move by the same number of working days. " +
+        "To change the milestone's length, save without moving its action items.";
+
+    public static string MoveHiddenItems(Milestone m) =>
+        $"Milestone {m.MilestoneCode} \"{m.Name}\" holds action items you cannot see, so its action items cannot be moved with it.";
+
+    /// <summary>One item that moves: its new planned dates and the live sub-items that move with it.</summary>
+    private sealed record ItemMove(ActionItem Item, DateTime? NewStart, DateTime NewDue, IReadOnlyList<ActionItemSubItem> SubItems);
+
+    private sealed record ItemMovePlan(int WorkingDays, ResolvedWorkCalendar Calendar, IReadOnlyList<ItemMove> Moves);
+
+    /// <summary>
+    /// Works out, and checks, the move of a milestone's action items with it — before anything
+    /// is changed, so a refusal leaves nothing behind (the whole update is one save):
+    /// the milestone's changed dates lie within the project; both dates move by the same number
+    /// N of working days of the workspace calendar (400 otherwise); the caller sees every live item
+    /// of the milestone (409 otherwise). Every item whose planned dates this caller could change
+    /// with a PUT now (<c>!PlannedDatesFrozen</c> — for a manager: all but Done items) moves N working
+    /// days, through the same guards as a PUT (<see cref="IProjectAccessService.EnsureCanChangeItemPlannedDatesAsync"/>,
+    /// the working-day rule); the others stay. Items that lay inside the old dates must lie inside the
+    /// new ones at their final dates (400 naming them — a Done item the move would leave outside);
+    /// items already outside are moved and not refused. Sub-items of moved items move N working days,
+    /// except under a Cancelled parent (locked, A-2). Null when the dates do not change.
+    /// </summary>
+    private async Task<ItemMovePlan?> PlanItemMoveAsync(
+        Milestone milestone, Project project, DateTime newStart, DateTime newDue, CancellationToken ct)
+    {
+        var oldStartDay = DateOnly.FromDateTime(milestone.PlannedStartDate);
+        var oldDueDay   = DateOnly.FromDateTime(milestone.PlannedDueDate);
+        var newStartDay = DateOnly.FromDateTime(newStart);
+        var newDueDay   = DateOnly.FromDateTime(newDue);
+        if (oldStartDay == newStartDay && oldDueDay == newDueDay) return null;
+
+        EnsureChangedDatesInsideProject(milestone, project, newStart, newDue);
+
+        var calendar = await _calendars.GetForWorkspaceAsync(project.WorkspaceId, ct);
+        var n = SignedWorkingDays(calendar, oldStartDay, newStartDay);
+        if (n is null || n == 0 || SignedWorkingDays(calendar, oldDueDay, newDueDay) != n
+            || calendar.AddWorkingDays(oldStartDay, n.Value) != newStartDay
+            || calendar.AddWorkingDays(oldDueDay, n.Value) != newDueDay)
+            throw new ProjectRuleViolationException(MoveNotAShift);
+
+        var items = await _db.ActionItems
+            .Include(a => a.Assignees)
+            .Where(a => a.MilestoneId == milestone.Id)
+            .OrderBy(a => a.ActionId)
+            .ToListAsync(ct);
+        var liveCount = await _db.ActionItems.IgnoreQueryFilters()
+            .CountAsync(a => a.MilestoneId == milestone.Id && !a.IsDeleted, ct);
+        if (liveCount != items.Count)
+            throw new ProjectRuleConflictException(MoveHiddenItems(milestone));
+        if (items.Count == 0) return new ItemMovePlan(n.Value, calendar, Array.Empty<ItemMove>());
+
+        var rights = await _access.GetItemRightsAsync(items
+            .Select(i => new ItemFacts(i.Id, i.WorkspaceId, i.ProjectId, i.Assignees.Select(x => x.UserId).ToList(), i.IsDeleted, i.Status))
+            .ToList());
+        var movable = items.Where(i => !rights[i.Id].PlannedDatesFrozen).ToList();
+        if (movable.Count > 0)
+            await _access.EnsureCanChangeItemPlannedDatesAsync(project.Id);
+
+        var movableIds = movable.Select(i => i.Id).ToList();
+        var subItems = (await _db.ActionItemSubItems
+                .Where(s => movableIds.Contains(s.ActionItemId))
+                .ToListAsync(ct))
+            .ToLookup(s => s.ActionItemId);
+
+        var moves = movable.Select(i => new ItemMove(
+                i,
+                i.StartDate is { } s ? MoveByWorkingDays(calendar, s, n.Value) : null,
+                MoveByWorkingDays(calendar, i.DueDate, n.Value),
+                i.Status == ActionStatus.Cancelled ? Array.Empty<ActionItemSubItem>() : subItems[i.Id].ToList()))
+            .ToList();
+
+        // The working-day rule on every moved date (by construction they are working days).
+        await _calendars.EnsureWorkingDaysAsync(project.WorkspaceId, moves.SelectMany(m => new[]
+        {
+            WorkingDateCheck.Changed($"Planned start of {m.Item.ActionId}", m.NewStart, m.Item.StartDate),
+            WorkingDateCheck.Changed($"Planned end of {m.Item.ActionId}",   m.NewDue,   m.Item.DueDate),
+        }).ToArray(), ct);
+
+        // Rule 5 at the final dates: what lay inside stays inside (a Done item that does not move may not be left out).
+        var moved = moves.ToDictionary(m => m.Item.Id);
+        var leftOutside = items
+            .Where(i => !PlannedDateRules.IsItemOutside(i.StartDate, i.DueDate, milestone.PlannedStartDate, milestone.PlannedDueDate))
+            .Select(i => moved.TryGetValue(i.Id, out var m)
+                ? new PlannedDateRules.ItemRef(i.ActionId, i.Title, m.NewStart, m.NewDue)
+                : new PlannedDateRules.ItemRef(i.ActionId, i.Title, i.StartDate, i.DueDate))
+            .Where(r => PlannedDateRules.IsItemOutside(r.Start, r.Due, newStart, newDue))
+            .ToList();
+        if (leftOutside.Count > 0)
+            throw new PlannedDatesOutsideException(PlannedDateRules.ItemsLeftOutsideMessage(
+                new PlannedDateRules.MilestoneRef(milestone.MilestoneCode, milestone.Name, newStart, newDue), leftOutside));
+
+        return new ItemMovePlan(n.Value, calendar, moves);
+    }
+
+    /// <summary>Applies a checked plan: the items' new dates (recorded after the baseline as FollowsMilestone) and their sub-items'.</summary>
+    private void ApplyItemMove(ItemMovePlan plan, Project project, string? reason)
+    {
+        var hasBaseline = ProjectBaseline.Has(project);
+        foreach (var move in plan.Moves)
+        {
+            var item = move.Item;
+            var (oldStart, oldDue) = (item.StartDate, item.DueDate);
+            item.StartDate = move.NewStart;
+            item.DueDate = move.NewDue;
+            ScheduleChangeLog.Record(_db, hasBaseline, project.Id,
+                ScheduleChangeRecordType.ActionItem, item.Id, item.ActionId, item.Title,
+                oldStart, oldDue, item.StartDate, item.DueDate,
+                ScheduleChangeCause.FollowsMilestone, reason);
+
+            foreach (var sub in move.SubItems)
+            {
+                if (sub.StartDate is { } subStart) sub.StartDate = MoveByWorkingDays(plan.Calendar, subStart, plan.WorkingDays);
+                sub.EndDate = MoveByWorkingDays(plan.Calendar, sub.EndDate, plan.WorkingDays);
+            }
+        }
+    }
+
+    private static DateTime MoveByWorkingDays(ResolvedWorkCalendar calendar, DateTime value, int workingDays) =>
+        calendar.AddWorkingDays(DateOnly.FromDateTime(value), workingDays)
+            .ToDateTime(TimeOnly.FromTimeSpan(value.TimeOfDay), value.Kind);
+
+    /// <summary>
+    /// The number of working days that takes <paramref name="from"/> to <paramref name="to"/>
+    /// (negative backwards, 0 for the same day); null when <paramref name="to"/> is not a working day.
+    /// </summary>
+    private static int? SignedWorkingDays(ResolvedWorkCalendar calendar, DateOnly from, DateOnly to)
+    {
+        if (from == to) return 0;
+        if (!calendar.IsWorkingDay(to)) return null;
+        return to > from
+            ? calendar.WorkingDaysBetween(from.AddDays(1), to)
+            : -calendar.WorkingDaysBetween(to, from.AddDays(-1));
     }
 
     // WO-2026-11 P-4b (D6): BaselineMilestonesAsync (POST /baseline, re-baselining) was removed —

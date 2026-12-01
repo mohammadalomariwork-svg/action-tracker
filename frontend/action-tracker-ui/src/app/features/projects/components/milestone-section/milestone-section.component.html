@@ -229,15 +229,21 @@
               @if (isExpanded(m.id)) {
                 <tr class="ms-expand-row">
                   <td colspan="10" class="ms-expand-cell">
+                    <!-- WO-2026-11 P-3: every item is loaded; a shortfall or a failed load is said -->
+                    @if (!isLoadingActions(m.id) && itemsNotice(m.id); as notice) {
+                      <p class="ms-items-notice" role="status"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ notice }}</p>
+                    }
                     @if (isLoadingActions(m.id)) {
                       <div class="ms-expand-loading">
                         <span class="spinner-border spinner-border-sm text-primary me-2"></span>
                         Loading action items…
                       </div>
                     } @else if (actionsForMilestone(m.id).length === 0) {
-                      <div class="ms-expand-empty">
-                        <i class="bi bi-inbox me-1"></i> No action items for this milestone.
-                      </div>
+                      @if (!itemsNotice(m.id)) {
+                        <div class="ms-expand-empty">
+                          <i class="bi bi-inbox me-1"></i> No action items for this milestone.
+                        </div>
+                      }
                     } @else {
                       <table class="ms-ai-table">
                         <thead>
@@ -370,15 +376,20 @@
             <!-- Mobile expanded action items -->
             @if (isExpanded(m.id)) {
               <div class="ms-card-actions">
+                @if (!isLoadingActions(m.id) && itemsNotice(m.id); as notice) {
+                  <p class="ms-items-notice" role="status"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ notice }}</p>
+                }
                 @if (isLoadingActions(m.id)) {
                   <div class="ms-expand-loading">
                     <span class="spinner-border spinner-border-sm text-primary me-2"></span>
                     Loading action items…
                   </div>
                 } @else if (actionsForMilestone(m.id).length === 0) {
-                  <div class="ms-expand-empty">
-                    <i class="bi bi-inbox me-1"></i> No action items.
-                  </div>
+                  @if (!itemsNotice(m.id)) {
+                    <div class="ms-expand-empty">
+                      <i class="bi bi-inbox me-1"></i> No action items.
+                    </div>
+                  }
                 } @else {
                   @for (a of actionsForMilestone(m.id); track a.id) {
                     <div class="ms-card-action-item">
@@ -476,107 +487,9 @@
 
   <div class="offcanvas-body">
     @if (showForm()) {
-      <!-- Name -->
-      <div class="mb-3">
-        <label class="form-label">Name <span class="text-danger">*</span></label>
-        <input type="text" class="form-control"
-               [ngModel]="formName()" (ngModelChange)="formName.set($event)"
-               placeholder="Enter milestone name" maxlength="255">
-      </div>
-
-      <!-- Description -->
-      <div class="mb-3">
-        <label class="form-label">Description</label>
-        <textarea class="form-control" rows="3"
-                  [ngModel]="formDescription()" (ngModelChange)="formDescription.set($event)"
-                  placeholder="What does completing this milestone mean?"
-                  maxlength="5000"></textarea>
-      </div>
-
-      <!-- Sequence -->
-      <div class="mb-3">
-        <label class="form-label">Sequence Order</label>
-        <input type="number" class="form-control" min="1"
-               [ngModel]="formSequenceOrder()" (ngModelChange)="formSequenceOrder.set($event)">
-      </div>
-
-      <!-- Phase (WO-2026-11 P-4: optional) -->
-      <div class="mb-3">
-        <label class="form-label" for="ms-form-phase">Phase</label>
-        <select id="ms-form-phase" class="form-control"
-                [ngModel]="formPhase()" (ngModelChange)="formPhase.set($event)"
-                [compareWith]="comparePhase">
-          <option [ngValue]="null">{{ NO_PHASE_LABEL }}</option>
-          @for (p of phaseOptions; track p) {
-            <option [ngValue]="p">{{ ProjectPhaseLabels[p] }}</option>
-          }
-        </select>
-      </div>
-
-      <!-- Planned Start & Due Date -->
-      <div class="row mb-3">
-        <div class="col-6">
-          <label class="form-label" for="ms-form-start">Planned Start <span class="text-danger">*</span></label>
-          <input id="ms-form-start" type="date" class="form-control"
-                 [ngModel]="formPlannedStartDate()" (ngModelChange)="formPlannedStartDate.set($event)"
-                 [disabled]="editDatesFrozen()"
-                 [attr.aria-describedby]="editDatesFrozen() ? 'ms-form-dates-frozen' : null">
-          <app-working-day-hint field="Planned start date" [calendar]="calendar()" [date]="formPlannedStartDate()"
-                                [original]="editingId() ? originalPlannedStartDate() : null"
-                                (useDate)="formPlannedStartDate.set($event)" />
-        </div>
-        <div class="col-6">
-          <label class="form-label" for="ms-form-due">Planned Due <span class="text-danger">*</span></label>
-          <input id="ms-form-due" type="date" class="form-control"
-                 [ngModel]="formPlannedDueDate()" (ngModelChange)="formPlannedDueDate.set($event)"
-                 [disabled]="editDatesFrozen()"
-                 [attr.aria-describedby]="editDatesFrozen() ? 'ms-form-dates-frozen' : null">
-          <app-working-day-hint field="Planned due date" [calendar]="calendar()" [date]="formPlannedDueDate()"
-                                [original]="editingId() ? originalPlannedDueDate() : null"
-                                (useDate)="formPlannedDueDate.set($event)" />
-        </div>
-        <div class="col-12">
-          @if (editDatesFrozen()) {
-            <p id="ms-form-dates-frozen" class="ms-form-hint">
-              <i class="bi bi-lock me-1" aria-hidden="true"></i>
-              Only the project's managers can change planned dates, while the project is Draft, Active or On Hold.
-            </p>
-          }
-          <app-working-days [calendar]="calendar()" [start]="formPlannedStartDate()" [end]="formPlannedDueDate()" />
-        </div>
-      </div>
-      <!-- WO-2026-11 P-4b (rule 6): after the project's baseline a change of planned dates is recorded. -->
-      @if (editDatesRecorded()) {
-        <app-schedule-reason inputId="ms-form-schedule-reason" [(reason)]="scheduleReason" />
-      }
-
-      <!-- Edit-only fields -->
-      @if (editingId()) {
-        <div class="row mb-3">
-          <div class="col-6">
-            <label class="form-label">Actual Completion</label>
-            <input type="date" class="form-control"
-                   [ngModel]="formActualCompletionDate()" (ngModelChange)="formActualCompletionDate.set($event)">
-          </div>
-          <div class="col-6">
-            <label class="form-label">Status</label>
-            <select class="form-control"
-                    [ngModel]="formStatus()" (ngModelChange)="formStatus.set($event)"
-                    [compareWith]="compareNumeric">
-              @for (s of statusOptions; track s) {
-                <option [ngValue]="s">{{ MilestoneStatusLabels[s] }}</option>
-              }
-            </select>
-          </div>
-        </div>
-      }
-
-      <!-- Completion % -->
-      <div class="mb-3">
-        <label class="form-label">Completion %</label>
-        <input type="number" class="form-control" min="0" max="100" step="1"
-               [ngModel]="formCompletionPercentage()" (ngModelChange)="formCompletionPercentage.set($event)">
-      </div>
+      <!-- WO-2026-11 P-3: the form is MilestoneFormComponent (also used by the Gantt's details panel). -->
+      <app-milestone-form [milestone]="editingMilestone()" [initial]="createInitial()" [calendar]="calendar()"
+                          [datesFrozen]="plannedDatesFrozen()" [projectHasBaseline]="projectHasBaseline()" />
 
       <!-- Save / Cancel -->
       <div class="d-flex gap-2 justify-content-end border-top pt-3">

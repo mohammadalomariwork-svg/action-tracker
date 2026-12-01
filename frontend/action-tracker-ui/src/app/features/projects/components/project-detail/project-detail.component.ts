@@ -3,7 +3,6 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { forkJoin } from 'rxjs';
 import * as XLSX from 'xlsx';
 
 import { ProjectService } from '../../services/project.service';
@@ -19,9 +18,8 @@ import {
 } from '../../models/project.models';
 import { ProjectApprovalRequest } from '../../models/project-approval.models';
 import {
-  ActionItem, ActionItemFilter, ActionStatus, AssignableUser,
+  ActionStatus, AssignableUser,
 } from '../../../../core/models/action-item.model';
-import { PagedResult } from '../../../../core/models/api-response.model';
 import { BreadcrumbComponent } from '../../../../shared/components/breadcrumb/breadcrumb.component';
 import { CommentsSectionComponent } from '../../../../shared/components/comments-section/comments-section.component';
 import { DocumentsSectionComponent } from '../../../../shared/components/documents-section/documents-section.component';
@@ -70,6 +68,7 @@ import { BaselineVarianceComponent } from '../../../../shared/components/baselin
 import { ProjectScheduleChangesComponent } from '../project-schedule-changes/project-schedule-changes.component';
 import { plannedDatesChanged, reasonRequiredForProjectEnd, scheduleReasonProblem, scheduleReasonValue } from '../../../../shared/utils/schedule-baseline.util';
 import { ProjectGanttComponent } from '../project-gantt/project-gantt.component';
+import { loadAllActionItems, missingCount } from '../../../../shared/utils/load-all-pages.util';
 import {
   ProjectView, readStoredProjectView, resolveProjectView, storeProjectView,
 } from '../../../../shared/utils/project-view.util';
@@ -610,23 +609,20 @@ export class ProjectDetailComponent implements OnInit {
   }
 
   private validateMilestoneStructure(targetStatus: ProjectStatus, onValid: () => void): void {
-    const actionFilter: ActionItemFilter = {
-      projectId:      this.projectId,
-      pageNumber:     1,
-      pageSize:       500,
-      sortBy:         'dueDate',
-      sortDescending: false,
-    };
-
     // WO-2026-11 P-4 (AM-1, D4): no minimum number of milestones and no "every
     // milestone has an action item" check any more — the server dropped both.
-    forkJoin({
-      actions:    this.actionService.getAll(actionFilter),
-    })
+    // WO-2026-11 P-3: every item of the project, page by page — the 500 asked for in one
+    // request stopped at the API's 100 without saying so, so the check judged a partial list.
+    loadAllActionItems(this.actionService, { projectId: this.projectId })
     .pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
-      next: ({ actions }) => {
-        const actionList = (actions.data as PagedResult<ActionItem>).items ?? [];
+      next: all => {
+        if (missingCount(all) > 0) {
+          this.saveEditError = `Could not check every action item of the project (${all.items.length} of ${all.totalCount} loaded). Please try again.`;
+          this.saving = false;
+          return;
+        }
+        const actionList = all.items;
 
         // When completing, all action items must be Done or Cancelled
         if (targetStatus === ProjectStatus.Completed) {
@@ -693,6 +689,27 @@ export class ProjectDetailComponent implements OnInit {
           this.saveEditError = showErrorHere(err) ?? err?.error?.detail ?? 'Failed to update project.';
         },
       });
+  }
+
+  // ── Gantt (WO-2026-11 P-3) ──────────────────────────────
+  /** A milestone or item was saved on the Gantt: the banner, the schedule changes and the stats reload. */
+  onGanttChanged(): void {
+    this.dateConflictsToken = this.dateConflictsToken + 1;
+    this.loadStats();
+  }
+
+  /**
+   * The Gantt's project bar: opens the Edit Project drawer (the header Edit's rule — the Gantt offers it
+   * only with `canManageItems` and `Projects.Edit`), with the dates a resized bar proposes. The drawer keeps
+   * its own rules (working days, the reason required when the planned end moves later).
+   */
+  openEditFromGantt(dates: { start: string; end: string } | null): void {
+    if (!this.project?.canManageItems || this.showEditForm) return;
+    this.openEditForm();
+    if (dates) {
+      this.editForm.plannedStartDate = dates.start;
+      this.editForm.plannedEndDate = dates.end;
+    }
   }
 
   // ── View switch (WO-2026-11 P-3) ───────────────────────

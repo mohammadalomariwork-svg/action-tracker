@@ -142,4 +142,6 @@ export interface MilestoneUpdate {
   approverUserId?: string;
   /** WO-2026-11 P-4b: optional reason kept with the schedule change after the project's baseline. */
   scheduleChangeReason?: string;
+  /** WO-2026-11 P-3 (item 7): move the milestone's action items (and sub-items) with it — both dates moved by the same working days. */
+  moveActionItems?: boolean;
 }

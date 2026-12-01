@@ -1,26 +1,27 @@
 import { Observable, firstValueFrom, of, throwError } from 'rxjs';
-import { PagedResult } from '../../../../core/models/api-response.model';
-import { GANTT_MAX_PAGES, GANTT_PAGE_SIZE, loadAllPages } from './gantt-data';
+import { PagedResult } from '../../core/models/api-response.model';
+import { MAX_PAGES, MAX_PAGE_SIZE, byDueDate, loadAllActionItems, loadAllPages, missingCount, shortfallMessage } from './load-all-pages.util';
+import { ActionItemFilter } from '../../core/models/action-item.model';
 
-/** WO-2026-11 P-3: the Gantt loads every action item of the project, page by page. */
+/** WO-2026-11 P-3: lists that need every record load them page by page (the API caps a page at 100). */
 describe('loadAllPages (WO-2026-11 P-3)', () => {
   const rows = (from: number, count: number) => Array.from({ length: count }, (_, i) => ({ id: `A${from + i}` }));
-  const page = (items: { id: string }[], totalCount: number, pageNumber: number, pageSize = GANTT_PAGE_SIZE): PagedResult<{ id: string }> =>
+  const page = (items: { id: string }[], totalCount: number, pageNumber: number, pageSize = MAX_PAGE_SIZE): PagedResult<{ id: string }> =>
     ({ items, totalCount, pageNumber, pageSize, totalPages: Math.ceil(totalCount / pageSize), hasNextPage: false, hasPreviousPage: false });
 
-  /** A server holding `total` rows that answers pages of GANTT_PAGE_SIZE, recording each request. */
+  /** A server holding `total` rows that answers pages of MAX_PAGE_SIZE, recording each request. */
   function server(total: number) {
     const asked: number[] = [];
     const fetch = (n: number): Observable<PagedResult<{ id: string }>> => {
       asked.push(n);
-      const from = (n - 1) * GANTT_PAGE_SIZE;
-      return of(page(rows(from, Math.max(0, Math.min(GANTT_PAGE_SIZE, total - from))), total, n));
+      const from = (n - 1) * MAX_PAGE_SIZE;
+      return of(page(rows(from, Math.max(0, Math.min(MAX_PAGE_SIZE, total - from))), total, n));
     };
     return { asked, fetch };
   }
 
   it('asks the server for its largest page (100)', () => {
-    expect(GANTT_PAGE_SIZE).toBe(100);
+    expect(MAX_PAGE_SIZE).toBe(100);
   });
 
   it('makes one request when everything fits on the first page', async () => {
@@ -60,8 +61,8 @@ describe('loadAllPages (WO-2026-11 P-3)', () => {
     const asked: number[] = [];
     const fetch = (n: number) => { asked.push(n); return of(page(rows((n - 1) * 100, 100), 1_000_000, n)); };
     const all = await firstValueFrom(loadAllPages(fetch));
-    expect(asked.length).toBe(GANTT_MAX_PAGES);
-    expect(all.items.length).toBe(GANTT_MAX_PAGES * 100);
+    expect(asked.length).toBe(MAX_PAGES);
+    expect(all.items.length).toBe(MAX_PAGES * 100);
     expect(all.totalCount).toBe(1_000_000);   // the shortfall is reported, not hidden
   });
 
@@ -75,5 +76,37 @@ describe('loadAllPages (WO-2026-11 P-3)', () => {
     expect(empty).toEqual({ items: [], totalCount: 0 });
     const missing = await firstValueFrom(loadAllPages<{ id: string }>(() => of(null)));
     expect(missing).toEqual({ items: [], totalCount: 0 });
+  });
+});
+
+describe('loadAllActionItems / byDueDate / shortfall (WO-2026-11 P-3)', () => {
+  it('asks for every page of the filter, 100 at a time in creation order, and returns them by due date', async () => {
+    const asked: ActionItemFilter[] = [];
+    const rows = [
+      { id: 'A', dueDate: '2030-06-20T00:00:00' }, { id: 'B', dueDate: '2030-06-10T00:00:00' },
+      { id: 'C', dueDate: '2030-06-10T00:00:00' }, { id: 'D', dueDate: '2030-06-01T00:00:00' },
+    ];
+    const service = {
+      getAll: (f: ActionItemFilter) => {
+        asked.push(f);
+        const items = f.pageNumber === 1 ? rows.slice(0, 2) : rows.slice(2);
+        return of({ success: true, message: '', errors: [], data: { items, totalCount: 4, pageNumber: f.pageNumber, pageSize: 2, totalPages: 2, hasNextPage: false, hasPreviousPage: false } });
+      },
+    };
+    const all = await firstValueFrom(loadAllActionItems(service as any, { milestoneId: 'M1' }));
+    expect(asked.map(f => f.pageNumber).sort()).toEqual([1, 2]);
+    expect(asked.every(f => f.milestoneId === 'M1' && f.pageSize === MAX_PAGE_SIZE && f.sortBy === 'createdAt' && !f.sortDescending)).toBeTrue();
+    expect(all.items.map(i => i.id)).toEqual(['D', 'B', 'C', 'A']);   // equal due dates keep their loaded order
+    expect(missingCount(all)).toBe(0);
+  });
+
+  it('puts items without a due date last', () => {
+    expect(byDueDate([{ id: '1', dueDate: null }, { id: '2', dueDate: '2030-01-01T00:00:00' }]).map(i => i.id)).toEqual(['2', '1']);
+  });
+
+  it('names a shortfall', () => {
+    expect(missingCount({ items: [1, 2], totalCount: 5 })).toBe(3);
+    expect(shortfallMessage(229, 230)).toBe('Showing 229 of 230 action items: 1 item could not be loaded. Reload the page to try again.');
+    expect(shortfallMessage(2, 5)).toContain('3 items could not be loaded');
   });
 });
