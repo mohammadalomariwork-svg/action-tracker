@@ -343,6 +343,12 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                     b.Property<DateTime?>("ActualStartDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("BaselineDueDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("BaselineStartDate")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -2042,6 +2048,12 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                     b.Property<decimal?>("ApprovedBudget")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<DateTime?>("BaselinePlannedEndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("BaselinePlannedStartDate")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -2375,6 +2387,74 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                         .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("ProjectRisks", (string)null);
+                });
+
+            modelBuilder.Entity("ActionTracker.Domain.Entities.ProjectScheduleChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<int>("Cause")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("ChangedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("NewEndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("NewStartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("OldEndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("OldStartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("RecordCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid>("RecordId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RecordName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int>("RecordType")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("WorkflowRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangedByUserId");
+
+                    b.HasIndex("ProjectId", "ChangedAt");
+
+                    b.HasIndex("RecordType", "RecordId");
+
+                    b.ToTable("ProjectScheduleChanges", (string)null);
                 });
 
             modelBuilder.Entity("ActionTracker.Domain.Entities.ProjectSponsor", b =>
@@ -3643,6 +3723,24 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("ActionTracker.Domain.Entities.ProjectScheduleChange", b =>
+                {
+                    b.HasOne("ActionTracker.Domain.Entities.ApplicationUser", "ChangedBy")
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ActionTracker.Domain.Entities.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ChangedBy");
 
                     b.Navigation("Project");
                 });

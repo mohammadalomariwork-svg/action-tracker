@@ -276,7 +276,8 @@ public class ActionItemService : IActionItemService
             i.CanDelete = r.CanDelete;
             i.ViaProjectRole = r.ViaProjectRole;
             i.CanEdit = r.CanEdit;                       // WO-2026-11 P-4
-            i.PlannedDatesFrozen = r.PlannedDatesFrozen; // P-4
+            i.PlannedDatesFrozen = r.PlannedDatesFrozen; // P-4, per caller since P-4b
+            i.CanRequestDateChange = r.CanRequestDateChange; // P-4b
         }
     }
 
@@ -355,7 +356,9 @@ public class ActionItemService : IActionItemService
         GeneralMilestone.ProjectDates? project = null;
         if (dto.ProjectId.HasValue && dto.ProjectId.Value != Guid.Empty)
         {
-            project = await LoadProjectAsync(dto.ProjectId.Value, ct);
+            // The create rule above already needs the manage right on the project (P-4b:
+            // General may widen for them on an Active or On Hold project).
+            project = await LoadProjectAsync(dto.ProjectId.Value, ct, callerManages: true);
             if (project != null)
                 ProjectContentRules.EnsureOpen(project.Status);
         }
@@ -606,6 +609,8 @@ public class ActionItemService : IActionItemService
         var targetProject = movedProjectId is { } targetId
             ? (targetId == item.ProjectId ? sourceProject : await LoadProjectAsync(targetId, ct))
             : null;
+        if (targetProject != null)
+            targetProject = targetProject with { CallerManages = (await _access.GetAsync(targetProject.Id))?.CanManage == true };
         if (sourceProject != null && !ProjectContentRules.IsOpen(sourceProject.Status)
             && !ActionItemEditScope.AllowedOnClosedProject(
                 item, item.Assignees.Select(a => a.UserId).ToList(), dto, sourceProject.Status))
@@ -627,22 +632,18 @@ public class ActionItemService : IActionItemService
                 throw new ProjectRuleViolationException(MoveAndRedate);
         }
 
-        // ── Date freeze for project-linked items ──────────────────────────────
-        if (item.ProjectId.HasValue)
-        {
-            var parentProject = await _dbContext.Projects
-                .Where(p => p.Id == item.ProjectId.Value && !p.IsDeleted)
-                .Select(p => new { p.Status })
-                .FirstOrDefaultAsync(ct);
-
-            if (parentProject != null && parentProject.Status != ProjectStatus.Draft)
-            {
-                var dateChanged = (dto.StartDate is not null && dto.StartDate.Value != item.StartDate) ||
-                                  (dto.DueDate   is not null && dto.DueDate.Value   != item.DueDate);
-                if (dateChanged)
-                    throw new ArgumentException("Action item dates cannot be changed after the parent project has been submitted for approval or activated.");
-            }
-        }
+        // ── Planned dates (WO-2026-11 P-4b, AM-6 rules 2–4) ───────────────────
+        // Replaces the freeze of every project item's planned dates once the project left
+        // Draft. A change (by calendar day) of a project item's planned dates: Draft — whoever
+        // may work on it (unchanged); Active / On Hold — only someone who manages the project
+        // (403: the others raise a date-change request); Pending Approval, Completed,
+        // Cancelled — refused (409). Checked against the project the item will be in.
+        var plannedStartChanges = dto.StartDate is not null && !ActionItemSubItemRules.SameDay(dto.StartDate, item.StartDate);
+        var plannedDueChanges   = dto.DueDate is not null && dto.DueDate.Value.Date != item.DueDate.Date;
+        var datesProject = movedProjectId is null ? null : targetProject ?? sourceProject;
+        if (datesProject != null && (plannedStartChanges || plannedDueChanges))
+            await _access.EnsureCanChangeItemPlannedDatesAsync(datesProject.Id);
+        var scheduleChangeReason = ScheduleChangeLog.CleanReason(dto.ScheduleChangeReason);
 
         // ── Working-day rule (WO-2026-11 C-3) ─────────────────────────────────
         // Runs before the standalone branch below. That branch turns a date
@@ -716,7 +717,7 @@ public class ActionItemService : IActionItemService
                     var current = await _dbContext.Milestones
                         .FirstOrDefaultAsync(m => m.Id == currentMilestoneId && m.ProjectId == targetProject.Id, ct);
                     if (current is { IsGeneral: true })
-                        EnsureItemFits(targetProject, current, finalStart, finalDue);
+                        EnsureItemFits(_dbContext, targetProject, current, finalStart, finalDue);
                     else if (current != null
                              && PlannedDateRules.ItemProblem(
                                     startChanges ? finalStart : null,
@@ -823,8 +824,27 @@ public class ActionItemService : IActionItemService
         item.IsStandalone = ActionItemStandalone.AfterUpdate(item.IsStandalone, previousProjectId, item.ProjectId);
         if (dto.Priority    is not null) item.Priority    = dto.Priority.Value;
         if (dto.Status      is not null) item.Status      = dto.Status.Value;
-        if (dto.StartDate   is not null) item.StartDate   = dto.StartDate.Value;
-        if (dto.DueDate     is not null) item.DueDate     = dto.DueDate.Value;
+        // Planned dates: only a change of calendar day is applied (a standalone item's
+        // change was turned into a request above and its dates stripped).
+        var oldPlannedStart = item.StartDate;
+        var oldPlannedDue   = item.DueDate;
+        if (dto.StartDate is not null && !ActionItemSubItemRules.SameDay(dto.StartDate, item.StartDate))
+            item.StartDate = dto.StartDate.Value;
+        if (dto.DueDate is not null && dto.DueDate.Value.Date != item.DueDate.Date)
+            item.DueDate = dto.DueDate.Value;
+        // D8: moved into another project, or out of one — its baseline belonged to the old
+        // project; in the new one it was added after approval.
+        if (item.ProjectId != previousProjectId)
+        {
+            item.BaselineStartDate = null;
+            item.BaselineDueDate   = null;
+        }
+        // Rule 6: a change after the project's baseline is recorded.
+        if (item.ProjectId is { } finalProjectId && targetProject is { HasBaseline: true })
+            ScheduleChangeLog.Record(_dbContext, projectHasBaseline: true, finalProjectId,
+                ScheduleChangeRecordType.ActionItem, item.Id, item.ActionId, item.Title,
+                oldPlannedStart, oldPlannedDue, item.StartDate, item.DueDate,
+                ScheduleChangeCause.Direct, scheduleChangeReason);
         if (dto.Progress    is not null) item.Progress    = dto.Progress.Value;
         if (dto.IsEscalated is not null) item.IsEscalated = dto.IsEscalated.Value;
         item.ActualStartDate = actualStart;
@@ -986,7 +1006,8 @@ public class ActionItemService : IActionItemService
             ProjectContentRules.EnsureOpen(item.Project.Status);
             project = new GeneralMilestone.ProjectDates(
                 item.Project.Id, item.Project.WorkspaceId, item.Project.Status,
-                item.Project.PlannedStartDate, item.Project.PlannedEndDate);
+                item.Project.PlannedStartDate, item.Project.PlannedEndDate,
+                HasBaseline: item.Project.BaselinePlannedEndDate != null, CallerManages: true);
             if (item.MilestoneId is { } milestoneId
                 && !await _dbContext.Milestones.AnyAsync(m => m.Id == milestoneId && m.ProjectId == projectId, ct))
             {
@@ -1190,11 +1211,16 @@ public class ActionItemService : IActionItemService
     public const string MoveAndRedate =
         "Move the action item into the project first, then change its planned dates.";
 
-    /// <summary>The project as the placement and the project rules need it; null when hidden or deleted.</summary>
-    private async Task<GeneralMilestone.ProjectDates?> LoadProjectAsync(Guid projectId, CancellationToken ct) =>
+    /// <summary>
+    /// The project as the placement and the project rules need it; null when hidden or deleted.
+    /// <paramref name="callerManages"/> (P-4b): the caller may widen General on an Active / On Hold project.
+    /// </summary>
+    private async Task<GeneralMilestone.ProjectDates?> LoadProjectAsync(Guid projectId, CancellationToken ct, bool callerManages = false) =>
         await _dbContext.Projects.AsNoTracking()
             .Where(p => p.Id == projectId && !p.IsDeleted)
-            .Select(p => new GeneralMilestone.ProjectDates(p.Id, p.WorkspaceId, p.Status, p.PlannedStartDate, p.PlannedEndDate))
+            .Select(p => new GeneralMilestone.ProjectDates(
+                p.Id, p.WorkspaceId, p.Status, p.PlannedStartDate, p.PlannedEndDate,
+                p.BaselinePlannedEndDate != null, callerManages))
             .FirstOrDefaultAsync(ct);
 
     /// <summary>
@@ -1212,18 +1238,22 @@ public class ActionItemService : IActionItemService
         var milestone = await _dbContext.Milestones
             .FirstOrDefaultAsync(m => m.Id == milestoneId && m.ProjectId == project.Id, ct)
             ?? throw new ProjectRuleViolationException(MilestoneOfAnotherProject);
-        EnsureItemFits(project, milestone, start, due);
+        EnsureItemFits(_dbContext, project, milestone, start, due);
         return new GeneralMilestone.Placement(milestone, Created: false);
     }
 
-    /// <summary>Rule 5 for an item in <paramref name="milestone"/> (the General one is widened in Draft).</summary>
-    private static void EnsureItemFits(GeneralMilestone.ProjectDates project, Milestone milestone, DateTime? start, DateTime due)
+    /// <summary>
+    /// Rule 5 for an item in <paramref name="milestone"/> (the General one is widened in Draft
+    /// and — P-4b — for a manager on an Active / On Hold project, within the project's dates).
+    /// </summary>
+    private static void EnsureItemFits(
+        IAppDbContext db, GeneralMilestone.ProjectDates project, Milestone milestone, DateTime? start, DateTime due)
     {
         if (milestone.IsGeneral)
         {
             if (PlannedDateRules.ItemOutsideProjectProblem(start, due, project.Start, project.End) is { } outside)
                 throw new PlannedDatesOutsideException(outside);
-            GeneralMilestone.Hold(milestone, project.Status, start, due);
+            GeneralMilestone.Hold(db, milestone, project, start, due);
         }
         else if (PlannedDateRules.ItemProblem(start, due, GeneralMilestone.Ref(milestone)) is { } problem)
         {
@@ -1251,7 +1281,7 @@ public class ActionItemService : IActionItemService
             var existing = await GeneralMilestone.FindAsync(_dbContext, project.Id, ct);
             if (existing is null) throw;
             if (checkDates)
-                GeneralMilestone.Hold(existing, project.Status, item.StartDate, item.DueDate);
+                GeneralMilestone.Hold(_dbContext, existing, project, item.StartDate, item.DueDate);
             item.MilestoneId = existing.Id;
             await _dbContext.SaveChangesAsync(ct);
             _logger.LogInformation("ActionItem {Id} joined the General milestone created by another request", item.Id);
@@ -1265,13 +1295,20 @@ public class ActionItemService : IActionItemService
     public async Task ApplyApprovedDateChangeAsync(Guid actionItemId, DateTime? newStartDate, DateTime? newDueDate)
     {
         var item = await _dbContext.ActionItems
+            .Include(a => a.Project)
             .FirstOrDefaultAsync(a => a.Id == actionItemId)
             ?? throw new KeyNotFoundException($"ActionItem {actionItemId} not found.");
 
+        var (oldStart, oldDue) = (item.StartDate, item.DueDate);
         if (newStartDate.HasValue)
             item.StartDate = newStartDate.Value;
         if (newDueDate.HasValue)
             item.DueDate = newDueDate.Value;
+        // WO-2026-11 P-4b (rule 6): after the project's baseline the change is recorded.
+        if (item.Project is { } project)
+            ScheduleChangeLog.Record(_dbContext, project.BaselinePlannedEndDate != null, project.Id,
+                ScheduleChangeRecordType.ActionItem, item.Id, item.ActionId, item.Title,
+                oldStart, oldDue, item.StartDate, item.DueDate, ScheduleChangeCause.ApprovedRequest, reason: null);
 
         item.UpdatedAt = DateTime.UtcNow;
         await _dbContext.SaveChangesAsync(default);

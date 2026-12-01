@@ -57,6 +57,16 @@ export interface ProjectResponse {
   currency: string;
   isBaselined: boolean;
   isDeleted: boolean;
+  /** WO-2026-11 P-4b: planned start when the project was approved (operational: submitted). */
+  baselinePlannedStartDate?: string | null;
+  /** P-4b: planned end at the baseline. */
+  baselinePlannedEndDate?: string | null;
+  /** P-4b: the project has a baseline — later changes of planned dates are recorded. */
+  hasBaseline?: boolean;
+  /** P-4b: planned start − baseline start, calendar days. */
+  plannedStartBaselineVarianceDays?: number | null;
+  /** P-4b: planned end − baseline end, calendar days (positive = late). */
+  plannedEndBaselineVarianceDays?: number | null;
   actionItemCount: number;
   /**
    * WO-2026-11 P-2: the caller's roles on this project — `leadProjectManager`,
@@ -87,8 +97,9 @@ export interface ProjectResponse {
   /** P-4: for a manager of a Pending Approval, Completed or Cancelled project, why milestones and items cannot change. */
   itemsLockedReason?: string | null;
   /**
-   * P-4: the project has left Draft — its planned dates and its milestones' and
-   * items' planned dates are frozen (direct changes are refused).
+   * P-4, per caller since P-4b (AM-6): this caller cannot change the planned dates of
+   * the project or of its milestones — true unless they manage it and it is Draft,
+   * Active or On Hold. Items carry their own flag.
    */
   plannedDatesFrozen?: boolean;
   createdAt: string;
@@ -196,6 +207,11 @@ export interface ProjectUpdate {
   plannedEndDate: string;
   actualStartDate?: string;
   approvedBudget?: number;
+  /**
+   * WO-2026-11 P-4b: reason kept with the schedule change when the planned dates of a
+   * baselined project change. Required when the planned end moves later (D3).
+   */
+  scheduleChangeReason?: string;
 }
 
 export interface ProjectStats {
@@ -237,4 +253,39 @@ export interface OrgUnitOption {
   id: string;
   name: string;
   code?: string;
+}
+
+/** WO-2026-11 P-4b (rule 6): `GET /projects/:id/schedule-changes`. */
+export interface ProjectScheduleChanges {
+  projectId: string;
+  baselinePlannedStartDate?: string | null;
+  baselinePlannedEndDate?: string | null;
+  hasBaseline: boolean;
+  /** Newest first. */
+  changes: ProjectScheduleChange[];
+}
+
+export type ScheduleChangeRecordType = 'project' | 'milestone' | 'actionItem';
+export type ScheduleChangeCause = 'direct' | 'approvedRequest' | 'followsProject' | 'widenedForItem';
+
+export interface ProjectScheduleChange {
+  id: string;
+  recordType: ScheduleChangeRecordType;
+  recordId: string;
+  recordCode: string;
+  recordName: string;
+  /** The milestone / item is still live and visible (the list links to it). */
+  recordAvailable: boolean;
+  oldStartDate?: string | null;
+  oldEndDate: string;
+  newStartDate?: string | null;
+  newEndDate: string;
+  startShiftDays?: number | null;
+  endShiftDays: number;
+  changedByUserId?: string | null;
+  changedByName?: string | null;
+  changedAt: string;
+  reason?: string | null;
+  cause: ScheduleChangeCause;
+  workflowRequestId?: string | null;
 }

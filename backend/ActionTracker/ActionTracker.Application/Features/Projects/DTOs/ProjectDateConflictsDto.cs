@@ -12,7 +12,10 @@ public class ProjectDateConflictsDto
     public DateTime ProjectPlannedStartDate { get; set; }
     public DateTime ProjectPlannedEndDate { get; set; }
 
-    /// <summary>The project has left Draft: its milestone and item dates cannot be changed directly (the freeze).</summary>
+    /// <summary>
+    /// Per caller (WO-2026-11 P-4b): this caller cannot change the planned dates of the project
+    /// and its milestones now — true unless they manage it and it is Draft, Active or On Hold.
+    /// </summary>
     public bool PlannedDatesFrozen { get; set; }
 
     public List<MilestoneDateConflictDto> MilestonesOutsideProject { get; set; } = new();

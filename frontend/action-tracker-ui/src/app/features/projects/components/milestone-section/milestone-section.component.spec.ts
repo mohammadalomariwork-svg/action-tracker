@@ -116,8 +116,29 @@ describe('MilestoneSectionComponent (WO-2026-11 P-4)', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect((host.querySelector('#ms-form-start') as HTMLInputElement).disabled).toBeTrue();
-    expect(host.querySelector('#ms-form-dates-frozen')?.textContent).toContain('frozen');
+    // WO-2026-11 P-4b: the hint says who may change them (the flag is per caller now).
+    expect(host.querySelector('#ms-form-dates-frozen')?.textContent).toContain("Only the project's managers");
     expect(comp.formPhase()).toBe(2);
+  });
+
+  it('P-4b: after the baseline a manager changes the dates with an optional reason, and the list shows the variance', async () => {
+    await render([
+      milestone({ baselinePlannedDueDate: '2030-06-14T00:00:00Z', plannedEndBaselineVarianceDays: 3 }),
+      milestone({ id: 'M2', name: 'Added', addedAfterBaseline: true }),
+    ], { canManage: true, canManageItems: true, plannedDatesFrozen: false, projectHasBaseline: true });
+    const cells = Array.from(host.querySelectorAll('tbody tr')).map(r => r.textContent ?? '');
+    expect(cells.some(t => t.includes('3 days late'))).toBeTrue();
+    expect(cells.some(t => t.includes('Added after approval'))).toBeTrue();
+
+    comp.openEditForm(comp.milestones()[0]);
+    fixture.detectChanges();
+    expect(host.querySelector('#ms-form-schedule-reason')).toBeNull('no reason until a date changes');
+    comp.formPlannedDueDate.set('2030-06-19');
+    fixture.detectChanges();
+    expect(host.querySelector('#ms-form-schedule-reason')).not.toBeNull();
+    comp.scheduleReason = '  Testing takes longer ';
+    comp.submitForm();
+    expect(milestones.update.calls.mostRecent().args[2].scheduleChangeReason).toBe('Testing takes longer');
   });
 
   it('adds an action item without a milestone (the General one)', async () => {

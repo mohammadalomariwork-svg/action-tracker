@@ -51,6 +51,14 @@ public sealed record ProjectAccess(
     /// </summary>
     public bool CanManageItems => CanManage && ProjectContentRules.IsOpen(Status);
 
+    /// <summary>
+    /// WO-2026-11 P-4b (AM-6, rule 2): may change the planned dates of the project and of
+    /// its milestones now — <see cref="CanManage"/> on a Draft, Active or On Hold project
+    /// (<see cref="ProjectContentRules.PlannedDatesEditable"/>). The project's
+    /// <c>plannedDatesFrozen</c> flag is its negation.
+    /// </summary>
+    public bool CanChangePlannedDates => CanManage && ProjectContentRules.PlannedDatesEditable(Status, managesProject: true);
+
     /// <summary>The caller's roles on the project, lead PM first (wire names).</summary>
     public IReadOnlyList<string> Roles
     {
@@ -104,10 +112,17 @@ public sealed record ItemFacts(
 /// <see cref="ViaProjectRole"/> = reached only through a role on its project (P-2);
 /// <see cref="CanEdit"/> (P-4) = <see cref="CanWork"/> and the item's project accepts the edit
 /// (open, or closing an open item on a Cancelled project — <see cref="ProjectContentRules.AllowsItemEdit"/>);
-/// <see cref="PlannedDatesFrozen"/> (P-4) = a project item whose project has left Draft: a direct
-/// change of its planned dates is refused (the freeze, unchanged).
+/// <see cref="PlannedDatesFrozen"/> (P-4, per caller since P-4b) = a project item whose planned dates
+/// this caller cannot change with a PUT: not editable (<see cref="CanEdit"/>), Done, or not allowed by
+/// <see cref="ProjectContentRules.PlannedDatesEditable"/> (Active / On Hold: managers only; closed: nobody).
+/// Always false for a standalone item (its date edits become requests — unchanged);
+/// <see cref="CanRequestDateChange"/> (P-4b) = a date-change request would be accepted: the caller
+/// may work on the item, it is live and not Done / Deferred / Cancelled, its project (if any) is open,
+/// and no date-change request is pending on it.
 /// </summary>
-public sealed record ItemRights(bool CanWork, bool CanDelete, bool ViaProjectRole, bool CanEdit, bool PlannedDatesFrozen);
+public sealed record ItemRights(
+    bool CanWork, bool CanDelete, bool ViaProjectRole, bool CanEdit, bool PlannedDatesFrozen,
+    bool CanRequestDateChange = false);
 
 /// <summary>
 /// WO-2026-11 P-2 / P-2b access decisions. Visibility itself is the query filters'
@@ -145,6 +160,16 @@ public interface IProjectAccessService
 
     /// <summary><see cref="CanWorkOnItemAsync"/> that throws: 404 when hidden, 403 when not allowed.</summary>
     Task EnsureCanWorkOnItemAsync(Guid actionItemId, Guid? subItemId = null);
+
+    /// <summary>
+    /// WO-2026-11 P-4b (AM-6, rules 2–4): a direct change of the planned dates of an item of
+    /// <paramref name="projectId"/> — after <see cref="EnsureCanWorkOnItemAsync"/>. Draft:
+    /// allowed; Active / On Hold: only someone who manages the project (403
+    /// <see cref="ProjectAccessDeniedException.PlannedDatesManagersOnly"/> — they raise a
+    /// date-change request instead); Pending Approval, Completed, Cancelled: 409.
+    /// 404 when the project is hidden.
+    /// </summary>
+    Task EnsureCanChangeItemPlannedDatesAsync(Guid projectId);
 
     /// <summary>
     /// Delete or restore an action item (P-2b, B3): a project item needs the manage

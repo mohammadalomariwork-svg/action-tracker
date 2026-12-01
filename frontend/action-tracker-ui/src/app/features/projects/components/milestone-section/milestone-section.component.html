@@ -119,6 +119,8 @@
                   <i class="bi bi-arrow-down-up"></i>
                 }
               </th>
+              <!-- WO-2026-11 P-4b (rule 7): planned due against the approved baseline -->
+              <th>VS BASELINE</th>
               <th class="text-end">ACTIONS</th>
             </tr>
           </thead>
@@ -187,6 +189,16 @@
                   {{ m.plannedDueDate | date:'MMM d, y' }}
                 </td>
 
+                <!-- WO-2026-11 P-4b: against the baseline (nothing before the baseline) -->
+                <td>
+                  @if (m.addedAfterBaseline || m.baselinePlannedDueDate) {
+                    <app-baseline-variance [days]="m.plannedEndBaselineVarianceDays" [addedAfterBaseline]="m.addedAfterBaseline"
+                                           [attr.title]="m.baselinePlannedDueDate ? 'Baseline due ' + (m.baselinePlannedDueDate | date:'MMM d, y') : null" />
+                  } @else {
+                    <span class="text-muted" aria-label="No baseline">—</span>
+                  }
+                </td>
+
                 <!-- Actions -->
                 <td class="text-end">
                   <div class="ms-action-btns">
@@ -216,7 +228,7 @@
               <!-- ── Expanded action items sub-row ── -->
               @if (isExpanded(m.id)) {
                 <tr class="ms-expand-row">
-                  <td colspan="9" class="ms-expand-cell">
+                  <td colspan="10" class="ms-expand-cell">
                     @if (isLoadingActions(m.id)) {
                       <div class="ms-expand-loading">
                         <span class="spinner-border spinner-border-sm text-primary me-2"></span>
@@ -322,6 +334,15 @@
                   {{ m.plannedStartDate | date:'MMM d, y' }} &ndash; {{ m.plannedDueDate | date:'MMM d, y' }}
                 </span>
               </div>
+              @if (m.addedAfterBaseline || m.baselinePlannedDueDate) {
+                <div class="ms-card-meta-row">
+                  <span class="ms-card-meta-label">Baseline</span>
+                  <span class="ms-card-meta-value">
+                    @if (m.baselinePlannedDueDate) { {{ m.baselinePlannedDueDate | date:'MMM d, y' }} }
+                    <app-baseline-variance [days]="m.plannedEndBaselineVarianceDays" [addedAfterBaseline]="m.addedAfterBaseline" />
+                  </span>
+                </div>
+              }
             </div>
 
             <div class="d-flex flex-wrap gap-2 pt-3 ms-card-actions-border">
@@ -518,12 +539,16 @@
           @if (editDatesFrozen()) {
             <p id="ms-form-dates-frozen" class="ms-form-hint">
               <i class="bi bi-lock me-1" aria-hidden="true"></i>
-              Planned dates are frozen once the project has been submitted for approval.
+              Only the project's managers can change planned dates, while the project is Draft, Active or On Hold.
             </p>
           }
           <app-working-days [calendar]="calendar()" [start]="formPlannedStartDate()" [end]="formPlannedDueDate()" />
         </div>
       </div>
+      <!-- WO-2026-11 P-4b (rule 6): after the project's baseline a change of planned dates is recorded. -->
+      @if (editDatesRecorded()) {
+        <app-schedule-reason inputId="ms-form-schedule-reason" [(reason)]="scheduleReason" />
+      }
 
       <!-- Edit-only fields -->
       @if (editingId()) {

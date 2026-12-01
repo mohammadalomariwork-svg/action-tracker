@@ -1,4 +1,5 @@
 using ActionTracker.Application.Common.Interfaces;
+using ActionTracker.Application.Features.ActionItems;
 using ActionTracker.Application.Features.ProjectPeople.Interfaces;
 using ActionTracker.Application.Features.Projects;
 using ActionTracker.Application.Helpers;
@@ -160,6 +161,17 @@ public class ProjectAccessService : IProjectAccessService
     }
 
     /// <inheritdoc />
+    public async Task EnsureCanChangeItemPlannedDatesAsync(Guid projectId)
+    {
+        var access = await GetAsync(projectId)
+            ?? throw new KeyNotFoundException($"Project {projectId} not found.");
+        if (ProjectContentRules.ClosedReason(access.Status) is { } closed)
+            throw new ProjectClosedForChangesException(closed);
+        if (!ProjectContentRules.PlannedDatesEditable(access.Status, access.CanManage))
+            throw new ProjectAccessDeniedException(ProjectAccessDeniedException.PlannedDatesManagersOnly);
+    }
+
+    /// <inheritdoc />
     public async Task EnsureCanDeleteItemAsync(Guid workspaceId, Guid? projectId, string? createdByUserId)
     {
         var userId = _db.CurrentUserId;
@@ -207,18 +219,40 @@ public class ProjectAccessService : IProjectAccessService
             LiveProject(i) is var (found, status) && found && ProjectContentRules.IsOpen(status);
         bool StatusAllowsEdit(ItemFacts i) =>
             LiveProject(i) is var (found, status) && (!found || ProjectContentRules.AllowsItemEdit(status, i.Status));
-        bool DatesFrozen(ItemFacts i) =>
-            LiveProject(i) is var (found, status) && found && ProjectContentRules.PlannedDatesFrozen(status);
+        // P-4b: per caller — a PUT changing this project item's planned dates would pass
+        // the access, state and planned-date guards of ActionItemService.UpdateAsync.
+        bool DatesFrozen(ItemFacts i, bool canEdit, bool managesProject) =>
+            LiveProject(i) is var (found, status) && found
+            && !(canEdit && i.Status != ActionStatus.Done
+                 && ProjectContentRules.PlannedDatesEditable(status, managesProject));
+
+        // P-4b: the date-change request guard of ActionItemWorkflowService.CreateDateChangeRequestAsync.
+        var itemIdList = items.Select(i => i.ItemId).Distinct().ToList();
+        var pendingDateRequests = (await _db.ActionItemWorkflowRequests.AsNoTracking()
+            .Where(r => itemIdList.Contains(r.ActionItemId)
+                     && r.RequestType == WorkflowRequestType.DateChangeRequest
+                     && r.Status == WorkflowRequestStatus.Pending)
+            .Select(r => r.ActionItemId)
+            .ToListAsync()).ToHashSet();
+        bool RequestAllowed(ItemFacts i, bool canWork) =>
+            canWork && !i.IsDeleted
+            && DateChangeRequestRules.ItemStatusAccepts(i.Status)
+            && (LiveProject(i) is var (found, status) && (!found || ProjectContentRules.IsOpen(status)))
+            && !pendingDateRequests.Contains(i.ItemId);
 
         if (userId == null)
         {
             foreach (var i in items)
+            {
+                var canEdit = StatusAllowsEdit(i);
                 result[i.ItemId] = new ItemRights(
                     CanWork: true,
                     CanDelete: i.ProjectId == null || StatusAllowsDelete(i),
                     ViaProjectRole: false,
-                    CanEdit: StatusAllowsEdit(i),
-                    PlannedDatesFrozen: DatesFrozen(i));
+                    CanEdit: canEdit,
+                    PlannedDatesFrozen: DatesFrozen(i, canEdit, managesProject: true),
+                    CanRequestDateChange: RequestAllowed(i, canWork: true));
+            }
             return result;
         }
 
@@ -251,6 +285,7 @@ public class ProjectAccessService : IProjectAccessService
             var liveProjectAccess = project.IsDeleted ? null : pa;
 
             bool canWork, canDelete;
+            var managesProject = liveProjectAccess?.CanManage == true;
             if (!level)
             {
                 // P-2, unchanged: only through the project role.
@@ -273,7 +308,11 @@ public class ProjectAccessService : IProjectAccessService
                 canDelete = creator || standaloneManager;
             }
 
-            result[i.ItemId] = new ItemRights(canWork, canDelete, !level, canWork && StatusAllowsEdit(i), DatesFrozen(i));
+            var canEditItem = canWork && StatusAllowsEdit(i);
+            result[i.ItemId] = new ItemRights(
+                canWork, canDelete, !level, canEditItem,
+                DatesFrozen(i, canEditItem, managesProject),
+                RequestAllowed(i, canWork));
         }
         return result;
     }

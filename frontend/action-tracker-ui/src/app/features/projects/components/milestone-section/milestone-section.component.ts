@@ -32,11 +32,16 @@ import { PagedResult } from '../../../../core/models/api-response.model';
 import { SubItemCountComponent } from '../../../../shared/components/sub-item-count/sub-item-count.component';
 import { showErrorHere } from '../../../../core/http/server-reason';
 
+import { ScheduleReasonComponent } from '../../../../shared/components/schedule-reason/schedule-reason.component';
+import { BaselineVarianceComponent } from '../../../../shared/components/baseline-variance/baseline-variance.component';
+import { plannedDatesChanged, scheduleReasonValue } from '../../../../shared/utils/schedule-baseline.util';
+
 @Component({
   selector: 'app-milestone-section',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, FormsModule, RouterLink, HasPermissionDirective, WorkingDayHintComponent, WorkingDaysComponent,
+    ScheduleReasonComponent, BaselineVarianceComponent,
             SubItemCountComponent],
   templateUrl: './milestone-section.component.html',
   styleUrl: './milestone-section.component.scss',
@@ -56,6 +61,10 @@ export class MilestoneSectionComponent implements OnInit {
   readonly itemsLockedReason = input<string | null | undefined>(null);
   /** P-4: the project has left Draft — milestone planned dates are frozen (read-only when editing). */
   readonly plannedDatesFrozen = input(false);
+  /** WO-2026-11 P-4b: the project has a baseline — a change of planned dates is recorded (with a reason). */
+  readonly projectHasBaseline = input(false);
+  /** P-4b: reason kept with the schedule change. */
+  scheduleReason = '';
   /** P-4: a milestone or action item was saved or removed (the page reloads its date-conflicts banner). */
   readonly changed = output<void>();
   /** WO-2026-11 P-2: the caller sees the workspace only through a project role (calendar through the project). */
@@ -75,6 +84,14 @@ export class MilestoneSectionComponent implements OnInit {
 
   /** P-4: the milestone being edited has frozen planned dates. */
   readonly editDatesFrozen = computed(() => this.plannedDatesFrozen() && !!this.editingId());
+
+  /** P-4b: editing a milestone of a baselined project whose planned dates change in this save. */
+  editDatesRecorded(): boolean {
+    return !!this.editingId() && this.projectHasBaseline() && !this.editDatesFrozen()
+      && plannedDatesChanged(
+        { start: this.originalPlannedStartDate(), end: this.originalPlannedDueDate() },
+        { start: this.formPlannedStartDate(), end: this.formPlannedDueDate() });
+  }
 
   readonly milestones = signal<MilestoneResponse[]>([]);
   readonly loading = signal(false);
@@ -398,6 +415,7 @@ export class MilestoneSectionComponent implements OnInit {
       status: this.formStatus(),
       completionPercentage: this.formCompletionPercentage(),
       approverUserId: this.formApproverUserId() || undefined,
+      scheduleChangeReason: this.editDatesRecorded() ? scheduleReasonValue(this.scheduleReason) : undefined,   // P-4b
     };
 
     this.milestoneSvc.update(this.projectId(), milestoneId, dto).subscribe({

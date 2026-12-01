@@ -180,7 +180,7 @@
                 @if (areDatesLocked()) {
                   <i class="bi bi-lock-fill text-warning ms-1" title="Dates are locked for standalone items"></i>
                 } @else if (projectDatesFrozen()) {
-                  <i class="bi bi-lock-fill text-warning ms-1" title="Frozen once the project has been submitted for approval"></i>
+                  <i class="bi bi-lock-fill text-warning ms-1" title="Only the project's managers change planned dates while it is active or on hold"></i>
                 }
               </label>
               <input
@@ -206,7 +206,7 @@
                 @if (areDatesLocked()) {
                   <i class="bi bi-lock-fill text-warning ms-1" title="Dates are locked for standalone items"></i>
                 } @else if (projectDatesFrozen()) {
-                  <i class="bi bi-lock-fill text-warning ms-1" title="Frozen once the project has been submitted for approval"></i>
+                  <i class="bi bi-lock-fill text-warning ms-1" title="Only the project's managers change planned dates while it is active or on hold"></i>
                 }
               </label>
               <input
@@ -233,14 +233,22 @@
                 [start]="form.get('startDate')?.value"
                 [end]="form.get('dueDate')?.value" />
               @if (projectDatesFrozen() && !areDatesLocked()) {
-                <span class="field__hint">Planned dates are frozen once the project has been submitted for approval.</span>
+                <span class="field__hint">Only the project's managers can change planned dates while it is active or on hold.</span>
               }
-              @if (areDatesLocked()) {
+              <!-- WO-2026-11 P-4b (rule 3): the request also for project items whose dates this caller cannot change. -->
+              @if (areDatesLocked() || canRequestDates()) {
                 <button type="button" class="btn-wf-request mt-1" (click)="openDateChangeDialog()">
                   <i class="bi bi-calendar-event"></i> Request Date Change
                 </button>
               }
             </div>
+
+            <!-- WO-2026-11 P-4b (rule 6): after the project's baseline a change of planned dates is recorded. -->
+            @if (datesRecorded()) {
+              <div class="field field--full">
+                <app-schedule-reason inputId="af-schedule-reason" [(reason)]="scheduleReason" />
+              </div>
+            }
 
             <!-- Actual dates (WO-2026-11 A-1): edit mode only; never locked, no approval, any day. -->
             @if (isEditMode()) {

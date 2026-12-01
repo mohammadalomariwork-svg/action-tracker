@@ -260,3 +260,14 @@
 // WO-2026-11 P-2: a field the caller cannot change through a project role.
 .pf-locked-note { margin-top: 0.25rem; color: var(--t2); font-size: 0.8125rem; }
 .pf-field-hint { display: block; margin-top: 0.25rem; color: var(--t2); font-size: 0.8125rem; }
+
+// WO-2026-11 P-4b: note above the planned dates (who may change them / the baseline). --t2: 4.5:1 in both themes.
+.pf-dates-note {
+  margin: 0 0 0.75rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--r-sm, 0.25rem);
+  font-size: 0.8125rem;
+  color: var(--t2);
+  background: rgba(var(--infor), 0.08);
+  border-left: 3px solid var(--info);
+}

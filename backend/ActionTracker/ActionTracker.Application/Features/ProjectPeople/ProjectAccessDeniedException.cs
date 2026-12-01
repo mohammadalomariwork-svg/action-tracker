@@ -57,6 +57,22 @@ public sealed class ProjectAccessDeniedException : UnauthorizedAccessException
     public const string FileDeleteOnly =
         "Only the person who uploaded this file or the people who manage the project can delete it.";
 
+    /// <summary>
+    /// WO-2026-11 P-4b (AM-6, rule 3): a direct change of a project item's planned dates on
+    /// an Active or On Hold project by someone who does not manage the project.
+    /// </summary>
+    public const string PlannedDatesManagersOnly =
+        "On an active or on-hold project only the project's managers can change planned dates directly. " +
+        "Raise a date-change request instead.";
+
+    /// <summary>WO-2026-11 P-4b (D1): the requester of a date / status request on a project item.</summary>
+    public const string OwnRequest =
+        "You cannot review your own request. One of the project's other managers reviews it.";
+
+    /// <summary>WO-2026-11 P-4b (D1): reviewing a request on a project item.</summary>
+    public const string ProjectRequestReviewersOnly =
+        "Only the people who manage this action item's project can review its requests.";
+
     public const string NoMove =
         "Through your project role you cannot move an action item to another workspace or project.";
 

@@ -1,6 +1,7 @@
 using ActionTracker.Application.Common;
 using ActionTracker.Application.Common.Extensions;
 using ActionTracker.Application.Common.Interfaces;
+using ActionTracker.Application.Features.Workflow.Interfaces;
 using ActionTracker.Application.Features.ActionItemSubItems;
 using ActionTracker.Application.Features.Calendars;
 using ActionTracker.Application.Features.Calendars.Interfaces;
@@ -188,6 +189,8 @@ public class ProjectService : IProjectService
             Currency         = p.Currency,
             IsBaselined      = p.IsBaselined,
             IsDeleted        = p.IsDeleted,
+            BaselinePlannedStartDate = p.BaselinePlannedStartDate,   // WO-2026-11 P-4b
+            BaselinePlannedEndDate   = p.BaselinePlannedEndDate,
             ActionItemCount  = _db.ActionItems.Count(a => a.ProjectId == p.Id),
             CreatedAt        = p.CreatedAt,
             UpdatedAt        = p.UpdatedAt,
@@ -219,7 +222,7 @@ public class ProjectService : IProjectService
             // WO-2026-11 P-4
             item.CanManageItems = a.CanManageItems;
             item.ItemsLockedReason = a.CanManage ? ProjectContentRules.ClosedReason(item.Status) : null;
-            item.PlannedDatesFrozen = ProjectContentRules.PlannedDatesFrozen(item.Status);
+            item.PlannedDatesFrozen = !a.CanChangePlannedDates;   // per caller since P-4b
         }
     }
 
@@ -441,12 +444,22 @@ public class ProjectService : IProjectService
         if (ProjectStatusRules.RefusalReason(project.Status, dto.Status) is { } statusRefusal)
             throw new ArgumentException(statusRefusal);
 
-        // Date freeze: block date changes when project is not in Draft
-        if (project.Status != ProjectStatus.Draft)
-        {
-            if (dto.PlannedStartDate != project.PlannedStartDate || dto.PlannedEndDate != project.PlannedEndDate)
-                throw new ArgumentException("Project dates cannot be changed after the project has been submitted for approval or activated.");
-        }
+        // ── Planned dates (WO-2026-11 P-4b, AM-6 rules 2 and 4) ───────────────
+        // Replaces the freeze once the project left Draft. Whoever manages the project
+        // (checked above) changes them on a Draft, Active or On Hold project; a Pending
+        // Approval, Completed or Cancelled project refuses (409). Compared by calendar day.
+        var plannedStartChanges = PlannedDateRules.Day(dto.PlannedStartDate) != PlannedDateRules.Day(project.PlannedStartDate);
+        var plannedEndChanges   = PlannedDateRules.Day(dto.PlannedEndDate)   != PlannedDateRules.Day(project.PlannedEndDate);
+        if ((plannedStartChanges || plannedEndChanges)
+            && ProjectContentRules.PlannedDatesClosedReason(project.Status) is { } datesClosed)
+            throw new ProjectClosedForChangesException(datesClosed);
+        var hasBaseline    = ProjectBaseline.Has(project);
+        var scheduleReason = ScheduleChangeLog.CleanReason(dto.ScheduleChangeReason);
+        // D3: after the baseline, moving the planned end later needs a reason.
+        if (hasBaseline && plannedEndChanges
+            && PlannedDateRules.Day(dto.PlannedEndDate) > PlannedDateRules.Day(project.PlannedEndDate)
+            && scheduleReason is null)
+            throw new ProjectRuleViolationException(ScheduleChangeLog.ReasonRequiredForLaterEnd);
 
         // ── Working-day rule (WO-2026-11 C-3) ─────────────────────────────────
         // Only planned dates whose day changes (Q8). The actual start date is
@@ -458,10 +471,9 @@ public class ProjectService : IProjectService
         }, ct);
 
         // ── Planned dates nest (WO-2026-11 P-4, rule 5) ───────────────────────
-        // Only when the dates change (the freeze above allows that in Draft only).
-        if (PlannedDateRules.Day(dto.PlannedStartDate) != PlannedDateRules.Day(project.PlannedStartDate)
-            || PlannedDateRules.Day(dto.PlannedEndDate) != PlannedDateRules.Day(project.PlannedEndDate))
-            await ApplyProjectDateChangeAsync(project, dto.PlannedStartDate, dto.PlannedEndDate, ct);
+        // Only when the dates change (P-4b: Draft, Active and On Hold — see above).
+        if (plannedStartChanges || plannedEndChanges)
+            await ApplyProjectDateChangeAsync(project, dto.PlannedStartDate, dto.PlannedEndDate, hasBaseline, ct);
 
         // ── Internal classification (WO-2026-11 P-1) ──────────────────────────
         // A label, not part of what was approved: changeable in every status this
@@ -501,8 +513,14 @@ public class ProjectService : IProjectService
         project.Priority              = dto.Priority;
         project.ProjectManagerUserId  = dto.ProjectManagerUserId;
         project.OwnerOrgUnitId        = dto.OwnerOrgUnitId;
-        project.PlannedStartDate      = dto.PlannedStartDate;
-        project.PlannedEndDate        = dto.PlannedEndDate;
+        // P-4b: only a change of calendar day is applied, and after the baseline it is recorded.
+        var (oldPlannedStart, oldPlannedEnd) = (project.PlannedStartDate, project.PlannedEndDate);
+        if (plannedStartChanges) project.PlannedStartDate = dto.PlannedStartDate;
+        if (plannedEndChanges)   project.PlannedEndDate   = dto.PlannedEndDate;
+        ScheduleChangeLog.Record(_db, hasBaseline, project.Id,
+            ScheduleChangeRecordType.Project, project.Id, project.ProjectCode, project.Name,
+            oldPlannedStart, oldPlannedEnd, project.PlannedStartDate, project.PlannedEndDate,
+            ScheduleChangeCause.Direct, scheduleReason);
         project.ActualStartDate       = dto.ActualStartDate;
         project.ApprovedBudget        = dto.ApprovedBudget;
 
@@ -515,6 +533,10 @@ public class ProjectService : IProjectService
 
         await _db.SaveChangesAsync(ct);
         _people.NotifyInBackground(project.Id, addedPeople);
+        // P-4b (rule 8, D4): after the baseline a new planned end is told to the lead PM, the
+        // additional PMs and the sponsors — never to the person who changed it.
+        if (hasBaseline && plannedEndChanges)
+            NotifyPlannedEndChangedInBackground(project.Id, oldPlannedEnd, project.PlannedEndDate, scheduleReason);
 
         // Fire-and-forget email if status changed
         if (dto.Status != previousStatus)
@@ -699,6 +721,62 @@ public class ProjectService : IProjectService
     }
 
     /// <inheritdoc />
+    public async Task<ProjectScheduleChangesDto?> GetScheduleChangesAsync(Guid projectId, CancellationToken ct)
+    {
+        // Through the query filters: a hidden project is null (404); the changes follow it.
+        var project = await _db.Projects.AsNoTracking()
+            .Where(p => p.Id == projectId)
+            .Select(p => new { p.Id, p.BaselinePlannedStartDate, p.BaselinePlannedEndDate })
+            .FirstOrDefaultAsync(ct);
+        if (project is null) return null;
+
+        var changes = await _db.ProjectScheduleChanges.AsNoTracking()
+            .Where(c => c.ProjectId == projectId)
+            .OrderByDescending(c => c.ChangedAt)
+            .Select(c => new ProjectScheduleChangeDto
+            {
+                Id                = c.Id,
+                RecordType        = c.RecordType,
+                RecordId          = c.RecordId,
+                RecordCode        = c.RecordCode,
+                RecordName        = c.RecordName,
+                OldStartDate      = c.OldStartDate,
+                OldEndDate        = c.OldEndDate,
+                NewStartDate      = c.NewStartDate,
+                NewEndDate        = c.NewEndDate,
+                ChangedByUserId   = c.ChangedByUserId,
+                ChangedByName     = c.ChangedBy != null ? c.ChangedBy.FirstName + " " + c.ChangedBy.LastName : null,
+                ChangedAt         = c.ChangedAt,
+                Reason            = c.Reason,
+                Cause             = c.Cause,
+                WorkflowRequestId = c.WorkflowRequestId,
+            })
+            .ToListAsync(ct);
+
+        // Links only to records that are still live and visible.
+        var milestoneIds = (await _db.Milestones.AsNoTracking()
+            .Where(m => m.ProjectId == projectId).Select(m => m.Id).ToListAsync(ct)).ToHashSet();
+        var itemIds = (await _db.ActionItems.AsNoTracking()
+            .Where(a => a.ProjectId == projectId).Select(a => a.Id).ToListAsync(ct)).ToHashSet();
+        foreach (var c in changes)
+            c.RecordAvailable = c.RecordType switch
+            {
+                ScheduleChangeRecordType.Project    => true,
+                ScheduleChangeRecordType.Milestone  => milestoneIds.Contains(c.RecordId),
+                ScheduleChangeRecordType.ActionItem => itemIds.Contains(c.RecordId),
+                _                                   => false,
+            };
+
+        return new ProjectScheduleChangesDto
+        {
+            ProjectId                = project.Id,
+            BaselinePlannedStartDate = project.BaselinePlannedStartDate,
+            BaselinePlannedEndDate   = project.BaselinePlannedEndDate,
+            Changes                  = changes,
+        };
+    }
+
+    /// <inheritdoc />
     public async Task<ProjectDateConflictsDto?> GetDateConflictsAsync(Guid projectId, CancellationToken ct)
     {
         // Through the query filters: a project the caller cannot see is null (404), and
@@ -727,7 +805,8 @@ public class ProjectService : IProjectService
             ProjectId               = project.Id,
             ProjectPlannedStartDate = project.PlannedStartDate,
             ProjectPlannedEndDate   = project.PlannedEndDate,
-            PlannedDatesFrozen      = ProjectContentRules.PlannedDatesFrozen(project.Status),
+            // Per caller since P-4b: a manager of an open project can fix the conflicts.
+            PlannedDatesFrozen      = (await _access.GetAsync(projectId))?.CanChangePlannedDates != true,
         };
 
         foreach (var m in milestones.Where(m => PlannedDateRules.IsMilestoneOutside(
@@ -878,7 +957,27 @@ public class ProjectService : IProjectService
     /// that existed before (legacy) are reported by the date-conflicts report instead.
     /// The changes are tracked and saved with the project.
     /// </summary>
-    private async Task ApplyProjectDateChangeAsync(Project project, DateTime newStart, DateTime newEnd, CancellationToken ct)
+    /// <summary>P-4b (rule 8): <see cref="IWorkflowNotificationHelper.NotifyProjectPlannedEndChangedAsync"/> after the request.</summary>
+    private void NotifyPlannedEndChangedInBackground(Guid projectId, DateTime oldEnd, DateTime newEnd, string? reason)
+    {
+        var actorUserId = _db.CurrentUserId;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var helper = scope.ServiceProvider.GetRequiredService<IWorkflowNotificationHelper>();
+                await helper.NotifyProjectPlannedEndChangedAsync(projectId, oldEnd, newEnd, reason, actorUserId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to notify the planned-end change of project {ProjectId}", projectId);
+            }
+        });
+    }
+
+    private async Task ApplyProjectDateChangeAsync(
+        Project project, DateTime newStart, DateTime newEnd, bool hasBaseline, CancellationToken ct)
     {
         var milestones = await _db.Milestones.Where(m => m.ProjectId == project.Id).ToListAsync(ct);
         var oldDates = milestones.ToDictionary(m => m.Id, m => (Start: m.PlannedStartDate, Due: m.PlannedDueDate));
@@ -912,6 +1011,16 @@ public class ProjectService : IProjectService
             .ToList();
         if (milestonesLeftOutside.Count > 0)
             throw new PlannedDatesOutsideException(PlannedDateRules.MilestonesLeftOutsideMessage(milestonesLeftOutside));
+
+        // P-4b (D7): General followed the project — after the baseline that is a schedule change too.
+        if (general != null)
+        {
+            var (oldStart, oldDue) = oldDates[general.Id];
+            ScheduleChangeLog.Record(_db, hasBaseline, project.Id,
+                ScheduleChangeRecordType.Milestone, general.Id, general.MilestoneCode, general.Name,
+                oldStart, oldDue, general.PlannedStartDate, general.PlannedDueDate,
+                ScheduleChangeCause.FollowsProject, reason: null);
+        }
     }
 
     /// <summary>
@@ -987,6 +1096,8 @@ public class ProjectService : IProjectService
             Currency         = p.Currency,
             IsBaselined      = p.IsBaselined,
             IsDeleted        = p.IsDeleted,
+            BaselinePlannedStartDate = p.BaselinePlannedStartDate,   // WO-2026-11 P-4b
+            BaselinePlannedEndDate   = p.BaselinePlannedEndDate,
             CreatedAt        = p.CreatedAt,
             UpdatedAt        = p.UpdatedAt,
         };

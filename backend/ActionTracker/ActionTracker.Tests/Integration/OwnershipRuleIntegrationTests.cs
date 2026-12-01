@@ -138,7 +138,7 @@ public class OwnershipRuleIntegrationTests
         yield return ("milestone POST", s => SendAsync(HttpMethod.Post, $"/api/projects/{pid}/milestones", s, MilestoneBody("New")));
         yield return ("milestone PUT", s => SendAsync(HttpMethod.Put, $"/api/projects/{pid}/milestones/{w.MilestoneId}", s, MilestoneBody("Changed")));
         yield return ("milestone DELETE", s => SendAsync(HttpMethod.Delete, $"/api/projects/{pid}/milestones/{w.MilestoneId}", s));
-        yield return ("milestone baseline", s => SendAsync(HttpMethod.Post, $"/api/projects/{pid}/milestones/baseline", s));
+        // "milestone baseline" (POST /baseline) was removed in WO-2026-11 P-4b (D6).
         yield return ("risk POST", s => SendAsync(HttpMethod.Post, $"/api/projects/{pid}/risks", s, RiskBody(pid, "New risk")));
         yield return ("risk PUT", s => SendAsync(HttpMethod.Put, $"/api/projects/{pid}/risks/{w.RiskId}", s, RiskBody(pid, "Changed risk")));
         yield return ("risk DELETE", s => SendAsync(HttpMethod.Delete, $"/api/projects/{pid}/risks/{w.RiskId}", s));

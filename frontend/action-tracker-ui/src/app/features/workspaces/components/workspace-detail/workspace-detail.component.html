@@ -961,13 +961,19 @@
         <div class="col-12">
           @if (editingActionDatesFrozen) {
             <p id="wd-ai-dates-frozen" class="wd-form-hint">
-              <i class="bi bi-lock me-1" aria-hidden="true"></i>Planned dates are frozen once the project has been
-              submitted for approval. They change through a date-change request.
+              <i class="bi bi-lock me-1" aria-hidden="true"></i>Only the project's managers can change planned dates
+              while it is active or on hold.
+              @if (canRequestItemDates()) {
+                <a class="wd-hint-link" [routerLink]="['/actions', editingItemRef!.id, 'view']" [queryParams]="{ requestDates: 1 }">Request a date change on the action page</a>
+              }
             </p>
           }
           <app-working-days [calendar]="calendar()" [start]="actionForm.startDate" [end]="actionForm.dueDate" />
         </div>
       </div>
+      @if (itemDatesRecorded()) {
+        <app-schedule-reason inputId="wd-ai-schedule-reason" [(reason)]="scheduleReason" />
+      }
 
       <!-- Actual dates (WO-2026-11 A-1), edit only: not frozen, no approval, any day. -->
       @if (editingActionId) {
@@ -1159,14 +1165,16 @@
       <div class="row mb-3">
         <div class="col-6">
           <label class="form-label">Planned Start <span class="text-danger">*</span></label>
-          <input type="date" class="form-control" [(ngModel)]="projectForm.plannedStartDate" />
+          <input type="date" class="form-control" [(ngModel)]="projectForm.plannedStartDate"
+                 [disabled]="projectDatesFrozen" [attr.aria-describedby]="projectDatesFrozen ? 'wd-prj-dates-note' : null" />
           <app-working-day-hint field="Planned start date" [calendar]="calendar()" [date]="projectForm.plannedStartDate"
                                 [original]="originalProjectDates.start" (useDate)="projectForm.plannedStartDate = $event" />
         </div>
         <div class="col-6">
           <label class="form-label">Planned End <span class="text-danger">*</span></label>
           <input type="date" class="form-control" [(ngModel)]="projectForm.plannedEndDate"
-                 [min]="projectForm.plannedStartDate || ''" />
+                 [min]="projectForm.plannedStartDate || ''"
+                 [disabled]="projectDatesFrozen" [attr.aria-describedby]="projectDatesFrozen ? 'wd-prj-dates-note' : null" />
           @if (hasProjectDateRangeError) {
             <small class="text-danger">End must be after start.</small>
           }
@@ -1175,8 +1183,19 @@
         </div>
         <div class="col-12">
           <app-working-days [calendar]="calendar()" [start]="projectForm.plannedStartDate" [end]="projectForm.plannedEndDate" />
+        
+          <!-- WO-2026-11 P-4b: who may change the dates follows the server's per-caller flag (before: never disabled). -->
+          @if (projectDatesFrozen) {
+            <p class="wd-form-hint" id="wd-prj-dates-note">
+              <i class="bi bi-lock me-1" aria-hidden="true"></i>{{ projectDatesFrozenNote }}
+            </p>
+          }
         </div>
       </div>
+      @if (projectDatesRecorded()) {
+        <app-schedule-reason inputId="wd-prj-schedule-reason" [(reason)]="projectScheduleReason"
+                             [required]="projectReasonRequired()" [showErrors]="projectTriedSave" />
+      }
 
       <!-- Budget -->
       <div class="mb-3">

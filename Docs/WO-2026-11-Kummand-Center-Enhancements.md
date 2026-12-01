@@ -445,3 +445,11 @@ These decisions override Sections 3 and 5 wherever they differ.
 | AM-5 | **Order.** P-4 (project rules) is brought forward and runs before P-3 (Gantt), so the Gantt is built on the final rules. P-4 now also carries AM-1 to AM-3. | Section 4 order |
 
 Also completed outside the numbered packages: **A-1b** (isStandalone fix, edit and create permissions) and **P-2b** (ownership rule for writes in every workspace, status transitions on a plain edit, workspace-settings rights).
+
+### Amendment of 30 November 2026
+
+| # | Decision | Replaces |
+|---|---|---|
+| AM-6 | **Planned dates on active projects.** On an Active or On Hold project, the people who manage it may change planned dates directly (project, milestones, project action items). The dates approved at submission are kept as the **baseline** and are not changed by such edits; the difference is shown as variance. People who can work on an item but do not manage the project keep using date-change requests. Pending Approval, Completed and Cancelled projects stay closed. This runs as package **P-4b**, before P-3. | The freeze of all planned dates once a project leaves Draft; P-4 decision D3 |
+
+Completed since the last amendment: **P-4** (project rules: AM-1 to AM-3, dates nest inside their parent, General milestone, date-conflicts report), migrated 30 November 2026.

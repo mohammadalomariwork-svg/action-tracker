@@ -76,6 +76,8 @@ interface ActionItemFormData {
   escalationExplanation: string;
 }
 
+import { ScheduleReasonComponent } from '../../../shared/components/schedule-reason/schedule-reason.component';
+import { plannedDatesChanged, scheduleReasonValue } from '../../../shared/utils/schedule-baseline.util';
 @Component({
   selector: 'app-action-list',
   standalone: true,
@@ -84,7 +86,7 @@ interface ActionItemFormData {
     FormsModule, ReactiveFormsModule, RouterLink, DatePipe,
     ConfirmDialogComponent, PageHeaderComponent, BreadcrumbComponent,
     HasPermissionDirective, WorkingDayHintComponent, WorkingDaysComponent, ActualDatesFieldsComponent,
-    SubItemCountComponent, TagChipsComponent, TagInputComponent, TagFilterComponent,
+    SubItemCountComponent, TagChipsComponent, TagInputComponent, TagFilterComponent, ScheduleReasonComponent,
   ],
   templateUrl: './action-list.component.html',
   styleUrl:    './action-list.component.scss',
@@ -508,6 +510,27 @@ export class ActionListComponent implements OnInit, OnDestroy {
     return this.PRIORITY_MAP[String(val).toLowerCase()] ?? ActionPriority.Medium;
   }
 
+  // ── Planned dates after the baseline (WO-2026-11 P-4b) ─
+  /** The project item being edited (its flags), null for a new item. */
+  editingItemRef: ActionItem | null = null;
+  /** Reason kept with the schedule change when a baselined project item's dates change. */
+  scheduleReason = '';
+
+  /** P-4b (D10): a worker who cannot change the dates is sent to the action page's request dialog. */
+  canRequestItemDates(): boolean {
+    const it = this.editingItemRef;
+    return !!it?.projectId && this.editingDatesFrozen && !!it.canRequestDateChange;
+  }
+
+  /** P-4b (rule 6): this edit changes the planned dates of an item whose project has a baseline. */
+  itemDatesRecorded(): boolean {
+    const it = this.editingItemRef;
+    if (!it?.projectId || this.editingDatesFrozen || !(it.baselineDueDate || it.addedAfterBaseline)) return false;
+    return plannedDatesChanged(
+      { start: this.originalDates.start, end: this.originalDates.due },
+      { start: this.actionForm.startDate, end: this.actionForm.dueDate });
+  }
+
   onStatusChange(): void {
     if (+this.actionForm.status === ActionStatus.Done) {
       this.actionForm.progress = 100;
@@ -517,6 +540,7 @@ export class ActionListComponent implements OnInit, OnDestroy {
   openNewActionForm(): void {
     this.editingActionId = null;
     this.editingDatesFrozen = false;
+    this.editingItemRef = null;
     this.actionForm = this.emptyActionForm();
     this.formWorkspaceId.set('');
     this.formViaProjectRole.set(false);
@@ -537,7 +561,9 @@ export class ActionListComponent implements OnInit, OnDestroy {
 
   openEditActionForm(item: ActionItem): void {
     this.editingActionId = item.id;
-    this.editingDatesFrozen = !!item.plannedDatesFrozen;   // WO-2026-11 P-4
+    this.editingDatesFrozen = !!item.plannedDatesFrozen;   // WO-2026-11 P-4, per caller since P-4b
+    this.editingItemRef = item;
+    this.scheduleReason = '';
     this.editingEscalations = [...(item.escalations ?? [])]
       .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 
@@ -706,6 +732,7 @@ export class ActionListComponent implements OnInit, OnDestroy {
           ...actualDatesPatch(this.originalActual,
             { start: this.actionForm.actualStartDate, end: this.actionForm.actualEndDate }, endAllowed),
           tags: tagsPatch(this.originalTags, this.formTags()),
+          scheduleChangeReason: this.itemDatesRecorded() ? scheduleReasonValue(this.scheduleReason) : undefined,   // P-4b
         })
       : this.actionSvc.create({ ...payload, tags: this.formTags().length ? cleanTags(this.formTags()) : undefined });
 

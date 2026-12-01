@@ -38,10 +38,6 @@ export class MilestoneService {
     return this.http.delete<void>(`${this.url(projectId)}/${milestoneId}`);
   }
 
-  baseline(projectId: string): Observable<void> {
-    return this.http.post<void>(`${this.url(projectId)}/baseline`, {});
-  }
-
   getMilestoneStats(projectId: string, milestoneId: string): Observable<ApiResponse<MilestoneStats>> {
     return this.http.get<ApiResponse<MilestoneStats>>(`${this.url(projectId)}/${milestoneId}/stats`);
   }

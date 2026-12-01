@@ -1028,13 +1028,19 @@
         <div class="col-12">
           @if (editingDatesFrozen) {
             <p id="al-dates-frozen" class="al-form-hint">
-              <i class="bi bi-lock me-1" aria-hidden="true"></i>Planned dates are frozen once the project has been
-              submitted for approval. They change through a date-change request.
+              <i class="bi bi-lock me-1" aria-hidden="true"></i>Only the project's managers can change planned dates
+              while it is active or on hold.
+              @if (canRequestItemDates()) {
+                <a class="al-hint-link" [routerLink]="['/actions', editingItemRef!.id, 'view']" [queryParams]="{ requestDates: 1 }">Request a date change on the action page</a>
+              }
             </p>
           }
           <app-working-days [calendar]="calendar()" [start]="actionForm.startDate" [end]="actionForm.dueDate" />
         </div>
       </div>
+      @if (itemDatesRecorded()) {
+        <app-schedule-reason inputId="al-schedule-reason" [(reason)]="scheduleReason" />
+      }
 
       <!-- Actual dates (WO-2026-11 A-1), edit only: not frozen, no approval, any day. -->
       @if (editingActionId) {

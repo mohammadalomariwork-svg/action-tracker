@@ -488,10 +488,11 @@ public class OwnershipRuleTests
         (await Rights(Assignee, ItemCompleted)).CanWork.Should().BeTrue("updates, files and sub-items still follow canWork");
         (await Rights(Member, ItemActive)).CanEdit.Should().BeFalse("no link to the item");
 
-        // The freeze, unchanged: a project item's planned dates are frozen once its project left Draft.
-        (await Rights(Assignee, ItemActive)).PlannedDatesFrozen.Should().BeTrue();
-        (await Rights(Assignee, ItemOther)).PlannedDatesFrozen.Should().BeFalse();
-        (await Rights(Assignee, Standalone)).PlannedDatesFrozen.Should().BeFalse();
+        // P-4b: planned dates per caller — Draft: the item's workers; Active / On Hold: managers only.
+        (await Rights(Assignee, ItemActive)).PlannedDatesFrozen.Should().BeTrue("an assignee who does not manage the project");
+        (await Rights(Lead, ItemActive)).PlannedDatesFrozen.Should().BeFalse("the lead PM manages it");
+        (await Rights(Creator, ItemOther)).PlannedDatesFrozen.Should().BeFalse("Draft: whoever may edit the item");
+        (await Rights(Assignee, Standalone)).PlannedDatesFrozen.Should().BeFalse("standalone items are unchanged");
     }
 
     [Theory]
@@ -538,4 +539,119 @@ public class OwnershipRuleTests
     };
 
     private static string Name(Guid id) => Names.TryGetValue(id, out var n) ? n : id.ToString();
+
+    // ── WO-2026-11 P-4b: planned dates — every flag equals the real write, for every person and status ──
+
+    private static readonly DateTime NewDue = new(2030, 6, 27), LaterEnd = new(2030, 7, 5), LaterStart = new(2030, 6, 4);
+
+    private static ActionTracker.Infrastructure.Services.ActionItemWorkflowService WorkflowSvc(AppDbContext db) => new(
+        db, Mock.Of<INotificationService>(), Mock.Of<IEmailSender>(),
+        Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost" }), WorkflowScope(),
+        NullLogger<ActionTracker.Infrastructure.Services.ActionItemWorkflowService>.Instance, Mock.Of<IWorkCalendarService>());
+
+    private static ProjectService ProjectSvc(AppDbContext db) => new(
+        db, NullLogger<ProjectService>.Instance, Mock.Of<IEmailSender>(), Mock.Of<INotificationService>(),
+        Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost" }), WorkflowScope(), Mock.Of<IWorkCalendarService>(),
+        Mock.Of<ActionTracker.Application.Features.ProjectClassifications.Interfaces.IProjectClassificationService>(),
+        ProjectPeopleTestHelpers.NewPeopleService(db));
+
+    [Fact]
+    public async Task P4b_item_plannedDatesFrozen_equals_the_real_planned_date_change_for_everyone_in_every_status()
+    {
+        var mismatches = new List<string>();
+        foreach (var user in People)
+        {
+            using var ctx = new Ctx();
+            var db = ctx.As(user);
+            var facts = await VisibleFactsAsync(db, deleted: false);
+            var rights = await new ProjectAccessService(db).GetItemRightsAsync(facts);
+            foreach (var f in facts)
+            {
+                if (f.ProjectId == null)
+                {
+                    // Standalone items are unchanged: never "frozen" (a date edit becomes a request).
+                    if (rights[f.ItemId].PlannedDatesFrozen) mismatches.Add($"{user} standalone {Name(f.ItemId)} frozen");
+                    continue;
+                }
+                using var copy = new Ctx();
+                var did = await Succeeds(() => ItemService(copy.As(user)).UpdateAsync(
+                    f.ItemId, new() { Id = f.ItemId, DueDate = NewDue }, user, default));
+                if (rights[f.ItemId].PlannedDatesFrozen == did)
+                    mismatches.Add($"{user} planned dates {Name(f.ItemId)}: frozen {rights[f.ItemId].PlannedDatesFrozen}, server changed {did}");
+            }
+        }
+        mismatches.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task P4b_item_canRequestDateChange_equals_the_real_request_for_everyone_in_every_status()
+    {
+        var mismatches = new List<string>();
+        foreach (var user in People)
+        {
+            using var ctx = new Ctx();
+            var db = ctx.As(user);
+            var facts = await VisibleFactsAsync(db, deleted: false);
+            facts.AddRange(await VisibleFactsAsync(db, deleted: true));
+            var rights = await new ProjectAccessService(db).GetItemRightsAsync(facts);
+            foreach (var f in facts)
+            {
+                using var copy = new Ctx();
+                var did = await Succeeds(() => WorkflowSvc(copy.As(user)).CreateDateChangeRequestAsync(
+                    new() { ActionItemId = f.ItemId, NewDueDate = NewDue, Reason = "r" }, user));
+                if (rights[f.ItemId].CanRequestDateChange != did)
+                    mismatches.Add($"{user} request {Name(f.ItemId)}: flag {rights[f.ItemId].CanRequestDateChange}, server {did}");
+            }
+        }
+        mismatches.Should().BeEmpty();
+
+        // A pending request turns the flag off (the request guard refuses a second one).
+        using var c = new Ctx();
+        await WorkflowSvc(c.As(Assignee)).CreateDateChangeRequestAsync(new() { ActionItemId = ItemActive, NewDueDate = NewDue, Reason = "r" }, Assignee);
+        var again = await new ProjectAccessService(c.As(Assignee)).GetItemRightsAsync(await VisibleFactsAsync(c.As(Assignee), deleted: false));
+        again[ItemActive].CanRequestDateChange.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task P4b_project_plannedDatesFrozen_equals_the_real_project_and_milestone_date_changes_for_everyone_in_every_status()
+    {
+        var mismatches = new List<string>();
+        foreach (var user in People)
+        {
+            using var ctx = new Ctx();
+            var db = ctx.As(user);
+            foreach (var projectId in await db.Projects.AsNoTracking().Select(p => p.Id).ToListAsync())
+            {
+                var dto = (await ProjectSvc(ctx.As(user)).GetByIdAsync(projectId, default))!;
+
+                using (var copy = new Ctx())
+                {
+                    var cdb = copy.As(user);
+                    var put = new ActionTracker.Application.Features.Projects.DTOs.ProjectUpdateDto
+                    {
+                        Name = dto.Name, ProjectType = dto.ProjectType, Status = dto.Status, Priority = dto.Priority,
+                        ProjectManagerUserId = dto.ProjectManagerUserId,
+                        SponsorUserIds = dto.Sponsors.Count > 0 ? dto.Sponsors.Select(s => s.UserId).ToList() : new List<string> { Sponsor },
+                        PlannedStartDate = dto.PlannedStartDate, PlannedEndDate = LaterEnd,
+                    };
+                    var did = await Succeeds(() => ProjectSvc(cdb).UpdateAsync(projectId, put, default));
+                    if (dto.PlannedDatesFrozen == did)
+                        mismatches.Add($"{user} project dates {Name(projectId)}: frozen {dto.PlannedDatesFrozen}, server changed {did}");
+                }
+
+                foreach (var m in await MilestoneSvc(ctx.As(user)).GetByProjectAsync(projectId, default))
+                {
+                    using var copy = new Ctx();
+                    var did = await Succeeds(() => MilestoneSvc(copy.As(user)).UpdateAsync(projectId, m.Id, new()
+                    {
+                        Name = m.Name, SequenceOrder = m.SequenceOrder, Phase = m.Phase, PlannedStartDate = LaterStart,
+                        PlannedDueDate = m.PlannedDueDate, Status = m.Status, CompletionPercentage = m.CompletionPercentage,
+                    }, default));
+                    if (dto.PlannedDatesFrozen == did)
+                        mismatches.Add($"{user} milestone dates {Name(m.Id)}: frozen {dto.PlannedDatesFrozen}, server changed {did}");
+                }
+            }
+        }
+        mismatches.Should().BeEmpty();
+    }
 }

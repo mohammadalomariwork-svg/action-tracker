@@ -711,3 +711,10 @@ app-page-header {
   font-size: 0.78rem;
   color: var(--t2);
 }
+
+// WO-2026-11 P-4b (D10): link from the frozen-dates hint to the action page's date-change request.
+.al-hint-link {
+  color: var(--accent);
+  text-decoration: underline;
+  margin-left: 0.25rem;
+}

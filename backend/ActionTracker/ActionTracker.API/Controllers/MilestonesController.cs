@@ -122,21 +122,7 @@ public class MilestonesController : ControllerBase
         return Ok(ApiResponse<MilestoneStatsDto>.Ok(stats));
     }
 
-    /// <summary>Locks milestone dates by saving baseline values.</summary>
-    [HttpPost("baseline")]
-    [Authorize(Policy = PermissionPolicies.MilestonesEdit)]     // WO-2026-11 P-2 (D11): not called by the UI
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Baseline(Guid projectId, CancellationToken ct)
-    {
-        try
-        {
-            await _service.BaselineMilestonesAsync(projectId, ct);
-            return NoContent();
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(ApiResponse<object>.Fail(ex.Message));
-        }
-    }
+    // WO-2026-11 P-4b (D6): POST /baseline was removed. It overwrote every milestone's
+    // baseline with its current dates (re-baselining); the baseline is now taken once, on
+    // approval (operational: submit), for the project, its milestones and its items.
 }

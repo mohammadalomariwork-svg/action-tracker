@@ -456,6 +456,111 @@ public class WorkflowNotificationHelper : IWorkflowNotificationHelper
         return subItem is null || subItem.IsDeleted || subItem.ActionItem.IsDeleted ? null : subItem;
     }
 
+    // ── Schedule (WO-2026-11 P-4b) ───────────────────────────────────────────
+
+    public const string ProjectPlannedEndChangedTemplateKey = "Project.PlannedEndChanged";
+
+    public async Task NotifyProjectPlannedEndChangedAsync(
+        Guid projectId, DateTime oldEnd, DateTime newEnd, string? reason, string? actorUserId)
+    {
+        // Runs after the request (no user context); reads only this project.
+        var project = await _db.Projects.IgnoreQueryFilters().AsNoTracking()
+            .Include(p => p.Workspace)
+            .Include(p => p.Sponsors)
+            .Include(p => p.People)
+            .FirstOrDefaultAsync(p => p.Id == projectId);
+        if (project is null || project.IsDeleted) return;
+
+        // D4: lead PM, additional PMs, sponsors — never the person who changed it.
+        var recipientIds = new[] { project.ProjectManagerUserId }
+            .Concat(project.People.Where(m => m.Role == ProjectMemberRole.ProjectManager).Select(m => m.UserId))
+            .Concat(project.Sponsors.Select(s => s.UserId))
+            .Where(id => !string.IsNullOrWhiteSpace(id)
+                && !string.Equals(id, actorUserId, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (recipientIds.Count == 0) return;
+
+        var users = await _db.Users.AsNoTracking()
+            .Where(u => recipientIds.Contains(u.Id) && u.IsActive)
+            .ToListAsync();
+        var actorName = string.IsNullOrWhiteSpace(actorUserId) ? "Someone" : await GetDisplayNameAsync(actorUserId);
+        var url = $"/projects/{project.Id}";
+        var message = $"{actorName} moved the planned end of {project.Name} ({project.ProjectCode}) " +
+                      $"from {oldEnd:yyyy-MM-dd} to {newEnd:yyyy-MM-dd}";
+
+        foreach (var user in users)
+        {
+            try
+            {
+                await _notificationService.CreateAsync(new CreateNotificationDto
+                {
+                    UserId               = user.Id,
+                    Title                = "Project planned end changed",
+                    Message              = message,
+                    Type                 = "Project",
+                    ActionType           = "PlannedEndChanged",
+                    RelatedEntityType    = "Project",
+                    RelatedEntityId      = project.Id,
+                    RelatedEntityCode    = project.ProjectCode,
+                    Url                  = url,
+                    CreatedByUserId      = actorUserId,
+                    CreatedByDisplayName = actorName,
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to create the planned-end notification for {ProjectCode}", project.ProjectCode);
+            }
+
+            if (string.IsNullOrEmpty(user.Email)) continue;
+            var placeholders = BuildProjectPlannedEndChangedPlaceholders(
+                project, oldEnd, newEnd, reason, actorName,
+                !string.IsNullOrWhiteSpace(user.DisplayName) ? user.DisplayName! : user.FullName,
+                $"{_appSettings.FrontendBaseUrl}{url}");
+            try
+            {
+                await _emailSender.SendEmailAsync(ProjectPlannedEndChangedTemplateKey, placeholders,
+                    new List<string> { user.Email }, "Project", project.Id, actorUserId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to send {TemplateKey} to {Email}", ProjectPlannedEndChangedTemplateKey, user.Email);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Placeholders of <c>Project.PlannedEndChanged</c>. Every value is HTML-encoded —
+    /// <see cref="EmailSender"/> puts them into the body as they are.
+    /// </summary>
+    public static Dictionary<string, string> BuildProjectPlannedEndChangedPlaceholders(
+        Project project, DateTime oldEnd, DateTime newEnd, string? reason, string actorName, string recipientName, string projectUrl)
+    {
+        var variance = ActionTracker.Application.Features.Projects.ProjectBaseline.VarianceDays(newEnd, project.BaselinePlannedEndDate);
+        var varianceText = variance switch
+        {
+            null  => "No baseline",
+            0     => "On the baseline end",
+            > 0   => $"{variance} day{(variance == 1 ? "" : "s")} later than the baseline",
+            _     => $"{-variance} day{(variance == -1 ? "" : "s")} earlier than the baseline",
+        };
+        return new Dictionary<string, string>
+        {
+            ["ProjectName"]    = Html(project.Name),
+            ["ProjectCode"]    = Html(project.ProjectCode),
+            ["WorkspaceName"]  = Html(project.Workspace?.Title),
+            ["OldPlannedEnd"]  = Html(oldEnd.ToString("yyyy-MM-dd")),
+            ["NewPlannedEnd"]  = Html(newEnd.ToString("yyyy-MM-dd")),
+            ["BaselineEnd"]    = Html(project.BaselinePlannedEndDate?.ToString("yyyy-MM-dd") ?? "—"),
+            ["VarianceText"]   = Html(varianceText),
+            ["Reason"]         = Html(string.IsNullOrWhiteSpace(reason) ? "No reason given." : reason),
+            ["ActorName"]      = Html(actorName),
+            ["RecipientName"]  = Html(recipientName),
+            ["ProjectUrl"]     = Html(projectUrl),
+        };
+    }
+
     private async Task<string> GetDisplayNameAsync(string userId)
     {
         var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);

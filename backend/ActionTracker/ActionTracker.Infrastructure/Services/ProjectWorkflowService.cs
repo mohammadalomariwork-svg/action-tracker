@@ -5,6 +5,7 @@ using ActionTracker.Application.Features.Notifications;
 using ActionTracker.Application.Features.Notifications.DTOs;
 using ActionTracker.Application.Features.ProjectPeople.Interfaces;
 using ActionTracker.Application.Features.ProjectPeople.Services;
+using ActionTracker.Application.Features.Projects;
 using ActionTracker.Application.Features.Projects.DTOs;
 using ActionTracker.Application.Features.Projects.Interfaces;
 using ActionTracker.Domain.Entities;
@@ -133,14 +134,9 @@ public class ProjectWorkflowService : IProjectWorkflowService
             project.ActualStartDate = DateTime.UtcNow;
             project.IsBaselined = true;
 
-            var operationalMilestones = await _db.Milestones
-                .Where(m => m.ProjectId == project.Id)
-                .ToListAsync();
-            foreach (var m in operationalMilestones)
-            {
-                m.BaselinePlannedStartDate ??= m.PlannedStartDate;
-                m.BaselinePlannedDueDate ??= m.PlannedDueDate;
-            }
+            // WO-2026-11 P-4b (AM-6, rule 1): the baseline of the project, its milestones and
+            // its action items is taken now (operational: on submit).
+            await ProjectBaseline.CaptureAsync(_db, project);
 
             var autoRequest = new ProjectApprovalRequest
             {
@@ -324,15 +320,9 @@ public class ProjectWorkflowService : IProjectWorkflowService
             project.ActualStartDate = DateTime.UtcNow;
             project.IsBaselined = true;
 
-            // Baseline milestones
-            var milestones = await _db.Milestones
-                .Where(m => m.ProjectId == project.Id)
-                .ToListAsync();
-            foreach (var m in milestones)
-            {
-                m.BaselinePlannedStartDate ??= m.PlannedStartDate;
-                m.BaselinePlannedDueDate ??= m.PlannedDueDate;
-            }
+            // WO-2026-11 P-4b (AM-6, rule 1): the baseline of the project, its milestones and
+            // its action items is taken on the final approval.
+            await ProjectBaseline.CaptureAsync(_db, project);
 
             // Auto-close other pending requests
             var otherPending = await _db.ProjectApprovalRequests

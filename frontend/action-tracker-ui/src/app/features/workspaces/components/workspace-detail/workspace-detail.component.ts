@@ -55,6 +55,8 @@ import { emptyPeopleValue, peoplePatch, peopleValueFrom, userListOptions } from 
 import { showErrorHere } from '../../../../core/http/server-reason';
 import { editableStatusOptions, ProjectStatusOption, statusEditHint } from '../../../../shared/utils/project-edit-options.util';
 
+import { ScheduleReasonComponent } from '../../../../shared/components/schedule-reason/schedule-reason.component';
+import { plannedDatesChanged, reasonRequiredForProjectEnd, scheduleReasonProblem, scheduleReasonValue } from '../../../../shared/utils/schedule-baseline.util';
 @Component({
   selector: 'app-workspace-detail',
   standalone: true,
@@ -62,6 +64,7 @@ import { editableStatusOptions, ProjectStatusOption, statusEditHint } from '../.
     SubItemCountComponent, TagChipsComponent, TagFilterComponent,
     CommonModule, RouterLink, FormsModule, ReactiveFormsModule, BreadcrumbComponent, HasPermissionDirective,
     WorkingDayHintComponent, WorkingDaysComponent, ActualDatesFieldsComponent, ProjectClassificationSelectComponent, ProjectPeopleFieldsComponent,
+    ScheduleReasonComponent,
   ],
   templateUrl: './workspace-detail.component.html',
   styleUrl: './workspace-detail.component.scss',
@@ -138,6 +141,27 @@ export class WorkspaceDetailComponent implements OnInit {
   editingActionId: string | null = null;
   /** WO-2026-11 P-4: the edited project item's planned dates are frozen (its `plannedDatesFrozen`). */
   editingActionDatesFrozen = false;
+
+  // ── Planned dates after the baseline (WO-2026-11 P-4b) ─
+  /** The project item being edited (its flags), null for a new item. */
+  editingItemRef: ActionItem | null = null;
+  /** Reason kept with the schedule change when a baselined project item's dates change. */
+  scheduleReason = '';
+
+  /** P-4b (D10): a worker who cannot change the dates is sent to the action page's request dialog. */
+  canRequestItemDates(): boolean {
+    const it = this.editingItemRef;
+    return !!it?.projectId && this.editingActionDatesFrozen && !!it.canRequestDateChange;
+  }
+
+  /** P-4b (rule 6): this edit changes the planned dates of an item whose project has a baseline. */
+  itemDatesRecorded(): boolean {
+    const it = this.editingItemRef;
+    if (!it?.projectId || this.editingActionDatesFrozen || !(it.baselineDueDate || it.addedAfterBaseline)) return false;
+    return plannedDatesChanged(
+      { start: this.originalActionDates.start, end: this.originalActionDates.due },
+      { start: this.actionForm.startDate, end: this.actionForm.dueDate });
+  }
   actionSaving = false;
   actionForm: ActionItemFormData = this.emptyActionForm();
   assigneeDropdownOpen = false;
@@ -164,6 +188,27 @@ export class WorkspaceDetailComponent implements OnInit {
   // Project drawer form
   showProjectForm = false;
   editingProjectId: string | null = null;
+  // ── Planned dates after the baseline (WO-2026-11 P-4b) ──
+  /** Per caller: this caller cannot change the edited project's planned dates (`plannedDatesFrozen`). */
+  projectDatesFrozen = false;
+  projectDatesFrozenNote = '';
+  private editingProjectHasBaseline = false;
+  /** Reason kept with the schedule change. */
+  projectScheduleReason = '';
+
+  /** The edited project has a baseline and this save changes its planned dates: the change is recorded. */
+  projectDatesRecorded(): boolean {
+    if (!this.editingProjectId || !this.editingProjectHasBaseline || this.projectDatesFrozen) return false;
+    return plannedDatesChanged(
+      { start: this.originalProjectDates.start, end: this.originalProjectDates.end },
+      { start: this.projectForm.plannedStartDate, end: this.projectForm.plannedEndDate });
+  }
+
+  /** D3 (client copy): after the baseline, a later planned end needs a reason. */
+  projectReasonRequired(): boolean {
+    return !!this.editingProjectId
+      && reasonRequiredForProjectEnd(this.editingProjectHasBaseline, this.originalProjectDates.end, this.projectForm.plannedEndDate);
+  }
   editingProjectOriginalStatus: ProjectStatus | null = null;
   projectSaving = false;
   projectFormError: string | null = null;
@@ -403,6 +448,7 @@ export class WorkspaceDetailComponent implements OnInit {
   openNewActionForm(): void {
     this.editingActionId = null;
     this.editingActionDatesFrozen = false;
+    this.editingItemRef = null;
     this.actionForm = this.emptyActionForm();
     this.originalActionDates = { start: null, due: null };
     this.editingEscalations = [];
@@ -415,7 +461,9 @@ export class WorkspaceDetailComponent implements OnInit {
 
   openEditActionForm(item: ActionItem): void {
     this.editingActionId = item.id;
-    this.editingActionDatesFrozen = !!item.plannedDatesFrozen;   // WO-2026-11 P-4
+    this.editingActionDatesFrozen = !!item.plannedDatesFrozen;   // WO-2026-11 P-4, per caller since P-4b
+    this.editingItemRef = item;
+    this.scheduleReason = '';
     this.editingEscalations = [...(item.escalations ?? [])]
       .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 
@@ -549,6 +597,7 @@ export class WorkspaceDetailComponent implements OnInit {
           ...toActionItemUpdate(payload),
           ...actualDatesPatch(this.originalActionActual,
             { start: this.actionForm.actualStartDate, end: this.actionForm.actualEndDate }, endAllowed),
+          scheduleChangeReason: this.itemDatesRecorded() ? scheduleReasonValue(this.scheduleReason) : undefined,   // P-4b
         })
       : this.actionService.create(payload);
 
@@ -742,6 +791,9 @@ export class WorkspaceDetailComponent implements OnInit {
   openNewProjectForm(): void {
     this.editingProjectId = null;
     this.editingProjectOriginalStatus = null;
+    this.projectDatesFrozen = false;          // a new project's dates are set freely (P-4b)
+    this.editingProjectHasBaseline = false;
+    this.projectScheduleReason = '';
     this.projectFormError = null;
     this.projectForm = this.emptyProjectForm();
     this.editingProjectClassification = null;
@@ -759,6 +811,11 @@ export class WorkspaceDetailComponent implements OnInit {
   openEditProjectForm(prj: ProjectResponse): void {
     this.editingProjectId = prj.id;
     this.editingProjectOriginalStatus = prj.status;
+    this.projectDatesFrozen = !!prj.plannedDatesFrozen;   // WO-2026-11 P-4b: per caller
+    this.projectDatesFrozenNote = prj.itemsLockedReason
+      ?? "Only the project's managers can change planned dates, while the project is Draft, Active or On Hold.";
+    this.editingProjectHasBaseline = !!prj.hasBaseline;
+    this.projectScheduleReason = '';
     this.projectStatusOptions = editableStatusOptions(prj.status, prj.allowedStatuses);
     this.projectStatusHint = statusEditHint(prj.status);
     this.projectFormError = null;
@@ -867,6 +924,10 @@ export class WorkspaceDetailComponent implements OnInit {
     if (this.isProjectStrategic && !this.projectForm.strategicObjectiveId) {
       return;
     }
+    // WO-2026-11 P-4b (D3): the reason field shows the message.
+    if (this.projectDatesRecorded() && scheduleReasonProblem(this.projectScheduleReason, this.projectReasonRequired())) {
+      return;
+    }
 
     // Working-day rule on the planned dates — the server applies the same check.
     const dateProblem = nonWorkingDatesMessage(this.calendar(), [
@@ -913,6 +974,7 @@ export class WorkspaceDetailComponent implements OnInit {
         plannedEndDate: this.projectForm.plannedEndDate,
         actualStartDate: this.projectForm.actualStartDate || undefined,
         approvedBudget: this.projectForm.approvedBudget ? +this.projectForm.approvedBudget : undefined,
+        scheduleChangeReason: this.projectDatesRecorded() ? scheduleReasonValue(this.projectScheduleReason) : undefined,   // P-4b
       }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.projectSaving = false;

@@ -20,17 +20,25 @@ namespace ActionTracker.Application.Features.Milestones;
 /// project's planned dates moved inward to working days of the workspace calendar
 /// (C-3: dates the system sets are working days too). No Milestone.Created e-mail.
 ///
-/// Its dates widen (never narrow) to hold an item only while the project is Draft;
-/// once the project has left Draft its dates are frozen like every milestone's and
-/// an item outside them is refused. While the project is Draft it also follows a
-/// change of the project's dates (<see cref="FollowProjectDates"/>).
+/// Its dates widen (never narrow) to hold an item while the project is Draft, and —
+/// WO-2026-11 P-4b (AM-6, rule 5) — on an Active or On Hold project when the caller
+/// manages the project (within the project's dates); otherwise an item outside them is
+/// refused. It also follows a change of the project's dates (<see cref="FollowProjectDates"/>;
+/// P-4b D7: also on an Active or On Hold project). After the project's baseline each such
+/// change is recorded as a schedule change.
 /// </summary>
 public static class GeneralMilestone
 {
     public const string DefaultName = "General";
 
-    /// <summary>What the placement needs to know about the project.</summary>
-    public sealed record ProjectDates(Guid Id, Guid WorkspaceId, ProjectStatus Status, DateTime Start, DateTime End);
+    /// <summary>
+    /// What the placement needs to know about the project. P-4b: <paramref name="HasBaseline"/>
+    /// (changes are recorded) and <paramref name="CallerManages"/> (may widen General on an
+    /// Active or On Hold project).
+    /// </summary>
+    public sealed record ProjectDates(
+        Guid Id, Guid WorkspaceId, ProjectStatus Status, DateTime Start, DateTime End,
+        bool HasBaseline = false, bool CallerManages = false);
 
     /// <summary>The project's live General milestone (tracked), or null.</summary>
     public static Task<Milestone?> FindAsync(IAppDbContext db, Guid projectId, CancellationToken ct) =>
@@ -52,30 +60,48 @@ public static class GeneralMilestone
 
         var existing = await FindAsync(db, project.Id, ct);
         var general = existing ?? await CreateAsync(db, calendars, project, ct);
-        if (checkDates) Hold(general, project.Status, itemStart, itemEnd);
+        if (checkDates) Hold(db, general, project, itemStart, itemEnd, record: existing is not null);
         return new Placement(general, Created: existing is null);
     }
 
     /// <summary>The milestone an item was placed into, and whether it was created for it.</summary>
     public sealed record Placement(Milestone Milestone, bool Created);
 
+    /// <summary>On an Active / On Hold project General widens only for someone who manages the project.</summary>
+    public const string WidenManagersOnly =
+        "On an active or on-hold project only the project's managers can widen this milestone.";
+
+    /// <summary>On a closed project General's dates do not change.</summary>
+    public const string WidenClosed =
+        "The milestone's dates cannot change while the project does not accept changes.";
+
     /// <summary>
-    /// Makes the General milestone hold the item's dates: widened while the project is
-    /// Draft, refused once its dates are frozen.
+    /// Makes the General milestone hold the item's dates: widened where the caller may change
+    /// planned dates (<see cref="ProjectContentRules.PlannedDatesEditable"/> — Draft, or an
+    /// Active / On Hold project they manage), refused otherwise. A widening after the
+    /// project's baseline is recorded (<paramref name="record"/> false for a General
+    /// milestone created in this save — it is new, not changed).
     /// </summary>
-    public static void Hold(Milestone general, ProjectStatus projectStatus, DateTime? itemStart, DateTime itemEnd)
+    public static void Hold(
+        IAppDbContext db, Milestone general, ProjectDates project, DateTime? itemStart, DateTime itemEnd, bool record = true)
     {
         var widened = PlannedDateRules.WidenToHold(general.PlannedStartDate, general.PlannedDueDate, itemStart, itemEnd);
         if (widened is null) return;
 
-        if (ProjectContentRules.PlannedDatesFrozen(projectStatus))
+        if (!ProjectContentRules.PlannedDatesEditable(project.Status, project.CallerManages))
         {
             var reason = PlannedDateRules.ItemProblem(itemStart, itemEnd, Ref(general))!;
             throw new PlannedDatesOutsideException(
-                $"{reason} The milestone's dates are frozen because the project has left Draft.");
+                $"{reason} {(ProjectContentRules.IsOpen(project.Status) ? WidenManagersOnly : WidenClosed)}");
         }
 
+        var (oldStart, oldDue) = (general.PlannedStartDate, general.PlannedDueDate);
         (general.PlannedStartDate, general.PlannedDueDate) = widened.Value;
+        if (record)
+            ScheduleChangeLog.Record(db, project.HasBaseline, project.Id,
+                ScheduleChangeRecordType.Milestone, general.Id, general.MilestoneCode, general.Name,
+                oldStart, oldDue, general.PlannedStartDate, general.PlannedDueDate,
+                ScheduleChangeCause.WidenedForItem, reason: null);
     }
 
     /// <summary>A new General milestone, added to the context (not saved).</summary>
@@ -107,9 +133,10 @@ public static class GeneralMilestone
     }
 
     /// <summary>
-    /// While the project is Draft, a change of the project's planned dates moves each
-    /// bound of the General milestone that was equal to the project's (by day). A bound
-    /// someone set by hand stays. Returns true when the dates changed.
+    /// A change of the project's planned dates moves each bound of the General milestone
+    /// that was equal to the project's (by day) — in Draft, and since P-4b (D7) on an Active
+    /// or On Hold project too (the caller records it). A bound someone set by hand stays.
+    /// Returns true when the dates changed.
     /// </summary>
     public static bool FollowProjectDates(Milestone general, DateTime oldStart, DateTime oldEnd, DateTime newStart, DateTime newEnd)
     {

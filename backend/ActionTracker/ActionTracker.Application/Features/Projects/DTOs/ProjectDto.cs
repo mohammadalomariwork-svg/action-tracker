@@ -1,3 +1,4 @@
+using ActionTracker.Application.Features.Projects;
 using ActionTracker.Application.Common.Extensions;
 using ActionTracker.Domain.Enums;
 
@@ -48,6 +49,22 @@ public class ProjectResponseDto
     public bool IsBaselined { get; set; }
     public bool IsDeleted { get; set; }
 
+    // ── Baseline (WO-2026-11 P-4b, AM-6 rules 1 and 7) ──────────────────────
+    /// <summary>Planned start when the project was approved (operational: submitted); null before.</summary>
+    public DateTime? BaselinePlannedStartDate { get; set; }
+
+    /// <summary>Planned end at the baseline; null before.</summary>
+    public DateTime? BaselinePlannedEndDate { get; set; }
+
+    /// <summary>The project has a baseline (approved, or an operational project submitted).</summary>
+    public bool HasBaseline => BaselinePlannedEndDate != null;
+
+    /// <summary>Planned start − baseline start, calendar days (positive = later). Null without a baseline.</summary>
+    public int? PlannedStartBaselineVarianceDays => ProjectBaseline.VarianceDays(PlannedStartDate, BaselinePlannedStartDate);
+
+    /// <summary>Planned end − baseline end, calendar days (positive = late). Null without a baseline.</summary>
+    public int? PlannedEndBaselineVarianceDays => ProjectBaseline.VarianceDays(PlannedEndDate, BaselinePlannedEndDate);
+
     public int ActionItemCount { get; set; }
 
     /// <summary>
@@ -75,8 +92,9 @@ public class ProjectResponseDto
     public string? ItemsLockedReason { get; set; }
 
     /// <summary>
-    /// P-4: the project has left Draft — direct changes to its planned dates and to its
-    /// milestones' and items' planned dates are refused (the freeze, unchanged).
+    /// P-4, per caller since P-4b (AM-6): this caller cannot change the planned dates of the
+    /// project or of its milestones — true unless they manage it and it is Draft, Active or On
+    /// Hold (<c>ProjectAccess.CanChangePlannedDates</c>). Items have their own flag.
     /// </summary>
     public bool PlannedDatesFrozen { get; set; }
 
@@ -172,6 +190,13 @@ public class ProjectUpdateDto
     public DateTime PlannedEndDate { get; set; }
     public DateTime? ActualStartDate { get; set; }
     public decimal? ApprovedBudget { get; set; }
+
+    /// <summary>
+    /// WO-2026-11 P-4b: reason stored with the schedule change when this save changes the
+    /// planned dates of a project that has a baseline (at most 1000 characters). Required
+    /// when the planned end moves later (D3).
+    /// </summary>
+    public string? ScheduleChangeReason { get; set; }
 }
 
 public class StrategicObjectiveOptionDto

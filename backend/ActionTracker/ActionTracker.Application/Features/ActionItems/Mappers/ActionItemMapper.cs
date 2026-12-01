@@ -1,4 +1,5 @@
 using ActionTracker.Application.Features.ActionItems.DTOs;
+using ActionTracker.Application.Features.Projects;
 using ActionTracker.Domain.Entities;
 
 namespace ActionTracker.Application.Features.ActionItems.Mappers;
@@ -24,6 +25,14 @@ public static class ActionItemMapper
         DueDate        = item.DueDate,
         ActualStartDate = item.ActualStartDate,
         ActualEndDate   = item.ActualEndDate,
+        // WO-2026-11 P-4b — the project is loaded with every item the mapper sees.
+        BaselineStartDate = item.BaselineStartDate,
+        BaselineDueDate   = item.BaselineDueDate,
+        AddedAfterBaseline = item.ProjectId != null && item.Project?.BaselinePlannedEndDate != null
+                             && item.BaselineDueDate == null,
+        PlannedStartBaselineVarianceDays = ProjectBaseline.VarianceDays(item.StartDate, item.BaselineStartDate),
+        PlannedEndBaselineVarianceDays   = ProjectBaseline.VarianceDays(item.DueDate, item.BaselineDueDate),
+        ActualEndBaselineVarianceDays    = ProjectBaseline.VarianceDays(item.ActualEndDate, item.BaselineDueDate),
         Progress       = item.Progress,
         IsEscalated    = item.IsEscalated,
         CreatedAt      = item.CreatedAt,

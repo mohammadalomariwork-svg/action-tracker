@@ -81,6 +81,13 @@ public class ActionItemUpdateDto
     public List<string>? Tags { get; set; }
 
     /// <summary>
+    /// WO-2026-11 P-4b: optional reason stored with the schedule change when this save changes
+    /// the planned dates of an item whose project has a baseline (at most 1000 characters).
+    /// Not a field of the item: it never counts as a change.
+    /// </summary>
+    public string? ScheduleChangeReason { get; set; }
+
+    /// <summary>
     /// True when the payload changes nothing but the actual dates. A Done item
     /// accepts only such a payload (WO-2026-11 A-1). <see cref="IsStandalone"/>
     /// is ignored by the server, so it does not count (A-1b).

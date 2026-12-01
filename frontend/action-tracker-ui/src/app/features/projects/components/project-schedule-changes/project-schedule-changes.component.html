@@ -1,0 +1,84 @@
+@if (error(); as e) {
+  <section class="psc" aria-labelledby="psc-title">
+    <h2 id="psc-title" class="psc-title"><i class="bi bi-clock-history me-2" aria-hidden="true"></i>Schedule changes</h2>
+    <p class="psc-error" role="alert">{{ e }}</p>
+  </section>
+} @else if (data(); as d) {
+  <section class="psc" aria-labelledby="psc-title">
+    <div class="psc-head">
+      <h2 id="psc-title" class="psc-title">
+        <i class="bi bi-clock-history me-2" aria-hidden="true"></i>Schedule changes
+        @if (d.changes.length) { <span class="psc-count">({{ d.changes.length }})</span> }
+      </h2>
+      @if (d.hasBaseline) {
+        <p class="psc-baseline">
+          Baseline: {{ d.baselinePlannedStartDate | date:'MMM d, y' }} – {{ d.baselinePlannedEndDate | date:'MMM d, y' }}
+        </p>
+      }
+    </div>
+
+    @if (!d.hasBaseline) {
+      <p class="psc-empty">
+        The baseline is taken when the project is approved (an operational project: when it is submitted).
+        Changes of planned dates after that are listed here.
+      </p>
+    } @else if (d.changes.length === 0) {
+      <p class="psc-empty">No planned date has changed since the baseline.</p>
+    } @else {
+      <div class="table-responsive">
+        <table class="table table-sm psc-table">
+          <caption class="visually-hidden">Changes of planned dates after the baseline, newest first</caption>
+          <thead>
+            <tr>
+              <th scope="col">When</th>
+              <th scope="col">Record</th>
+              <th scope="col">Planned start</th>
+              <th scope="col">Planned end</th>
+              <th scope="col">By</th>
+              <th scope="col">Reason</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of shown(); track c.id) {
+              <tr>
+                <td data-label="When" class="psc-nowrap">{{ c.changedAt | date:'MMM d, y, HH:mm' }}</td>
+                <td data-label="Record">
+                  <span class="psc-type">{{ recordTypeLabel(c.recordType) }}</span>
+                  @if (link(c); as l) {
+                    <a [routerLink]="l">{{ c.recordCode }} {{ c.recordName }}</a>
+                  } @else {
+                    <span>{{ c.recordCode }} {{ c.recordName }}</span>
+                  }
+                  @if (causeLabel(c.cause); as cause) { <span class="psc-cause">{{ cause }}</span> }
+                </td>
+                <td data-label="Planned start" class="psc-nowrap">
+                  @if (c.startShiftDays) {
+                    {{ c.oldStartDate | date:'MMM d' }} → {{ c.newStartDate | date:'MMM d, y' }}
+                    <span class="psc-shift">{{ shiftLabel(c.startShiftDays) }}</span>
+                  } @else {
+                    <span class="psc-muted">{{ c.newStartDate ? (c.newStartDate | date:'MMM d, y') : '—' }}</span>
+                  }
+                </td>
+                <td data-label="Planned end" class="psc-nowrap">
+                  @if (c.endShiftDays) {
+                    {{ c.oldEndDate | date:'MMM d' }} → {{ c.newEndDate | date:'MMM d, y' }}
+                    <span class="psc-shift" [class.psc-shift--later]="c.endShiftDays > 0">{{ shiftLabel(c.endShiftDays) }}</span>
+                  } @else {
+                    <span class="psc-muted">{{ c.newEndDate | date:'MMM d, y' }}</span>
+                  }
+                </td>
+                <td data-label="By">{{ c.changedByName || 'System' }}</td>
+                <td data-label="Reason" class="psc-reason">{{ c.reason || '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (d.changes.length > limit) {
+        <button type="button" class="btn btn-sm psc-toggle" (click)="toggle()" [attr.aria-expanded]="expanded()">
+          {{ expanded() ? 'Show the latest ' + limit : 'Show all ' + d.changes.length }}
+        </button>
+      }
+    }
+  </section>
+}

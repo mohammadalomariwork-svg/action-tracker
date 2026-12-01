@@ -47,6 +47,9 @@ import { TagChipsComponent } from '../../../../shared/components/tag-chips/tag-c
 import { tagsCell } from '../../../../shared/utils/tag-rules.util';
 import { showErrorHere } from '../../../../core/http/server-reason';
 
+import { ScheduleReasonComponent } from '../../../../shared/components/schedule-reason/schedule-reason.component';
+import { plannedDatesChanged, scheduleReasonValue } from '../../../../shared/utils/schedule-baseline.util';
+import { BaselineVarianceComponent } from '../../../../shared/components/baseline-variance/baseline-variance.component';
 @Component({
   selector: 'app-milestone-detail',
   standalone: true,
@@ -54,6 +57,7 @@ import { showErrorHere } from '../../../../core/http/server-reason';
     SubItemCountComponent, TagChipsComponent,
     CommonModule, FormsModule, RouterLink, BreadcrumbComponent, CommentsSectionComponent, DocumentsSectionComponent,
     WorkingDayHintComponent, WorkingDaysComponent, ActualDatesFieldsComponent, HasPermissionDirective,
+    ScheduleReasonComponent, BaselineVarianceComponent,
   ],
   templateUrl: './milestone-detail.component.html',
   styleUrl: './milestone-detail.component.scss',
@@ -94,6 +98,31 @@ export class MilestoneDetailComponent implements OnInit {
   projectDatesFrozen = false;
   /** P-4: the action item being edited has frozen planned dates (its `plannedDatesFrozen`). */
   editingActionDatesFrozen = false;
+
+  // ── Planned dates after the baseline (WO-2026-11 P-4b) ─
+  /** The project item being edited (its flags), null for a new item. */
+  editingItemRef: ActionItem | null = null;
+  /** P-4b: the project has a baseline (milestone date changes are recorded). */
+  projectHasBaseline = false;
+  /** P-4b: reason kept with a milestone's schedule change. */
+  milestoneScheduleReason = '';
+  /** Reason kept with the schedule change when a baselined project item's dates change. */
+  scheduleReason = '';
+
+  /** P-4b (D10): a worker who cannot change the dates is sent to the action page's request dialog. */
+  canRequestItemDates(): boolean {
+    const it = this.editingItemRef;
+    return !!it?.projectId && this.editingActionDatesFrozen && !!it.canRequestDateChange;
+  }
+
+  /** P-4b (rule 6): this edit changes the planned dates of an item whose project has a baseline. */
+  itemDatesRecorded(): boolean {
+    const it = this.editingItemRef;
+    if (!it?.projectId || this.editingActionDatesFrozen || !(it.baselineDueDate || it.addedAfterBaseline)) return false;
+    return plannedDatesChanged(
+      { start: this.originalActionDates.start, end: this.originalActionDates.due },
+      { start: this.actionForm.startDate, end: this.actionForm.dueDate });
+  }
   /** WO-2026-11 P-2: the caller sees the workspace only through a project role (no link; calendar through the project). */
   viaProjectRole = false;
 
@@ -244,7 +273,8 @@ export class MilestoneDetailComponent implements OnInit {
           this.canManage = !!res.data?.canManage;
           this.canManageItems = !!res.data?.canManageItems;                        // WO-2026-11 P-4
           this.itemsLockedReason = this.canManage ? res.data?.itemsLockedReason ?? null : null;
-          this.projectDatesFrozen = !!res.data?.plannedDatesFrozen;
+          this.projectDatesFrozen = !!res.data?.plannedDatesFrozen;   // per caller since WO-2026-11 P-4b
+          this.projectHasBaseline = !!res.data?.hasBaseline;
           this.viaProjectRole = res.data?.canOpenWorkspace === false;
           this.calendarViaProject.set(this.viaProjectRole ? this.projectId : null);
           this.calendarWorkspaceId.set(this.workspaceId);
@@ -371,6 +401,7 @@ export class MilestoneDetailComponent implements OnInit {
   openNewActionForm(): void {
     this.editingActionId = null;
     this.editingActionDatesFrozen = false;   // a new item's dates are set freely (P-4)
+    this.editingItemRef = null;
     this.actionForm = this.emptyActionForm();
     this.originalActionDates = { start: null, due: null };
     this.editingEscalations = [];
@@ -381,7 +412,9 @@ export class MilestoneDetailComponent implements OnInit {
 
   openEditActionForm(item: ActionItem): void {
     this.editingActionId = item.id;
-    this.editingActionDatesFrozen = !!item.plannedDatesFrozen;   // WO-2026-11 P-4
+    this.editingActionDatesFrozen = !!item.plannedDatesFrozen;   // WO-2026-11 P-4, per caller since P-4b
+    this.editingItemRef = item;
+    this.scheduleReason = '';
     this.actionForm = {
       title:       item.title,
       description: item.description,
@@ -493,6 +526,7 @@ export class MilestoneDetailComponent implements OnInit {
           ...toActionItemUpdate(payload),
           ...actualDatesPatch(this.originalActionActual,
             { start: this.actionForm.actualStartDate, end: this.actionForm.actualEndDate }, endAllowed),
+          scheduleChangeReason: this.itemDatesRecorded() ? scheduleReasonValue(this.scheduleReason) : undefined,   // P-4b
         })
       : this.actionService.create(payload);
 
@@ -578,7 +612,15 @@ export class MilestoneDetailComponent implements OnInit {
       start: this.milestoneEditForm.plannedStartDate || null,
       due:   this.milestoneEditForm.plannedDueDate || null,
     };
+    this.milestoneScheduleReason = '';
     this.showEditMilestoneForm = true;
+  }
+
+  /** P-4b: the project has a baseline and this milestone edit changes its planned dates (recorded). */
+  milestoneDatesRecorded(): boolean {
+    return this.projectHasBaseline && !this.projectDatesFrozen && plannedDatesChanged(
+      { start: this.originalMilestoneDates.start, end: this.originalMilestoneDates.due },
+      { start: this.milestoneEditForm.plannedStartDate, end: this.milestoneEditForm.plannedDueDate });
   }
 
   cancelEditMilestoneForm(): void {
@@ -615,6 +657,7 @@ export class MilestoneDetailComponent implements OnInit {
       status: +this.milestoneEditForm.status as MilestoneStatus,
       completionPercentage: +this.milestoneEditForm.completionPercentage,
       approverUserId: this.milestoneEditForm.approverUserId || undefined,
+      scheduleChangeReason: this.milestoneDatesRecorded() ? scheduleReasonValue(this.milestoneScheduleReason) : undefined,   // P-4b
     };
 
     this.milestoneService.update(this.projectId, this.milestoneId, payload)

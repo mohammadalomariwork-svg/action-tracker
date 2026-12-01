@@ -82,6 +82,14 @@ public class MilestoneService : IMilestoneService
     private async Task FillMyAccessAsync(Guid projectId, IReadOnlyCollection<MilestoneResponseDto> dtos, CancellationToken ct)
     {
         if (dtos.Count == 0) return;
+
+        // WO-2026-11 P-4b (rule 7): a milestone without a baseline in a baselined project
+        // was added after approval.
+        var projectHasBaseline = await _db.Projects.IgnoreQueryFilters().AsNoTracking()
+            .AnyAsync(p => p.Id == projectId && p.BaselinePlannedEndDate != null, ct);
+        foreach (var d in dtos)
+            d.AddedAfterBaseline = projectHasBaseline && d.BaselinePlannedDueDate == null;
+
         var access = await _access.GetAsync(projectId);
         if (access?.CanManageItems != true) return;   // CanDelete stays false
 
@@ -225,15 +233,13 @@ public class MilestoneService : IMilestoneService
 
         EnsureKnownPhase(dto.Phase);
 
-        // Check if project is frozen (not Draft) — block date changes (the freeze, unchanged)
-        if (project != null && project.Status != ProjectStatus.Draft)
-        {
-            if (milestone.PlannedStartDate != dto.PlannedStartDate ||
-                milestone.PlannedDueDate != dto.PlannedDueDate)
-            {
-                throw new ArgumentException("Milestone dates cannot be changed after the project has been submitted for approval or activated.");
-            }
-        }
+        // WO-2026-11 P-4b (AM-6, rule 2): the freeze is gone — whoever manages the project
+        // (checked above) changes the planned dates of its milestones on a Draft, Active or
+        // On Hold project (a closed one was refused above). After the baseline each change is
+        // recorded. Compared by calendar day.
+        var plannedStartChanges = PlannedDateRules.Day(dto.PlannedStartDate) != PlannedDateRules.Day(milestone.PlannedStartDate);
+        var plannedDueChanges   = PlannedDateRules.Day(dto.PlannedDueDate)   != PlannedDateRules.Day(milestone.PlannedDueDate);
+        var scheduleReason      = ScheduleChangeLog.CleanReason(dto.ScheduleChangeReason);
 
         if (dto.PlannedDueDate < dto.PlannedStartDate)
             throw new ArgumentException("Planned due date must be on or after the planned start date.");
@@ -255,8 +261,14 @@ public class MilestoneService : IMilestoneService
         milestone.Description = dto.Description?.Trim();
         milestone.SequenceOrder = dto.SequenceOrder;
         milestone.Phase = dto.Phase;
-        milestone.PlannedStartDate = dto.PlannedStartDate;
-        milestone.PlannedDueDate = dto.PlannedDueDate;
+        var (oldPlannedStart, oldPlannedDue) = (milestone.PlannedStartDate, milestone.PlannedDueDate);
+        if (plannedStartChanges) milestone.PlannedStartDate = dto.PlannedStartDate;
+        if (plannedDueChanges)   milestone.PlannedDueDate   = dto.PlannedDueDate;
+        if (project != null)
+            ScheduleChangeLog.Record(_db, ProjectBaseline.Has(project), project.Id,
+                ScheduleChangeRecordType.Milestone, milestone.Id, milestone.MilestoneCode, milestone.Name,
+                oldPlannedStart, oldPlannedDue, milestone.PlannedStartDate, milestone.PlannedDueDate,
+                ScheduleChangeCause.Direct, scheduleReason);
         milestone.ActualCompletionDate = dto.ActualCompletionDate;
         milestone.IsDeadlineFixed = dto.IsDeadlineFixed;
         milestone.Status = dto.Status;
@@ -403,27 +415,8 @@ public class MilestoneService : IMilestoneService
                 new PlannedDateRules.MilestoneRef(milestone.MilestoneCode, milestone.Name, newStart, newDue), leftOutside));
     }
 
-    public async Task BaselineMilestonesAsync(Guid projectId, CancellationToken ct)
-    {
-        // WO-2026-11 P-2: a visible project needs the manage right. A hidden or
-        // unknown one keeps today's answer (nothing to baseline).
-        var access = await _access.GetAsync(projectId);
-        if (access != null && !access.CanManage)
-            await _access.EnsureCanManageAsync(projectId);
-
-        var milestones = await _db.Milestones
-            .Where(m => m.ProjectId == projectId)
-            .ToListAsync(ct);
-
-        foreach (var m in milestones)
-        {
-            m.BaselinePlannedStartDate = m.PlannedStartDate;
-            m.BaselinePlannedDueDate = m.PlannedDueDate;
-        }
-
-        await _db.SaveChangesAsync(ct);
-        _logger.LogInformation("Baselined {Count} milestones for project {ProjectId}", milestones.Count, projectId);
-    }
+    // WO-2026-11 P-4b (D6): BaselineMilestonesAsync (POST /baseline, re-baselining) was removed —
+    // the baseline is taken once, by ProjectBaseline.CaptureAsync on approval / operational submit.
 
     public async Task<MilestoneStatsDto> GetMilestoneStatsAsync(Guid milestoneId, CancellationToken ct)
     {

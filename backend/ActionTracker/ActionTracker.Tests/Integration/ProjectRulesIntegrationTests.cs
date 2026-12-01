@@ -93,7 +93,9 @@ public class ProjectRulesIntegrationTests
         var project = await ReadAsync<ProjectResponseDto>(await SendAsync(HttpMethod.Get, $"/api/projects/{w.ProjectId}", w.Lead));
         project.CanManageItems.Should().BeTrue();
         project.ItemsLockedReason.Should().BeNull();
-        project.PlannedDatesFrozen.Should().BeTrue();
+        project.PlannedDatesFrozen.Should().BeFalse("P-4b: the lead PM changes planned dates on an open project");
+        (await ReadAsync<ProjectResponseDto>(await SendAsync(HttpMethod.Get, $"/api/projects/{w.ProjectId}", w.Viewer)))
+            .PlannedDatesFrozen.Should().BeTrue("a viewer does not");
 
         // A reader of the project (viewer): refused with the ownership reason.
         (await StatusAsync(HttpMethod.Post, $"/api/projects/{w.ProjectId}/milestones", w.Viewer, NoPhaseMilestone("x"))).Should().Be(HttpStatusCode.Forbidden);
@@ -161,25 +163,30 @@ public class ProjectRulesIntegrationTests
     }
 
     [Fact]
-    public async Task A_frozen_date_on_an_Active_project_still_goes_through_the_change_request()
+    public async Task On_an_Active_project_the_lead_changes_a_date_directly_and_an_assignee_goes_through_the_change_request()
     {
+        // WO-2026-11 P-4b (AM-6) replaced the freeze this test used to show.
         var w = await BuildWorldAsync(AppRoles.ProjectManager, isPrivate: false);
         var created = await ReadAsync<ActionItemResponseDto>(await SendAsync(HttpMethod.Post, "/api/action-items", w.Lead, ItemBody(w)));
         await SetStatusAsync(w.ProjectId, ProjectStatus.Active);
         var newDue = new DateTime(2030, 6, 21);   // Friday, inside the General milestone
 
-        var put = await SendAsync(HttpMethod.Put, $"/api/action-items/{created.Id}", w.Lead, new { id = created.Id, dueDate = newDue });
-        put.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await MessageAsync(put)).Should().StartWith("Action item dates cannot be changed");
+        (await StatusAsync(HttpMethod.Put, $"/api/action-items/{created.Id}", w.Lead, new { id = created.Id, dueDate = newDue }))
+            .Should().Be(HttpStatusCode.OK);
 
-        var request = await SendAsync(HttpMethod.Post, "/api/action-items/workflow/date-change-request", w.Lead,
-            new { actionItemId = created.Id, newStartDate = Start, newDueDate = newDue, reason = "More time" });
+        // The team member assigned to ItemTeam does not manage the project: 403 with the reason, then a request.
+        var put = await SendAsync(HttpMethod.Put, $"/api/action-items/{w.ItemTeamId}", w.Team, new { id = w.ItemTeamId, dueDate = newDue });
+        put.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await MessageAsync(put)).Should().Be(ActionTracker.Application.Features.ProjectPeople.ProjectAccessDeniedException.PlannedDatesManagersOnly);
+
+        var request = await SendAsync(HttpMethod.Post, "/api/action-items/workflow/date-change-request", w.Team,
+            new { actionItemId = w.ItemTeamId, newStartDate = Start, newDueDate = newDue, reason = "More time" });
         request.StatusCode.Should().Be(HttpStatusCode.OK, await request.Content.ReadAsStringAsync());
         var requestId = (await ReadAsync<WorkflowRequestResponseDto>(request)).Id;
 
         (await StatusAsync(HttpMethod.Put, $"/api/action-items/workflow/requests/{requestId}/review", w.Lead, new { isApproved = true }))
             .Should().Be(HttpStatusCode.OK);
-        (await ReadAsync<ActionItemResponseDto>(await SendAsync(HttpMethod.Get, $"/api/action-items/{created.Id}", w.Lead)))
+        (await ReadAsync<ActionItemResponseDto>(await SendAsync(HttpMethod.Get, $"/api/action-items/{w.ItemTeamId}", w.Lead)))
             .DueDate.Date.Should().Be(newDue);
     }
 

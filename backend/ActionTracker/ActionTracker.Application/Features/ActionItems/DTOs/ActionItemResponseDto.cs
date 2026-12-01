@@ -44,6 +44,25 @@ public class ActionItemResponseDto
     public int? ActualEndVarianceDays =>
         ActualEndDate.HasValue ? (int)(ActualEndDate.Value.Date - DueDate.Date).TotalDays : null;
 
+    // ── Baseline (WO-2026-11 P-4b, AM-6 rules 1 and 7) ──────────────────────
+    /// <summary>Planned start when the project got its baseline; null without one.</summary>
+    public DateTime? BaselineStartDate { get; set; }
+
+    /// <summary>Planned end when the project got its baseline; null without one.</summary>
+    public DateTime? BaselineDueDate { get; set; }
+
+    /// <summary>A project item without a baseline in a project that has one: "added after approval".</summary>
+    public bool AddedAfterBaseline { get; set; }
+
+    /// <summary>Planned start − baseline start, calendar days (positive = later). Null without both.</summary>
+    public int? PlannedStartBaselineVarianceDays { get; set; }
+
+    /// <summary>Planned end − baseline end, calendar days (positive = late). Null without a baseline.</summary>
+    public int? PlannedEndBaselineVarianceDays { get; set; }
+
+    /// <summary>Actual end − baseline end, calendar days (positive = late). Null without both.</summary>
+    public int? ActualEndBaselineVarianceDays { get; set; }
+
     public int Progress { get; set; }
     public bool IsEscalated { get; set; }
 
@@ -92,10 +111,17 @@ public class ActionItemResponseDto
     public bool CanEdit { get; set; }
 
     /// <summary>
-    /// WO-2026-11 P-4: a project item whose project has left Draft — a direct change of its
-    /// planned dates is refused (the freeze, unchanged); they change through a date-change request.
+    /// WO-2026-11 P-4, per caller since P-4b (AM-6): a project item whose planned dates this caller
+    /// cannot change with a PUT — Draft: whoever may edit it; Active / On Hold: only the project's
+    /// managers; Pending Approval, Completed, Cancelled: nobody. Always false for a standalone item.
     /// </summary>
     public bool PlannedDatesFrozen { get; set; }
+
+    /// <summary>
+    /// WO-2026-11 P-4b: a date-change request from this caller would be accepted (they may work on
+    /// the item, it is not Done / Deferred / Cancelled, its project is open, none is pending).
+    /// </summary>
+    public bool CanRequestDateChange { get; set; }
 
     /// <summary>
     /// WO-2026-11 P-2b (B4): the caller may give direction now (the item is escalated and they

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using ActionTracker.Application.Common.Extensions;
+using ActionTracker.Application.Features.Projects;
 using ActionTracker.Domain.Enums;
 
 namespace ActionTracker.Application.Features.Milestones.DTOs;
@@ -48,6 +49,19 @@ public class MilestoneResponseDto
 
     /// <summary>Positive = behind schedule, negative = ahead of schedule, null = no baseline.</summary>
     public int? ScheduleVarianceDays { get; set; }
+
+    // ── WO-2026-11 P-4b (AM-6, rule 7) ───────────────────────────────────────
+    /// <summary>A milestone without a baseline in a project that has one: "added after approval".</summary>
+    public bool AddedAfterBaseline { get; set; }
+
+    /// <summary>Planned start − baseline start, calendar days (positive = later).</summary>
+    public int? PlannedStartBaselineVarianceDays => ProjectBaseline.VarianceDays(PlannedStartDate, BaselinePlannedStartDate);
+
+    /// <summary>Planned due − baseline due, calendar days (positive = late).</summary>
+    public int? PlannedEndBaselineVarianceDays => ProjectBaseline.VarianceDays(PlannedDueDate, BaselinePlannedDueDate);
+
+    /// <summary>Actual completion − baseline due, calendar days (positive = late); null without both.</summary>
+    public int? ActualEndBaselineVarianceDays => ProjectBaseline.VarianceDays(ActualCompletionDate, BaselinePlannedDueDate);
 
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
@@ -113,4 +127,11 @@ public class MilestoneUpdateDto
     public decimal CompletionPercentage { get; set; }
 
     public string? ApproverUserId { get; set; }
+
+    /// <summary>
+    /// WO-2026-11 P-4b: optional reason stored with the schedule change when this save changes
+    /// the planned dates of a milestone whose project has a baseline.
+    /// </summary>
+    [MaxLength(1000)]
+    public string? ScheduleChangeReason { get; set; }
 }

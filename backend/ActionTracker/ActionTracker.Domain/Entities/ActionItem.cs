@@ -49,6 +49,19 @@ public class ActionItem
     /// </summary>
     public DateTime? ActualEndDate { get; set; }
 
+    /// <summary>
+    /// The planned start when the item's project got its baseline (approval, or an
+    /// operational submit) — WO-2026-11 P-4b (AM-6). Never changed by a later edit;
+    /// cleared when the item moves to another project (D8). Standalone items have none.
+    /// </summary>
+    public DateTime? BaselineStartDate { get; set; }
+
+    /// <summary>
+    /// The planned end at the baseline (P-4b). Non-null = the item has a baseline; a
+    /// project item without one in a baselined project was added after approval.
+    /// </summary>
+    public DateTime? BaselineDueDate { get; set; }
+
     private int _progress;
 
     /// <summary>Completion percentage. Must be between 0 and 100.</summary>

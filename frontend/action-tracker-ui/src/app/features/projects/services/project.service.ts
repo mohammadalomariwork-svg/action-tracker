@@ -9,6 +9,7 @@ import {
   ProjectFilter,
   ProjectStats,
   ProjectDateConflicts,
+  ProjectScheduleChanges,
   StrategicObjectiveOption,
 } from '../models/project.models';
 import { ApiResponse, PagedResult } from '../../../core/models/api-response.model';
@@ -70,6 +71,11 @@ export class ProjectService {
   /** WO-2026-11 P-4 (rule 6): existing records whose planned dates do not nest — read-only. */
   getDateConflicts(projectId: string): Observable<ApiResponse<ProjectDateConflicts>> {
     return this.http.get<ApiResponse<ProjectDateConflicts>>(`${this.apiUrl}/${projectId}/date-conflicts`);
+  }
+
+  /** WO-2026-11 P-4b (rule 6): every planned-date change after the project's baseline, newest first. */
+  getScheduleChanges(projectId: string): Observable<ApiResponse<ProjectScheduleChanges>> {
+    return this.http.get<ApiResponse<ProjectScheduleChanges>>(`${this.apiUrl}/${projectId}/schedule-changes`);
   }
 
   getStrategicObjectivesForWorkspace(workspaceId: string): Observable<ApiResponse<StrategicObjectiveOption[]>> {

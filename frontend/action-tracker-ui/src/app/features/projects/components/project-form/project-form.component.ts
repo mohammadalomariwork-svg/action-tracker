@@ -53,10 +53,14 @@ function dateRangeValidator(group: AbstractControl): ValidationErrors | null {
   return null;
 }
 
+import { ScheduleReasonComponent } from '../../../../shared/components/schedule-reason/schedule-reason.component';
+import { dayOf, plannedDatesChanged, reasonRequiredForProjectEnd, scheduleReasonProblem, scheduleReasonValue } from '../../../../shared/utils/schedule-baseline.util';
+
 @Component({
   selector: 'app-project-form',
   standalone: true,
   imports: [
+    ScheduleReasonComponent,
     CommonModule, ReactiveFormsModule, FormsModule, RouterLink, BreadcrumbComponent, PageHeaderComponent,
     WorkingDayHintComponent, WorkingDaysComponent, ProjectClassificationSelectComponent,
     ProjectPeopleFieldsComponent,
@@ -79,6 +83,30 @@ export class ProjectFormComponent implements OnInit {
   projectId: string | null = null;
   workspaceId!: string;
   isBaselined = false;
+  // ── Planned dates after the baseline (WO-2026-11 P-4b) ──
+  /** Per caller: this caller cannot change the planned dates (`plannedDatesFrozen`). */
+  datesFrozen = false;
+  datesFrozenNote = '';
+  projectHasBaseline = false;
+  baselineLabel = '';
+  private storedPlannedEnd: string | null = null;
+  private storedPlannedStart: string | null = null;
+  /** Reason kept with the schedule change. */
+  scheduleReason = '';
+
+  /** The project has a baseline and this edit changes its planned dates: the change is recorded. */
+  datesRecorded(): boolean {
+    if (!this.isEditMode || !this.projectHasBaseline || this.datesFrozen) return false;
+    const v = this.form.getRawValue();
+    return plannedDatesChanged(
+      { start: this.storedPlannedStart, end: this.storedPlannedEnd },
+      { start: v.plannedStartDate, end: v.plannedEndDate });
+  }
+
+  /** D3 (client copy): after the baseline, a later planned end needs a reason. */
+  reasonRequired(): boolean {
+    return reasonRequiredForProjectEnd(this.projectHasBaseline, this.storedPlannedEnd, this.form.getRawValue().plannedEndDate);
+  }
   needsWorkspaceSelector = false;
   workspaces: WorkspaceList[] = [];
 
@@ -223,6 +251,8 @@ export class ProjectFormComponent implements OnInit {
         this.errorMessage = 'At least one sponsor is required.';
       return;
     }
+    // WO-2026-11 P-4b (D3): the reason field shows the message.
+    if (this.datesRecorded() && scheduleReasonProblem(this.scheduleReason, this.reasonRequired())) return;
 
     this.isLoading = true;
     this.errorMessage = null;
@@ -283,6 +313,7 @@ export class ProjectFormComponent implements OnInit {
       plannedEndDate: v.plannedEndDate,
       actualStartDate: v.actualStartDate || undefined,
       approvedBudget: v.approvedBudget ? +v.approvedBudget : undefined,
+      scheduleChangeReason: this.datesRecorded() ? scheduleReasonValue(this.scheduleReason) : undefined,   // P-4b
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.isLoading = false;
@@ -494,6 +525,16 @@ export class ProjectFormComponent implements OnInit {
           this.workspaceId = p.workspaceId;
           this.calendarWorkspaceId.set(p.workspaceId);
           this.isBaselined = p.isBaselined;
+          // WO-2026-11 P-4b: planned dates follow the server's per-caller flag.
+          this.datesFrozen = !!p.plannedDatesFrozen;
+          this.datesFrozenNote = p.itemsLockedReason
+            ?? "Only the project's managers can change planned dates, while the project is Draft, Active or On Hold.";
+          this.projectHasBaseline = !!p.hasBaseline;
+          this.baselineLabel = p.hasBaseline
+            ? `${dayOf(p.baselinePlannedStartDate)} – ${dayOf(p.baselinePlannedEndDate)}` : '';
+          this.storedPlannedStart = dayOf(p.plannedStartDate) || null;
+          this.storedPlannedEnd = dayOf(p.plannedEndDate) || null;
+          this.scheduleReason = '';
           this.originalStatus = p.status;
           this.statusOptions = editableStatusOptions(p.status, p.allowedStatuses);
           this.statusHint = statusEditHint(p.status);
@@ -532,9 +573,8 @@ export class ProjectFormComponent implements OnInit {
             actualStartDate: p.actualStartDate ? String(p.actualStartDate).substring(0, 10) : '',
           });
 
-          // Freeze dates when project is not Draft (submitted for approval or active)
-          const isNotDraft = p.status !== ProjectStatus.Draft;
-          if (this.isBaselined || isNotDraft) {
+          // P-4b: planned dates are read-only where this caller cannot change them (per-caller flag).
+          if (this.datesFrozen) {
             this.form.get('plannedStartDate')!.disable();
             this.form.get('plannedEndDate')!.disable();
           }

@@ -581,3 +581,10 @@
 }
 .mp-locked-note { margin-top: 0.25rem; color: var(--t2); font-size: 0.8125rem; }
 .mp-field-hint { display: block; margin-top: 0.25rem; color: var(--t2); font-size: 0.8125rem; }
+
+// WO-2026-11 P-4b: who may change the planned dates (--t2: 4.5:1 in both themes).
+.mp-form-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
+  color: var(--t2);
+}

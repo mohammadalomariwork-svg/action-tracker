@@ -68,6 +68,11 @@ interface EditFormData {
   actualStartDate: string;
 }
 
+import { ScheduleReasonComponent } from '../../../../shared/components/schedule-reason/schedule-reason.component';
+import { BaselineVarianceComponent } from '../../../../shared/components/baseline-variance/baseline-variance.component';
+import { ProjectScheduleChangesComponent } from '../project-schedule-changes/project-schedule-changes.component';
+import { plannedDatesChanged, reasonRequiredForProjectEnd, scheduleReasonProblem, scheduleReasonValue } from '../../../../shared/utils/schedule-baseline.util';
+
 @Component({
   selector: 'app-project-detail',
   standalone: true,
@@ -77,6 +82,7 @@ interface EditFormData {
     MilestoneSectionComponent, RiskRegisterSectionComponent, BreadcrumbComponent, HasPermissionDirective,
     WorkingDayHintComponent, WorkingDaysComponent, ProjectClassificationSelectComponent,
     ProjectPeoplePanelComponent, ProjectPeopleFieldsComponent, ProjectDateConflictsComponent,
+    ScheduleReasonComponent, BaselineVarianceComponent, ProjectScheduleChangesComponent,
   ],
   templateUrl: './project-detail.component.html',
   styleUrl: './project-detail.component.scss',
@@ -322,6 +328,7 @@ export class ProjectDetailComponent implements OnInit {
     return !!this.project && this.project.status === ProjectStatus.PendingApproval;
   }
 
+  /** Not Draft (submitted or later). P-4b: the Edit button follows `canManageItems` instead. */
   get isProjectFrozen(): boolean {
     return !!this.project && this.project.status !== ProjectStatus.Draft;
   }
@@ -458,6 +465,7 @@ export class ProjectDetailComponent implements OnInit {
     this.refreshLeadPmChoices();
 
     this.editTriedSave = false;
+    this.editScheduleReason = '';
     this.saveEditError = null;
     this.loadEditPeople(prj);
 
@@ -561,6 +569,23 @@ export class ProjectDetailComponent implements OnInit {
       && this.editForm.plannedEndDate <= this.editForm.plannedStartDate);
   }
 
+  // ── Planned dates after the baseline (WO-2026-11 P-4b) ──
+  /** Reason kept with the schedule change. */
+  editScheduleReason = '';
+
+  /** The project has a baseline and this edit changes its planned dates: the change is recorded. */
+  editDatesRecorded(): boolean {
+    const prj = this.project;
+    return !!prj?.hasBaseline && plannedDatesChanged(
+      { start: prj.plannedStartDate, end: prj.plannedEndDate },
+      { start: this.editForm.plannedStartDate, end: this.editForm.plannedEndDate });
+  }
+
+  /** D3: a later planned end after the baseline needs a reason (client copy of the server rule). */
+  editReasonRequired(): boolean {
+    return reasonRequiredForProjectEnd(this.project?.hasBaseline, this.project?.plannedEndDate, this.editForm.plannedEndDate);
+  }
+
   saveEdit(): void {
     this.editTriedSave = true;
     if (!this.editForm.name.trim() || !this.editForm.projectManagerUserId
@@ -570,6 +595,10 @@ export class ProjectDetailComponent implements OnInit {
       return;
     }
     if (this.isProjectStrategic && !this.editForm.strategicObjectiveId) {
+      return;
+    }
+    // WO-2026-11 P-4b (D3): after the baseline, a later planned end needs a reason (the field says so).
+    if (this.editDatesRecorded() && scheduleReasonProblem(this.editScheduleReason, this.editReasonRequired())) {
       return;
     }
 
@@ -664,6 +693,7 @@ export class ProjectDetailComponent implements OnInit {
       plannedEndDate:         this.editForm.plannedEndDate,
       actualStartDate:        this.editForm.actualStartDate || undefined,
       approvedBudget:         this.editForm.approvedBudget ? +this.editForm.approvedBudget : undefined,
+      scheduleChangeReason:   this.editDatesRecorded() ? scheduleReasonValue(this.editScheduleReason) : undefined,   // P-4b
     };
 
     this.projectService.update(this.projectId, payload)

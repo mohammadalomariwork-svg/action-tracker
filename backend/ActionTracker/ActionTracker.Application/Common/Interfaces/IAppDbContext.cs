@@ -40,6 +40,7 @@ public interface IAppDbContext
     DbSet<ProjectMember>    ProjectMembers  { get; }   // WO-2026-11 P-2
     DbSet<Milestone>        Milestones      { get; }
     DbSet<ProjectRisk>      ProjectRisks    { get; }
+    DbSet<ProjectScheduleChange> ProjectScheduleChanges { get; }   // WO-2026-11 P-4b
 
     DbSet<StrategicObjective> StrategicObjectives { get; }
     DbSet<StrategicPlan>      StrategicPlans      { get; }

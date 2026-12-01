@@ -505,28 +505,31 @@ public class ProjectRulesTests : IDisposable
         moved.MilestoneId.Should().Be((await GeneralMilestonesAsync(p.Id)).Single().Id);
     }
 
-    // ── The planned-date freeze, unchanged ────────────────────────────────────
+    // ── Planned dates on an active project (WO-2026-11 P-4b replaced the freeze) ─
+    // System context manages every project; who may change dates per person is
+    // ScheduleBaselineTests' and OwnershipRuleTests' job.
 
     [Fact]
-    public async Task On_an_active_project_a_frozen_item_date_changes_only_through_the_change_request()
+    public async Task On_an_active_project_a_manager_changes_an_item_date_directly_and_the_change_request_still_works()
     {
         var p = await AddProjectAsync(ProjectStatus.Active);
         var m = await AddMilestoneAsync(p.Id, Start, End);
         var item = await AddItemAsync(p, m.Id, Start, MsEnd);
 
-        await Items().Invoking(s => s.UpdateAsync(item.Id, new ActionItemUpdateDto { Id = item.Id, DueDate = Late }, UserId, default))
-            .Should().ThrowAsync<ArgumentException>().WithMessage("Action item dates cannot be changed*");
+        await Items().UpdateAsync(item.Id, new ActionItemUpdateDto { Id = item.Id, DueDate = Mid }, UserId, default);
+        (await ReloadItemAsync(item.Id)).DueDate.Should().Be(Mid);
 
         var request = await Workflow().CreateDateChangeRequestAsync(
             new CreateDateChangeRequestDto { ActionItemId = item.Id, NewStartDate = Start, NewDueDate = Late, Reason = "More time" }, UserId);
         request.Status.Should().Be("Pending");
 
-        await Workflow().ReviewRequestAsync(request.Id, new ReviewWorkflowRequestDto { IsApproved = true }, UserId);
+        // D1: reviewed by someone other than the requester.
+        await Workflow().ReviewRequestAsync(request.Id, new ReviewWorkflowRequestDto { IsApproved = true }, ApproverId);
         (await ReloadItemAsync(item.Id)).DueDate.Should().Be(Late);
     }
 
     [Fact]
-    public async Task Milestones_and_items_added_to_an_active_project_are_frozen_from_creation()
+    public async Task On_an_active_project_a_manager_changes_the_planned_dates_of_the_project_and_of_milestones_and_items_added_after_Draft()
     {
         var p = await AddProjectAsync(ProjectStatus.Active);
         var milestone = await Milestones().CreateAsync(p.Id, MilestoneDto(Start, MsEnd), default);
@@ -534,12 +537,11 @@ public class ProjectRulesTests : IDisposable
         _db.ChangeTracker.Clear();
         var stored = await _db.Milestones.AsNoTracking().FirstAsync(x => x.Id == milestone.Id);
 
-        await Milestones().Invoking(s => s.UpdateAsync(p.Id, milestone.Id, MilestonePut(stored, due: Mid), default))
-            .Should().ThrowAsync<ArgumentException>().WithMessage("Milestone dates cannot be changed*");
-        await Items().Invoking(s => s.UpdateAsync(item.Id, new ActionItemUpdateDto { Id = item.Id, DueDate = Mid }, UserId, default))
-            .Should().ThrowAsync<ArgumentException>().WithMessage("Action item dates cannot be changed*");
-        await Projects().Invoking(s => s.UpdateAsync(p.Id, ProjectPut(p, end: Late), default))
-            .Should().ThrowAsync<ArgumentException>().WithMessage("Project dates cannot be changed*");
+        (await Milestones().UpdateAsync(p.Id, milestone.Id, MilestonePut(stored, due: Late), default)).PlannedDueDate.Should().Be(Late);
+        (await Items().UpdateAsync(item.Id, new ActionItemUpdateDto { Id = item.Id, DueDate = Mid }, UserId, default)).DueDate.Should().Be(Mid);
+        _db.ChangeTracker.Clear();
+        (await Projects().UpdateAsync(p.Id, ProjectPut(p, end: Utc(2030, 7, 5)), default)).PlannedEndDate.Should().Be(Utc(2030, 7, 5));
+        _db.ProjectScheduleChanges.Should().BeEmpty("no baseline yet (none was taken for this test project): nothing is recorded");
     }
 
     // ── Rule 4: the General milestone (AM-2, D5, D6) ──────────────────────────
@@ -606,16 +608,18 @@ public class ProjectRulesTests : IDisposable
     }
 
     [Fact]
-    public async Task Once_the_project_has_left_Draft_an_item_outside_the_General_milestone_is_refused()
+    public async Task On_an_active_project_the_General_milestone_widens_for_a_manager_within_the_project()
     {
         var p = await AddProjectAsync(ProjectStatus.Active);
-        await AddMilestoneAsync(p.Id, Mid, MsEnd, "General", isGeneral: true, phase: null);
+        var general = await AddMilestoneAsync(p.Id, Mid, MsEnd, "General", isGeneral: true, phase: null);
 
-        await Items().Invoking(s => s.CreateAsync(ItemDto(p, null, Start, Late), UserId, default))
-            .Should().ThrowAsync<PlannedDatesOutsideException>().WithMessage("*frozen because the project has left Draft*");
-        var general = (await GeneralMilestonesAsync(p.Id)).Single();
-        (general.PlannedStartDate, general.PlannedDueDate).Should().Be((Mid, MsEnd));
-        (await Items().CreateAsync(ItemDto(p, null, Mid, MsEnd), UserId, default)).MilestoneId.Should().Be(general.Id);
+        // P-4b (rule 5): before, it was refused once the project had left Draft.
+        (await Items().CreateAsync(ItemDto(p, null, Start, Late), UserId, default)).MilestoneId.Should().Be(general.Id);
+        var widened = (await GeneralMilestonesAsync(p.Id)).Single();
+        (widened.PlannedStartDate, widened.PlannedDueDate).Should().Be((Start, Late));
+
+        await Items().Invoking(s => s.CreateAsync(ItemDto(p, null, Start, Utc(2030, 7, 5)), UserId, default))
+            .Should().ThrowAsync<PlannedDatesOutsideException>("never outside the project's dates");
     }
 
     [Fact]
@@ -876,7 +880,7 @@ public class ProjectRulesTests : IDisposable
 
         var report = (await Projects().GetDateConflictsAsync(p.Id, default))!;
 
-        report.PlannedDatesFrozen.Should().BeTrue();
+        report.PlannedDatesFrozen.Should().BeFalse("P-4b: a manager of an open project can fix them");
         report.MilestonesOutsideProject.Should().ContainSingle().Which.MilestoneId.Should().Be(outsideProject.Id);
         report.MilestonesOutsideProject[0].StartsBeforeProject.Should().BeTrue();
         report.ItemsOutsideMilestone.Should().ContainSingle().Which.ActionItemId.Should().Be(outsideMilestone.Id);
@@ -907,8 +911,8 @@ public class ProjectRulesTests : IDisposable
         ProjectContentRules.AllowsClosing(ProjectStatus.Cancelled, ActionStatus.ToDo, ActionStatus.InProgress).Should().BeFalse();
         ProjectContentRules.AllowsClosing(ProjectStatus.Completed, ActionStatus.ToDo, ActionStatus.Done).Should().BeFalse();
         ProjectContentRules.AllowsItemEdit(ProjectStatus.Cancelled, ActionStatus.Done).Should().BeFalse();
-        ProjectContentRules.PlannedDatesFrozen(ProjectStatus.Draft).Should().BeFalse();
-        ProjectContentRules.PlannedDatesFrozen(ProjectStatus.PendingApproval).Should().BeTrue();
+        ProjectContentRules.PlannedDatesEditable(ProjectStatus.Draft, managesProject: false).Should().BeTrue();
+        ProjectContentRules.PlannedDatesEditable(ProjectStatus.PendingApproval, managesProject: true).Should().BeFalse();
     }
 
     [Fact]

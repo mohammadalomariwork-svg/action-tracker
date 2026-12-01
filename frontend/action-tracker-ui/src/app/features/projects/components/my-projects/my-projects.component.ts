@@ -70,11 +70,15 @@ const AVATAR_COLORS = [
   '#06b6d4','#f97316','#ec4899','#14b8a6','#6366f1',
 ];
 
+import { ScheduleReasonComponent } from '../../../../shared/components/schedule-reason/schedule-reason.component';
+import { plannedDatesChanged, reasonRequiredForProjectEnd, scheduleReasonProblem, scheduleReasonValue } from '../../../../shared/utils/schedule-baseline.util';
+
 @Component({
   selector: 'app-my-projects',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, HasPermissionDirective,
+  imports: [
+    ScheduleReasonComponent,CommonModule, FormsModule, ReactiveFormsModule, RouterLink, HasPermissionDirective,
             BreadcrumbComponent, PageHeaderComponent, WorkingDayHintComponent, WorkingDaysComponent,
             ProjectClassificationSelectComponent, ProjectPeopleFieldsComponent],
   templateUrl: './my-projects.component.html',
@@ -148,6 +152,26 @@ export class MyProjectsComponent implements OnInit {
   editProjectId:    string | null = null;
   editOriginalStatus: ProjectStatus | null = null;
   editIsBaselined   = false;
+  // ── Planned dates after the baseline (WO-2026-11 P-4b) ──
+  editDatesFrozen = false;
+  editDatesFrozenNote = '';
+  editHasBaseline = false;
+  /** Reason kept with the schedule change. */
+  editScheduleReason = '';
+
+  /** The project has a baseline and this edit changes its planned dates: the change is recorded. */
+  editDatesRecorded(): boolean {
+    if (!this.editHasBaseline || this.editDatesFrozen) return false;
+    const v = this.editForm.getRawValue();
+    return plannedDatesChanged(
+      { start: this.editOriginalDates.start, end: this.editOriginalDates.end },
+      { start: v.plannedStartDate, end: v.plannedEndDate });
+  }
+
+  /** D3 (client copy): after the baseline, a later planned end needs a reason. */
+  editReasonRequired(): boolean {
+    return reasonRequiredForProjectEnd(this.editHasBaseline, this.editOriginalDates.end, this.editForm.getRawValue().plannedEndDate);
+  }
   /** People of the edited project (WO-2026-11 P-2). */
   editPeople: ProjectPeopleValue = emptyPeopleValue();
   private editOriginalPeople: ProjectPeopleValue | null = null;
@@ -616,6 +640,11 @@ export class MyProjectsComponent implements OnInit {
           this.editLeadPmUserId = p.projectManagerUserId;
           this.editLeadPmChoices = leadPmOptions(null, p.projectManagerUserId, p.projectManagerName);
           this.editIsBaselined = p.isBaselined;
+          this.editDatesFrozen = !!p.plannedDatesFrozen;   // WO-2026-11 P-4b: per caller
+          this.editDatesFrozenNote = p.itemsLockedReason
+            ?? "Only the project's managers can change planned dates, while the project is Draft, Active or On Hold.";
+          this.editHasBaseline = !!p.hasBaseline;
+          this.editScheduleReason = '';
           this.editCanOpenWorkspace = p.canOpenWorkspace !== false;
           this.editViaProject.set(this.editCanOpenWorkspace ? null : p.id);
           this.editLeadPmName = p.projectManagerName;
@@ -645,9 +674,8 @@ export class MyProjectsComponent implements OnInit {
           });
           this.editWorkspaceId.set(p.workspaceId);
 
-          // Freeze dates when not Draft
-          const isNotDraft = p.status !== ProjectStatus.Draft;
-          if (this.editIsBaselined || isNotDraft) {
+          // P-4b: read-only where this caller cannot change them (the server's per-caller flag).
+          if (this.editDatesFrozen) {
             this.editForm.get('plannedStartDate')!.disable();
             this.editForm.get('plannedEndDate')!.disable();
           } else {
@@ -769,6 +797,8 @@ export class MyProjectsComponent implements OnInit {
         this.editDrawerError = 'At least one sponsor is required.';
       return;
     }
+    // WO-2026-11 P-4b (D3): the reason field shows the message.
+    if (this.editDatesRecorded() && scheduleReasonProblem(this.editScheduleReason, this.editReasonRequired())) return;
 
     this.editDrawerSaving = true;
     this.editDrawerError = null;
@@ -800,6 +830,7 @@ export class MyProjectsComponent implements OnInit {
       plannedEndDate: v.plannedEndDate,
       actualStartDate: v.actualStartDate || undefined,
       approvedBudget: v.approvedBudget ? +v.approvedBudget : undefined,
+      scheduleChangeReason: this.editDatesRecorded() ? scheduleReasonValue(this.editScheduleReason) : undefined,   // P-4b
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.editDrawerSaving = false;

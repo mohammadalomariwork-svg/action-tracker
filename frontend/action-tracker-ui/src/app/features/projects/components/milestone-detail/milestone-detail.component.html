@@ -174,7 +174,19 @@
           @if (milestone.baselinePlannedDueDate) {
             <div class="detail-field">
               <span class="detail-label">Baseline Due</span>
-              <span class="detail-value">{{ milestone.baselinePlannedDueDate | date:'mediumDate' }}</span>
+              <span class="detail-value">
+                {{ milestone.baselinePlannedDueDate | date:'mediumDate' }}
+                <!-- WO-2026-11 P-4b (rule 7) -->
+                <app-baseline-variance prefix="Planned: " [days]="milestone.plannedEndBaselineVarianceDays" />
+                @if (milestone.actualCompletionDate) {
+                  <app-baseline-variance prefix="Actual: " [days]="milestone.actualEndBaselineVarianceDays" />
+                }
+              </span>
+            </div>
+          } @else if (milestone.addedAfterBaseline) {
+            <div class="detail-field">
+              <span class="detail-label">Baseline</span>
+              <span class="detail-value"><app-baseline-variance [addedAfterBaseline]="true" /></span>
             </div>
           }
           <div class="detail-field">
@@ -537,11 +549,16 @@
       </div>
       @if (projectDatesFrozen) {
         <p id="md-ms-dates-frozen" class="md-form-hint">
-          <i class="bi bi-lock me-1" aria-hidden="true"></i>Planned dates are frozen once the project has been submitted for approval.
+          <i class="bi bi-lock me-1" aria-hidden="true"></i>Only the project's managers can change planned dates,
+          while the project is Draft, Active or On Hold.
         </p>
       }
       <app-working-days class="d-block mb-3" [calendar]="calendar()"
                         [start]="milestoneEditForm.plannedStartDate" [end]="milestoneEditForm.plannedDueDate" />
+      <!-- WO-2026-11 P-4b (rule 6): after the project's baseline a change of planned dates is recorded. -->
+      @if (milestoneDatesRecorded()) {
+        <app-schedule-reason inputId="md-ms-schedule-reason" [(reason)]="milestoneScheduleReason" />
+      }
 
       <!-- Actual Completion Date -->
       <div class="mb-3">
@@ -694,12 +711,18 @@
       </div>
       @if (editingActionDatesFrozen) {
         <p id="md-ai-dates-frozen" class="md-form-hint">
-          <i class="bi bi-lock me-1" aria-hidden="true"></i>Planned dates are frozen once the project has been submitted for approval.
-          They change through a date-change request.
+          <i class="bi bi-lock me-1" aria-hidden="true"></i>Only the project's managers can change planned dates
+          while it is active or on hold.
+          @if (canRequestItemDates()) {
+                <a class="md-hint-link" [routerLink]="['/actions', editingItemRef!.id, 'view']" [queryParams]="{ requestDates: 1 }">Request a date change on the action page</a>
+              }
         </p>
       }
       <app-working-days class="d-block mb-3" [calendar]="calendar()"
                         [start]="actionForm.startDate" [end]="actionForm.dueDate" />
+      @if (itemDatesRecorded()) {
+        <app-schedule-reason inputId="md-ai-schedule-reason" [(reason)]="scheduleReason" />
+      }
 
       <!-- Actual dates (WO-2026-11 A-1), edit only: not frozen, no approval, any day. -->
       @if (editingActionId) {

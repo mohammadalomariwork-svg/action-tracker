@@ -50,4 +50,16 @@ public interface IWorkflowNotificationHelper
     /// ended; a deleted project sends nothing. Every e-mail value is HTML-encoded.
     /// </summary>
     Task NotifyProjectPeopleAddedAsync(Guid projectId, IReadOnlyCollection<(string UserId, string Role)> added, string? actorUserId);
+
+    // ── Schedule (WO-2026-11 P-4b) ───────────────────────────────────────────
+
+    /// <summary>
+    /// AM-6 rule 8 (D4): a project's planned end changed after its baseline. In-app and
+    /// e-mail (<c>Project.PlannedEndChanged</c>) to the lead PM, the additional PMs and the
+    /// sponsors, except <paramref name="actorUserId"/>; inactive users are skipped. Loads the
+    /// project by id (runs after the request); a deleted project sends nothing. Every e-mail
+    /// value is HTML-encoded.
+    /// </summary>
+    Task NotifyProjectPlannedEndChangedAsync(
+        Guid projectId, DateTime oldEnd, DateTime newEnd, string? reason, string? actorUserId);
 }

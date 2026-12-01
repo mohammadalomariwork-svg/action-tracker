@@ -197,10 +197,20 @@ public class ProjectInternalClassificationTests : ClassificationTestBase
         updated.InternalClassificationName.Should().Be("B");
         updated.Status.Should().Be(status);
 
-        // The date freeze is unchanged: a date change is still refused.
+        // WO-2026-11 P-4b: a manager changes an Active / On Hold project's planned dates (no
+        // baseline here, so no reason is needed); a Pending Approval, Completed or Cancelled one refuses.
         var act = () => UpdateAsync(project.Id, d => { d.InternalClassificationId = a.Id; d.PlannedEndDate = End.AddDays(3); });
-        await act.Should().ThrowAsync<ArgumentException>().WithMessage("Project dates cannot be changed*");
-        (await RawProjectAsync(project.Id)).InternalClassificationId.Should().Be(b.Id, "a refused save changes nothing");
+        if (status is ProjectStatus.Active or ProjectStatus.OnHold)
+        {
+            await act();
+            (await RawProjectAsync(project.Id)).InternalClassificationId.Should().Be(a.Id);
+        }
+        else
+        {
+            await act.Should().ThrowAsync<ActionTracker.Application.Features.Projects.ProjectClosedForChangesException>()
+                .WithMessage(ActionTracker.Application.Features.Projects.ProjectContentRules.PlannedDatesClosedReason(status)!);
+            (await RawProjectAsync(project.Id)).InternalClassificationId.Should().Be(b.Id, "a refused save changes nothing");
+        }
     }
 
     // ── Lists ─────────────────────────────────────────────────────────────────

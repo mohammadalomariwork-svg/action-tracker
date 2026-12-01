@@ -37,7 +37,7 @@
               <span [class]="priorityClass(project.priority)">{{ project.priorityLabel }}</span>
               <span [class]="statusClass(project.status)">{{ project.statusLabel }}</span>
               @if (project.isBaselined) {
-                <span class="badge bg-success"><i class="bi bi-lock-fill me-1"></i>Baselined</span>
+                <span class="badge bg-success"><i class="bi bi-bookmark-check me-1" aria-hidden="true"></i>Baselined</span>
               }
               @if (project.isDeleted) {
                 <span class="badge bg-danger">Deleted</span>
@@ -75,7 +75,8 @@
               }
             </button>
           }
-          @if (!isProjectFrozen && canManage) {
+          @if (project.canManageItems) {
+            <!-- WO-2026-11 P-4b (D9): managers edit on Draft, Active and On Hold (before: Draft only) -->
             <button *appHasPermission="'Projects'; action: 'Edit'" class="btn btn-primary btn-sm" (click)="openEditForm()" [disabled]="showEditForm">
               <i class="bi bi-pencil me-1"></i>Edit
             </button>
@@ -295,6 +296,24 @@
           <span class="wd-detail-value">{{ project.plannedEndDate | date:'mediumDate' }}</span>
         </div>
 
+        <!-- WO-2026-11 P-4b (rule 7): the approved baseline and the planned dates against it -->
+        @if (project.hasBaseline) {
+          <div class="wd-detail-item">
+            <span class="wd-detail-label">Baseline Start</span>
+            <span class="wd-detail-value">
+              {{ project.baselinePlannedStartDate | date:'mediumDate' }}
+              <app-baseline-variance prefix="Planned: " [days]="project.plannedStartBaselineVarianceDays" />
+            </span>
+          </div>
+          <div class="wd-detail-item">
+            <span class="wd-detail-label">Baseline End</span>
+            <span class="wd-detail-value" id="pd-baseline-end">
+              {{ project.baselinePlannedEndDate | date:'mediumDate' }}
+              <app-baseline-variance prefix="Planned: " [days]="project.plannedEndBaselineVarianceDays" />
+            </span>
+          </div>
+        }
+
         <div class="wd-detail-item">
           <span class="wd-detail-label">Actual Start</span>
           <span class="wd-detail-value">
@@ -321,7 +340,8 @@
           <div class="wd-detail-item">
             <span class="wd-detail-label">Baselined</span>
             <span class="wd-detail-value">
-              <span class="badge bg-success"><i class="bi bi-lock-fill me-1"></i>Yes — Dates locked</span>
+              <span class="badge bg-success"><i class="bi bi-bookmark-check me-1" aria-hidden="true"></i>Yes</span>
+              <span class="pd-baselined-note">Later changes are listed under Schedule changes.</span>
             </span>
           </div>
         }
@@ -605,10 +625,15 @@
         [canManageItems]="!!project.canManageItems"
         [itemsLockedReason]="project.itemsLockedReason"
         [plannedDatesFrozen]="!!project.plannedDatesFrozen"
+        [projectHasBaseline]="!!project.hasBaseline"
         [viaProjectRole]="!canOpenWorkspace"
         (changed)="dateConflictsToken = dateConflictsToken + 1"
       />
     </div>
+
+    <!-- ── Schedule changes (WO-2026-11 P-4b, rule 6) ─────── -->
+    <app-project-schedule-changes [projectId]="project.id"
+                                  [reloadToken]="dateConflictsToken + ':' + (project.updatedAt ?? '')" />
 
     <!-- ── Risk Register Section ─────────────────────── -->
     <div class="mb-4">
@@ -805,6 +830,11 @@
           <app-working-days [calendar]="calendar()" [start]="editForm.plannedStartDate" [end]="editForm.plannedEndDate" />
         </div>
       </div>
+      <!-- WO-2026-11 P-4b: after the baseline a change of planned dates is recorded; a later end needs a reason (D3). -->
+      @if (editDatesRecorded()) {
+        <app-schedule-reason inputId="pd-edit-schedule-reason" [(reason)]="editScheduleReason"
+                             [required]="editReasonRequired()" [showErrors]="editTriedSave" />
+      }
 
       <!-- Budget -->
       <div class="mb-3">

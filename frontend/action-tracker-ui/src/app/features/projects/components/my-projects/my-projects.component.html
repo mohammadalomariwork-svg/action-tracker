@@ -743,8 +743,18 @@
               <app-working-days [calendar]="editCalendar()"
                                 [start]="editForm.get('plannedStartDate')?.value"
                                 [end]="editForm.get('plannedEndDate')?.value" />
+              <!-- WO-2026-11 P-4b: who may change the dates follows the server's per-caller flag. -->
+              @if (editDatesFrozen) {
+                <p class="mp-form-hint" id="mp-edit-dates-note">
+                  <i class="bi bi-lock me-1" aria-hidden="true"></i>{{ editDatesFrozenNote }}
+                </p>
+              }
             </div>
           </div>
+          @if (editDatesRecorded()) {
+            <app-schedule-reason inputId="mp-edit-schedule-reason" [(reason)]="editScheduleReason"
+                                 [required]="editReasonRequired()" [showErrors]="editTriedSave" />
+          }
 
           <!-- Status & Actual Start -->
           <div class="row">

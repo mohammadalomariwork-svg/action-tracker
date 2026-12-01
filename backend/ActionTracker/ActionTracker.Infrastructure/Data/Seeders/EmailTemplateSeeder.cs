@@ -238,6 +238,19 @@ public static class EmailTemplateSeeder
                 CreatedAt = now,
             },
 
+            // WO-2026-11 P-4b (AM-6 rule 8, D4)
+            new()
+            {
+                Id          = new Guid("b2c3d4e5-0102-4000-8000-000000000102"),
+                TemplateKey = "Project.PlannedEndChanged",
+                Name        = "Project Planned End Changed",
+                Subject     = "Planned end of {{ProjectName}} ({{ProjectCode}}) moved to {{NewPlannedEnd}}",
+                Description = "Sent to the lead project manager, the additional project managers and the sponsors when a project's planned end changes after its baseline (not to the person who changed it).",
+                HtmlBody    = BuildProjectPlannedEndChangedBody(),
+                IsActive  = true,
+                CreatedAt = now,
+            },
+
             // ── Project templates ───────────────────────────────���────────────
             new()
             {
@@ -540,6 +553,22 @@ public static class EmailTemplateSeeder
         "<tr><td style=\"padding: 8px; font-weight: 600;\">Project code:</td><td style=\"padding: 8px;\">{{ProjectCode}}</td></tr>" +
         "<tr><td style=\"padding: 8px; font-weight: 600;\">Project manager:</td><td style=\"padding: 8px;\">{{ProjectManager}}</td></tr>" +
         "<tr><td style=\"padding: 8px; font-weight: 600;\">Workspace:</td><td style=\"padding: 8px;\">{{WorkspaceName}}</td></tr>" +
+        "</table>" +
+        "<a href=\"{{ProjectUrl}}\" style=\"display: inline-block; padding: 10px 24px; background-color: #0F52BA; color: #fff; text-decoration: none; border-radius: 4px;\">View Project</a>" +
+        "<p style=\"margin-top: 24px; font-size: 12px; color: #666;\">This is an automated message from KU Action Tracker.</p>" +
+        "</div>";
+
+    private static string BuildProjectPlannedEndChangedBody() =>
+        "<div style=\"font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto;\">" +
+        "<h2 style=\"color: #0F52BA;\">Project Planned End Changed</h2>" +
+        "<p>Hi {{RecipientName}},</p>" +
+        "<p><strong>{{ActorName}}</strong> changed the planned end of the following project. The approved baseline is unchanged.</p>" +
+        "<table style=\"width: 100%; border-collapse: collapse; margin: 16px 0;\">" +
+        "<tr><td style=\"padding: 8px; font-weight: 600; width: 160px;\">Project:</td><td style=\"padding: 8px;\">{{ProjectName}} ({{ProjectCode}})</td></tr>" +
+        "<tr><td style=\"padding: 8px; font-weight: 600;\">Workspace:</td><td style=\"padding: 8px;\">{{WorkspaceName}}</td></tr>" +
+        "<tr><td style=\"padding: 8px; font-weight: 600;\">Planned end:</td><td style=\"padding: 8px;\">{{OldPlannedEnd}} &rarr; <strong>{{NewPlannedEnd}}</strong></td></tr>" +
+        "<tr><td style=\"padding: 8px; font-weight: 600;\">Baseline end:</td><td style=\"padding: 8px;\">{{BaselineEnd}} ({{VarianceText}})</td></tr>" +
+        "<tr><td style=\"padding: 8px; font-weight: 600;\">Reason:</td><td style=\"padding: 8px;\">{{Reason}}</td></tr>" +
         "</table>" +
         "<a href=\"{{ProjectUrl}}\" style=\"display: inline-block; padding: 10px 24px; background-color: #0F52BA; color: #fff; text-decoration: none; border-radius: 4px;\">View Project</a>" +
         "<p style=\"margin-top: 24px; font-size: 12px; color: #666;\">This is an automated message from KU Action Tracker.</p>" +

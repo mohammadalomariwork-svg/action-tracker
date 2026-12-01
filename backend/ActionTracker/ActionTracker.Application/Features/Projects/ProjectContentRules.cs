@@ -15,7 +15,7 @@ namespace ActionTracker.Application.Features.Projects;
 /// Cancelled project an open item may still be closed (Done, Cancelled or
 /// Deferred), else it would stay open in My Actions and the overdue counts.
 ///
-/// The planned-date freeze is a separate rule and unchanged (<see cref="PlannedDatesFrozen"/>).
+/// Planned dates (WO-2026-11 P-4b, AM-6) are a separate rule: <see cref="PlannedDatesEditable"/>.
 /// </summary>
 public static class ProjectContentRules
 {
@@ -70,9 +70,34 @@ public static class ProjectContentRules
         IsOpen(projectStatus) || (projectStatus == ProjectStatus.Cancelled && ActionItemRules.IsOpen(itemStatus));
 
     /// <summary>
-    /// The planned-date freeze as it stands (unchanged by P-4): once a project has
-    /// left Draft, a direct change to its planned dates, its milestones' and its
-    /// items' is refused. Items change through the date-change request.
+    /// WO-2026-11 P-4b (AM-6, rules 2 and 4) — replaces the freeze of every planned date
+    /// once a project left Draft. A planned date of the project, of one of its milestones
+    /// or of one of its action items may be changed directly:
+    /// in Draft by whoever may edit the record (unchanged); on an Active or On Hold project
+    /// only by someone who manages the project (<paramref name="managesProject"/>) — anyone
+    /// else who works on an item raises a date-change request; on a Pending Approval,
+    /// Completed or Cancelled project by nobody. Who may edit the record at all is
+    /// <c>IProjectAccessService</c>'s job.
     /// </summary>
-    public static bool PlannedDatesFrozen(ProjectStatus status) => status != ProjectStatus.Draft;
+    public static bool PlannedDatesEditable(ProjectStatus status, bool managesProject) =>
+        status == ProjectStatus.Draft
+        || (managesProject && status is ProjectStatus.Active or ProjectStatus.OnHold);
+
+    public const string PendingApprovalDatesLocked =
+        "This project is waiting for approval: its planned dates cannot be changed until the request is approved or rejected.";
+
+    public const string CompletedDatesLocked =
+        "This project is completed: its planned dates cannot be changed.";
+
+    public const string CancelledDatesLocked =
+        "This project is cancelled: its planned dates cannot be changed.";
+
+    /// <summary>P-4b: the reason a closed project refuses a change of the project's own planned dates; null when open.</summary>
+    public static string? PlannedDatesClosedReason(ProjectStatus status) => status switch
+    {
+        ProjectStatus.PendingApproval => PendingApprovalDatesLocked,
+        ProjectStatus.Completed       => CompletedDatesLocked,
+        ProjectStatus.Cancelled       => CancelledDatesLocked,
+        _                             => null,
+    };
 }

@@ -61,13 +61,16 @@ export const STATUS_OPTIONS: { value: ActionStatus; label: string }[] = [
 const DESC_MAX = 5000;
 const TODAY = new Date().toISOString().slice(0, 10);
 
+import { ScheduleReasonComponent } from '../../../shared/components/schedule-reason/schedule-reason.component';
+import { plannedDatesChanged, scheduleReasonProblem, scheduleReasonValue } from '../../../shared/utils/schedule-baseline.util';
+
 @Component({
   selector: 'app-action-form',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule, CommonModule, FormsModule, RouterLink, PageHeaderComponent, BreadcrumbComponent,
-    WorkingDayHintComponent, WorkingDaysComponent, TagInputComponent,
+    WorkingDayHintComponent, WorkingDaysComponent, TagInputComponent, ScheduleReasonComponent,
   ],
   templateUrl: './action-form.component.html',
   styleUrl:    './action-form.component.scss',
@@ -96,8 +99,18 @@ export class ActionFormComponent implements OnInit, OnDestroy {
 
   // ── Workflow state ────────────────────────────────────
   readonly areDatesLocked      = signal(false);
-  /** WO-2026-11 P-4: a project item whose project has left Draft — its planned dates are frozen (read-only). */
+  /**
+   * WO-2026-11 P-4, per caller since P-4b: this caller cannot change the project item's planned
+   * dates here (on an active project only its managers can) — read-only.
+   */
   readonly projectDatesFrozen  = signal(false);
+  /** P-4b: the request option for a project item whose planned dates this caller cannot change. */
+  readonly canRequestDates = computed(() => {
+    const item = this.editItem();
+    return !!item?.projectId && this.projectDatesFrozen() && !!item.canRequestDateChange;
+  });
+  /** P-4b: reason kept with the schedule change after the project's baseline. */
+  scheduleReason = '';
   readonly pendingRequests     = signal<WorkflowRequest[]>([]);
   readonly canReview           = signal(false);
   readonly showDateChangeDialog   = signal(false);
@@ -336,6 +349,17 @@ export class ActionFormComponent implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * P-4b: an edit of a project item whose project has a baseline changes its planned dates —
+   * the change is recorded (Schedule changes), with an optional reason.
+   */
+  datesRecorded(): boolean {
+    const item = this.editItem();
+    if (!item?.projectId || this.projectDatesFrozen() || !(item.baselineDueDate || item.addedAfterBaseline)) return false;
+    const raw = this.form.getRawValue();
+    return plannedDatesChanged({ start: item.startDate, end: item.dueDate }, { start: raw.startDate, end: raw.dueDate });
+  }
+
   // ── Date change request ───────────────────────────────
   openDateChangeDialog(): void {
     const item = this.editItem();
@@ -367,7 +391,9 @@ export class ActionFormComponent implements OnInit, OnDestroy {
 
     this.workflowSvc.createDateChangeRequest(dto).subscribe({
       next: () => {
-        this.toastSvc.success('Date change request submitted for approval.');
+        this.toastSvc.success(item.projectId
+          ? "Date change request sent to the project's managers."
+          : 'Date change request submitted for approval.');
         this.showDateChangeDialog.set(false);
         this.loadWorkflowData(item.id);
       },
@@ -518,6 +544,11 @@ export class ActionFormComponent implements OnInit, OnDestroy {
       this.toastSvc.error(tagProblem);
       return;
     }
+    const reasonProblem = this.datesRecorded() ? scheduleReasonProblem(this.scheduleReason, false) : null;
+    if (reasonProblem) {
+      this.toastSvc.error(reasonProblem);
+      return;
+    }
 
     this.saving.set(true);
 
@@ -544,6 +575,8 @@ export class ActionFormComponent implements OnInit, OnDestroy {
             { start: raw.actualStartDate ?? '', end: raw.actualEndDate ?? '' },
             this.actualEndEditable()),
           tags: tagsPatch(this.originalTags, this.tags()),
+          // P-4b: kept with the schedule change after the project's baseline.
+          scheduleChangeReason: this.datesRecorded() ? scheduleReasonValue(this.scheduleReason) : undefined,
         })
       : this.actionSvc.create({ ...payload, tags: this.tags().length ? cleanTags(this.tags()) : undefined });
 

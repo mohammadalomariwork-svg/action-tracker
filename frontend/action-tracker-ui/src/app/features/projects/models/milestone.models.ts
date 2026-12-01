@@ -94,6 +94,14 @@ export interface MilestoneResponse {
   baselinePlannedStartDate?: string;
   baselinePlannedDueDate?: string;
   scheduleVarianceDays?: number;
+  /** WO-2026-11 P-4b: added after the project's baseline ("added after approval") — no variance. */
+  addedAfterBaseline?: boolean;
+  /** P-4b: planned start − baseline start, calendar days. */
+  plannedStartBaselineVarianceDays?: number | null;
+  /** P-4b: planned due − baseline due, calendar days (positive = late). */
+  plannedEndBaselineVarianceDays?: number | null;
+  /** P-4b: actual completion − baseline due, calendar days; null without an actual completion. */
+  actualEndBaselineVarianceDays?: number | null;
   createdAt: string;
   updatedAt?: string;
   statusLabel: string;
@@ -132,4 +140,6 @@ export interface MilestoneUpdate {
   status: MilestoneStatus;
   completionPercentage: number;
   approverUserId?: string;
+  /** WO-2026-11 P-4b: optional reason kept with the schedule change after the project's baseline. */
+  scheduleChangeReason?: string;
 }

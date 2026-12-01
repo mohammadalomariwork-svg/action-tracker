@@ -49,8 +49,20 @@ public class Project
     /// <summary>Always AED.</summary>
     public string Currency { get; set; } = "AED";
 
-    /// <summary>False at creation, locked later.</summary>
+    /// <summary>
+    /// True once the project has a baseline: set on approval / operational submit
+    /// together with the baseline dates (WO-2026-11 P-4b).
+    /// </summary>
     public bool IsBaselined { get; set; } = false;
+
+    /// <summary>
+    /// The planned start at the moment the project was approved (operational: submitted)
+    /// — WO-2026-11 P-4b (AM-6). Never changed by a later edit; null before the baseline.
+    /// </summary>
+    public DateTime? BaselinePlannedStartDate { get; set; }
+
+    /// <summary>The planned end at the baseline (P-4b). Non-null = the project has a baseline.</summary>
+    public DateTime? BaselinePlannedEndDate { get; set; }
 
     public bool IsDeleted { get; set; } = false;
 

@@ -154,6 +154,23 @@ public class ProjectsController : ControllerBase
             : Ok(ApiResponse<ProjectDateConflictsDto>.Ok(result));
     }
 
+    /// <summary>
+    /// WO-2026-11 P-4b (AM-6, rule 6): every change of a planned date made after the
+    /// project's baseline — the project's own, its milestones' and its action items' — with
+    /// who, when, old and new dates and the reason, newest first. 404 for a hidden project.
+    /// </summary>
+    [HttpGet("{id:guid}/schedule-changes")]
+    [Authorize(Policy = PermissionPolicies.ProjectsView)]
+    [ProducesResponseType(typeof(ApiResponse<ProjectScheduleChangesDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<ProjectScheduleChangesDto>), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<ProjectScheduleChangesDto>>> GetScheduleChanges(Guid id, CancellationToken ct)
+    {
+        var result = await _service.GetScheduleChangesAsync(id, ct);
+        return result is null
+            ? NotFound(ApiResponse<ProjectScheduleChangesDto>.Fail($"Project {id} not found."))
+            : Ok(ApiResponse<ProjectScheduleChangesDto>.Ok(result));
+    }
+
     /// <summary>Returns strategic objectives scoped to the workspace's org unit (with parent fallback).</summary>
     [HttpGet("strategic-objectives-for-workspace/{workspaceId:guid}")]
     [Authorize(Policy = PermissionPolicies.ProjectsView)]   // WO-2026-11 P-2 (D11)

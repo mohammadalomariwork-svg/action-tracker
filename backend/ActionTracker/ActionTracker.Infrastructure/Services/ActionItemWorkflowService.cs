@@ -7,6 +7,7 @@ using ActionTracker.Application.Features.Calendars.Interfaces;
 using ActionTracker.Application.Features.Milestones;
 using ActionTracker.Application.Features.Notifications;
 using ActionTracker.Application.Features.Notifications.DTOs;
+using ActionTracker.Application.Features.ProjectPeople;
 using ActionTracker.Application.Features.ProjectPeople.Interfaces;
 using ActionTracker.Application.Features.ProjectPeople.Services;
 using ActionTracker.Application.Features.Projects;
@@ -32,14 +33,6 @@ public class ActionItemWorkflowService : IActionItemWorkflowService
     private readonly ILogger<ActionItemWorkflowService> _logger;
     private readonly IWorkCalendarService _calendars;
     private readonly IProjectAccessService _access;   // WO-2026-11 P-2
-
-    // Statuses that block new workflow requests
-    private static readonly HashSet<ActionStatus> TerminalStatuses = new()
-    {
-        ActionStatus.Done,
-        ActionStatus.Deferred,
-        ActionStatus.Cancelled
-    };
 
     // Valid source statuses for status change requests
     private static readonly HashSet<ActionStatus> AllowedSourceStatuses = new()
@@ -101,7 +94,7 @@ public class ActionItemWorkflowService : IActionItemWorkflowService
         // Hold project (409).
         await EnsureProjectAcceptsRequestAsync(actionItem, targetStatus: null);
 
-        if (TerminalStatuses.Contains(actionItem.Status))
+        if (!DateChangeRequestRules.ItemStatusAccepts(actionItem.Status))   // shared with canRequestDateChange (P-4b)
             throw new InvalidOperationException(
                 $"Cannot request date change for an action item with status '{actionItem.Status}'.");
 
@@ -296,9 +289,29 @@ public class ActionItemWorkflowService : IActionItemWorkflowService
         if (request.Status != WorkflowRequestStatus.Pending)
             throw new InvalidOperationException("This request has already been reviewed.");
 
+        // WO-2026-11 P-4b (D1): a request on a project item is reviewed by whoever manages
+        // the project — never by the person who raised it. Standalone items: unchanged.
+        var onProjectItem = request.ActionItem.ProjectId != null;
+        if (onProjectItem && string.Equals(request.RequestedByUserId, reviewerUserId, StringComparison.OrdinalIgnoreCase))
+            throw new ProjectAccessDeniedException(ProjectAccessDeniedException.OwnRequest);
+
         var canReview = await CanUserReviewAsync(request.ActionItemId, reviewerUserId);
         if (!canReview)
+        {
+            if (onProjectItem)
+                throw new ProjectAccessDeniedException(ProjectAccessDeniedException.ProjectRequestReviewersOnly);
             throw new UnauthorizedAccessException("You are not authorized to review this request.");
+        }
+
+        // WO-2026-11 P-4b (D2): approving a date change on a project item changes the plan
+        // now — refused (409) when the project no longer accepts changes, and its requested
+        // dates must still nest inside the item's milestone (400, naming them).
+        if (dto.IsApproved && onProjectItem && request.RequestType == WorkflowRequestType.DateChangeRequest)
+        {
+            await EnsureProjectAcceptsRequestAsync(request.ActionItem, targetStatus: null);
+            await EnsureRequestedDatesNestAsync(
+                request.ActionItem, request.RequestedNewStartDate, request.RequestedNewDueDate);
+        }
 
         var reviewerName = await GetUserDisplayNameAsync(reviewerUserId) ?? "Unknown User";
 
@@ -315,12 +328,25 @@ public class ActionItemWorkflowService : IActionItemWorkflowService
 
             if (request.RequestType == WorkflowRequestType.DateChangeRequest)
             {
+                var (oldStart, oldDue) = (actionItem.StartDate, actionItem.DueDate);
                 if (request.RequestedNewStartDate.HasValue)
                     actionItem.StartDate = request.RequestedNewStartDate.Value;
                 if (request.RequestedNewDueDate.HasValue)
                     actionItem.DueDate = request.RequestedNewDueDate.Value;
 
                 actionItem.UpdatedAt = DateTime.UtcNow;
+
+                // P-4b (D2, rule 6): after the project's baseline the approved change is
+                // recorded — by the reviewer, with the request's reason.
+                if (actionItem.ProjectId is { } projectId)
+                {
+                    var hasBaseline = await _db.Projects.IgnoreQueryFilters().AsNoTracking()
+                        .AnyAsync(p => p.Id == projectId && p.BaselinePlannedEndDate != null);
+                    ScheduleChangeLog.Record(_db, hasBaseline, projectId,
+                        ScheduleChangeRecordType.ActionItem, actionItem.Id, actionItem.ActionId, actionItem.Title,
+                        oldStart, oldDue, actionItem.StartDate, actionItem.DueDate,
+                        ScheduleChangeCause.ApprovedRequest, request.Reason, request.Id);
+                }
             }
             else if (request.RequestType == WorkflowRequestType.StatusChangeRequest
                      && request.RequestedNewStatus.HasValue)
@@ -415,26 +441,13 @@ public class ActionItemWorkflowService : IActionItemWorkflowService
     public async Task<PagedResult<WorkflowRequestResponseDto>> GetPendingRequestsForReviewerAsync(
         string reviewerUserId, int page, int pageSize)
     {
-        // Get action item IDs where the reviewer is the creator
-        var createdItemIds = await _db.ActionItems
-            .IgnoreQueryFilters()
-            .WhereWorkspaceVisibleTo(_db)   // WO-2026-11 P-2 (D12)
-            .Where(a => a.CreatedByUserId == reviewerUserId && !a.IsDeleted)
-            .Select(a => a.Id)
-            .ToListAsync();
-
-        // Get action item IDs where the reviewer is a manager of an assignee
-        var managedItemIds = await GetManagedActionItemIdsAsync(reviewerUserId);
-
-        var allReviewableIds = createdItemIds
-            .Union(managedItemIds)
-            .Distinct()
-            .ToHashSet();
+        // WO-2026-11 P-4b (D1): the requests this user may review.
+        var reviewableIds = await GetReviewablePendingRequestIdsAsync(reviewerUserId);
 
         var query = _db.ActionItemWorkflowRequests
             .Include(r => r.ActionItem)
             .Where(r => r.Status == WorkflowRequestStatus.Pending
-                      && allReviewableIds.Contains(r.ActionItemId))
+                      && reviewableIds.Contains(r.Id))
             .OrderByDescending(r => r.CreatedAt)
             .Select(r => MapToDto(r));
 
@@ -465,24 +478,12 @@ public class ActionItemWorkflowService : IActionItemWorkflowService
 
     public async Task<WorkflowRequestSummaryDto> GetPendingSummaryAsync(string userId)
     {
-        // Get all action item IDs this user can review
-        var createdItemIds = await _db.ActionItems
-            .IgnoreQueryFilters()
-            .WhereWorkspaceVisibleTo(_db)   // WO-2026-11 P-2 (D12)
-            .Where(a => a.CreatedByUserId == userId && !a.IsDeleted)
-            .Select(a => a.Id)
-            .ToListAsync();
-
-        var managedItemIds = await GetManagedActionItemIdsAsync(userId);
-
-        var allReviewableIds = createdItemIds
-            .Union(managedItemIds)
-            .Distinct()
-            .ToHashSet();
+        // WO-2026-11 P-4b (D1): the same requests the pending-reviews list shows.
+        var reviewableIds = await GetReviewablePendingRequestIdsAsync(userId);
 
         var pendingRequests = await _db.ActionItemWorkflowRequests
             .Where(r => r.Status == WorkflowRequestStatus.Pending
-                      && allReviewableIds.Contains(r.ActionItemId))
+                      && reviewableIds.Contains(r.Id))
             .GroupBy(r => r.RequestType)
             .Select(g => new { Type = g.Key, Count = g.Count() })
             .ToListAsync();
@@ -770,6 +771,60 @@ public class ActionItemWorkflowService : IActionItemWorkflowService
     // Authorization helpers
     // -------------------------------------------------------------------------
 
+    /// <summary>
+    /// The ids of the pending requests <paramref name="userId"/> may review (WO-2026-11 P-4b, D1):
+    /// on a project item, whoever manages the project — never their own request; on a
+    /// standalone item (unchanged) the item's creator or an HR line manager of an assignee.
+    /// </summary>
+    private async Task<HashSet<Guid>> GetReviewablePendingRequestIdsAsync(string userId)
+    {
+        var pending = await _db.ActionItemWorkflowRequests.AsNoTracking()
+            .Where(r => r.Status == WorkflowRequestStatus.Pending)
+            .Select(r => new { r.Id, r.ActionItemId, r.RequestedByUserId })
+            .ToListAsync();
+        if (pending.Count == 0) return new HashSet<Guid>();
+
+        var itemIds = pending.Select(r => r.ActionItemId).Distinct().ToList();
+        var items = await _db.ActionItems
+            .IgnoreQueryFilters()
+            .WhereWorkspaceVisibleTo(_db)   // WO-2026-11 P-2 (D12)
+            .Where(a => itemIds.Contains(a.Id) && !a.IsDeleted)
+            .Select(a => new { a.Id, a.ProjectId, a.CreatedByUserId })
+            .ToDictionaryAsync(a => a.Id);
+
+        // Standalone items: creator or line manager (unchanged).
+        var managedItemIds = items.Values.Any(i => i.ProjectId == null)
+            ? (await GetManagedActionItemIdsAsync(userId)).ToHashSet()
+            : new HashSet<Guid>();
+
+        // Project items: the projects this user manages (the ownership rule's batch decision).
+        var projectIds = items.Values.Where(i => i.ProjectId != null).Select(i => i.ProjectId!.Value).Distinct().ToList();
+        var projectFacts = projectIds.Count == 0
+            ? new List<ProjectFacts>()
+            : await _db.Projects.IgnoreQueryFilters().AsNoTracking()
+                .Where(p => projectIds.Contains(p.Id) && !p.IsDeleted)
+                .Select(p => new ProjectFacts(p.Id, p.WorkspaceId, p.ProjectManagerUserId, p.Status))
+                .ToListAsync();
+        var access = await _access.GetManyAsync(projectFacts);
+
+        var result = new HashSet<Guid>();
+        foreach (var r in pending)
+        {
+            if (!items.TryGetValue(r.ActionItemId, out var item)) continue;
+            if (item.ProjectId is { } projectId)
+            {
+                if (access.TryGetValue(projectId, out var a) && a.CanManage
+                    && !string.Equals(r.RequestedByUserId, userId, StringComparison.OrdinalIgnoreCase))
+                    result.Add(r.Id);
+            }
+            else if (item.CreatedByUserId == userId || managedItemIds.Contains(item.Id))
+            {
+                result.Add(r.Id);
+            }
+        }
+        return result;
+    }
+
     public async Task<bool> CanUserReviewAsync(Guid actionItemId, string userId)
     {
         var actionItem = await _db.ActionItems
@@ -779,6 +834,22 @@ public class ActionItemWorkflowService : IActionItemWorkflowService
             .FirstOrDefaultAsync(a => a.Id == actionItemId);
 
         if (actionItem is null) return false;
+
+        // WO-2026-11 P-4b (D1): a project item's requests are reviewed by whoever manages the
+        // project (decided for the request user), never by the person who raised them — so
+        // not when every pending request on the item is their own.
+        if (actionItem.ProjectId is { } projectId)
+        {
+            if (_db.CurrentUserId != null
+                && !string.Equals(_db.CurrentUserId, userId, StringComparison.OrdinalIgnoreCase)) return false;
+            if ((await _access.GetAsync(projectId))?.CanManage != true) return false;
+            var requesters = await _db.ActionItemWorkflowRequests.AsNoTracking()
+                .Where(r => r.ActionItemId == actionItemId && r.Status == WorkflowRequestStatus.Pending)
+                .Select(r => r.RequestedByUserId)
+                .ToListAsync();
+            return requesters.Count == 0
+                || requesters.Any(r => !string.Equals(r, userId, StringComparison.OrdinalIgnoreCase));
+        }
 
         // Creator can review
         if (actionItem.CreatedByUserId == userId)
@@ -1020,6 +1091,17 @@ public class ActionItemWorkflowService : IActionItemWorkflowService
         string actorUserId,
         string actorDisplayName)
     {
+        // WO-2026-11 P-4b (D1): a project item's request goes to the people who review it —
+        // the project's lead and additional PMs and its workspace's admins (Admin / PMO Head
+        // can review too but are not notified for every project). Standalone items: unchanged.
+        if (actionItem.ProjectId is { } requestProjectId)
+        {
+            await SendProjectRequestNotificationsAsync(
+                db, emailSender, notifService, actionItem, request, requestProjectId,
+                emailTemplateKey, notificationTitle, notificationMessage, actionType, actorUserId, actorDisplayName);
+            return;
+        }
+
         // Build email recipient list: creator + direct managers
         var recipientEmails = new List<string>();
 
@@ -1062,6 +1144,65 @@ public class ActionItemWorkflowService : IActionItemWorkflowService
             CreatedByDisplayName = actorDisplayName,
         }).ToList();
 
+        if (notifications.Count > 0)
+            await notifService.CreateBulkAsync(notifications);
+    }
+
+    /// <summary>P-4b (D1): request notifications for a project item — its PMs and its workspace's admins.</summary>
+    private async Task SendProjectRequestNotificationsAsync(
+        IAppDbContext db, IEmailSender emailSender, INotificationService notifService,
+        ActionItem actionItem, ActionItemWorkflowRequest request, Guid projectId,
+        string emailTemplateKey, string notificationTitle, string notificationMessage,
+        string actionType, string actorUserId, string actorDisplayName)
+    {
+        var project = await db.Projects.IgnoreQueryFilters().AsNoTracking()
+            .Where(p => p.Id == projectId)
+            .Select(p => new { p.ProjectManagerUserId, p.WorkspaceId })
+            .FirstOrDefaultAsync();
+        if (project is null) return;
+
+        var additionalPms = await db.ProjectMembers.AsNoTracking()
+            .Where(m => m.ProjectId == projectId && m.Role == ProjectMemberRole.ProjectManager)
+            .Select(m => m.UserId).ToListAsync();
+        var workspaceAdmins = await db.WorkspaceAdmins.IgnoreQueryFilters().AsNoTracking()
+            .Where(a => a.WorkspaceId == project.WorkspaceId)
+            .Select(a => a.AdminUserId).ToListAsync();
+
+        var recipientIds = new[] { project.ProjectManagerUserId }
+            .Concat(additionalPms).Concat(workspaceAdmins)
+            .Where(id => !string.IsNullOrWhiteSpace(id)
+                && !string.Equals(id, actorUserId, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(id, request.RequestedByUserId, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (recipientIds.Count == 0) return;
+
+        var users = await db.Users.AsNoTracking()
+            .Where(u => recipientIds.Contains(u.Id) && u.IsActive)
+            .Select(u => new { u.Id, u.Email })
+            .ToListAsync();
+
+        var emails = users.Where(u => !string.IsNullOrEmpty(u.Email)).Select(u => u.Email!).Distinct().ToList();
+        if (emails.Count > 0)
+            await emailSender.SendEmailAsync(
+                emailTemplateKey, BuildWorkflowPlaceholders(actionItem, request),
+                emails, "ActionItem", actionItem.Id, actorUserId);
+
+        var url = $"{_appSettings.FrontendBaseUrl}/actions/{actionItem.Id}/view";
+        var notifications = users.Select(u => new CreateNotificationDto
+        {
+            UserId               = u.Id,
+            Title                = notificationTitle,
+            Message              = notificationMessage,
+            Type                 = "Workflow",
+            ActionType           = actionType,
+            RelatedEntityType    = "ActionItem",
+            RelatedEntityId      = actionItem.Id,
+            RelatedEntityCode    = actionItem.ActionId,
+            Url                  = url,
+            CreatedByUserId      = actorUserId,
+            CreatedByDisplayName = actorDisplayName,
+        }).ToList();
         if (notifications.Count > 0)
             await notifService.CreateBulkAsync(notifications);
     }

@@ -47,10 +47,13 @@ public class Milestone
     public string? ApproverUserId { get; set; }
 
     // ── Baseline fields ─────────────────────────────────────────────────────
-    /// <summary>Original planned start date at time of baseline.</summary>
+    /// <summary>
+    /// Planned start when the project got its baseline (approval / operational submit).
+    /// WO-2026-11 P-4b: never changed by a later edit; null for a milestone added after.
+    /// </summary>
     public DateTime? BaselinePlannedStartDate { get; set; }
 
-    /// <summary>Original planned due date at time of baseline.</summary>
+    /// <summary>Planned due date at the baseline (P-4b). Non-null = the milestone has a baseline.</summary>
     public DateTime? BaselinePlannedDueDate { get; set; }
 
     public bool IsDeleted { get; set; } = false;

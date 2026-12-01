@@ -106,6 +106,13 @@
               <i class="bi bi-exclamation-triangle me-1"></i>Escalate
             </button>
           }
+          @if (canRequestDates()) {
+            <!-- WO-2026-11 P-4b (rule 3): workers who do not manage an active project request date changes -->
+            <button *appHasPermission="'ActionItems'; action: 'Edit'" id="ad-request-dates" type="button"
+                    class="btn btn-outline-primary btn-sm" (click)="openDateRequest()">
+              <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Request date change
+            </button>
+          }
           @if (!canWork()) {
             <!-- WO-2026-11 P-2: a viewer / sponsor, or a team member on someone else's item -->
             <span class="ad-readonly-hint"><i class="bi bi-eye" aria-hidden="true"></i> Read-only for you</span>
@@ -209,6 +216,34 @@
             }
           </span>
         </div>
+
+        <!-- Baseline (WO-2026-11 P-4b, rule 7) -->
+        @if (ai.projectId && (ai.baselineDueDate || ai.addedAfterBaseline)) {
+          <div class="wd-detail-item">
+            <span class="wd-detail-label">Baseline start</span>
+            <span class="wd-detail-value">
+              @if (ai.addedAfterBaseline) {
+                <app-baseline-variance [addedAfterBaseline]="true" />
+              } @else {
+                {{ ai.baselineStartDate ? (ai.baselineStartDate | date:'MMM d, y') : '—' }}
+              }
+            </span>
+          </div>
+          <div class="wd-detail-item">
+            <span class="wd-detail-label">Baseline end</span>
+            <span class="wd-detail-value" id="ad-baseline-end">
+              @if (ai.addedAfterBaseline) {
+                <span class="text-muted">— (no baseline)</span>
+              } @else {
+                {{ ai.baselineDueDate | date:'MMM d, y' }}
+                <app-baseline-variance prefix="Planned: " [days]="ai.plannedEndBaselineVarianceDays" />
+                @if (ai.actualEndDate) {
+                  <app-baseline-variance prefix="Actual: " [days]="ai.actualEndBaselineVarianceDays" />
+                }
+              }
+            </span>
+          </div>
+        }
 
         <!-- Actual dates (WO-2026-11 A-1) -->
         <div class="wd-detail-item">
@@ -385,6 +420,11 @@
     <!-- ── Action Updates (WO-2026-11 A-3, replaces comments) ── -->
     <!-- [reloadToken]: a reloaded item (e.g. after a direction) reloads the list. -->
     <app-action-updates-section class="mb-4" [actionItemId]="ai.id" [reloadToken]="ai" [canWrite]="canWork()" />
+
+    <!-- WO-2026-11 P-4b: date-change request for a project item (opened from the header, the drawer or ?requestDates=1). -->
+    <app-date-change-request-dialog [(open)]="showDateRequest" [actionItemId]="ai.id"
+                                    [originalStart]="ai.startDate" [originalEnd]="ai.dueDate"
+                                    [calendar]="calendar()" (submitted)="onDateRequestSent()" />
 
     <!-- ── Documents Section ──────────────────────────── -->
     <div class="mb-4">
@@ -565,13 +605,22 @@
         <div class="col-12">
           @if (item()?.plannedDatesFrozen) {
             <p id="ad-edit-dates-frozen" class="ad-form-hint">
-              <i class="bi bi-lock me-1" aria-hidden="true"></i>Planned dates are frozen once the project has been
-              submitted for approval. They change through a date-change request.
+              <i class="bi bi-lock me-1" aria-hidden="true"></i>Only the project's managers can change planned dates
+              while it is active or on hold.
+              @if (canRequestDates()) {
+                <button type="button" class="btn btn-link btn-sm p-0 align-baseline ad-hint-link"
+                        (click)="cancelEditForm(); openDateRequest()">Request a date change</button>
+              }
             </p>
           }
           <app-working-days [calendar]="calendar()" [start]="editForm.startDate" [end]="editForm.dueDate" />
         </div>
       </div>
+
+      <!-- WO-2026-11 P-4b (rule 6): after the project's baseline a change of planned dates is recorded. -->
+      @if (editDatesRecorded()) {
+        <app-schedule-reason inputId="ad-edit-schedule-reason" [(reason)]="editScheduleReason" />
+      }
 
       <!-- Actual start & actual end (WO-2026-11 A-1): not frozen, no approval, any day. -->
       <app-actual-dates-fields idPrefix="ad-edit-actual"

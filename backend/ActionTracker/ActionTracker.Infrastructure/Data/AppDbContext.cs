@@ -164,6 +164,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
     public DbSet<ProjectMember>     ProjectMembers       => Set<ProjectMember>();   // WO-2026-11 P-2
     public DbSet<Milestone>         Milestones           => Set<Milestone>();
     public DbSet<ProjectRisk>       ProjectRisks         => Set<ProjectRisk>();
+    public DbSet<ProjectScheduleChange> ProjectScheduleChanges => Set<ProjectScheduleChange>();   // WO-2026-11 P-4b
 
     // ── Email feature sets ───────────────────────────────────────────────────
     public DbSet<EmailTemplate>     EmailTemplates       => Set<EmailTemplate>();
@@ -332,6 +333,13 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
                 || r.Project.Workspace.Admins.Any(a => a.AdminUserId == CurrentUserId)
                 || r.Project.Workspace.Members.Any(wm => wm.UserId == CurrentUserId)
                 || ProjectRoleProjectIds.Contains(r.ProjectId)));
+        // Schedule changes (WO-2026-11 P-4b) follow their project: hidden with a
+        // deleted project and for anyone who cannot see it (the ProjectRisk rule).
+        modelBuilder.Entity<ProjectScheduleChange>().HasQueryFilter(c => !c.Project.IsDeleted
+            && (CurrentUserId == null || !c.Project.Workspace.IsPrivate
+                || c.Project.Workspace.Admins.Any(a => a.AdminUserId == CurrentUserId)
+                || c.Project.Workspace.Members.Any(wm => wm.UserId == CurrentUserId)
+                || ProjectRoleProjectIds.Contains(c.ProjectId)));
         modelBuilder.Entity<ProjectApprovalRequest>().HasQueryFilter(r => !r.IsDeleted);
         modelBuilder.Entity<StrategicPlanApprovalRequest>().HasQueryFilter(r => !r.IsDeleted);
         modelBuilder.Entity<KpiActual>().HasQueryFilter(a => !a.IsDeleted);

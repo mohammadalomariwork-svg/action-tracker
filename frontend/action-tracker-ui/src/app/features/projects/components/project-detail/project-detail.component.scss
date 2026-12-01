@@ -811,3 +811,11 @@ $gantt-bar-h:   1.35rem;
 // WO-2026-11 P-2: a field the caller cannot change through a project role.
 .pd-locked-note { display: block; margin-top: 0.25rem; color: var(--t2); font-size: 0.8125rem; }
 .pd-field-hint { display: block; margin-top: 0.25rem; color: var(--t2); font-size: 0.8125rem; }
+
+// WO-2026-11 P-4b: note next to "Baselined: Yes" (--t2: 4.5:1 in both themes; wraps at phone width).
+.pd-baselined-note {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--t2);
+}

@@ -602,3 +602,11 @@
   font-size: 0.78rem;
   color: var(--t2);
 }
+
+// WO-2026-11 P-4b: "Request a date change" inside the frozen-dates hint.
+.ad-hint-link {
+  color: var(--accent);
+  font-size: inherit;
+  text-decoration: underline;
+  vertical-align: baseline;
+}

@@ -425,11 +425,13 @@ public class ActionItemActualDatesTests : IDisposable
     [Fact]
     public async Task Update_ProjectItemWithFrozenDates_AcceptsActualDates_ButStillRefusesPlannedDates()
     {
+        // WO-2026-11 P-4b: an Active project's managers now change planned dates directly, so the
+        // planned dates that stay closed for everyone are those of a Completed project.
         var workspace = await AddWorkspaceAsync();
         var project = new Project
         {
-            Id = Guid.NewGuid(), ProjectCode = "PRJ-A1", Name = "Active project", WorkspaceId = workspace.Id,
-            ProjectType = ProjectType.Operational, Status = ProjectStatus.Active, Priority = ActionPriority.Medium,
+            Id = Guid.NewGuid(), ProjectCode = "PRJ-A1", Name = "Completed project", WorkspaceId = workspace.Id,
+            ProjectType = ProjectType.Operational, Status = ProjectStatus.Completed, Priority = ActionPriority.Medium,
             ProjectManagerUserId = UserId, PlannedStartDate = LastWeek, PlannedEndDate = Today.AddDays(30),
             Currency = "AED", CreatedBy = UserId, CreatedAt = DateTime.UtcNow,
         };
@@ -444,7 +446,7 @@ public class ActionItemActualDatesTests : IDisposable
 
         await service.Invoking(s => s.UpdateAsync(item.Id,
                 new ActionItemUpdateDto { Id = item.Id, DueDate = item.DueDate.AddDays(1) }, UserId, default))
-            .Should().ThrowAsync<ArgumentException>().WithMessage("Action item dates cannot be changed*");
+            .Should().ThrowAsync<ActionTracker.Application.Features.Projects.ProjectClosedForChangesException>();
     }
 
     [Fact]

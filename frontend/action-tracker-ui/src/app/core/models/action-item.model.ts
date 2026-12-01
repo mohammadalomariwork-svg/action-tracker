@@ -64,6 +64,18 @@ export interface ActionItem {
   actualEndDate: string | null;
   /** Actual end minus planned end in calendar days (positive = late); null without an actual end. */
   actualEndVarianceDays: number | null;
+  /** WO-2026-11 P-4b: planned start when the project got its baseline (approval / operational submit). */
+  baselineStartDate?: string | null;
+  /** P-4b: planned end at the baseline; null = no baseline. */
+  baselineDueDate?: string | null;
+  /** P-4b: a project item added after the project's baseline ("added after approval") — no variance. */
+  addedAfterBaseline?: boolean;
+  /** P-4b: planned start − baseline start, calendar days (positive = later). */
+  plannedStartBaselineVarianceDays?: number | null;
+  /** P-4b: planned end − baseline end, calendar days (positive = late). */
+  plannedEndBaselineVarianceDays?: number | null;
+  /** P-4b: actual end − baseline end, calendar days (positive = late); null without an actual end. */
+  actualEndBaselineVarianceDays?: number | null;
   progress: number;
   isEscalated: boolean;
   /** Live sub-items (WO-2026-11 A-2) — shown as "x of y done"; never counted as action items. */
@@ -97,10 +109,18 @@ export interface ActionItem {
    */
   canEdit?: boolean;
   /**
-   * P-4: a project item whose project has left Draft — its planned dates are frozen
-   * (a direct change is refused); the date inputs are shown read-only.
+   * P-4, per caller since P-4b (AM-6): this caller cannot change the project item's
+   * planned dates with an edit — Draft: whoever may edit it can; Active / On Hold: only
+   * the project's managers; Pending Approval, Completed, Cancelled: nobody. Always
+   * false for a standalone item. The date inputs are shown read-only.
    */
   plannedDatesFrozen?: boolean;
+  /**
+   * P-4b: a date-change request from this caller would be accepted — they may work on
+   * the item, it is not Done / Deferred / Cancelled, its project is open and no request
+   * is pending. The request option shows when the dates are frozen and this is true.
+   */
+  canRequestDateChange?: boolean;
   /**
    * WO-2026-11 P-2b (B4): the item is escalated and the caller may give direction
    * (its creator, a line manager of an assignee, or whoever manages it). Only on
@@ -161,6 +181,11 @@ export interface ActionItemUpdate extends Partial<Omit<ActionItemCreate, 'isStan
   clearActualStartDate?: boolean;
   /** 'yyyy-MM-dd'; only when the item is or becomes Done in this save. */
   actualEndDate?: string;
+  /**
+   * WO-2026-11 P-4b: optional reason kept with the schedule change when this save
+   * changes the planned dates of an item whose project has a baseline (≤ 1000 characters).
+   */
+  scheduleChangeReason?: string;
 }
 
 export interface AssignableUser {

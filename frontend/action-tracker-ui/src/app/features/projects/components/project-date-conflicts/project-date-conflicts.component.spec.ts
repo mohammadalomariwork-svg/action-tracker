@@ -80,12 +80,12 @@ describe('ProjectDateConflictsComponent (WO-2026-11 P-4)', () => {
     expect(details.textContent).toContain('ends after the project');
   });
 
-  it('says that a frozen project\'s dates cannot be changed here', async () => {
+  it('tells a caller who cannot change the dates that only the managers can (WO-2026-11 P-4b)', async () => {
     await render(report({
       plannedDatesFrozen: true, conflictCount: 0,
       itemsWithoutMilestone: [{ actionItemId: 'A9', actionId: 'ACT-099', title: 'Loose', plannedEndDate: '2030-06-10T00:00:00Z' }],
     }));
     expect(host.querySelector('.pdc-summary')?.textContent?.trim()).toBe('1 action item without a milestone.');
-    expect(host.querySelector('.pdc-note')?.textContent).toContain('cannot be changed here');
+    expect(host.querySelector('.pdc-note')?.textContent).toContain("Only the project's managers can change these planned dates");
   });
 });

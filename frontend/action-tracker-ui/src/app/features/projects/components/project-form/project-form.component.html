@@ -194,11 +194,16 @@
         <div class="pf-section">
           <h6 class="pf-section-title"><i class="bi bi-calendar-range me-1"></i>Schedule & Budget</h6>
 
-          @if (isBaselined) {
-            <div class="alert alert-warning d-flex align-items-center gap-2 py-2 mb-3" role="alert">
-              <i class="bi bi-lock-fill"></i>
-              <span>Baselined — submit a change request to edit planned dates.</span>
-            </div>
+          <!-- WO-2026-11 P-4b: the old "submit a change request" text was wrong (there is no project request). -->
+          @if (datesFrozen) {
+            <p class="pf-dates-note" id="pf-dates-note">
+              <i class="bi bi-lock me-1" aria-hidden="true"></i>{{ datesFrozenNote }}
+            </p>
+          } @else if (projectHasBaseline) {
+            <p class="pf-dates-note" id="pf-dates-note">
+              <i class="bi bi-bookmark-check me-1" aria-hidden="true"></i>This project has an approved baseline
+              ({{ baselineLabel }}). A change of its planned dates is listed under Schedule changes; the baseline stays.
+            </p>
           }
 
           <div class="row">
@@ -232,6 +237,11 @@
                                 [end]="form.get('plannedEndDate')?.value" />
             </div>
           </div>
+          <!-- WO-2026-11 P-4b: after the baseline a change is recorded; a later end needs a reason (D3). -->
+          @if (datesRecorded()) {
+            <app-schedule-reason inputId="pf-schedule-reason" [(reason)]="scheduleReason"
+                                 [required]="reasonRequired()" [showErrors]="triedSave" />
+          }
 
           <div class="row">
             <div class="col-md-6 mb-3">

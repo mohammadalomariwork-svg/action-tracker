@@ -41,6 +41,10 @@ import {
   varianceLabel, varianceTone,
 } from '../../../shared/utils/actual-dates.util';
 import { TagChipsComponent } from '../../../shared/components/tag-chips/tag-chips.component';
+import { BaselineVarianceComponent } from '../../../shared/components/baseline-variance/baseline-variance.component';
+import { ScheduleReasonComponent } from '../../../shared/components/schedule-reason/schedule-reason.component';
+import { DateChangeRequestDialogComponent } from '../../../shared/components/date-change-request-dialog/date-change-request-dialog.component';
+import { plannedDatesChanged, scheduleReasonProblem, scheduleReasonValue } from '../../../shared/utils/schedule-baseline.util';
 import { TagInputComponent } from '../../../shared/components/tag-input/tag-input.component';
 import { tagsPatch, tagsProblem } from '../../../shared/utils/tag-rules.util';
 
@@ -69,6 +73,7 @@ interface EditFormData {
     BreadcrumbComponent, WorkflowReviewDialogComponent,
     WorkingDayHintComponent, WorkingDaysComponent, HasPermissionDirective, ActualDatesFieldsComponent,
     SubItemsSectionComponent, ActionUpdatesSectionComponent, TagChipsComponent, TagInputComponent,
+    BaselineVarianceComponent, ScheduleReasonComponent, DateChangeRequestDialogComponent,
   ],
   templateUrl: './action-detail.component.html',
   styleUrl:    './action-detail.component.scss',
@@ -119,6 +124,19 @@ export class ActionDetailComponent implements OnInit {
   readonly canEdit = computed(() => this.item()?.canEdit !== false);
   /** WO-2026-11 P-2: reached only through a project role — no workspace link, read-only tags (D5). */
   readonly viaProjectRole = computed(() => !!this.item()?.viaProjectRole);
+
+  // ── Planned dates after the baseline (WO-2026-11 P-4b) ─
+  /**
+   * The request option: a project item whose planned dates this caller cannot change directly
+   * (`plannedDatesFrozen`, per caller) while the server would accept a request from them.
+   */
+  readonly canRequestDates = computed(() => {
+    const ai = this.item();
+    return !!ai && !!ai.projectId && !ai.isDeleted && !!ai.plannedDatesFrozen && !!ai.canRequestDateChange;
+  });
+  readonly showDateRequest = signal(false);
+  /** Reason kept with the schedule change when a baselined project item's dates change. */
+  editScheduleReason = '';
 
   // ── Files on the action item (WO-2026-11 A-4) ─────────
   private readonly permissions = toSignal(this.permState.permissions$, { initialValue: [] });
@@ -233,8 +251,35 @@ export class ActionDetailComponent implements OnInit {
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id')!;
+    // P-4b (D10): the list drawers link here with ?requestDates=1 to open the request dialog.
+    this.openDateRequestOnLoad = this.route.snapshot.queryParamMap.get('requestDates') === '1';
     this.loadItem(id);
     this.loadWorkflowData(id);
+  }
+
+  private openDateRequestOnLoad = false;
+
+  /** P-4b: the dates of a project item whose project has a baseline change in this edit (recorded). */
+  editDatesRecorded(): boolean {
+    const ai = this.item();
+    if (!ai?.projectId || ai.plannedDatesFrozen || !(ai.baselineDueDate || ai.addedAfterBaseline)) return false;
+    return plannedDatesChanged(
+      { start: ai.startDate, end: ai.dueDate },
+      { start: this.editForm.startDate, end: this.editForm.dueDate });
+  }
+
+  openDateRequest(): void {
+    this.showDateRequest.set(true);
+  }
+
+  onDateRequestSent(): void {
+    this.toastSvc.success('Date change request sent to the project\'s managers.');
+    const ai = this.item();
+    if (ai) {
+      this.loadItem(ai.id);
+      this.loadWorkflowData(ai.id);
+    }
+    afterNextRender(() => document.getElementById('ad-request-dates')?.focus(), { injector: this.injector });
   }
 
   // ── Data loading ───────────────────────────────────────
@@ -245,6 +290,10 @@ export class ActionDetailComponent implements OnInit {
         this.item.set(r.data);
         this.loading.set(false);
         if (r.data?.canWork !== false) this.loadUsers(r.data?.workspaceId ?? '');
+        if (this.openDateRequestOnLoad) {
+          this.openDateRequestOnLoad = false;
+          if (this.canRequestDates()) this.showDateRequest.set(true);
+        }
       },
       error: () => {
         this.toastSvc.error('Failed to load action item.');
@@ -326,6 +375,7 @@ export class ActionDetailComponent implements OnInit {
     this.originalEscalated = !!ai.isEscalated;
     this.originalEscalationText = latestExplanation;
     this.editTags.set((ai.tags ?? []).map(t => t.name));
+    this.editScheduleReason = '';
     this.assigneeDropdownOpen = false;
     this.assigneeSearchTerm = '';
     this.showEditForm = true;
@@ -387,6 +437,11 @@ export class ActionDetailComponent implements OnInit {
       this.toastSvc.error(tagProblem);
       return;
     }
+    const reasonProblem = this.editDatesRecorded() ? scheduleReasonProblem(this.editScheduleReason, false) : null;
+    if (reasonProblem) {
+      this.toastSvc.error(reasonProblem);
+      return;
+    }
 
     this.saving = true;
 
@@ -412,6 +467,8 @@ export class ActionDetailComponent implements OnInit {
         { start: this.editForm.actualStartDate, end: this.editForm.actualEndDate },
         this.actualEndEditable()),
       tags: tagsPatch((ai.tags ?? []).map(t => t.name), this.editTags()),
+      // P-4b: kept with the schedule change after the project's baseline.
+      scheduleChangeReason: this.editDatesRecorded() ? scheduleReasonValue(this.editScheduleReason) : undefined,
     };
 
     this.actionSvc.update(ai.id, payload).subscribe({

@@ -19,4 +19,10 @@ public interface IProjectService
     /// planned-date nesting rule, read-only; null when the project is hidden or missing.
     /// </summary>
     Task<ProjectDateConflictsDto?> GetDateConflictsAsync(Guid projectId, CancellationToken ct);
+
+    /// <summary>
+    /// WO-2026-11 P-4b (rule 6): the project's schedule changes after its baseline, newest
+    /// first; null when the caller cannot see the project (404).
+    /// </summary>
+    Task<ProjectScheduleChangesDto?> GetScheduleChangesAsync(Guid projectId, CancellationToken ct);
 }

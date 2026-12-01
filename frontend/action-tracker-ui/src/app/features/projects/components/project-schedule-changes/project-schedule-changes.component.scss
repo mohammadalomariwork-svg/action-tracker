@@ -1,0 +1,99 @@
+// WO-2026-11 P-4b — "Schedule changes" card on the project page. Theme tokens only.
+.psc {
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.25rem;
+  background: var(--sf);
+  border: 1px solid var(--bd);
+  border-radius: var(--r-lg, 0.5rem);
+  box-shadow: var(--csh);
+}
+
+.psc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.psc-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--th);
+}
+
+.psc-count { color: var(--t2); font-weight: 500; }
+.psc-baseline, .psc-empty { margin: 0; font-size: 0.875rem; color: var(--t2); }
+
+.psc-error {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--r-sm, 0.25rem);
+  color: var(--t1);
+  background: rgba(var(--errr), 0.14);
+  border-left: 3px solid var(--err);
+}
+
+.psc-table {
+  margin: 0;
+  color: var(--t1);
+  font-size: 0.875rem;
+
+  th { color: var(--t2); font-weight: 600; white-space: nowrap; }
+  td, th { background: transparent; border-color: var(--bd); vertical-align: top; }
+  a { color: var(--accent); }
+}
+
+.psc-nowrap { white-space: nowrap; }
+.psc-muted { color: var(--t2); }
+
+.psc-type {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--t2);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.psc-cause {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--t2);
+  font-style: italic;
+}
+
+.psc-shift {
+  display: inline-block;
+  margin-left: 0.25rem;
+  padding: 0 0.35rem;
+  border-radius: var(--r-sm, 0.25rem);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--t1);
+  background: rgba(var(--okr), 0.16);
+}
+
+.psc-shift--later { background: rgba(var(--errr), 0.16); }
+.psc-reason { min-width: 10rem; white-space: pre-line; }
+
+.psc-toggle {
+  margin-top: 0.5rem;
+  color: var(--accent);
+  border: 1px solid var(--bd);
+  background: transparent;
+
+  &:hover, &:focus-visible { background: var(--sfh); color: var(--accent); }
+}
+
+// Phone width: each row becomes a small card.
+@media (max-width: 575.98px) {
+  .psc { padding: 0.75rem; }
+  .psc-table {
+    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    tr { display: block; padding: 0.5rem 0; border-bottom: 1px solid var(--bd); }
+    td { display: flex; gap: 0.5rem; border: 0; padding: 0.15rem 0; white-space: normal; }
+    td::before { content: attr(data-label); flex: 0 0 6.5rem; color: var(--t2); font-weight: 600; }
+  }
+}

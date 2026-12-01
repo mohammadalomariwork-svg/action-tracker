@@ -8,12 +8,12 @@
         <p class="pdc-summary">{{ summary() }}</p>
         <p class="pdc-note">
           @if (d.plannedDatesFrozen) {
-            This project has left Draft, so these planned dates cannot be changed here: an action item's
-            dates change through a date-change request, milestone and project dates stay as they are.
+            <!-- WO-2026-11 P-4b: per caller — only the project's managers change planned dates (Draft, Active, On Hold). -->
+            Only the project's managers can change these planned dates, while the project is Draft, Active or On Hold.
           } @else {
             An action item's planned dates must lie within its milestone's, and a milestone's within the
             project's ({{ d.projectPlannedStartDate | date:'MMM d, y' }} – {{ d.projectPlannedEndDate | date:'MMM d, y' }}).
-            Change the dates of the records below.
+            Change the dates of the records below; after the project's approval each change is listed under Schedule changes.
           }
           Nothing was changed automatically.
         </p>
