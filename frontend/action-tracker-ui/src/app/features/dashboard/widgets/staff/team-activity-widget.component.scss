@@ -1,0 +1,5 @@
+// The Overview's Team Activity panel (WO-2026-11 D-2).
+@use '../styles/panel-blocks' as panel;
+
+@include panel.host;
+@include panel.panel-link;

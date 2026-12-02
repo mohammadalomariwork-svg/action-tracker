@@ -1,0 +1,96 @@
+// The Overview's My Actions panel (WO-2026-11 D-2) — rules moved from team-dashboard.component.scss.
+@use '../../shared/dash-blocks' as blocks;
+@use '../styles/panel-blocks' as panel;
+
+@include panel.host;
+@include blocks.charts;
+@include panel.panel-link;
+@include panel.empty-panel;
+
+// ── My Actions ────────────────────────────────────────
+.my-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.my-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0.65rem 0.4rem;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-md);
+  background: rgba(var(--ar), 0.06);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), background-color 0.15s var(--ease);
+
+  strong {
+    font-size: 1.3rem;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--th);
+    font-variant-numeric: tabular-nums;
+  }
+
+  span {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--t3);
+    text-align: center;
+  }
+
+  &:hover,
+  &:focus-visible {
+    border-color: rgba(var(--ar), 0.45);
+    background: rgba(var(--ar), 0.12);
+  }
+
+  &--bad {
+    border-color: rgba(var(--errr), 0.35);
+    background: rgba(var(--errr), 0.08);
+
+    strong { color: var(--err); }
+  }
+}
+
+.my-bars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--bd);
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  @media (max-width: 600px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.mini-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--t3);
+}
+
+.chart-box--xs {
+  height: 130px;
+}
+
+@media (max-width: 768px) {
+  .my-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

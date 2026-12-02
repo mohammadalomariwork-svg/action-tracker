@@ -5,35 +5,42 @@ import { environment } from '../../../environments/environment';
 import { ActionItem, ActionItemCreate, ActionItemFilter, ActionItemMyStats, ActionItemUpdate, ActionStatus } from '../models/action-item.model';
 import { ApiResponse, PagedResult } from '../models/api-response.model';
 
+/**
+ * The query of GET /api/action-items for a filter. Also the query of a dashboard
+ * widget's drill-down route (WO-2026-11 D-2), which takes the same filter.
+ */
+export function actionItemFilterParams(filter: ActionItemFilter): HttpParams {
+  let params = new HttpParams()
+    .set('pageNumber', filter.pageNumber)
+    .set('pageSize', filter.pageSize)
+    .set('sortBy', filter.sortBy)
+    .set('sortDescending', filter.sortDescending);
+
+  if (filter.status != null) params = params.set('status', filter.status);
+  if (filter.priority != null) params = params.set('priority', filter.priority);
+  if (filter.assigneeId) params = params.set('assigneeId', filter.assigneeId);
+  if (filter.workspaceId) params = params.set('workspaceId', filter.workspaceId);
+  if (filter.projectId) params = params.set('projectId', filter.projectId);
+  if (filter.milestoneId) params = params.set('milestoneId', filter.milestoneId);
+  if (filter.isStandalone != null) params = params.set('isStandalone', filter.isStandalone);
+  if (filter.searchTerm) params = params.set('searchTerm', filter.searchTerm);
+  if (filter.includeDeleted) params = params.set('includeDeleted', true);
+  if (filter.openOnly)            params = params.set('openOnly', true);
+  if (filter.overdueOnly)         params = params.set('overdueOnly', true);
+  if (filter.isEscalated != null) params = params.set('isEscalated', filter.isEscalated);
+  if (filter.dueBucket)           params = params.set('dueBucket', filter.dueBucket);
+  if (filter.ageBucket)           params = params.set('ageBucket', filter.ageBucket);
+  for (const id of filter.tagIds ?? []) params = params.append('tagIds', id);   // WO-2026-11 A-5
+  return params;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ActionItemService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiBaseUrl}/action-items`;
 
   getAll(filter: ActionItemFilter): Observable<ApiResponse<PagedResult<ActionItem>>> {
-    let params = new HttpParams()
-      .set('pageNumber', filter.pageNumber)
-      .set('pageSize', filter.pageSize)
-      .set('sortBy', filter.sortBy)
-      .set('sortDescending', filter.sortDescending);
-
-    if (filter.status != null) params = params.set('status', filter.status);
-    if (filter.priority != null) params = params.set('priority', filter.priority);
-    if (filter.assigneeId) params = params.set('assigneeId', filter.assigneeId);
-    if (filter.workspaceId) params = params.set('workspaceId', filter.workspaceId);
-    if (filter.projectId) params = params.set('projectId', filter.projectId);
-    if (filter.milestoneId) params = params.set('milestoneId', filter.milestoneId);
-    if (filter.isStandalone != null) params = params.set('isStandalone', filter.isStandalone);
-    if (filter.searchTerm) params = params.set('searchTerm', filter.searchTerm);
-    if (filter.includeDeleted) params = params.set('includeDeleted', true);
-    if (filter.openOnly)            params = params.set('openOnly', true);
-    if (filter.overdueOnly)         params = params.set('overdueOnly', true);
-    if (filter.isEscalated != null) params = params.set('isEscalated', filter.isEscalated);
-    if (filter.dueBucket)           params = params.set('dueBucket', filter.dueBucket);
-    if (filter.ageBucket)           params = params.set('ageBucket', filter.ageBucket);
-    for (const id of filter.tagIds ?? []) params = params.append('tagIds', id);   // WO-2026-11 A-5
-
-    return this.http.get<ApiResponse<PagedResult<ActionItem>>>(this.apiUrl, { params });
+    return this.http.get<ApiResponse<PagedResult<ActionItem>>>(this.apiUrl, { params: actionItemFilterParams(filter) });
   }
 
   getById(id: string): Observable<ApiResponse<ActionItem>> {

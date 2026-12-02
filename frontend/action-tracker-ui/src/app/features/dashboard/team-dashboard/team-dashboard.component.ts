@@ -1,13 +1,10 @@
 import {
-  Component, OnInit, OnDestroy, ChangeDetectionStrategy, ChangeDetectorRef, NgZone,
+  Component, OnInit, OnDestroy, ChangeDetectionStrategy, ChangeDetectorRef,
   inject, signal, computed, effect, untracked, HostListener,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
-import { ChartData } from 'chart.js';
-import { BaseChartDirective, provideCharts, withDefaultRegisterables } from 'ng2-charts';
 import { Subject, takeUntil } from 'rxjs';
 
 import { ActionItemService } from '../../../core/services/action-item.service';
@@ -19,31 +16,27 @@ import { WorkingDayHintComponent } from '../../../shared/components/working-day-
 import { WorkingDaysComponent } from '../../../shared/components/working-days/working-days.component';
 import { nonWorkingDatesMessage } from '../../../shared/validators/working-day.validator';
 import { WorkspaceService }  from '../../workspaces/services/workspace.service';
-import { ThemeService }      from '../../../services/theme.service';
 
 import {
   ActionItem, ActionItemCreate, ActionItemFilter,
   ActionStatus, ActionPriority, AssignableUser,
 } from '../../../core/models/action-item.model';
-import { ActionItemsDashboard, ChartSlice, MyActionsDashboard } from '../../../core/models/dashboard-analytics.model';
+import { ActionItemsDashboard, MyActionsDashboard } from '../../../core/models/dashboard-analytics.model';
 import { AuthUser }          from '../../../core/models/auth.models';
 import { WorkspaceList, WorkspaceSummary } from '../../workspaces/models/workspace.model';
+import { ActionsRecentData, WidgetState } from '../../../models/dashboard-widget.model';
 
-import { StatusBadgeComponent }   from '../../../shared/components/status-badge/status-badge.component';
-import { PriorityBadgeComponent } from '../../../shared/components/priority-badge/priority-badge.component';
 import { BreadcrumbComponent }    from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { HasPermissionDirective } from '../../../shared';
 
 import { DashTabsComponent } from '../shared/dash-tabs.component';
-import { DashStatComponent } from '../shared/dash-stat.component';
-import { DashPanelComponent } from '../shared/dash-panel.component';
-import { DashLegendComponent, LegendItem } from '../shared/dash-legend.component';
-import { RankedBarsComponent, RankedItem } from '../shared/ranked-bars.component';
 import { DrilldownPanelComponent } from '../shared/drilldown-panel.component';
 import { DrilldownRequest } from '../shared/drilldown.model';
-import {
-  DUE_COLOR, PRIORITY_COLOR, STATUS_COLOR, TONE, barOptions, doughnutOptions, pct,
-} from '../shared/chart-theme';
+import { ProjectsPortfolioWidgetComponent } from '../widgets/projects/projects-portfolio-widget.component';
+import { ActionsSummaryWidgetComponent } from '../widgets/actions/actions-summary-widget.component';
+import { MyActionsWidgetComponent } from '../widgets/actions/my-actions-widget.component';
+import { TeamActivityWidgetComponent } from '../widgets/staff/team-activity-widget.component';
+import { RecentActionsWidgetComponent } from '../widgets/actions/recent-actions-widget.component';
 
 const STATUS_OPTIONS: { value: ActionStatus; label: string }[] = [
   { value: ActionStatus.ToDo,       label: 'To Do'       },
@@ -83,24 +76,22 @@ function greeting(): string {
  * Dashboard overview. Everything on it leads somewhere: stat cards and chart
  * segments open the list of items behind them (or the deeper dashboard for
  * that area), and every listed item links to its own page.
+ *
+ * Built from widgets (WO-2026-11 D-2): projects.portfolio (Admin / Manager),
+ * actions.summary, actions.my-actions, staff.team-activity and actions.recent. The page
+ * makes the requests it always made and hands each widget its part.
  */
 @Component({
   selector: 'app-team-dashboard',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    RouterLink, FormsModule, DatePipe, BaseChartDirective,
-    StatusBadgeComponent, PriorityBadgeComponent, BreadcrumbComponent,
-    HasPermissionDirective,
-    DashTabsComponent, DashStatComponent, DashPanelComponent, DashLegendComponent,
-    RankedBarsComponent, DrilldownPanelComponent,
+    FormsModule, DatePipe, BreadcrumbComponent, HasPermissionDirective,
+    DashTabsComponent, DrilldownPanelComponent,
+    ProjectsPortfolioWidgetComponent, ActionsSummaryWidgetComponent, MyActionsWidgetComponent,
+    TeamActivityWidgetComponent, RecentActionsWidgetComponent,
     WorkingDayHintComponent, WorkingDaysComponent,
   ],
-  // Chart.js is tree-shakeable: without registering its controllers and
-  // scales <canvas baseChart> throws ('"category" is not a registered
-  // scale') and renders blank. Provided here rather than at the root so
-  // chart.js stays in this lazy chunk.
-  providers: [provideCharts(withDefaultRegisterables())],
   templateUrl: './team-dashboard.component.html',
   styleUrl:    './team-dashboard.component.scss',
 })
@@ -111,10 +102,7 @@ export class TeamDashboardComponent implements OnInit, OnDestroy {
   private readonly toastSvc      = inject(ToastService);
   private readonly workspaceSvc  = inject(WorkspaceService);
   private readonly cdr           = inject(ChangeDetectorRef);
-  private readonly zone          = inject(NgZone);
   private readonly destroy$      = new Subject<void>();
-  private readonly theme         = toSignal(inject(ThemeService).currentTheme$, { initialValue: 'dark' as const });
-  readonly router                = inject(Router);
 
   // ── Auth state ────────────────────────────────────────
   readonly currentUser  = toSignal(this.authSvc.currentUser$, { initialValue: null as AuthUser | null });
@@ -130,7 +118,6 @@ export class TeamDashboardComponent implements OnInit, OnDestroy {
 
   /** Shown in the greeting eyebrow. */
   readonly today = new Date();
-  readonly pct   = pct;
 
   // ── Loading ───────────────────────────────────────────
   readonly loadingMine              = signal(true);
@@ -152,136 +139,17 @@ export class TeamDashboardComponent implements OnInit, OnDestroy {
   /** What the drill-down drawer is showing; null = closed. */
   readonly drill = signal<DrilldownRequest | null>(null);
 
-  // ── Workspace / project stats ─────────────────────────
-  readonly totalWorkspaces          = computed(() => this.workspaceSummary()?.totalWorkspaces   ?? 0);
-  readonly totalProjects            = computed(() =>
-    (this.workspaceSummary()?.strategicProjects   ?? 0) +
-    (this.workspaceSummary()?.operationalProjects ?? 0)
-  );
-  readonly strategicProjectsCount   = computed(() => this.workspaceSummary()?.strategicProjects   ?? 0);
-  readonly operationalProjectsCount = computed(() => this.workspaceSummary()?.operationalProjects ?? 0);
-  readonly projectCompletionPct     = computed(() => Math.round(this.workspaceSummary()?.projectCompletionRate     ?? 0));
-  readonly projectDeliveryPct       = computed(() => Math.round(this.workspaceSummary()?.projectOnTimeDeliveryRate ?? 0));
-
-  // ── My Actions charts ─────────────────────────────────
-  private legend(slices: ChartSlice[] | undefined, colors: Record<string, string>): LegendItem[] {
-    return (slices ?? []).map(s => ({ ...s, color: colors[s.key] ?? TONE.neutral }));
-  }
-
-  readonly myStatusLegend   = computed(() => this.legend(this.mine()?.byStatus, STATUS_COLOR));
-  readonly myPriorityLegend = computed(() => this.legend(this.mine()?.byPriority, PRIORITY_COLOR));
-  readonly myDueLegend      = computed(() => this.legend(this.mine()?.byDue, DUE_COLOR));
-
-  readonly myStatusChart = computed<ChartData<'doughnut'>>(() => {
-    const items = this.myStatusLegend();
-    return {
-      labels: items.map(i => i.label),
-      datasets: [{ data: items.map(i => i.count), backgroundColor: items.map(i => i.color), borderWidth: 0, spacing: 2, hoverOffset: 6 }],
-    };
-  });
-
-  private bars(items: LegendItem[]): ChartData<'bar'> {
-    return {
-      labels: items.map(i => i.label),
-      datasets: [{ data: items.map(i => i.count), backgroundColor: items.map(i => i.color), borderRadius: 6, maxBarThickness: 34 }],
-    };
-  }
-
-  readonly myPriorityChart = computed(() => this.bars(this.myPriorityLegend()));
-  readonly myDueChart      = computed(() => this.bars(this.myDueLegend()));
-
-  /** Chart.js fires callbacks outside Angular's zone. */
-  private inZone(fn: () => void): void {
-    this.zone.run(fn);
-  }
-
-  // Rebuilt on theme change so the resolved CSS-variable colours refresh
-  readonly myStatusOptions   = computed(() => { this.theme(); return doughnutOptions(i => this.inZone(() => this.openMyStatus(this.myStatusLegend()[i]?.key))); });
-  readonly myPriorityOptions = computed(() => { this.theme(); return barOptions(i => this.inZone(() => this.openMyPriority(this.myPriorityLegend()[i]?.key)), { horizontal: true }); });
-  readonly myDueOptions      = computed(() => { this.theme(); return barOptions(i => this.inZone(() => this.openMyDue(this.myDueLegend()[i]?.key)), { horizontal: true }); });
-
-  // ── Team activity: one row per person, busiest first ──
-  readonly teamItems = computed<RankedItem[]>(() =>
-    (this.actions()?.team ?? []).map(m => ({
-      id: m.userId,
-      label: m.userName,
-      total: m.total,
-      segments: [
-        { value: m.completed, tone: 'good', label: 'Completed' },
-        // "open" includes the overdue ones — show them separately
-        { value: Math.max(0, m.open - m.overdue), tone: 'brand', label: 'Open' },
-        { value: m.overdue, tone: 'bad', label: 'Overdue' },
-      ],
-    })));
-
-  // ── Drill-downs: my own items ─────────────────────────
-  private labelOf(items: LegendItem[], key: string): string {
-    return items.find(i => i.key === key)?.label ?? key;
-  }
-
-  openMyStatus(key: string | undefined): void {
-    if (!key) return;
-    this.drill.set({
-      kind: 'actions', scope: 'mine', title: `My actions — ${this.labelOf(this.myStatusLegend(), key)}`,
-      filter: { status: +key as ActionStatus },
-      fullList: { label: 'Open in My Actions', link: ['/actions'], queryParams: { status: +key } },
-    });
-  }
-
-  openMyPriority(key: string | undefined): void {
-    if (!key) return;
-    this.drill.set({
-      kind: 'actions', scope: 'mine', title: `My open actions — ${this.labelOf(this.myPriorityLegend(), key)} priority`,
-      filter: { priority: +key, openOnly: true },
-      fullList: { label: 'Open in My Actions', link: ['/actions'], queryParams: { priority: +key } },
-    });
-  }
-
-  openMyDue(key: string | undefined): void {
-    if (!key) return;
-    this.drill.set({
-      kind: 'actions', scope: 'mine', title: `My open actions — ${this.labelOf(this.myDueLegend(), key).toLowerCase()}`,
-      filter: { dueBucket: key },
-      fullList: { label: 'Open My Actions', link: ['/actions'] },
-    });
-  }
-
-  openMyOpen(): void {
-    this.drill.set({ kind: 'actions', scope: 'mine', title: 'My open actions', filter: { openOnly: true },
-      fullList: { label: 'Open My Actions', link: ['/actions'] } });
-  }
-
-  openMyOverdue(): void {
-    this.drill.set({ kind: 'actions', scope: 'mine', title: 'My overdue actions', filter: { overdueOnly: true },
-      fullList: { label: 'Open My Actions', link: ['/actions'] } });
-  }
-
-  // ── Drill-downs: everything visible ───────────────────
-  openAllActions(): void {
-    this.drill.set({ kind: 'actions', scope: 'all', title: 'All action items', filter: {} });
-  }
-
-  openCompleted(): void {
-    this.drill.set({ kind: 'actions', scope: 'all', title: 'Completed action items', filter: { status: ActionStatus.Done } });
-  }
-
-  openEscalated(): void {
-    this.drill.set({ kind: 'actions', scope: 'all', title: 'Escalated action items', filter: { isEscalated: true } });
-  }
-
-  openOverdue(): void {
-    this.drill.set({ kind: 'actions', scope: 'all', title: 'Overdue action items',
-      subtitle: 'Open and past their due date', filter: { overdueOnly: true } });
-  }
-
-  openMember(item: RankedItem): void {
-    this.drill.set({ kind: 'actions', scope: 'all', title: item.label,
-      subtitle: `${item.total} action items assigned`, filter: { assigneeId: item.id } });
-  }
-
-  go(path: string): void {
-    this.router.navigate([path]);
-  }
+  // ── What each widget is drawn from ────────────────────
+  readonly portfolioState = computed<WidgetState<WorkspaceSummary>>(() =>
+    ({ data: this.workspaceSummary(), loading: this.loadingWorkspaceSummary(), failed: false }));
+  /** Headline figures and team activity: the one /api/dashboard/action-items response. */
+  readonly actionsState = computed<WidgetState<ActionItemsDashboard>>(() =>
+    ({ data: this.actions(), loading: this.loadingActions(), failed: this.actionsFailed() }));
+  readonly mineState = computed<WidgetState<MyActionsDashboard>>(() =>
+    ({ data: this.mine(), loading: this.loadingMine(), failed: this.mineFailed() }));
+  /** A failed request shows as "no items yet", as it always did. */
+  readonly recentState = computed<WidgetState<ActionsRecentData>>(() =>
+    ({ data: { items: this.recentActions() }, loading: this.loadingRecent(), failed: false }));
 
   // ── Enums ─────────────────────────────────────────────
   readonly ActionStatus   = ActionStatus;
@@ -352,11 +220,6 @@ export class TeamDashboardComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** A figure for a stat card, or a dash when the data could not be loaded. */
-  stat(value: number | string | undefined): number | string {
-    return this.actionsFailed() ? '—' : (value ?? 0);
-  }
-
   private loadRecentActions(): void {
     const filter: ActionItemFilter = {
       pageNumber: 1, pageSize: 5,
@@ -371,22 +234,6 @@ export class TeamDashboardComponent implements OnInit, OnDestroy {
       error: () => this.loadingRecent.set(false),
     });
   }
-
-  // ── View helpers ──────────────────────────────────────
-  dueDateClass(item: ActionItem): string {
-    if (item.isOverdue || item.status === ActionStatus.Overdue) return 'due--overdue';
-    if (item.daysUntilDue <= 3) return 'due--warning';
-    return '';
-  }
-
-  dueDateLabel(item: ActionItem): string {
-    if (item.isOverdue) return `${Math.abs(item.daysUntilDue)}d overdue`;
-    if (item.daysUntilDue === 0) return 'Today';
-    if (item.daysUntilDue === 1) return 'Tomorrow';
-    return `${item.daysUntilDue}d`;
-  }
-
-  skeletonRows = Array.from({ length: 4 });
 
   // ── Offcanvas form ────────────────────────────────────
   private emptyActionForm(): ActionItemFormData {

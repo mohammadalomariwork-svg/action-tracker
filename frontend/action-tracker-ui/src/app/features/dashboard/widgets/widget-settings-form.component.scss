@@ -1,0 +1,35 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.wsf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+
+  .form-label { margin: 0; }
+  .form-control { max-width: 140px; }
+}
+
+// Hints in --t2 and errors in --t1 on an --err tint: Bootstrap's .form-text and
+// .text-danger do not reach 4.5:1 in dark mode.
+.wsf-hint {
+  font-size: 12px;
+  color: var(--t2);
+}
+
+.wsf-error {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--r-sm);
+  background: rgba(var(--errr), 0.14);
+  color: var(--t1);
+}
+
+.wsf-none {
+  margin: 0;
+  font-size: 13px;
+  color: var(--t2);
+}

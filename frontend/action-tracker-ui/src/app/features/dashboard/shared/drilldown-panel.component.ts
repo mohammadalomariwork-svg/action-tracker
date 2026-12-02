@@ -5,6 +5,7 @@ import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
 import { ActionItemService } from '../../../core/services/action-item.service';
+import { DashboardWidgetService } from '../../../services/dashboard-widget.service';
 import { ActionItem, ActionItemFilter, ActionStatus } from '../../../core/models/action-item.model';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
 import { PriorityBadgeComponent } from '../../../shared/components/priority-badge/priority-badge.component';
@@ -27,6 +28,7 @@ const PAGE_SIZE = 20;
 })
 export class DrilldownPanelComponent {
   private readonly actionSvc = inject(ActionItemService);
+  private readonly widgetSvc = inject(DashboardWidgetService);
 
   /** What to show; null closes the drawer. */
   readonly request = input<DrilldownRequest | null>(null);
@@ -85,7 +87,9 @@ export class DrilldownPanelComponent {
 
     this.loading.set(true);
     this.failed.set(false);
-    const call = req.scope === 'mine' ? this.actionSvc.getMyActions(filter) : this.actionSvc.getAll(filter);
+    // A stored dashboard's widget lists through its scoped route (WO-2026-11 D-2).
+    const call = req.widget ? this.widgetSvc.getItems(req.widget, filter, req.scope === 'mine')
+      : req.scope === 'mine' ? this.actionSvc.getMyActions(filter) : this.actionSvc.getAll(filter);
 
     call.subscribe({
       next: r => {

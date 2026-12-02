@@ -1,0 +1,132 @@
+// The Overview's Recent Items panel (WO-2026-11 D-2) — rules moved from team-dashboard.component.scss.
+@use '../styles/panel-blocks' as panel;
+
+@include panel.host;
+@include panel.skeleton;
+@include panel.panel-link;
+@include panel.empty-panel;
+
+// ── Mini table — compact rows ─────────────────────────
+.mini-table-wrap {
+  overflow-x: auto;
+  margin: 0 -1.5rem;
+  padding: 0 1.5rem;
+}
+
+.mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 420px;
+}
+
+thead tr {
+  border-bottom: 1px solid var(--bd);
+}
+
+th {
+  padding: 0.7rem 1rem;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--t3);
+  background: rgba(var(--ar), 0.05);
+  white-space: nowrap;
+
+  &:first-child { border-radius: var(--r-sm) 0 0 var(--r-sm); }
+  &:last-child  { border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+}
+
+// Compact rows with status badge + title + due date
+.mini-row {
+  background: transparent;
+  border-bottom: 1px solid var(--bd);
+  cursor: pointer;
+  transition: background 0.12s;
+
+  &:last-child { border-bottom: none; }
+  &:hover { background: rgba(var(--ar), 0.06); td { color: var(--t1); } }
+
+  // Overdue items get red left border
+  &.due--overdue {
+    border-left: 3px solid var(--err);
+  }
+}
+
+td {
+  padding: 0.85rem 1rem;
+  vertical-align: middle;
+  color: var(--t2);
+  font-size: 13px;
+}
+
+.td-title { max-width: 200px; }
+
+.title-ellipsis {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+  &:hover { opacity: 0.8; }
+}
+
+.action-id {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--t2);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-decoration: none;
+  &:hover { color: var(--accent); }
+}
+
+.assignee-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.avatar-xs {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: rgba(var(--ar), 0.15);
+  color: var(--accent);
+  font-size: 0.65rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+// ── Due date ──────────────────────────────────────────
+.due-cell { display: flex; flex-direction: column; gap: 1px; }
+
+.due-date { font-size: 0.8rem; color: var(--t2); white-space: nowrap; }
+
+.due-badge {
+  font-size: 0.65rem;
+  font-weight: 600;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  width: fit-content;
+  display: inline-block;
+  background: transparent;
+}
+
+.due--overdue {
+  .due-date { color: var(--err); font-weight: 600; }
+  .due-badge { background: rgba(var(--errr), 0.15); color: var(--err); }
+}
+
+.due--warning {
+  .due-date { color: var(--warn); font-weight: 600; }
+  .due-badge { background: rgba(var(--warnr), 0.15); color: var(--warn); }
+}

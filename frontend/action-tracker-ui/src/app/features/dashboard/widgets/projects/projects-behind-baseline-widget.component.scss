@@ -1,0 +1,6 @@
+// Behind baseline (WO-2026-11 D-2): the table panel, with chips and headers that reach 4.5:1
+// in both themes (the older dashboard chips and headers keep their look — see risks-widget.scss).
+@use '../styles/table-widget';
+
+td .chip { color: var(--t1); }
+.dash-table th { color: var(--t2); }

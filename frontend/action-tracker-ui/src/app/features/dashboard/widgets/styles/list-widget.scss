@@ -1,0 +1,4 @@
+// Ranked-bar panels; RankedBarsComponent styles its own rows (WO-2026-11 D-2).
+@use 'panel-blocks' as panel;
+
+@include panel.host;

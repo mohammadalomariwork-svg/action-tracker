@@ -25,198 +25,30 @@
 
     <!-- ── Portfolio (Admin only) — each card opens the matching page ── -->
     @if (isPrivileged() && (loadingWorkspaceSummary() || workspaceSummary())) {
-      <div class="dash-stats">
-        <app-dash-stat icon="bi bi-building" label="Total workspaces" [value]="totalWorkspaces()" [loading]="loadingWorkspaceSummary()"
-                       hint="Open Workspaces" (activate)="go('/workspaces')" />
-        <app-dash-stat icon="bi bi-folder2-open" label="Total projects" [value]="totalProjects()" [loading]="loadingWorkspaceSummary()"
-                       hint="Open the Projects dashboard" (activate)="go('/dashboard/projects')" />
-        <app-dash-stat icon="bi bi-bullseye" label="Strategic projects" [value]="strategicProjectsCount()" [loading]="loadingWorkspaceSummary()"
-                       hint="Open the Projects dashboard" (activate)="go('/dashboard/projects')" />
-        <app-dash-stat icon="bi bi-gear" label="Operational projects" [value]="operationalProjectsCount()" [loading]="loadingWorkspaceSummary()"
-                       hint="Open the Projects dashboard" (activate)="go('/dashboard/projects')" />
-        <app-dash-stat icon="bi bi-check2-circle" label="Project completion rate" [value]="projectCompletionPct() + '%'" [loading]="loadingWorkspaceSummary()"
-                       hint="Open the Projects dashboard" (activate)="go('/dashboard/projects')" />
-        <app-dash-stat icon="bi bi-clock-history" label="Project on-time delivery" [value]="projectDeliveryPct() + '%'" [loading]="loadingWorkspaceSummary()"
-                       hint="Open the Projects dashboard" (activate)="go('/dashboard/projects')" />
-      </div>
+      <app-projects-portfolio-widget [state]="portfolioState()" />
     }
 
     <!-- ── Action items — each card opens the items behind the figure ── -->
-    <div class="dash-stats">
-      <app-dash-stat icon="bi bi-list-check" label="Total actions" [value]="stat(actions()?.total)" [loading]="loadingActions()"
-                     hint="Show all action items" (activate)="openAllActions()" />
-      <app-dash-stat icon="bi bi-check2-circle" label="Completion rate" [value]="stat(pct(actions()?.completionRate))" [loading]="loadingActions()"
-                     hint="Show completed action items" (activate)="openCompleted()" />
-      <app-dash-stat icon="bi bi-calendar-check" label="On-time delivery" [value]="stat(pct(actions()?.onTimeRate))" [loading]="loadingActions()"
-                     hint="Open the Action Items dashboard" (activate)="go('/dashboard/actions')" />
-      <app-dash-stat icon="bi bi-exclamation-triangle" label="Escalations" [value]="stat(actions()?.escalated)" [loading]="loadingActions()"
-                     [tone]="(actions()?.escalated ?? 0) > 0 ? 'danger' : 'brand'"
-                     hint="Show escalated action items" (activate)="openEscalated()" />
-      <app-dash-stat icon="bi bi-alarm" label="Overdue" [value]="stat(actions()?.overdue)" [loading]="loadingActions()"
-                     [tone]="(actions()?.overdue ?? 0) > 0 ? 'danger' : 'brand'"
-                     hint="Show overdue action items" (activate)="openOverdue()" />
-    </div>
+    <app-actions-summary-widget [state]="actionsState()" (drill)="drill.set($event)" />
 
     <div class="dash-grid dash-grid--2">
-
       <!-- ── My Actions, as charts ──────────────────────── -->
-      <app-dash-panel title="My Actions" subtitle="Select any segment to see the items" icon="bi bi-pin-angle">
-        <a panelActions routerLink="/actions" class="panel-link">Open My Actions <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-
-        @if (loadingMine()) {
-          <div class="chart-skel" aria-hidden="true"></div>
-        } @else if (mineFailed()) {
-          <div class="empty-panel">
-            <span class="empty-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></span>
-            <p>Your actions could not be loaded.</p>
-            <button type="button" class="btn btn-sm btn-outline-primary" (click)="loadAnalytics()">Try again</button>
-          </div>
-        } @else if (!mine() || mine()!.total === 0) {
-          <div class="empty-panel">
-            <span class="empty-panel__icon"><i class="bi bi-emoji-smile" aria-hidden="true"></i></span>
-            <p>No actions assigned to you — great work!</p>
-          </div>
-        } @else {
-          <div class="my-summary">
-            <button type="button" class="my-pill" (click)="openMyOpen()">
-              <strong>{{ mine()!.open }}</strong><span>Open</span>
-            </button>
-            <button type="button" class="my-pill" [class.my-pill--bad]="mine()!.overdue > 0" (click)="openMyOverdue()">
-              <strong>{{ mine()!.overdue }}</strong><span>Overdue</span>
-            </button>
-            <button type="button" class="my-pill" (click)="openMyDue('next7')">
-              <strong>{{ mine()!.dueThisWeek }}</strong><span>Due in 7 days</span>
-            </button>
-            <button type="button" class="my-pill" (click)="openMyStatus('4')">
-              <strong>{{ pct(mine()!.completionRate) }}</strong><span>Completed</span>
-            </button>
-          </div>
-
-          <div class="donut">
-            <div class="donut__chart">
-              <canvas baseChart type="doughnut" [data]="myStatusChart()" [options]="myStatusOptions()"
-                      role="img" aria-label="My action items by status"></canvas>
-              <div class="donut__center">
-                <span class="donut__num">{{ mine()!.total }}</span>
-                <span class="donut__lbl">Assigned</span>
-              </div>
-            </div>
-            <app-dash-legend [items]="myStatusLegend()" [stacked]="true" (pick)="openMyStatus($event)" />
-          </div>
-
-          <div class="my-bars">
-            <div>
-              <h3 class="mini-title">Open by priority</h3>
-              <div class="chart-box chart-box--xs">
-                <canvas baseChart type="bar" [data]="myPriorityChart()" [options]="myPriorityOptions()"
-                        role="img" aria-label="My open action items by priority"></canvas>
-              </div>
-              <app-dash-legend [items]="myPriorityLegend()" (pick)="openMyPriority($event)" />
-            </div>
-            <div>
-              <h3 class="mini-title">Open by due date</h3>
-              <div class="chart-box chart-box--xs">
-                <canvas baseChart type="bar" [data]="myDueChart()" [options]="myDueOptions()"
-                        role="img" aria-label="My open action items by due date"></canvas>
-              </div>
-              <app-dash-legend [items]="myDueLegend()" (pick)="openMyDue($event)" />
-            </div>
-          </div>
-        }
-      </app-dash-panel>
+      <app-my-actions-widget [state]="mineState()" (drill)="drill.set($event)" (retry)="loadAnalytics()" />
 
       <!-- ── Team Activity: tasks per person, most first ── -->
-      <app-dash-panel title="Team Activity" subtitle="Action items per person, busiest first — select a person to see theirs" icon="bi bi-people">
-        <a panelActions routerLink="/dashboard/actions" class="panel-link">More <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-
-        @if (loadingActions()) {
-          <div class="chart-skel" aria-hidden="true"></div>
-        } @else if (actionsFailed()) {
-          <div class="empty-panel">
-            <span class="empty-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></span>
-            <p>Team activity could not be loaded.</p>
-            <button type="button" class="btn btn-sm btn-outline-primary" (click)="loadAnalytics()">Try again</button>
-          </div>
-        } @else {
-          <app-ranked-bars [items]="teamItems()" [avatars]="true" [limit]="10" (pick)="openMember($event)"
-                           emptyText="No one has action items assigned yet." />
-        }
-      </app-dash-panel>
+      <app-team-activity-widget [state]="actionsState()" (drill)="drill.set($event)" (retry)="loadAnalytics()" />
     </div>
 
     <!-- ── Recent Items ───────────────────────────────── -->
-    <app-dash-panel title="Recent Items" subtitle="Latest action items — select a row to open it" icon="bi bi-clock-history">
-      <a panelActions routerLink="/actions" class="panel-link">View all <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-
-      @if (loadingRecent()) {
-        @for (r of skeletonRows; track $index) {
-          <div class="sk-row">
-            <span class="sk" style="width:12%"></span>
-            <span class="sk" style="width:40%"></span>
-            <span class="sk" style="width:18%"></span>
-            <span class="sk" style="width:15%"></span>
-            <span class="sk" style="width:15%"></span>
-          </div>
-        }
-      }
-
-      @if (!loadingRecent()) {
-        @if (recentActions().length === 0) {
-          <div class="empty-panel">
-            <span class="empty-panel__icon"><i class="bi bi-inbox" aria-hidden="true"></i></span>
-            <p>No action items yet. Create your first one!</p>
-            <button *appHasPermission="'ActionItems'; action: 'Create'"
-                    type="button" class="btn btn-primary" style="margin-top:.75rem"
-                    (click)="openNewActionForm()" [disabled]="showActionForm">
-              <i class="bi bi-plus-lg" aria-hidden="true"></i>New Action
-            </button>
-          </div>
-        } @else {
-          <div class="mini-table-wrap">
-            <table class="mini-table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Title</th>
-                  <th>Assignee</th>
-                  <th>Priority</th>
-                  <th>Status</th>
-                  <th>Due Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (item of recentActions(); track item.id) {
-                  <tr class="mini-row" [routerLink]="['/actions', item.id, 'view']">
-                    <td><a class="action-id" [routerLink]="['/actions', item.id, 'view']">{{ item.actionId }}</a></td>
-                    <td class="td-title">
-                      <a class="wa-title text-decoration-none title-ellipsis" [routerLink]="['/actions', item.id, 'view']" [title]="item.title">{{ item.title }}</a>
-                    </td>
-                    <td>
-                      <div class="assignee-cell">
-                        @if (item.assignees?.length) {
-                          <span class="avatar-xs">{{ item.assignees[0].fullName.charAt(0).toUpperCase() }}</span>
-                          {{ item.assignees[0].fullName }}{{ item.assignees.length > 1 ? ' +' + (item.assignees.length - 1) : '' }}
-                        } @else {
-                          <span class="text-muted">Unassigned</span>
-                        }
-                      </div>
-                    </td>
-                    <td><app-priority-badge [priority]="item.priority" /></td>
-                    <td><app-status-badge   [status]="item.status"   /></td>
-                    <td>
-                      <div class="due-cell" [class]="dueDateClass(item)">
-                        <span class="due-date">{{ item.dueDate | date:'MMM d, y' }}</span>
-                        <span class="due-badge">{{ dueDateLabel(item) }}</span>
-                      </div>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
-      }
-    </app-dash-panel>
+    <app-recent-actions-widget [state]="recentState()">
+      <ng-container ngProjectAs="[emptyAction]">
+        <button *appHasPermission="'ActionItems'; action: 'Create'"
+                type="button" class="btn btn-primary" style="margin-top:.75rem"
+                (click)="openNewActionForm()" [disabled]="showActionForm">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i>New Action
+        </button>
+      </ng-container>
+    </app-recent-actions-widget>
 
   </div><!-- /td-body -->
 </div><!-- /td-page -->

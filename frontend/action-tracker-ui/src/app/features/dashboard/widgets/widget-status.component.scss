@@ -1,0 +1,6 @@
+@use 'styles/panel-blocks' as panel;
+
+@include panel.host;
+@include panel.buttons;
+@include panel.skeleton;
+@include panel.empty-panel;

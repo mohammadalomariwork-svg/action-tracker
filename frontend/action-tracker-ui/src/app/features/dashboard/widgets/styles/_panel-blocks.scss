@@ -1,0 +1,99 @@
+// ═══════════════════════════════════════════════════════════════════
+// Panel pieces the Overview drew (WO-2026-11 D-2): the header link, the
+// loading skeletons, the empty / failed message and its button. Moved
+// unchanged from team-dashboard.component.scss.
+// ═══════════════════════════════════════════════════════════════════
+
+// Every widget is laid out by the page around it: its host box disappears,
+// so its panel or stat row is the grid / flex item, as it was on the page.
+@mixin host {
+  :host {
+    display: contents;
+  }
+}
+
+// ── Panel header link ─────────────────────────────────
+@mixin panel-link {
+  .panel-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--accent);
+    text-decoration: none;
+    white-space: nowrap;
+
+    .bi { transition: transform 0.15s var(--ease); }
+    &:hover { opacity: 1; .bi { transform: translateX(3px); } }
+  }
+}
+
+// ── Skeleton ──────────────────────────────────────────
+@mixin skeleton {
+  .sk {
+    display: inline-block;
+    border-radius: 6px;
+    background: linear-gradient(90deg, var(--sf) 25%, var(--sfh) 50%, var(--sf) 75%);
+    background-size: 200% 100%;
+    animation: sk-anim 1.4s ease-in-out infinite;
+    height: 14px;
+
+    &--sm { height: 10px; margin-top: 5px; }
+  }
+  @keyframes sk-anim { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+  .sk-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--bd);
+  }
+
+  .chart-skel {
+    height: 260px;
+    border-radius: var(--r-md);
+    background: linear-gradient(90deg, var(--sf) 25%, var(--sfh) 50%, var(--sf) 75%);
+    background-size: 200% 100%;
+    animation: sk-anim 1.4s ease-in-out infinite;
+  }
+}
+
+// ── Empty panel ───────────────────────────────────────
+@mixin empty-panel {
+  .empty-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 1.5rem;
+    text-align: center;
+    color: var(--t3);
+    font-size: 0.875rem;
+  }
+
+  .empty-panel__icon { font-size: 2.25rem; line-height: 1; color: var(--accent); opacity: 0.75; }
+}
+
+// ── Buttons (the Overview's look) ─────────────────────
+@mixin buttons {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.55rem 1.05rem;
+    border-radius: var(--r-md);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: transform 0.15s var(--ease), box-shadow 0.2s var(--ease),
+                background-color 0.2s var(--ease), border-color 0.2s var(--ease);
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:active { transform: scale(0.97); }
+    &:disabled { opacity: 0.6; cursor: not-allowed; }
+  }
+}

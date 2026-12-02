@@ -1,0 +1,114 @@
+import { Type } from '@angular/core';
+
+import { WidgetKey, WidgetSettingField } from '../../../models/dashboard-widget.model';
+import { DashboardWidget } from './dashboard-widget';
+import { WIDGET_CATALOG } from './widget-catalog';
+
+import { ActionsStatsWidgetComponent } from './actions/actions-stats-widget.component';
+import { ActionsSummaryWidgetComponent } from './actions/actions-summary-widget.component';
+import { ActionsStatusWidgetComponent } from './actions/actions-status-widget.component';
+import { ActionsTrendWidgetComponent } from './actions/actions-trend-widget.component';
+import { ActionsByPriorityWidgetComponent } from './actions/actions-by-priority-widget.component';
+import { ActionsByDueWidgetComponent } from './actions/actions-by-due-widget.component';
+import { ActionsByAgeWidgetComponent } from './actions/actions-by-age-widget.component';
+import { ActionsByWorkspaceWidgetComponent } from './actions/actions-by-workspace-widget.component';
+import { MyActionsWidgetComponent } from './actions/my-actions-widget.component';
+import { RecentActionsWidgetComponent } from './actions/recent-actions-widget.component';
+import { ActionsByTagWidgetComponent } from './actions/actions-by-tag-widget.component';
+import { TeamActivityWidgetComponent } from './staff/team-activity-widget.component';
+import { TeamWorkloadWidgetComponent } from './staff/team-workload-widget.component';
+import { ProjectsStatsWidgetComponent } from './projects/projects-stats-widget.component';
+import { ProjectsHealthWidgetComponent } from './projects/projects-health-widget.component';
+import { ProjectsStatusWidgetComponent } from './projects/projects-status-widget.component';
+import { ProjectsTypeSplitWidgetComponent } from './projects/projects-type-split-widget.component';
+import { ProjectsProgressWidgetComponent } from './projects/projects-progress-widget.component';
+import { ProjectsByWorkspaceWidgetComponent } from './projects/projects-by-workspace-widget.component';
+import { ProjectsAttentionWidgetComponent } from './projects/projects-attention-widget.component';
+import { ProjectsMilestonesWidgetComponent } from './projects/projects-milestones-widget.component';
+import { ProjectsByClassificationWidgetComponent } from './projects/projects-by-classification-widget.component';
+import { ProjectsPortfolioWidgetComponent } from './projects/projects-portfolio-widget.component';
+import { ProjectsBehindBaselineWidgetComponent } from './projects/projects-behind-baseline-widget.component';
+import { StrategyStatsWidgetComponent } from './strategy/strategy-stats-widget.component';
+import { StrategyKpiHealthWidgetComponent } from './strategy/strategy-kpi-health-widget.component';
+import { StrategyObjectivesWidgetComponent } from './strategy/strategy-objectives-widget.component';
+import { StrategyKpisWidgetComponent } from './strategy/strategy-kpis-widget.component';
+import { StrategyProjectsWidgetComponent } from './strategy/strategy-projects-widget.component';
+import { StrategyPlansWidgetComponent } from './strategy/strategy-plans-widget.component';
+import { RisksByRatingWidgetComponent } from './risks/risks-by-rating-widget.component';
+import { RisksTopWidgetComponent } from './risks/risks-top-widget.component';
+
+/**
+ * Any widget component. A widget's data type differs per key and signal inputs make
+ * DashboardWidget<T> invariant in T, so the registry holds them as DashboardWidget<any>.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type WidgetComponentType = Type<DashboardWidget<any>>;
+
+/** What the dashboard renderer needs to place one catalogue key. */
+export interface WidgetRegistration {
+  key: WidgetKey;
+  /** The widget: inputs `state`, `settings`, `widgetRef`; outputs `drill`, `retry`. */
+  component: WidgetComponentType;
+  /** Columns of a three-column grid (1–3) when the stored widget sets none. */
+  defaultColSpan: number;
+  /** The settings form's fields (WidgetSettingsFormComponent draws them); empty = no settings. */
+  settings: WidgetSettingField[];
+}
+
+/**
+ * The widget for each catalogue key (WO-2026-11 D-2). The three new staff-performance
+ * widgets come with D-5; until then their keys have no component here.
+ */
+const COMPONENTS: Partial<Record<WidgetKey, WidgetComponentType>> = {
+  'strategy.stats':               StrategyStatsWidgetComponent,
+  'strategy.kpi-health':          StrategyKpiHealthWidgetComponent,
+  'strategy.objectives-ranked':   StrategyObjectivesWidgetComponent,
+  'strategy.kpis-weakest':        StrategyKpisWidgetComponent,
+  'strategy.projects':            StrategyProjectsWidgetComponent,
+  'strategy.plans':               StrategyPlansWidgetComponent,
+  'projects.stats':               ProjectsStatsWidgetComponent,
+  'projects.health':              ProjectsHealthWidgetComponent,
+  'projects.status':              ProjectsStatusWidgetComponent,
+  'projects.type-split':          ProjectsTypeSplitWidgetComponent,
+  'projects.progress-bands':      ProjectsProgressWidgetComponent,
+  'projects.health-by-workspace': ProjectsByWorkspaceWidgetComponent,
+  'projects.attention':           ProjectsAttentionWidgetComponent,
+  'projects.milestones':          ProjectsMilestonesWidgetComponent,
+  'projects.by-classification':   ProjectsByClassificationWidgetComponent,
+  'projects.portfolio':           ProjectsPortfolioWidgetComponent,
+  'projects.behind-baseline':     ProjectsBehindBaselineWidgetComponent,
+  'actions.stats':                ActionsStatsWidgetComponent,
+  'actions.summary':              ActionsSummaryWidgetComponent,
+  'actions.status':               ActionsStatusWidgetComponent,
+  'actions.created-vs-completed': ActionsTrendWidgetComponent,
+  'actions.by-priority':          ActionsByPriorityWidgetComponent,
+  'actions.by-due':               ActionsByDueWidgetComponent,
+  'actions.by-age':               ActionsByAgeWidgetComponent,
+  'actions.by-workspace':         ActionsByWorkspaceWidgetComponent,
+  'actions.my-actions':           MyActionsWidgetComponent,
+  'actions.recent':               RecentActionsWidgetComponent,
+  'actions.by-tag':               ActionsByTagWidgetComponent,
+  'staff.team-activity':          TeamActivityWidgetComponent,
+  'staff.workload':               TeamWorkloadWidgetComponent,
+  'risks.by-rating':              RisksByRatingWidgetComponent,
+  'risks.top-open':               RisksTopWidgetComponent,
+};
+
+/** Catalogue keys whose widget is built in WO-2026-11 D-5 (the server answers "no data yet"). */
+export const WIDGETS_BUILT_LATER: readonly WidgetKey[] = ['staff.on-time-ranking', 'staff.overdue-by-person', 'staff.scorecard'];
+
+/** Key → component, default column span and settings form, in catalogue (palette) order. */
+export const WIDGET_REGISTRY: ReadonlyMap<WidgetKey, WidgetRegistration> = new Map(
+  WIDGET_CATALOG
+    .filter(entry => COMPONENTS[entry.key])
+    .map(entry => [entry.key, {
+      key: entry.key,
+      component: COMPONENTS[entry.key]!,
+      defaultColSpan: entry.defaultColSpan,
+      settings: entry.settings,
+    }]));
+
+/** The registration of `key`, or null for a key without a widget (unknown, or built later). */
+export function widgetRegistration(key: string): WidgetRegistration | null {
+  return WIDGET_REGISTRY.get(key as WidgetKey) ?? null;
+}

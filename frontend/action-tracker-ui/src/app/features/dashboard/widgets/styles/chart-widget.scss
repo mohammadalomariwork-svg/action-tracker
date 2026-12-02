@@ -1,0 +1,6 @@
+// Chart panels: doughnut, bar and line charts in fixed-height boxes (WO-2026-11 D-2).
+@use '../../shared/dash-blocks' as blocks;
+@use 'panel-blocks' as panel;
+
+@include panel.host;
+@include blocks.charts;
