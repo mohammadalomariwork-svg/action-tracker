@@ -44,19 +44,25 @@ public static class WidgetPermissions
     public const string StrategicPlansView      = "StrategicPlans.View";
     public const string ProjectsView            = "Projects.View";
     public const string ManagementDashboardView = "ManagementDashboard.View";
+    public const string WorkspacesView          = "Workspaces.View";
 }
 
 /// <summary>
-/// The widget catalogue (WO-2026-11 D-1, Appendix A): the only keys a dashboard may
-/// reference, each with its category, required permission, default width and
-/// settings schema. Definitions only — D-2 adds the data providers and may add
-/// settings (an added optional setting keeps every stored configuration valid).
+/// The widget catalogue: the only keys a dashboard may reference, each with its
+/// category, required permission, default width and settings schema — the keys of
+/// WO-2026-11 Appendix A (D-1) plus <c>actions.summary</c>, <c>projects.portfolio</c> and
+/// <c>projects.behind-baseline</c> (D-2). Each key's data comes from its provider in
+/// <c>Widgets/Providers</c> (D-2); the three new staff widgets get theirs in D-5.
 /// <list type="bullet">
 /// <item>Strategy widgets need <c>StrategicPlans.View</c> — the policy of <c>/api/dashboard/strategy</c>.</item>
 /// <item>Project, task and the two existing staff widgets need <c>Dashboard.View</c> — the policy of today's endpoints.</item>
+/// <item><c>projects.portfolio</c> needs <c>Workspaces.View</c> — the policy of <c>/api/workspaces/summary</c>.</item>
 /// <item>The three new staff-performance widgets need <c>ManagementDashboard.View</c> (WO-2026-11 D-5).</item>
 /// <item>Risk widgets need <c>Projects.View</c> — what the risk endpoints check.</item>
 /// </list>
+/// For ranked lists and tables <c>topN</c> is the number of rows shown before "Show all" /
+/// "View all" (the data keeps today's caps); for <c>actions.recent</c> it is the number of
+/// items loaded; <c>weeks</c> is the length of the created-vs-completed trend.
 /// </summary>
 public static class WidgetCatalog
 {
@@ -88,6 +94,7 @@ public static class WidgetCatalog
     private const string Plans  = WidgetPermissions.StrategicPlansView;
     private const string Proj   = WidgetPermissions.ProjectsView;
     private const string Mgmt   = WidgetPermissions.ManagementDashboardView;
+    private const string Ws     = WidgetPermissions.WorkspacesView;
 
     /// <summary>Every widget, in palette order.</summary>
     public static IReadOnlyList<WidgetDefinition> All { get; } =
@@ -124,10 +131,19 @@ public static class WidgetCatalog
           "Milestones past their planned date or due soon.", Dash, 2, TopN(8)),
         W("projects.by-classification",   Projects, "Projects by internal classification",
           "Projects by their workspace's internal classification.", Dash, 1),
+        // WO-2026-11 D-2: the Overview's portfolio cards (data of GET /api/workspaces/summary).
+        W("projects.portfolio",           Projects, "Portfolio",
+          "Workspaces and projects in scope: strategic and operational projects, completion and on-time delivery.", Ws, 3),
+        // WO-2026-11 D-2: health counts from planned dates; this keeps a slip against the baseline visible.
+        W("projects.behind-baseline",     Projects, "Behind baseline",
+          "Active and on-hold projects, and their open milestones, whose planned end is later than the baseline.", Dash, 2, TopN(8)),
 
         // ── Tasks (ActionsDashboardComponent, TeamDashboardComponent) ────────
         W("actions.stats",                Tasks, "Action items at a glance",
           "Total, open, completed, overdue and escalated items, completion and on-time rates.", Dash, 3),
+        // WO-2026-11 D-2: the Overview's five action cards.
+        W("actions.summary",              Tasks, "Action items summary",
+          "Total actions, completion rate, on-time delivery, escalations and overdue items.", Dash, 3),
         W("actions.status",               Tasks, "Action items by status", "Action items by status.", Dash, 1),
         W("actions.created-vs-completed", Tasks, "Created vs completed",
           "Items created and completed per week.", Dash, 2, Weeks),
@@ -157,9 +173,11 @@ public static class WidgetCatalog
           "Assigned, completed, completed on time, overdue, average days late and open workload per person.", Mgmt, 2),
 
         // ── Risks (ProjectRiskService stats) ─────────────────────────────────
-        W("risks.by-rating", Risks, "Risks by rating", "Open risks by rating.", Proj, 1),
-        W("risks.top-open",  Risks, "Top open risks",
-          "The highest-scored open risks.", Proj, 2, TopN(8)),
+        // "Active" = every status but Closed. Not "open": the project page's Risks tab uses
+        // "open" for the status Open only (WO-2026-11 D-2, decision 7).
+        W("risks.by-rating", Risks, "Active risks", "Active risks (every status but Closed) by rating.", Proj, 1),
+        W("risks.top-open",  Risks, "Top active risks",
+          "The highest-scored active risks (every status but Closed).", Proj, 2, TopN(8)),
     ];
 
     private static readonly Dictionary<string, WidgetDefinition> ByKey =

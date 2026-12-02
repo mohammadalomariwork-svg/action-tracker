@@ -22,4 +22,17 @@ public interface IDashboardAnalyticsService
 
     /// <param name="year">Year to measure KPI achievement for; defaults to the current year.</param>
     Task<StrategyDashboardDto> GetStrategyAsync(int? year, CancellationToken ct);
+
+    // ── WO-2026-11 D-2: the same figures, narrowed to a dashboard's workspace link ──
+    // A null narrowing runs exactly the code path of the methods above (today's figures).
+
+    Task<MyActionsDashboardDto> GetMyActionsAsync(DashboardNarrowing? narrowing, CancellationToken ct);
+
+    /// <param name="trendWeeks">Length of the created-vs-completed trend (8 on the Actions page).</param>
+    Task<ActionItemsDashboardDto> GetActionItemsAsync(DashboardNarrowing? narrowing, int trendWeeks, CancellationToken ct);
+
+    Task<ProjectsDashboardDto> GetProjectsAsync(DashboardNarrowing? narrowing, CancellationToken ct);
+
+    /// <summary>Plans, objectives and KPIs keep their org-unit scope; only the project parts narrow.</summary>
+    Task<StrategyDashboardDto> GetStrategyAsync(int? year, DashboardNarrowing? narrowing, CancellationToken ct);
 }

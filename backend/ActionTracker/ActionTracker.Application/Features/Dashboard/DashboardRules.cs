@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using ActionTracker.Application.Features.Projects;
 using ActionTracker.Domain.Entities;
 using ActionTracker.Domain.Enums;
 
@@ -248,4 +249,56 @@ public static class KpiAchievement
         HealthNoData   => "No data yet",
         _              => health,
     };
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// WO-2026-11 D-2 — rules of the new widgets. New classes only: the rules above
+// (ActionItemRules, ProjectRules, KpiAchievement) are unchanged.
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// <summary>
+/// Which risks the risk widgets count (<c>risks.by-rating</c>, <c>risks.top-open</c>).
+/// "Active" = every status but Closed — deliberately not called "open", which the
+/// project page's Risks tab uses for the status Open only.
+/// </summary>
+public static class RiskRules
+{
+    /// <summary>Ratings from most to least severe; every rating is listed, also with no risks.</summary>
+    public static readonly RiskRating[] RatingOrder =
+        { RiskRating.Critical, RiskRating.High, RiskRating.Medium, RiskRating.Low };
+
+    /// <summary>Still to be dealt with: Open, Mitigating, Accepted or Transferred.</summary>
+    public static bool IsActive(RiskStatus status) => status != RiskStatus.Closed;
+
+    /// <summary>The same rule as a database predicate.</summary>
+    public static Expression<Func<ProjectRisk, bool>> ActivePredicate() => r => r.Status != RiskStatus.Closed;
+
+    /// <summary>Past its due date and still active.</summary>
+    public static bool IsOverdue(RiskStatus status, DateTime? dueDate, DateTime today) =>
+        IsActive(status) && dueDate is { } due && due.Date < today;
+}
+
+/// <summary>
+/// Slips against the baseline (<c>projects.behind-baseline</c>, WO-2026-11 P-4b / D-2).
+/// Project health is worked out from planned dates (<see cref="ProjectRules.Health"/>), so a
+/// project whose planned end a manager moved later stops counting as delayed; this rule keeps
+/// the slip visible. Days are calendar days (<see cref="ProjectBaseline.VarianceDays"/>).
+/// </summary>
+public static class BaselineRules
+{
+    /// <summary>The projects the widget looks at: Active and On Hold.</summary>
+    public static bool IsUnderWay(ProjectStatus status) =>
+        status == ProjectStatus.Active || status == ProjectStatus.OnHold;
+
+    /// <summary>A milestone still to be delivered: not Completed and not Cancelled.</summary>
+    public static bool IsOpenMilestone(MilestoneStatus status) =>
+        status != MilestoneStatus.Completed && status != MilestoneStatus.Cancelled;
+
+    /// <summary>Days the planned end lies after the baseline end; null without a baseline.</summary>
+    public static int? SlipDays(DateTime plannedEnd, DateTime? baselineEnd) =>
+        ProjectBaseline.VarianceDays(plannedEnd, baselineEnd);
+
+    /// <summary>Behind baseline: there is a baseline and the planned end is now later than it.</summary>
+    public static bool IsBehind(DateTime plannedEnd, DateTime? baselineEnd) =>
+        SlipDays(plannedEnd, baselineEnd) is > 0;
 }

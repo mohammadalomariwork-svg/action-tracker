@@ -7,7 +7,8 @@ using FluentAssertions;
 namespace ActionTracker.Tests.Unit.Dashboards;
 
 /// <summary>
-/// WO-2026-11 D-1 — the widget catalogue holds exactly the keys of Appendix A with the
+/// WO-2026-11 D-1 / D-2 — the widget catalogue holds exactly the keys of Appendix A plus the
+/// three D-2 keys (actions.summary, projects.portfolio, projects.behind-baseline) with the
 /// agreed required permissions, and widget settings are validated against each key's
 /// schema (topN and weeks only for now — decision 6).
 /// </summary>
@@ -24,10 +25,13 @@ public class WidgetCatalogTests
         "risks.by-rating", "risks.top-open",
     ];
 
+    /// <summary>Added by WO-2026-11 D-2 (decisions 1 and 2, and the baseline widget).</summary>
+    private static readonly string[] AddedByD2 = ["actions.summary", "projects.portfolio", "projects.behind-baseline"];
+
     [Fact]
-    public void The_catalogue_holds_exactly_the_keys_of_Appendix_A_once_each()
+    public void The_catalogue_holds_exactly_the_keys_of_Appendix_A_and_D2_once_each()
     {
-        WidgetCatalog.All.Select(w => w.Key).Should().BeEquivalentTo(AppendixA);
+        WidgetCatalog.All.Select(w => w.Key).Should().BeEquivalentTo(AppendixA.Concat(AddedByD2));
         WidgetCatalog.All.Select(w => w.Key).Should().OnlyHaveUniqueItems();
         WidgetCatalog.Find("actions.status").Should().NotBeNull();
         WidgetCatalog.Find("Actions.Status").Should().BeNull("keys are exact");
@@ -41,9 +45,21 @@ public class WidgetCatalogTests
     [InlineData("risks.", WidgetCategory.Risks, PermissionPolicies.ProjectsView)]
     public void Each_category_requires_the_permission_of_the_data_it_shows(string prefix, WidgetCategory category, string permission)
     {
-        var widgets = WidgetCatalog.All.Where(w => w.Key.StartsWith(prefix, StringComparison.Ordinal)).ToList();
+        var widgets = WidgetCatalog.All
+            .Where(w => w.Key.StartsWith(prefix, StringComparison.Ordinal) && w.Key != "projects.portfolio")
+            .ToList();
         widgets.Should().NotBeEmpty();
         widgets.Should().OnlyContain(w => w.Category == category && w.RequiredPermission == permission);
+    }
+
+    [Fact]
+    public void The_portfolio_widget_needs_what_its_endpoint_needs_and_risk_widgets_say_active()
+    {
+        WidgetCatalog.Find("projects.portfolio")!.RequiredPermission.Should().Be(PermissionPolicies.WorkspacesView);
+        WidgetCatalog.Find("projects.portfolio")!.Category.Should().Be(WidgetCategory.Projects);
+        WidgetCatalog.Find("risks.by-rating")!.Title.Should().Be("Active risks");
+        WidgetCatalog.Find("risks.top-open")!.Title.Should().Be("Top active risks");
+        WidgetCatalog.All.Where(w => w.Key.StartsWith("risks.")).Should().OnlyContain(w => !w.Title.Contains("open", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

@@ -1,0 +1,434 @@
+using ActionTracker.Application.Common.Extensions;
+using ActionTracker.Application.Common.Interfaces;
+using ActionTracker.Application.Features.ActionItems.DTOs;
+using ActionTracker.Application.Features.ActionItems.Interfaces;
+using ActionTracker.Application.Features.Dashboard;
+using ActionTracker.Application.Features.Dashboard.DTOs;
+using ActionTracker.Application.Features.Dashboard.Interfaces;
+using ActionTracker.Application.Features.Workspaces.DTOs;
+using ActionTracker.Application.Features.Workspaces.Interfaces;
+using ActionTracker.Application.Helpers;
+using ActionTracker.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace ActionTracker.Application.Features.Dashboards.Widgets;
+
+/// <summary>
+/// The data the widget providers slice (WO-2026-11 D-2). One instance per (narrowing, year)
+/// in a request: each source is computed once however many widgets read it, so a dashboard
+/// of thirteen action widgets costs one action-items query, as the Action Items page does.
+/// <para>
+/// Every source starts from what the caller sees today — the existing analytics, workspace
+/// summary and action-item list, or the same scope rule (<see cref="DashboardScopeQueries"/>)
+/// for the new widgets — and applies <see cref="Narrowing"/> on top, so a figure can only
+/// shrink. Null narrowing = today's figures exactly.
+/// </para>
+/// </summary>
+public interface IWidgetSources
+{
+    DashboardNarrowing? Narrowing { get; }
+
+    /// <summary>The year the strategy widgets measure; null = the current year.</summary>
+    int? Year { get; }
+
+    Task<ActionItemsDashboardDto> ActionItemsAsync(int trendWeeks, CancellationToken ct);
+    Task<MyActionsDashboardDto> MyActionsAsync(CancellationToken ct);
+    Task<ProjectsDashboardDto> ProjectsAsync(CancellationToken ct);
+    Task<StrategyDashboardDto> StrategyAsync(CancellationToken ct);
+    Task<WorkspaceSummaryDto> PortfolioAsync(CancellationToken ct);
+    Task<PagedResult<ActionItemResponseDto>> RecentAsync(int count, CancellationToken ct);
+    Task<List<DashboardRiskRowDto>> ActiveRisksAsync(CancellationToken ct);
+    Task<List<TagActionsDto>> ActionsByTagAsync(CancellationToken ct);
+    Task<List<ClassificationProjectsDto>> ProjectsByClassificationAsync(CancellationToken ct);
+    Task<BehindBaselineData> BehindBaselineAsync(CancellationToken ct);
+}
+
+/// <summary>Creates the <see cref="IWidgetSources"/> of one (narrowing, year).</summary>
+public interface IWidgetSourceFactory
+{
+    IWidgetSources Create(DashboardNarrowing? narrowing, int? year);
+}
+
+public sealed class WidgetSourceFactory : IWidgetSourceFactory
+{
+    private readonly IAppDbContext _db;
+    private readonly IDashboardAnalyticsService _analytics;
+    private readonly IWorkspaceAccessResolver _access;
+    private readonly IWorkspaceService _workspaces;
+    private readonly IActionItemService _actions;
+    private readonly ITagSchemaState _tagSchema;
+
+    public WidgetSourceFactory(
+        IAppDbContext db, IDashboardAnalyticsService analytics, IWorkspaceAccessResolver access,
+        IWorkspaceService workspaces, IActionItemService actions, ITagSchemaState tagSchema)
+    {
+        _db = db; _analytics = analytics; _access = access; _workspaces = workspaces; _actions = actions; _tagSchema = tagSchema;
+    }
+
+    public IWidgetSources Create(DashboardNarrowing? narrowing, int? year) =>
+        new WidgetSources(_db, _analytics, _access, _workspaces, _actions, _tagSchema, narrowing, year);
+}
+
+internal sealed class WidgetSources : IWidgetSources
+{
+    private readonly IAppDbContext _db;
+    private readonly IDashboardAnalyticsService _analytics;
+    private readonly IWorkspaceAccessResolver _access;
+    private readonly IWorkspaceService _workspaces;
+    private readonly IActionItemService _actions;
+    private readonly ITagSchemaState _tagSchema;
+
+    /// <summary>Computed sources by key — sequential use only (one DbContext).</summary>
+    private readonly Dictionary<string, object> _cache = new();
+
+    public WidgetSources(
+        IAppDbContext db, IDashboardAnalyticsService analytics, IWorkspaceAccessResolver access,
+        IWorkspaceService workspaces, IActionItemService actions, ITagSchemaState tagSchema,
+        DashboardNarrowing? narrowing, int? year)
+    {
+        _db = db; _analytics = analytics; _access = access; _workspaces = workspaces; _actions = actions; _tagSchema = tagSchema;
+        Narrowing = narrowing;
+        Year = year;
+    }
+
+    public DashboardNarrowing? Narrowing { get; }
+    public int? Year { get; }
+
+    private async Task<T> Once<T>(string key, Func<Task<T>> compute) where T : class
+    {
+        if (_cache.TryGetValue(key, out var hit)) return (T)hit;
+        var value = await compute();
+        _cache[key] = value;
+        return value;
+    }
+
+    private static DateTime Today => DateTime.UtcNow.Date;
+
+    // ── The existing figures (today's code path; narrowed when linked) ────────
+
+    public Task<ActionItemsDashboardDto> ActionItemsAsync(int trendWeeks, CancellationToken ct) =>
+        Once($"actions:{trendWeeks}", () => _analytics.GetActionItemsAsync(Narrowing, trendWeeks, ct));
+
+    public Task<MyActionsDashboardDto> MyActionsAsync(CancellationToken ct) =>
+        Once("mine", () => _analytics.GetMyActionsAsync(Narrowing, ct));
+
+    public Task<ProjectsDashboardDto> ProjectsAsync(CancellationToken ct) =>
+        Once("projects", () => _analytics.GetProjectsAsync(Narrowing, ct));
+
+    public Task<StrategyDashboardDto> StrategyAsync(CancellationToken ct) =>
+        Once("strategy", () => _analytics.GetStrategyAsync(Year, Narrowing, ct));
+
+    /// <summary>
+    /// <c>GET /api/workspaces/summary</c> without its <c>workspaceId</c> parameter: the caller's
+    /// workspaces (resolver; null = every workspace, the summary applies the workspace-level
+    /// rule) — intersected with the linked workspaces when there are any.
+    /// </summary>
+    public Task<WorkspaceSummaryDto> PortfolioAsync(CancellationToken ct) => Once("portfolio", async () =>
+    {
+        var userId = _db.CurrentUserId;
+        var visible = string.IsNullOrEmpty(userId) ? new List<Guid>() : await _access.GetVisibleWorkspaceIdsAsync(userId);
+        var ids = Narrowing is null
+            ? visible
+            : visible is null ? Narrowing.WorkspaceIds.ToList() : visible.Intersect(Narrowing.WorkspaceIds).ToList();
+        return await _workspaces.GetSummaryAsync(ids);
+    });
+
+    /// <summary>
+    /// <c>GET /api/action-items?pageNumber=1&amp;pageSize={count}&amp;sortBy=createdAt&amp;sortDescending=true</c>
+    /// as the Overview's Recent Items asks it, with the same server-set scope — narrowed when linked.
+    /// </summary>
+    public Task<PagedResult<ActionItemResponseDto>> RecentAsync(int count, CancellationToken ct) =>
+        Once($"recent:{count}", async () =>
+        {
+            var filter = new ActionItemFilterDto
+            {
+                PageNumber = 1, PageSize = count, SortBy = "createdAt", SortDescending = true,
+            };
+            await WidgetScopeFilters.ApplyListScopeAsync(filter, _db.CurrentUserId, mine: false, Narrowing, _access);
+            return await _actions.GetAllAsync(filter, ct);
+        });
+
+    // ── The new widgets (same scope rule as the project and action figures) ──
+
+    private (List<Guid>? Workspaces, List<Guid> RoleProjects)? _ownScope;
+
+    /// <summary>Today's dashboard scope of the caller: resolver workspaces (null = all) + project-role projects.</summary>
+    private async Task<(List<Guid>? Workspaces, List<Guid> RoleProjects)> OwnScopeAsync()
+    {
+        if (_ownScope is { } cached) return cached;
+        var userId = _db.CurrentUserId;
+        var scope = string.IsNullOrEmpty(userId)
+            ? (new List<Guid>(), new List<Guid>())
+            : (await _access.GetVisibleWorkspaceIdsAsync(userId), await _access.GetProjectRoleProjectIdsAsync(userId));
+        _ownScope = scope;
+        return scope;
+    }
+
+    /// <summary>The projects in scope (today's rule, then the narrowing), as the projects dashboard counts them.</summary>
+    private async Task<List<(Guid Id, string Code, string Name, Guid WorkspaceId, string WorkspaceTitle, ProjectStatus Status,
+        DateTime PlannedEndDate, DateTime? BaselineEnd)>> ScopedProjectsAsync(CancellationToken ct)
+    {
+        var (workspaces, roleProjects) = await OwnScopeAsync();
+        if (workspaces is { Count: 0 } && roleProjects.Count == 0) return new();
+
+        var rows = await _db.Projects.AsNoTracking()   // query filters: live, private workspaces, project roles
+            .InDashboardScope(workspaces, roleProjects)
+            .NarrowedTo(Narrowing)
+            .Select(p => new
+            {
+                p.Id, p.ProjectCode, p.Name, p.WorkspaceId, WorkspaceTitle = p.Workspace.Title,
+                p.Status, p.PlannedEndDate, p.BaselinePlannedEndDate,
+            })
+            .ToListAsync(ct);
+        return rows.Select(p => (Id: p.Id, Code: p.ProjectCode, Name: p.Name, WorkspaceId: p.WorkspaceId,
+            WorkspaceTitle: p.WorkspaceTitle, Status: p.Status, PlannedEndDate: p.PlannedEndDate,
+            BaselineEnd: p.BaselinePlannedEndDate)).ToList();
+    }
+
+    /// <summary>Active risks (<see cref="RiskRules.IsActive"/>) of the projects in scope, highest score first.</summary>
+    public Task<List<DashboardRiskRowDto>> ActiveRisksAsync(CancellationToken ct) => Once("risks", async () =>
+    {
+        var projects = (await ScopedProjectsAsync(ct)).ToDictionary(p => p.Id);
+        if (projects.Count == 0) return new List<DashboardRiskRowDto>();
+
+        // Filtered to the projects in memory rather than with a long IN list (as the analytics do).
+        var risks = (await _db.ProjectRisks.AsNoTracking()   // query filter: live, the project's visibility
+                .Where(RiskRules.ActivePredicate())
+                .Select(r => new
+                {
+                    r.Id, r.RiskCode, r.Title, r.ProjectId, r.RiskRating, r.RiskScore, r.Status, r.DueDate,
+                    r.RiskOwnerDisplayName,
+                })
+                .ToListAsync(ct))
+            .Where(r => projects.ContainsKey(r.ProjectId))
+            .ToList();
+
+        var today = Today;
+        return risks
+            .Select(r =>
+            {
+                var p = projects[r.ProjectId];
+                return new DashboardRiskRowDto
+                {
+                    Id = r.Id, Code = r.RiskCode, Title = r.Title, ProjectId = r.ProjectId,
+                    ProjectCode = p.Code, ProjectName = p.Name, WorkspaceTitle = p.WorkspaceTitle,
+                    Rating = (int)r.RiskRating, RatingLabel = r.RiskRating.GetDescription(), Score = r.RiskScore,
+                    Status = (int)r.Status, StatusLabel = r.Status.GetDescription(), DueDate = r.DueDate,
+                    IsOverdue = RiskRules.IsOverdue(r.Status, r.DueDate, today), OwnerName = r.RiskOwnerDisplayName,
+                };
+            })
+            .OrderByDescending(r => r.Score)
+            .ThenBy(r => r.DueDate ?? DateTime.MaxValue)
+            .ThenBy(r => r.Code, StringComparer.Ordinal)
+            .ThenBy(r => r.Id)
+            .ToList();
+    });
+
+    /// <summary>
+    /// Action items in scope by tag — every item, with open / completed / overdue counts
+    /// (<see cref="ActionItemRules"/>). Tags are read through the Tag query filter, which is
+    /// workspace-level: a tag of a workspace the caller does not see as a workspace (a
+    /// private one they reach only through a project role) never appears. Grouped by tag id:
+    /// tags belong to one workspace.
+    /// </summary>
+    public Task<List<TagActionsDto>> ActionsByTagAsync(CancellationToken ct) => Once("tags", async () =>
+    {
+        if (!await _tagSchema.IsAvailableAsync(ct)) return new List<TagActionsDto>();
+        var (workspaces, roleProjects) = await OwnScopeAsync();
+        if (workspaces is { Count: 0 } && roleProjects.Count == 0) return new List<TagActionsDto>();
+
+        var items = (await _db.ActionItems.AsNoTracking()
+                .InDashboardScope(workspaces, roleProjects)
+                .NarrowedTo(Narrowing)
+                .Select(a => new { a.Id, a.WorkspaceId, a.Status, a.DueDate })
+                .ToListAsync(ct))
+            .ToDictionary(a => a.Id);
+        if (items.Count == 0) return new List<TagActionsDto>();
+
+        var links = (await _db.ActionItemTags.AsNoTracking()
+                .Join(_db.Tags, l => l.TagId, t => t.Id, (l, t) => new { l.ActionItemId, t.Id, t.Name, t.WorkspaceId })
+                .ToListAsync(ct))
+            .Where(l => items.TryGetValue(l.ActionItemId, out var item) && item.WorkspaceId == l.WorkspaceId)
+            .ToList();
+        if (links.Count == 0) return new List<TagActionsDto>();
+
+        var workspaceIds = links.Select(l => l.WorkspaceId).Distinct().ToList();
+        var titles = await _db.Workspaces.AsNoTracking()
+            .Where(w => workspaceIds.Contains(w.Id))
+            .Select(w => new { w.Id, w.Title })
+            .ToDictionaryAsync(w => w.Id, w => w.Title, ct);
+
+        var today = Today;
+        return links
+            .GroupBy(l => l.Id)
+            .Select(g =>
+            {
+                var tagged = g.Select(l => items[l.ActionItemId]).DistinctBy(i => i.Id).ToList();
+                var first = g.First();
+                return new TagActionsDto
+                {
+                    TagId = g.Key, Name = first.Name, WorkspaceId = first.WorkspaceId,
+                    WorkspaceTitle = titles.GetValueOrDefault(first.WorkspaceId, string.Empty),
+                    Total = tagged.Count,
+                    Open = tagged.Count(i => ActionItemRules.IsOpen(i.Status)),
+                    Completed = tagged.Count(i => i.Status == ActionStatus.Done),
+                    Overdue = tagged.Count(i => ActionItemRules.IsOverdue(i.Status, i.DueDate, today)),
+                };
+            })
+            .OrderByDescending(t => t.Total)
+            .ThenBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(t => t.WorkspaceTitle, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(t => t.TagId)
+            .ToList();
+    });
+
+    /// <summary>
+    /// The projects of the projects dashboard grouped by internal classification (WO-2026-11
+    /// P-1) — only a live classification of the project's own workspace, read through its query
+    /// filter; the rest are "Not classified" (listed last). Health counts come from the rows.
+    /// </summary>
+    public Task<List<ClassificationProjectsDto>> ProjectsByClassificationAsync(CancellationToken ct) =>
+        Once("classifications", async () =>
+        {
+            var rows = (await ProjectsAsync(ct)).Projects;
+            if (rows.Count == 0) return new List<ClassificationProjectsDto>();
+            var rowIds = rows.Select(r => r.Id).ToHashSet();
+
+            var links = (await _db.Projects.AsNoTracking()
+                    .Where(p => p.InternalClassificationId != null)
+                    .Select(p => new { p.Id, p.WorkspaceId, ClassificationId = p.InternalClassificationId!.Value })
+                    .ToListAsync(ct))
+                .Where(p => rowIds.Contains(p.Id))
+                .ToDictionary(p => p.Id);
+            var classIds = links.Values.Select(l => l.ClassificationId).Distinct().ToList();
+            var classes = classIds.Count == 0
+                ? new Dictionary<Guid, (string Name, bool IsActive, Guid WorkspaceId)>()
+                : (await _db.WorkspaceProjectClassifications.AsNoTracking()   // query filter: live, private workspaces
+                        .Where(c => classIds.Contains(c.Id))
+                        .Select(c => new { c.Id, c.Name, c.IsActive, c.WorkspaceId })
+                        .ToListAsync(ct))
+                    .ToDictionary(c => c.Id, c => (c.Name, c.IsActive, c.WorkspaceId));
+
+            Guid? ClassOf(ProjectRowDto row) =>
+                links.TryGetValue(row.Id, out var link)
+                && classes.TryGetValue(link.ClassificationId, out var c) && c.WorkspaceId == row.WorkspaceId
+                    ? link.ClassificationId
+                    : null;
+
+            return rows
+                .GroupBy(ClassOf)
+                .Select(g =>
+                {
+                    var list = g.ToList();
+                    var completed = list.Count(p => p.Health == ProjectRules.HealthCompleted);
+                    var onTrack   = list.Count(p => p.Health == ProjectRules.HealthOnTrack);
+                    var atRisk    = list.Count(p => p.Health == ProjectRules.HealthAtRisk);
+                    var delayed   = list.Count(p => p.Health == ProjectRules.HealthDelayed);
+                    var known     = g.Key is { } id ? classes[id] : default;
+                    return new ClassificationProjectsDto
+                    {
+                        ClassificationId = g.Key,
+                        Name = g.Key is null ? "Not classified" : known.Name,
+                        IsActive = g.Key is null || known.IsActive,
+                        WorkspaceId = g.Key is null ? null : known.WorkspaceId,
+                        WorkspaceTitle = g.Key is null ? null : list[0].WorkspaceTitle,
+                        Total = list.Count, Completed = completed, OnTrack = onTrack, AtRisk = atRisk, Delayed = delayed,
+                        NotUnderWay = list.Count - completed - onTrack - atRisk - delayed,
+                        ProjectIds = list.Select(p => p.Id).ToList(),
+                    };
+                })
+                .OrderBy(g => g.ClassificationId is null ? 1 : 0)
+                .ThenByDescending(g => g.Total)
+                .ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(g => g.WorkspaceTitle, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        });
+
+    /// <summary>
+    /// Active and On Hold projects in scope whose planned end is later than their baseline end,
+    /// and the open milestones of those projects whose planned due date is later than theirs
+    /// (<see cref="BaselineRules"/>), most days behind first.
+    /// </summary>
+    public Task<BehindBaselineData> BehindBaselineAsync(CancellationToken ct) => Once("baseline", async () =>
+    {
+        var underWay = (await ScopedProjectsAsync(ct)).Where(p => BaselineRules.IsUnderWay(p.Status)).ToList();
+        if (underWay.Count == 0) return new BehindBaselineData();
+        var byId = underWay.ToDictionary(p => p.Id);
+
+        var projects = underWay
+            .Where(p => BaselineRules.IsBehind(p.PlannedEndDate, p.BaselineEnd))
+            .Select(p => new BaselineSlipProjectDto
+            {
+                Id = p.Id, Code = p.Code, Name = p.Name, WorkspaceId = p.WorkspaceId, WorkspaceTitle = p.WorkspaceTitle,
+                Status = (int)p.Status, StatusLabel = p.Status.GetDescription(),
+                BaselineEndDate = p.BaselineEnd!.Value, PlannedEndDate = p.PlannedEndDate,
+                SlipDays = BaselineRules.SlipDays(p.PlannedEndDate, p.BaselineEnd)!.Value,
+            })
+            .OrderByDescending(p => p.SlipDays).ThenBy(p => p.PlannedEndDate).ThenBy(p => p.Code, StringComparer.Ordinal)
+            .ToList();
+
+        var milestones = (await _db.Milestones.AsNoTracking()   // query filter: the project's visibility
+                .Where(m => m.BaselinePlannedDueDate != null)
+                .Select(m => new { m.Id, m.MilestoneCode, m.Name, m.ProjectId, m.Status, m.PlannedDueDate, m.BaselinePlannedDueDate })
+                .ToListAsync(ct))
+            .Where(m => byId.ContainsKey(m.ProjectId)
+                && BaselineRules.IsOpenMilestone(m.Status)
+                && BaselineRules.IsBehind(m.PlannedDueDate, m.BaselinePlannedDueDate))
+            .Select(m => new BaselineSlipMilestoneDto
+            {
+                Id = m.Id, Code = m.MilestoneCode, Name = m.Name, ProjectId = m.ProjectId,
+                ProjectCode = byId[m.ProjectId].Code, ProjectName = byId[m.ProjectId].Name,
+                Status = (int)m.Status, StatusLabel = m.Status.GetDescription(),
+                BaselineDueDate = m.BaselinePlannedDueDate!.Value, PlannedDueDate = m.PlannedDueDate,
+                SlipDays = BaselineRules.SlipDays(m.PlannedDueDate, m.BaselinePlannedDueDate)!.Value,
+            })
+            .OrderByDescending(m => m.SlipDays).ThenBy(m => m.PlannedDueDate).ThenBy(m => m.Code, StringComparer.Ordinal)
+            .ToList();
+
+        return new BehindBaselineData { Projects = projects, Milestones = milestones };
+    });
+}
+
+/// <summary>
+/// The server-set scope of an action-item list (WO-2026-11 D-2) — the same fields
+/// <c>ActionItemsController</c> sets, plus a dashboard link on top. Shared by the Recent
+/// widget and the scoped drill-down route, so a drill-down lists exactly what its figure counted.
+/// </summary>
+public static class WidgetScopeFilters
+{
+    /// <param name="mine">
+    /// False: like <c>GET /api/action-items</c> — the resolver's workspaces plus the project-role
+    /// projects. True: like <c>/my-actions</c> — the caller's assignments in any workspace.
+    /// </param>
+    public static async Task ApplyListScopeAsync(
+        ActionItemFilterDto filter, string? userId, bool mine, DashboardNarrowing? narrowing, IWorkspaceAccessResolver access)
+    {
+        filter.IncludeDeleted    = false;
+        filter.VisibleOrgUnitIds = null;
+
+        var roleProjects = string.IsNullOrEmpty(userId) ? new List<Guid>() : await access.GetProjectRoleProjectIdsAsync(userId);
+        if (mine)
+        {
+            filter.AssigneeId          = userId ?? string.Empty;
+            filter.VisibleWorkspaceIds = null;
+            filter.RoleProjectIds      = roleProjects;
+        }
+        else
+        {
+            filter.VisibleWorkspaceIds = string.IsNullOrEmpty(userId)
+                ? new List<Guid>()
+                : await access.GetVisibleWorkspaceIdsAsync(userId);
+            filter.RoleProjectIds = roleProjects;
+        }
+
+        // A link only narrows: the linked workspaces within the ones already allowed, the
+        // project-role projects within the link.
+        if (narrowing is not null)
+        {
+            filter.VisibleWorkspaceIds = filter.VisibleWorkspaceIds is null
+                ? narrowing.WorkspaceIds.ToList()
+                : filter.VisibleWorkspaceIds.Intersect(narrowing.WorkspaceIds).ToList();
+            filter.RoleProjectIds = roleProjects.Intersect(narrowing.ProjectIds).ToList();
+        }
+    }
+}

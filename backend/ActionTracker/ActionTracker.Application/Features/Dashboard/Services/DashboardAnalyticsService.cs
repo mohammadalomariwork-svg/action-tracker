@@ -119,15 +119,19 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
             })
             .ToListAsync(ct);
 
-    private async Task<List<ActionRow>> LoadVisibleActionRowsAsync(CancellationToken ct)
+    /// <summary>
+    /// The action items the caller sees today (resolver workspaces + project-role projects,
+    /// inside the query filters) — narrowed to a dashboard link when one is given (WO-2026-11 D-2).
+    /// </summary>
+    private async Task<List<ActionRow>> LoadVisibleActionRowsAsync(DashboardNarrowing? narrowing, CancellationToken ct)
     {
         var wsIds = await VisibleWorkspaceIdsAsync();
         var roleIds = await RoleProjectIdsAsync();   // WO-2026-11 P-2
         if (wsIds is { Count: 0 } && roleIds.Count == 0) return new List<ActionRow>();
 
-        var query = _db.ActionItems.AsQueryable();
-        if (wsIds != null) query = query.Where(a => wsIds.Contains(a.WorkspaceId)
-            || (a.ProjectId != null && roleIds.Contains(a.ProjectId.Value)));
+        var query = _db.ActionItems.AsQueryable()
+            .InDashboardScope(wsIds, roleIds)
+            .NarrowedTo(narrowing);
         return await LoadActionRowsAsync(query, ct);
     }
 
@@ -194,15 +198,19 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
     // My actions
     // ─────────────────────────────────────────────────────────────────────────
 
-    public async Task<MyActionsDashboardDto> GetMyActionsAsync(CancellationToken ct)
+    public Task<MyActionsDashboardDto> GetMyActionsAsync(CancellationToken ct) =>
+        GetMyActionsAsync(narrowing: null, ct);
+
+    /// <inheritdoc />
+    public async Task<MyActionsDashboardDto> GetMyActionsAsync(DashboardNarrowing? narrowing, CancellationToken ct)
     {
         var userId = _currentUser.UserId;
         if (string.IsNullOrEmpty(userId)) return new MyActionsDashboardDto();
 
         // Like GET /action-items/my-actions: everything assigned to the caller,
-        // whichever workspace it lives in.
+        // whichever workspace it lives in (inside a dashboard link only, when there is one).
         var rows = await LoadActionRowsAsync(
-            _db.ActionItems.Where(a => a.Assignees.Any(aa => aa.UserId == userId)), ct);
+            _db.ActionItems.Where(a => a.Assignees.Any(aa => aa.UserId == userId)).NarrowedTo(narrowing), ct);
 
         var today     = UtcNow.Date;
         var completed = rows.Count(r => r.Status == ActionStatus.Done);
@@ -228,7 +236,7 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
 
     public async Task<List<TeamMemberActivityDto>> GetTeamActivityAsync(CancellationToken ct)
     {
-        var rows = await LoadVisibleActionRowsAsync(ct);
+        var rows = await LoadVisibleActionRowsAsync(narrowing: null, ct);
         return await BuildTeamAsync(rows, ct);
     }
 
@@ -289,9 +297,14 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
     // Action items
     // ─────────────────────────────────────────────────────────────────────────
 
-    public async Task<ActionItemsDashboardDto> GetActionItemsAsync(CancellationToken ct)
+    public Task<ActionItemsDashboardDto> GetActionItemsAsync(CancellationToken ct) =>
+        GetActionItemsAsync(narrowing: null, TrendWeeks, ct);
+
+    /// <inheritdoc />
+    public async Task<ActionItemsDashboardDto> GetActionItemsAsync(
+        DashboardNarrowing? narrowing, int trendWeeks, CancellationToken ct)
     {
-        var rows  = await LoadVisibleActionRowsAsync(ct);
+        var rows  = await LoadVisibleActionRowsAsync(narrowing, ct);
         var today = UtcNow.Date;
 
         var completed  = rows.Count(r => r.Status == ActionStatus.Done);
@@ -334,7 +347,7 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
             ByPriority     = PrioritySlices(rows),
             ByDue          = DueSlices(rows, today),
             ByAge          = AgeSlices(rows, today),
-            Trend          = BuildTrend(rows, today),
+            Trend          = BuildTrend(rows, today, trendWeeks),
             ByWorkspace    = byWorkspace,
             Team           = await BuildTeamAsync(rows, ct),
         };
@@ -343,8 +356,8 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
         return dto;
     }
 
-    /// <summary>Created vs completed for the last <see cref="TrendWeeks"/> weeks (Monday-based).</summary>
-    private static List<ActionTrendPointDto> BuildTrend(List<ActionRow> rows, DateTime today)
+    /// <summary>Created vs completed for the last <paramref name="weeks"/> weeks (Monday-based; <see cref="TrendWeeks"/> on the Actions page).</summary>
+    private static List<ActionTrendPointDto> BuildTrend(List<ActionRow> rows, DateTime today, int weeks)
     {
         static DateTime WeekStart(DateTime d)
         {
@@ -355,7 +368,7 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
         var thisWeek = WeekStart(today);
         var points   = new List<ActionTrendPointDto>();
 
-        for (var i = TrendWeeks - 1; i >= 0; i--)
+        for (var i = weeks - 1; i >= 0; i--)
         {
             var start = thisWeek.AddDays(-7 * i);
             var end   = start.AddDays(7);
@@ -376,10 +389,14 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
     // Projects
     // ─────────────────────────────────────────────────────────────────────────
 
-    public async Task<ProjectsDashboardDto> GetProjectsAsync(CancellationToken ct)
+    public Task<ProjectsDashboardDto> GetProjectsAsync(CancellationToken ct) =>
+        GetProjectsAsync(narrowing: null, ct);
+
+    /// <inheritdoc />
+    public async Task<ProjectsDashboardDto> GetProjectsAsync(DashboardNarrowing? narrowing, CancellationToken ct)
     {
         var today = UtcNow.Date;
-        var (projects, milestones) = await BuildProjectRowsAsync(objectiveIds: null, ct);
+        var (projects, milestones) = await BuildProjectRowsAsync(objectiveIds: null, narrowing, ct);
 
         var underWay = projects
             .Where(p => p.Status == (int)ProjectStatus.Active || p.Status == (int)ProjectStatus.OnHold)
@@ -441,7 +458,7 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
     /// is given, only projects linked to one of those strategic objectives.
     /// </summary>
     private async Task<(List<ProjectRowDto> Projects, List<MilestoneRow> Milestones)> BuildProjectRowsAsync(
-        List<Guid>? objectiveIds, CancellationToken ct)
+        List<Guid>? objectiveIds, DashboardNarrowing? narrowing, CancellationToken ct)
     {
         var empty = (new List<ProjectRowDto>(), new List<MilestoneRow>());
 
@@ -450,8 +467,9 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
         if (wsIds is { Count: 0 } && roleIds.Count == 0) return empty;
         if (objectiveIds is { Count: 0 }) return empty;
 
-        var query = _db.Projects.AsNoTracking().AsQueryable();
-        if (wsIds != null) query = query.Where(p => wsIds.Contains(p.WorkspaceId) || roleIds.Contains(p.Id));
+        var query = _db.Projects.AsNoTracking().AsQueryable()
+            .InDashboardScope(wsIds, roleIds)
+            .NarrowedTo(narrowing);   // WO-2026-11 D-2
         if (objectiveIds != null)
             query = query.Where(p =>
                 p.StrategicObjectiveId.HasValue && objectiveIds.Contains(p.StrategicObjectiveId.Value));
@@ -482,9 +500,9 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
 
         // Project-linked action items and milestones. Both are filtered to the
         // visible projects in memory rather than with a long IN list.
-        var actionQuery = _db.ActionItems.Where(a => a.ProjectId != null);
-        if (wsIds != null) actionQuery = actionQuery.Where(a => wsIds.Contains(a.WorkspaceId)
-            || (a.ProjectId != null && roleIds.Contains(a.ProjectId.Value)));
+        var actionQuery = _db.ActionItems.Where(a => a.ProjectId != null)
+            .InDashboardScope(wsIds, roleIds)
+            .NarrowedTo(narrowing);
         var actions = (await LoadActionRowsAsync(actionQuery, ct))
             .Where(a => projectIds.Contains(a.ProjectId!.Value))
             .ToLookup(a => a.ProjectId!.Value);
@@ -556,7 +574,11 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
     // Strategy
     // ─────────────────────────────────────────────────────────────────────────
 
-    public async Task<StrategyDashboardDto> GetStrategyAsync(int? year, CancellationToken ct)
+    public Task<StrategyDashboardDto> GetStrategyAsync(int? year, CancellationToken ct) =>
+        GetStrategyAsync(year, narrowing: null, ct);
+
+    /// <inheritdoc />
+    public async Task<StrategyDashboardDto> GetStrategyAsync(int? year, DashboardNarrowing? narrowing, CancellationToken ct)
     {
         var targetYear = year ?? UtcNow.Year;
         var dto        = new StrategyDashboardDto { Year = targetYear };
@@ -669,7 +691,9 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
         .ThenBy(r => r.ObjectiveCode).ThenBy(r => r.KpiNumber)
         .ToList();
 
-        var (projectRows, _) = await BuildProjectRowsAsync(objectiveIds, ct);
+        // WO-2026-11 D-2 (decision 3a): plans, objectives and KPIs stay on their org-unit
+        // scope; only the project parts follow a dashboard's workspace link.
+        var (projectRows, _) = await BuildProjectRowsAsync(objectiveIds, narrowing, ct);
         var projectsByObjective = projectRows
             .Where(p => p.StrategicObjectiveId.HasValue)
             .ToLookup(p => p.StrategicObjectiveId!.Value);

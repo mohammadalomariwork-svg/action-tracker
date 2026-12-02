@@ -29,6 +29,16 @@ public interface IDashboardViewerService
     /// </summary>
     Task<DashboardDataScope> GetScopeAsync(Guid dashboardId, Guid? widgetId, CancellationToken ct = default);
 
+    /// <summary>
+    /// WO-2026-11 D-2: the widgets whose data the caller may load, each with its key,
+    /// stored settings and server-side scope. With <paramref name="widgetId"/>: that one
+    /// widget — 404 (<see cref="KeyNotFoundException"/>) when the dashboard or widget is not
+    /// shown to the caller (not assigned, inactive, hidden, not in the catalogue, audience),
+    /// 403 (<see cref="DashboardWidgetForbiddenException"/>) when the audience matches but
+    /// the caller lacks the widget's required permission. Without: every widget shown to them.
+    /// </summary>
+    Task<IReadOnlyList<ShownWidget>> GetShownWidgetsAsync(Guid dashboardId, Guid? widgetId, CancellationToken ct = default);
+
     /// <summary>The widget catalogue for the builder.</summary>
     List<WidgetCatalogEntryDto> GetCatalog();
 }

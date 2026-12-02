@@ -59,7 +59,26 @@ public sealed class DashboardDataScope
     /// <summary>Projects the caller reaches only through a project role (lead PM, sponsor, project member), inside the scope.</summary>
     public IReadOnlyList<Guid> ProjectIds { get; init; } = Array.Empty<Guid>();
 
+    /// <summary>
+    /// True when the dashboard or the widget is limited to workspaces (WO-2026-11 D-2). False =
+    /// no link: the widget shows exactly what the caller sees today, whatever
+    /// <see cref="WorkspaceIds"/> holds (for a restricted caller it is their own list).
+    /// </summary>
+    public bool IsLinked { get; init; }
+
     public bool IsEmpty => WorkspaceIds is { Count: 0 } && ProjectIds.Count == 0;
+}
+
+/// <summary>
+/// A widget shown to the caller, with what its data needs (WO-2026-11 D-2): key, stored
+/// settings and the data scope worked out by the server.
+/// </summary>
+public sealed class ShownWidget
+{
+    public Guid Id { get; init; }
+    public string WidgetKey { get; init; } = string.Empty;
+    public string ConfigJson { get; init; } = "{}";
+    public DashboardDataScope Scope { get; init; } = new();
 }
 
 // ═════════════════════════════════════════════════════════════════════════════

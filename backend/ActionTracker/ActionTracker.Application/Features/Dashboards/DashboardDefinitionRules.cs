@@ -148,6 +148,18 @@ public static class DashboardScopeRules
 }
 
 /// <summary>
+/// WO-2026-11 D-2: a widget the caller's audience matches but whose required permission
+/// they do not hold (403). The message names the permission.
+/// </summary>
+public sealed class DashboardWidgetForbiddenException : Exception
+{
+    public DashboardWidgetForbiddenException(string requiredPermission)
+        : base($"This widget needs the {requiredPermission} permission.") => RequiredPermission = requiredPermission;
+
+    public string RequiredPermission { get; }
+}
+
+/// <summary>
 /// A dashboard or group change the current state forbids (409): a duplicate name,
 /// a restore onto a taken name, any change to a system dashboard other than its
 /// assignments. The message says why.

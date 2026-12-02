@@ -29,10 +29,14 @@ public abstract class DashboardTestBase : IDisposable
     protected readonly UserManager<ApplicationUser> UserManager;
     private string? _currentUserId;
 
+    /// <summary>The request user the query filters (and the analytics) read; switched by <see cref="As{T}"/>.</summary>
+    protected readonly ICurrentUserService CurrentUser;
+
     protected DashboardTestBase()
     {
         var currentUser = new Mock<ICurrentUserService>();
         currentUser.SetupGet(c => c.UserId).Returns(() => _currentUserId);
+        CurrentUser = currentUser.Object;
         Db = new AppDbContext(
             new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options,
             currentUser.Object);

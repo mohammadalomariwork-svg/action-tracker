@@ -135,6 +135,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ActionTracker.Application.Features.Dashboards.Interfaces.IDashboardViewerService, ActionTracker.Application.Features.Dashboards.Services.DashboardViewerService>();
         services.AddScoped<ActionTracker.Application.Features.Dashboards.Interfaces.IDashboardAdminService,  ActionTracker.Application.Features.Dashboards.Services.DashboardAdminService>();
         services.AddScoped<ActionTracker.Application.Features.Dashboards.Interfaces.IUserGroupService,       ActionTracker.Application.Features.Dashboards.Services.UserGroupService>();
+        // Widget data (WO-2026-11 D-2): every IWidgetDataProvider of the Application assembly, one per catalogue key
+        services.AddScoped<ActionTracker.Application.Features.Dashboards.Widgets.IWidgetSourceFactory, ActionTracker.Application.Features.Dashboards.Widgets.WidgetSourceFactory>();
+        services.AddScoped<ActionTracker.Application.Features.Dashboards.Widgets.IWidgetDataService,   ActionTracker.Application.Features.Dashboards.Widgets.WidgetDataService>();
+        foreach (var provider in typeof(ActionTracker.Application.Features.Dashboards.Widgets.IWidgetDataProvider).Assembly.GetTypes()
+                     .Where(t => t is { IsClass: true, IsAbstract: false }
+                         && typeof(ActionTracker.Application.Features.Dashboards.Widgets.IWidgetDataProvider).IsAssignableFrom(t)))
+            services.AddScoped(typeof(ActionTracker.Application.Features.Dashboards.Widgets.IWidgetDataProvider), provider);
         services.AddScoped<IReportService,     ReportService>();
         services.AddScoped<IDocumentService,    DocumentService>();
         services.AddScoped<ICommentService,     CommentService>();

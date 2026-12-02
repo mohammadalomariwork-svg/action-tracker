@@ -1,6 +1,11 @@
 using ActionTracker.API.Models;
+using ActionTracker.Application.Features.ActionItems.DTOs;
+using ActionTracker.Application.Features.Dashboards;
 using ActionTracker.Application.Features.Dashboards.DTOs;
 using ActionTracker.Application.Features.Dashboards.Interfaces;
+using ActionTracker.Application.Features.Dashboards.Widgets;
+using ActionTracker.Application.Features.Tags;
+using ActionTracker.Application.Helpers;
 using ActionTracker.Infrastructure.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,6 +17,12 @@ namespace ActionTracker.API.Controllers;
 /// what is shown, never what data can be read. A dashboard that is not assigned to the
 /// caller — or is inactive or deleted — is 404. The existing <c>/api/dashboard/…</c>
 /// endpoints are unchanged.
+/// <para>
+/// WO-2026-11 D-2: the widget data routes. The dashboard, the widget and its data scope are
+/// worked out by the server for the caller; nothing in the request widens them. 404 for a
+/// dashboard or widget not shown to the caller, 403 (with the reason) when the widget's
+/// audience matches but the caller lacks its required permission.
+/// </para>
 /// </summary>
 [ApiController]
 [Route("api/dashboards")]
@@ -19,8 +30,15 @@ namespace ActionTracker.API.Controllers;
 public class DashboardsController : ControllerBase
 {
     private readonly IDashboardViewerService _viewer;
+    private readonly IWidgetDataService _data;
+    private readonly IAuthorizationService _authorization;
 
-    public DashboardsController(IDashboardViewerService viewer) => _viewer = viewer;
+    public DashboardsController(IDashboardViewerService viewer, IWidgetDataService data, IAuthorizationService authorization)
+    {
+        _viewer        = viewer;
+        _data          = data;
+        _authorization = authorization;
+    }
 
     /// <summary>
     /// The caller's active dashboards — assigned to them directly, through a group or
@@ -61,4 +79,78 @@ public class DashboardsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public IActionResult GetWidgetCatalog() =>
         Ok(ApiResponse<List<WidgetCatalogEntryDto>>.Ok(_viewer.GetCatalog()));
+
+    // ── Widget data (WO-2026-11 D-2) ─────────────────────────────────────────
+
+    /// <summary>
+    /// The data of every widget shown to the caller, in sort order, with each source computed
+    /// once per scope. <c>year</c> (default: the current year) is what the strategy widgets measure.
+    /// </summary>
+    [HttpGet("{id:guid}/data")]
+    [Authorize(Policy = PermissionPolicies.DashboardView)]
+    [ProducesResponseType(typeof(ApiResponse<DashboardDataDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
+    public Task<IActionResult> GetDashboardData(Guid id, [FromQuery] int? year, CancellationToken ct) =>
+        Run(async () => Ok(ApiResponse<DashboardDataDto>.Ok(await _data.GetDashboardDataAsync(id, year, ct))));
+
+    /// <summary>One widget's data. 403 with the reason when the caller lacks the widget's permission.</summary>
+    [HttpGet("{id:guid}/widgets/{widgetId:guid}/data")]
+    [Authorize(Policy = PermissionPolicies.DashboardView)]
+    [ProducesResponseType(typeof(ApiResponse<WidgetDataDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
+    public Task<IActionResult> GetWidgetData(Guid id, Guid widgetId, [FromQuery] int? year, CancellationToken ct) =>
+        Run(async () => Ok(ApiResponse<WidgetDataDto>.Ok(await _data.GetWidgetDataAsync(id, widgetId, year, ct))));
+
+    /// <summary>
+    /// The action items behind a widget's figure (its drill-down): the filters of
+    /// <c>GET /api/action-items</c> (<c>mine=true</c>: of <c>/my-actions</c>) under the widget's
+    /// scope. A filter can only narrow; the tag filter needs <c>ActionItems.View</c>.
+    /// </summary>
+    [HttpGet("{id:guid}/widgets/{widgetId:guid}/items")]
+    [Authorize(Policy = PermissionPolicies.DashboardView)]
+    [ProducesResponseType(typeof(ApiResponse<PagedResult<ActionItemResponseDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> GetWidgetItems(
+        Guid id, Guid widgetId, [FromQuery] ActionItemFilterDto filter, [FromQuery] bool mine, CancellationToken ct)
+    {
+        // The same rule as the action-item list (WO-2026-11 A-5).
+        if (filter.TagIds is { Count: > 0 }
+            && !(await _authorization.AuthorizeAsync(User, PermissionPolicies.ActionItemsView)).Succeeded)
+            return StatusCode(StatusCodes.Status403Forbidden,
+                ApiResponse<string>.Fail("You need the ActionItems.View permission to filter by tag."));
+
+        return await Run(async () =>
+        {
+            try
+            {
+                return Ok(ApiResponse<PagedResult<ActionItemResponseDto>>.Ok(
+                    await _data.GetDrilldownItemsAsync(id, widgetId, filter, mine, ct)));
+            }
+            catch (TagsUnavailableException ex)
+            {
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, ApiResponse<string>.Fail(ex.Message));
+            }
+        });
+    }
+
+    /// <summary>404 for what is not shown to the caller, 403 with the reason for a missing widget permission.</summary>
+    private static async Task<IActionResult> Run(Func<Task<IActionResult>> action)
+    {
+        try
+        {
+            return await action();
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return new NotFoundObjectResult(ApiResponse<string>.Fail(ex.Message));
+        }
+        catch (DashboardWidgetForbiddenException ex)
+        {
+            return new ObjectResult(ApiResponse<string>.Fail(ex.Message)) { StatusCode = StatusCodes.Status403Forbidden };
+        }
+    }
 }

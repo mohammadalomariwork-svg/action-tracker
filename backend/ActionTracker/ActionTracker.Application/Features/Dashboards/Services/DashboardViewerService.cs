@@ -125,7 +125,12 @@ public sealed class DashboardViewerService : IDashboardViewerService
     // One dashboard
     // ─────────────────────────────────────────────────────────────────────────
 
-    private sealed record Resolved(DashboardViewer Viewer, DashboardViewDto Dashboard);
+    /// <summary>A widget the caller's audience matches (visible, in the catalogue); <see cref="HasPermission"/> = they hold its required permission.</summary>
+    private sealed record Candidate(
+        Guid Id, string WidgetKey, string? Title, int SortOrder, int ColSpan, string ConfigJson,
+        WidgetDefinition Definition, bool HasPermission);
+
+    private sealed record Resolved(DashboardViewer Viewer, DashboardViewDto Dashboard, IReadOnlyList<Candidate> Candidates);
 
     /// <summary>The dashboard and the widgets shown to the caller; 404 when it is not one of theirs.</summary>
     private async Task<Resolved> ResolveAsync(Guid dashboardId, CancellationToken ct)
@@ -158,22 +163,28 @@ public sealed class DashboardViewerService : IDashboardViewerService
             .Select(p => $"{p.AreaName}.{p.ActionName}")
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var shown = widgets
+        var candidates = widgets
             .Where(w => w.IsVisible)
             .Select(w => (Row: w, Definition: WidgetCatalog.Find(w.WidgetKey)))
             .Where(x => x.Definition is not null)
             .Where(x => DashboardAudience.WidgetShownTo(audience[x.Row.Id].ToList(), viewer))
-            .Where(x => granted.Contains(x.Definition!.RequiredPermission))
             .OrderBy(x => x.Row.SortOrder).ThenBy(x => x.Row.Id)
-            .Select(x => new DashboardViewWidgetDto
+            .Select(x => new Candidate(
+                x.Row.Id, x.Row.WidgetKey, x.Row.Title, x.Row.SortOrder, x.Row.ColSpan, x.Row.ConfigJson,
+                x.Definition!, granted.Contains(x.Definition!.RequiredPermission)))
+            .ToList();
+
+        var shown = candidates
+            .Where(c => c.HasPermission)
+            .Select(c => new DashboardViewWidgetDto
             {
-                Id        = x.Row.Id,
-                WidgetKey = x.Row.WidgetKey,
-                Category  = x.Definition!.Category,
-                Title     = x.Row.Title ?? x.Definition.Title,
-                ColSpan   = x.Row.ColSpan,
-                SortOrder = x.Row.SortOrder,
-                Settings  = WidgetSettings.ToElement(x.Row.ConfigJson),
+                Id        = c.Id,
+                WidgetKey = c.WidgetKey,
+                Category  = c.Definition.Category,
+                Title     = c.Title ?? c.Definition.Title,
+                ColSpan   = c.ColSpan,
+                SortOrder = c.SortOrder,
+                Settings  = WidgetSettings.ToElement(c.ConfigJson),
             })
             .ToList();
 
@@ -182,7 +193,7 @@ public sealed class DashboardViewerService : IDashboardViewerService
             Id = dashboard.Id, Name = dashboard.Name, Description = dashboard.Description,
             IsSystem = dashboard.IsSystem, SystemKey = dashboard.SystemKey, SortOrder = dashboard.SortOrder,
             AssignedVia = via, Widgets = shown,
-        });
+        }, candidates);
     }
 
     public async Task<DashboardViewDto> GetAsync(Guid dashboardId, CancellationToken ct = default) =>
@@ -197,53 +208,106 @@ public sealed class DashboardViewerService : IDashboardViewerService
         var resolved = await ResolveAsync(dashboardId, ct);
         if (widgetId is { } wid && resolved.Dashboard.Widgets.All(w => w.Id != wid))
             throw new KeyNotFoundException(WidgetNotFound);
-        var userId = resolved.Viewer.UserId;
+        var scopes = await ScopesAsync(resolved.Viewer.UserId, dashboardId, new Guid?[] { widgetId }, ct);
+        return scopes[widgetId ?? Guid.Empty];
+    }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ShownWidget>> GetShownWidgetsAsync(Guid dashboardId, Guid? widgetId, CancellationToken ct = default)
+    {
+        var resolved = await ResolveAsync(dashboardId, ct);
+
+        List<Candidate> chosen;
+        if (widgetId is { } wid)
+        {
+            // Not visible, not in the catalogue or not for this audience: 404. Shown to the
+            // caller's audience but they lack its permission: 403 with the reason.
+            var candidate = resolved.Candidates.FirstOrDefault(c => c.Id == wid)
+                            ?? throw new KeyNotFoundException(WidgetNotFound);
+            if (!candidate.HasPermission)
+                throw new DashboardWidgetForbiddenException(candidate.Definition.RequiredPermission);
+            chosen = new List<Candidate> { candidate };
+        }
+        else
+        {
+            chosen = resolved.Candidates.Where(c => c.HasPermission).ToList();
+        }
+
+        var scopes = await ScopesAsync(resolved.Viewer.UserId, dashboardId, chosen.Select(c => (Guid?)c.Id).ToList(), ct);
+        return chosen
+            .Select(c => new ShownWidget { Id = c.Id, WidgetKey = c.WidgetKey, ConfigJson = c.ConfigJson, Scope = scopes[c.Id] })
+            .ToList();
+    }
+
+    /// <summary>
+    /// The data scope of the dashboard (key <see cref="Guid.Empty"/> for a null widget id) and
+    /// of each given widget, with the caller's access and the link rows read once.
+    /// </summary>
+    private async Task<Dictionary<Guid, DashboardDataScope>> ScopesAsync(
+        string userId, Guid dashboardId, IReadOnlyCollection<Guid?> widgetIds, CancellationToken ct)
+    {
         // Link rows straight from their tables: no join to Workspace, so a link to a
         // private workspace is never lost (that would read as "no links" = everything).
         var dashboardLinks = await _db.DashboardWorkspaces.AsNoTracking()
             .Where(x => x.DashboardId == dashboardId)
             .Select(x => x.WorkspaceId)
             .ToListAsync(ct);
-        var widgetLinks = widgetId is null
-            ? new List<Guid>()
-            : await _db.DashboardWidgetWorkspaces.AsNoTracking()
-                .Where(x => x.DashboardWidgetId == widgetId)
-                .Select(x => x.WorkspaceId)
-                .ToListAsync(ct);
-        var linked = DashboardScopeRules.Links(dashboardLinks, widgetLinks);
+        var ids = widgetIds.Where(w => w.HasValue).Select(w => w!.Value).Distinct().ToList();
+        var widgetLinks = ids.Count == 0
+            ? new List<(Guid WidgetId, Guid WorkspaceId)>()
+            : (await _db.DashboardWidgetWorkspaces.AsNoTracking()
+                    .Where(x => ids.Contains(x.DashboardWidgetId))
+                    .Select(x => new { x.DashboardWidgetId, x.WorkspaceId })
+                    .ToListAsync(ct))
+                .Select(x => (WidgetId: x.DashboardWidgetId, WorkspaceId: x.WorkspaceId))
+                .ToList();
 
         // The caller's own access — the existing resolver, nothing new.
         var own = await _access.GetVisibleWorkspaceIdsAsync(userId);
         var roleProjectIds = await _access.GetProjectRoleProjectIdsAsync(userId);
-
-        List<Guid>? workspaceIds = linked is null
-            ? own?.Distinct().OrderBy(id => id).ToList()   // not linked: exactly the resolver's answer
-            : (await DashboardWorkspaceAccess.VisibleAsync(_db, own, userId, linked, ct)).OrderBy(id => id).ToList();
-
-        // Projects the caller reaches only through a project role, inside the links.
-        var projectIds = new List<Guid>();
-        if (roleProjectIds.Count > 0)
-        {
-            var roleProjects = await _db.Projects.AsNoTracking()   // query filters: live, visible to the caller
-                .Where(p => roleProjectIds.Contains(p.Id))
-                .Select(p => new { p.Id, p.WorkspaceId })
-                .ToListAsync(ct);
-
-            var covered = workspaceIds is not null
-                ? workspaceIds.ToHashSet()
-                : await DashboardWorkspaceAccess.VisibleAsync(_db, own, userId, roleProjects.Select(p => p.WorkspaceId), ct);
-
-            projectIds = roleProjects
-                .Where(p => !covered.Contains(p.WorkspaceId))
-                .Where(p => linked is null || linked.Contains(p.WorkspaceId))
-                .Select(p => p.Id)
-                .Distinct()
-                .OrderBy(id => id)
+        var roleProjects = roleProjectIds.Count == 0
+            ? new List<(Guid Id, Guid WorkspaceId)>()
+            : (await _db.Projects.AsNoTracking()   // query filters: live, visible to the caller
+                    .Where(p => roleProjectIds.Contains(p.Id))
+                    .Select(p => new { p.Id, p.WorkspaceId })
+                    .ToListAsync(ct))
+                .Select(p => (Id: p.Id, WorkspaceId: p.WorkspaceId))
                 .ToList();
-        }
 
-        return new DashboardDataScope { WorkspaceIds = workspaceIds, ProjectIds = projectIds };
+        var result = new Dictionary<Guid, DashboardDataScope>();
+        foreach (var widgetId in widgetIds.Distinct())
+        {
+            var linked = DashboardScopeRules.Links(
+                dashboardLinks,
+                widgetId is { } w ? widgetLinks.Where(l => l.WidgetId == w).Select(l => l.WorkspaceId).ToList() : new List<Guid>());
+
+            List<Guid>? workspaceIds = linked is null
+                ? own?.Distinct().OrderBy(id => id).ToList()   // not linked: exactly the resolver's answer
+                : (await DashboardWorkspaceAccess.VisibleAsync(_db, own, userId, linked, ct)).OrderBy(id => id).ToList();
+
+            // Projects the caller reaches only through a project role, inside the links.
+            var projectIds = new List<Guid>();
+            if (roleProjects.Count > 0)
+            {
+                var covered = workspaceIds is not null
+                    ? workspaceIds.ToHashSet()
+                    : await DashboardWorkspaceAccess.VisibleAsync(_db, own, userId, roleProjects.Select(p => p.WorkspaceId), ct);
+
+                projectIds = roleProjects
+                    .Where(p => !covered.Contains(p.WorkspaceId))
+                    .Where(p => linked is null || linked.Contains(p.WorkspaceId))
+                    .Select(p => p.Id)
+                    .Distinct()
+                    .OrderBy(id => id)
+                    .ToList();
+            }
+
+            result[widgetId ?? Guid.Empty] = new DashboardDataScope
+            {
+                WorkspaceIds = workspaceIds, ProjectIds = projectIds, IsLinked = linked is not null,
+            };
+        }
+        return result;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
