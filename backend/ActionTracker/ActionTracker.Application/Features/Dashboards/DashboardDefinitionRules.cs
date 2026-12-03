@@ -89,21 +89,30 @@ public sealed record DashboardViewer(string UserId, IReadOnlySet<string> RoleIds
 /// </summary>
 public static class DashboardAudience
 {
+    /// <summary>The target id of an <see cref="DashboardTargetType.Everyone"/> row: it names nobody in particular.</summary>
+    public const string EveryoneId = "*";
+
     /// <summary>Whether one assignment / audience row names this viewer.</summary>
     public static bool Matches(DashboardTargetType type, string targetId, DashboardViewer viewer) => type switch
     {
         DashboardTargetType.User  => string.Equals(targetId, viewer.UserId, StringComparison.Ordinal),
         DashboardTargetType.Role  => viewer.RoleIds.Contains(targetId),
         DashboardTargetType.Group => Guid.TryParse(targetId, out var groupId) && viewer.GroupIds.Contains(groupId),
+        DashboardTargetType.Everyone => true,
         _ => false,
     };
 
-    /// <summary>Q2 ordering: an assignment to the user ranks first, then a group, then a role.</summary>
+    /// <summary>
+    /// Q2 ordering: an assignment to the user ranks first, then a group, then a role.
+    /// "Everyone" ranks with a role (WO-2026-11 D-3, decision 2): it is every role at once, so the
+    /// system dashboards and the ones made for a role are ordered together by sort order.
+    /// </summary>
     public static int Rank(DashboardTargetType type) => type switch
     {
         DashboardTargetType.User  => 1,
         DashboardTargetType.Group => 2,
         DashboardTargetType.Role  => 3,
+        DashboardTargetType.Everyone => 3,
         _ => int.MaxValue,
     };
 
@@ -115,9 +124,13 @@ public static class DashboardAudience
     public static bool WidgetShownTo(IReadOnlyCollection<(DashboardTargetType Type, string TargetId)> audience, DashboardViewer viewer) =>
         audience.Count == 0 || audience.Any(a => Matches(a.Type, a.TargetId, viewer));
 
-    /// <summary>The stored form of a target id: a group id as a lower-case "D" Guid, other ids trimmed. Null when it cannot be one.</summary>
+    /// <summary>
+    /// The stored form of a target id: a group id as a lower-case "D" Guid, <see cref="EveryoneId"/> for
+    /// everyone (whatever was sent), other ids trimmed. Null when it cannot be one.
+    /// </summary>
     public static string? NormalizeTargetId(DashboardTargetType type, string? raw)
     {
+        if (type == DashboardTargetType.Everyone) return EveryoneId;
         var id = raw?.Trim();
         if (string.IsNullOrEmpty(id)) return null;
         if (type == DashboardTargetType.Group)
@@ -134,14 +147,24 @@ public static class DashboardScopeRules
     /// (when it has any) intersected with the widget's (when it has any). Null = no
     /// links at all (the viewer's own scope, unchanged). An empty set = linked, but
     /// the two lists share no workspace: nothing — never "everything".
+    /// <para>
+    /// <paramref name="chosen"/> (WO-2026-11 D-3) is the workspace the viewer picked on the dashboard:
+    /// one more link, so it can only narrow — a workspace outside the links leaves nothing.
+    /// </para>
     /// </summary>
-    public static HashSet<Guid>? Links(IReadOnlyCollection<Guid> dashboardLinks, IReadOnlyCollection<Guid> widgetLinks)
+    public static HashSet<Guid>? Links(
+        IReadOnlyCollection<Guid> dashboardLinks, IReadOnlyCollection<Guid> widgetLinks, Guid? chosen = null)
     {
         HashSet<Guid>? linked = dashboardLinks.Count > 0 ? dashboardLinks.ToHashSet() : null;
         if (widgetLinks.Count > 0)
         {
             if (linked is null) linked = widgetLinks.ToHashSet();
             else linked.IntersectWith(widgetLinks);
+        }
+        if (chosen is { } workspaceId)
+        {
+            if (linked is null) linked = new HashSet<Guid> { workspaceId };
+            else linked.IntersectWith(new[] { workspaceId });
         }
         return linked;
     }

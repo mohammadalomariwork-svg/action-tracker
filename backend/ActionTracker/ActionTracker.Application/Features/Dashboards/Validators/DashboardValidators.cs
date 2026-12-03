@@ -1,6 +1,7 @@
 using ActionTracker.Application.Features.Dashboards.DTOs;
 using ActionTracker.Application.Features.Dashboards.Services;
 using ActionTracker.Application.Features.Dashboards.Widgets;
+using ActionTracker.Domain.Enums;
 using FluentValidation;
 
 namespace ActionTracker.Application.Features.Dashboards.Validators;
@@ -91,8 +92,9 @@ public class DashboardTargetsDtoValidator : AbstractValidator<DashboardTargetsDt
             .WithMessage($"At most {DashboardAdminService.MaxTargets} roles, users and groups can be chosen.");
         RuleForEach(x => x.Targets).ChildRules(t =>
         {
-            t.RuleFor(x => x.TargetType).IsInEnum().WithMessage("A target must be a role, a user or a group.");
-            t.RuleFor(x => x.TargetId).NotEmpty().MaximumLength(450);
+            t.RuleFor(x => x.TargetType).IsInEnum().WithMessage("A target must be a role, a user, a group or everyone.");
+            t.RuleFor(x => x.TargetId).NotEmpty().When(x => x.TargetType != DashboardTargetType.Everyone);   // everyone has no id
+            t.RuleFor(x => x.TargetId).MaximumLength(450);
         });
     }
 }

@@ -9,6 +9,7 @@ using ActionTracker.Application.Features.Dashboards.Widgets;
 using ActionTracker.Application.Features.Workspaces.Interfaces;
 using ActionTracker.Application.Helpers;
 using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
 namespace ActionTracker.Tests.Unit.Dashboards;
@@ -45,7 +46,9 @@ public class WidgetDataServiceTests
 
     private WidgetDataService Service(params ShownWidget[] widgets)
     {
-        _viewer.Setup(v => v.GetShownWidgetsAsync(DashboardId, null, It.IsAny<CancellationToken>())).ReturnsAsync(widgets);
+        _viewer.Setup(v => v.GetShownWidgetsAsync(DashboardId, null, It.IsAny<Guid?>(), It.IsAny<CancellationToken>())).ReturnsAsync(widgets);
+        _viewer.Setup(v => v.GetWorkspaceOptionsAsync(It.IsAny<IReadOnlyCollection<ShownWidget>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<DashboardWorkspaceOptionDto>());
         var providers = typeof(IWidgetDataProvider).Assembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(IWidgetDataProvider).IsAssignableFrom(t))
             .Select(t => (IWidgetDataProvider)Activator.CreateInstance(t)!)
@@ -54,7 +57,7 @@ public class WidgetDataServiceTests
         var factory = new WidgetSourceFactory(db, _analytics.Object, Mock.Of<IWorkspaceAccessResolver>(),
             Mock.Of<IWorkspaceService>(), Mock.Of<IActionItemService>(), Mock.Of<ITagSchemaState>());
         return new WidgetDataService(_viewer.Object, providers, factory, Mock.Of<IActionItemService>(),
-            Mock.Of<IWorkspaceAccessResolver>(), db);
+            Mock.Of<IWorkspaceAccessResolver>(), db, NullLogger<WidgetDataService>.Instance);
     }
 
     [Fact]
@@ -105,6 +108,36 @@ public class WidgetDataServiceTests
 
         data.Widgets.Should().HaveCount(3).And.OnlyContain(w => w.Data == null && w.Note == WidgetDataService.NoDataYet);
         _analytics.VerifyNoOtherCalls();
+    }
+
+    /// <summary>WO-2026-11 D-3: one failing source marks its own widgets and nothing else, and is asked once.</summary>
+    [Fact]
+    public async Task A_failing_source_marks_its_widgets_failed_and_the_rest_of_the_dashboard_still_comes()
+    {
+        _analytics.Setup(a => a.GetProjectsAsync(It.IsAny<DashboardNarrowing?>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new TimeoutException("the projects query timed out"));
+        var service = Service(W("actions.stats"), W("projects.stats"), W("projects.health"), W("actions.my-actions"));
+
+        var data = await service.GetDashboardDataAsync(DashboardId, null);
+
+        data.Widgets.Select(w => (w.WidgetKey, w.Failed, HasData: w.Data is not null)).Should().Equal(
+            ("actions.stats", false, true), ("projects.stats", true, false),
+            ("projects.health", true, false), ("actions.my-actions", false, true));
+        _analytics.Verify(a => a.GetProjectsAsync(null, It.IsAny<CancellationToken>()), Times.Once,
+            "the second widget must not wait for the same failure again");
+    }
+
+    [Fact]
+    public async Task A_cancelled_request_is_not_reported_as_failed_widgets()
+    {
+        using var cancelled = new CancellationTokenSource();
+        _analytics.Setup(a => a.GetProjectsAsync(It.IsAny<DashboardNarrowing?>(), It.IsAny<CancellationToken>()))
+            .Returns(() => { cancelled.Cancel(); throw new OperationCanceledException(); });
+        var service = Service(W("projects.stats"));
+
+        var act = () => service.GetDashboardDataAsync(DashboardId, null, null, cancelled.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
     }
 
     [Fact]

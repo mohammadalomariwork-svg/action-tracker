@@ -5,7 +5,7 @@ using ActionTracker.Domain.Enums;
 namespace ActionTracker.Application.Features.Dashboards.DTOs;
 
 // ═════════════════════════════════════════════════════════════════════════════
-// Viewer (GET /api/dashboards/mine, /api/dashboards/{id})
+// Viewer (GET /api/dashboards/mine, /api/dashboards/{id}, /api/dashboards/{id}/data)
 // ═════════════════════════════════════════════════════════════════════════════
 
 /// <summary>One dashboard assigned to the caller, with the closest way it reaches them.</summary>
@@ -18,11 +18,14 @@ public class MyDashboardDto
     public string? SystemKey { get; set; }
     public int SortOrder { get; set; }
 
-    /// <summary>User, Group or Role — the best-ranked assignment that names the caller.</summary>
+    /// <summary>User, Group, Role or Everyone — the best-ranked assignment that names the caller.</summary>
     public DashboardTargetType AssignedVia { get; set; }
 }
 
-/// <summary>A dashboard as the caller may see it: only the widgets shown to them.</summary>
+/// <summary>
+/// A dashboard as the caller may see it: only the widgets shown to them. None = nothing on it is
+/// for them; the client lists no tab for it and never opens it as the first one (WO-2026-11 D-3).
+/// </summary>
 public class DashboardViewDto : MyDashboardDto
 {
     public List<DashboardViewWidgetDto> Widgets { get; set; } = new();
@@ -36,6 +39,12 @@ public class DashboardViewWidgetDto
 
     /// <summary>The override, else the catalogue's title.</summary>
     public string Title { get; set; } = string.Empty;
+
+    /// <summary>The override alone (WO-2026-11 D-3); null = the widget keeps the title it draws itself.</summary>
+    public string? CustomTitle { get; set; }
+
+    /// <summary>The widget measures the year of the data request (the strategy widgets).</summary>
+    public bool TakesYear { get; set; }
     public int ColSpan { get; set; }
     public int SortOrder { get; set; }
     public JsonElement Settings { get; set; }
@@ -78,7 +87,19 @@ public sealed class ShownWidget
     public Guid Id { get; init; }
     public string WidgetKey { get; init; } = string.Empty;
     public string ConfigJson { get; init; } = "{}";
+
+    /// <summary>What the widget's data covers in this request: <see cref="Covered"/>, narrowed to the chosen workspace if any.</summary>
     public DashboardDataScope Scope { get; init; } = new();
+
+    /// <summary>What it covers when no workspace is chosen (WO-2026-11 D-3: the workspaces offered in the selector).</summary>
+    public DashboardDataScope Covered { get; init; } = new();
+}
+
+/// <summary>A workspace the caller can narrow a dashboard to (WO-2026-11 D-3).</summary>
+public sealed class DashboardWorkspaceOptionDto
+{
+    public Guid Id { get; set; }
+    public string Title { get; set; } = string.Empty;
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -194,6 +215,9 @@ public class DashboardSummaryDto
     public int RoleCount { get; set; }
     public int UserCount { get; set; }
     public int GroupCount { get; set; }
+
+    /// <summary>Assigned to everyone (WO-2026-11 D-3).</summary>
+    public bool IsForEveryone { get; set; }
 
     /// <summary>Linked workspaces the caller can see.</summary>
     public int WorkspaceCount { get; set; }

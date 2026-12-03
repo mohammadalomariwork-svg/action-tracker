@@ -18,7 +18,10 @@ public class DashboardAssignment
 
     public DashboardTargetType TargetType { get; set; }
 
-    /// <summary><c>AspNetRoles.Id</c>, <c>AspNetUsers.Id</c> or <c>UserGroups.Id</c> (lower-case "D" format).</summary>
+    /// <summary>
+    /// <c>AspNetRoles.Id</c>, <c>AspNetUsers.Id</c> or <c>UserGroups.Id</c> (lower-case "D" format);
+    /// <c>*</c> for <see cref="DashboardTargetType.Everyone"/>.
+    /// </summary>
     public string TargetId { get; set; } = string.Empty;
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using ActionTracker.Application.Common.Extensions;
 using ActionTracker.Application.Common.Interfaces;
 using ActionTracker.Application.Features.ActionItems.DTOs;
@@ -94,12 +95,28 @@ internal sealed class WidgetSources : IWidgetSources
     public DashboardNarrowing? Narrowing { get; }
     public int? Year { get; }
 
+    /// <summary>
+    /// Computes a source once. A failure is remembered too (WO-2026-11 D-3): the other widgets that read
+    /// the source fail at once instead of each waiting for, say, the same timeout again.
+    /// </summary>
     private async Task<T> Once<T>(string key, Func<Task<T>> compute) where T : class
     {
-        if (_cache.TryGetValue(key, out var hit)) return (T)hit;
-        var value = await compute();
-        _cache[key] = value;
-        return value;
+        if (_cache.TryGetValue(key, out var hit))
+        {
+            if (hit is ExceptionDispatchInfo failure) failure.Throw();
+            return (T)hit;
+        }
+        try
+        {
+            var value = await compute();
+            _cache[key] = value;
+            return value;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _cache[key] = ExceptionDispatchInfo.Capture(ex);
+            throw;
+        }
     }
 
     private static DateTime Today => DateTime.UtcNow.Date;

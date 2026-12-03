@@ -41,15 +41,17 @@ public class DashboardsController : ControllerBase
     }
 
     /// <summary>
-    /// The caller's active dashboards — assigned to them directly, through a group or
-    /// through a role — each once, ordered User, Group, Role, then sort order, then name.
+    /// The caller's active dashboards — assigned to them directly, through a group, through a role
+    /// or to everyone — each once, ordered User, Group, Role / Everyone, then sort order, then name,
+    /// with the widgets shown to the caller. One without widgets has nothing for them: the client
+    /// shows no tab for it.
     /// </summary>
     [HttpGet("mine")]
     [Authorize(Policy = PermissionPolicies.DashboardView)]
-    [ProducesResponseType(typeof(ApiResponse<List<MyDashboardDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<List<DashboardViewDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetMine(CancellationToken ct) =>
-        Ok(ApiResponse<List<MyDashboardDto>>.Ok(await _viewer.GetMineAsync(ct)));
+        Ok(ApiResponse<List<DashboardViewDto>>.Ok(await _viewer.GetMineAsync(ct)));
 
     /// <summary>
     /// One of the caller's dashboards with only the widgets shown to them: visible, in
@@ -84,24 +86,32 @@ public class DashboardsController : ControllerBase
 
     /// <summary>
     /// The data of every widget shown to the caller, in sort order, with each source computed
-    /// once per scope. <c>year</c> (default: the current year) is what the strategy widgets measure.
+    /// once per scope. <c>year</c> (default: the current year) is what the strategy widgets measure;
+    /// <c>workspaceId</c> narrows the figures to one workspace and never widens them (an unknown or
+    /// hidden one leaves nothing). <c>workspaces</c> lists what can be chosen. A widget whose data
+    /// cannot be loaded comes back with <c>failed</c>.
     /// </summary>
     [HttpGet("{id:guid}/data")]
     [Authorize(Policy = PermissionPolicies.DashboardView)]
     [ProducesResponseType(typeof(ApiResponse<DashboardDataDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
-    public Task<IActionResult> GetDashboardData(Guid id, [FromQuery] int? year, CancellationToken ct) =>
-        Run(async () => Ok(ApiResponse<DashboardDataDto>.Ok(await _data.GetDashboardDataAsync(id, year, ct))));
+    public Task<IActionResult> GetDashboardData(
+        Guid id, [FromQuery] int? year, [FromQuery] Guid? workspaceId, CancellationToken ct) =>
+        Run(async () => Ok(ApiResponse<DashboardDataDto>.Ok(await _data.GetDashboardDataAsync(id, year, workspaceId, ct))));
 
-    /// <summary>One widget's data. 403 with the reason when the caller lacks the widget's permission.</summary>
+    /// <summary>
+    /// One widget's data (<c>year</c>, <c>workspaceId</c> as above). 403 with the reason when the caller
+    /// lacks the widget's permission.
+    /// </summary>
     [HttpGet("{id:guid}/widgets/{widgetId:guid}/data")]
     [Authorize(Policy = PermissionPolicies.DashboardView)]
     [ProducesResponseType(typeof(ApiResponse<WidgetDataDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
-    public Task<IActionResult> GetWidgetData(Guid id, Guid widgetId, [FromQuery] int? year, CancellationToken ct) =>
-        Run(async () => Ok(ApiResponse<WidgetDataDto>.Ok(await _data.GetWidgetDataAsync(id, widgetId, year, ct))));
+    public Task<IActionResult> GetWidgetData(
+        Guid id, Guid widgetId, [FromQuery] int? year, [FromQuery] Guid? workspaceId, CancellationToken ct) =>
+        Run(async () => Ok(ApiResponse<WidgetDataDto>.Ok(await _data.GetWidgetDataAsync(id, widgetId, year, workspaceId, ct))));
 
     /// <summary>
     /// The action items behind a widget's figure (its drill-down): the filters of

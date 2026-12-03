@@ -64,6 +64,7 @@ public sealed class DashboardAdminService : IDashboardAdminService
             dto.RoleCount            = assignments[d.Id].Count(t => t == DashboardTargetType.Role);
             dto.UserCount            = assignments[d.Id].Count(t => t == DashboardTargetType.User);
             dto.GroupCount           = assignments[d.Id].Count(t => t == DashboardTargetType.Group);
+            dto.IsForEveryone        = assignments[d.Id].Contains(DashboardTargetType.Everyone);
             dto.WorkspaceCount       = links[d.Id].Count(visible.Contains);
             dto.HiddenWorkspaceCount = links[d.Id].Count(w => !visible.Contains(w));
             return dto;
@@ -126,6 +127,7 @@ public sealed class DashboardAdminService : IDashboardAdminService
         dto.RoleCount            = assignments.Count(a => a.TargetType == DashboardTargetType.Role);
         dto.UserCount            = assignments.Count(a => a.TargetType == DashboardTargetType.User);
         dto.GroupCount           = assignments.Count(a => a.TargetType == DashboardTargetType.Group);
+        dto.IsForEveryone        = assignments.Any(a => a.TargetType == DashboardTargetType.Everyone);
         dto.WorkspaceCount       = dto.Workspaces.Count;
         dto.HiddenWorkspaceCount = links.Count(w => !visible.Contains(w));
         dto.Widgets = widgets.Select(w =>
@@ -435,6 +437,8 @@ public sealed class DashboardAdminService : IDashboardAdminService
         var dashboard = await LoadAsync(dashboardId, ct);
         EnsureNotSystem(dashboard, "its widgets' audiences cannot be changed");
         await LoadWidgetAsync(dashboardId, widgetId, ct);
+        if (dto.Targets?.Any(t => t.TargetType == DashboardTargetType.Everyone) == true)
+            throw new ArgumentException("Leave the audience empty to show a widget to everyone who sees the dashboard.");
 
         var current = await _db.DashboardWidgetAudiences.Where(a => a.DashboardWidgetId == widgetId).ToListAsync(ct);
         var targets = await ValidateTargetsAsync(dto.Targets, current.Select(a => (a.TargetType, a.TargetId)).ToList(), ct);
@@ -561,7 +565,7 @@ public sealed class DashboardAdminService : IDashboardAdminService
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // Targets (roles, users, groups)
+    // Targets (roles, users, groups, everyone)
     // ─────────────────────────────────────────────────────────────────────────
 
     /// <summary>
@@ -581,7 +585,7 @@ public sealed class DashboardAdminService : IDashboardAdminService
         foreach (var t in requested ?? new List<DashboardTargetInputDto>())
         {
             if (!Enum.IsDefined(t.TargetType))
-                throw new ArgumentException("A target must be a role, a user or a group.");
+                throw new ArgumentException("A target must be a role, a user, a group or everyone.");
             var id = DashboardAudience.NormalizeTargetId(t.TargetType, t.TargetId)
                      ?? throw new ArgumentException($"\"{t.TargetId}\" is not a valid {t.TargetType.ToString().ToLowerInvariant()} id.");
             var key = (t.TargetType, id);
@@ -591,6 +595,7 @@ public sealed class DashboardAdminService : IDashboardAdminService
                 case DashboardTargetType.Role:  newRoles.Add(id); break;
                 case DashboardTargetType.User:  newUsers.Add(id); break;
                 case DashboardTargetType.Group: newGroups.Add(Guid.Parse(id)); break;
+                case DashboardTargetType.Everyone: break;   // nothing to look up
             }
         }
         if (result.Count > MaxTargets)
@@ -644,6 +649,8 @@ public sealed class DashboardAdminService : IDashboardAdminService
                     break;
                 case DashboardTargetType.User:
                     dto.Note = "This user does not exist."; break;
+                case DashboardTargetType.Everyone:
+                    dto.Name = "Everyone"; dto.IsAvailable = true; break;
                 case DashboardTargetType.Group when Guid.TryParse(id, out var g) && Groups.TryGetValue(g, out var group):
                     dto.Name = group.Name; dto.IsAvailable = !group.IsDeleted;
                     dto.Note = group.IsDeleted ? "This group is deleted." : null;

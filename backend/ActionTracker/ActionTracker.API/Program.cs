@@ -430,6 +430,11 @@ try
             [typeof(WorkCalendar), typeof(WorkCalendarDay)],
             WorkCalendarSeeder.SeedAsync);
 
+        // Seed the four standard dashboards when they are missing (needs the roles)
+        await SeedWithContext(nameof(SystemDashboardSeeder),
+            SystemDashboardSeeder.RequiredEntities,
+            SystemDashboardSeeder.SeedAsync);
+
         // Seed bootstrap admin user (idempotent)
         await dbStartup.RunSeederAsync(nameof(AdminBootstrapSeeder),
             [typeof(ApplicationUser), typeof(IdentityRole), typeof(IdentityUserRole<string>)],

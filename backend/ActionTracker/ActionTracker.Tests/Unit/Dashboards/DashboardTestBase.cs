@@ -150,6 +150,7 @@ public abstract class DashboardTestBase : IDisposable
         "Dashboard"           => PermissionCatalogSeeder.AreaDashboard,
         "StrategicPlans"      => PermissionCatalogSeeder.AreaStrategicPlans,
         "Projects"            => PermissionCatalogSeeder.AreaProjects,
+        "Workspaces"          => PermissionCatalogSeeder.AreaWorkspaces,
         "ManagementDashboard" => PermissionCatalogSeeder.AreaManagementDashboard,
         "DashboardManagement" => PermissionCatalogSeeder.AreaDashboardManagement,
         _ => throw new ArgumentOutOfRangeException(nameof(area), area, null),

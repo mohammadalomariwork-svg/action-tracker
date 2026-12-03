@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ActionTracker.Application.Features.Dashboard.DTOs;
+using ActionTracker.Application.Features.Dashboards.DTOs;
 
 namespace ActionTracker.Application.Features.Dashboards.Widgets;
 
@@ -22,6 +23,12 @@ public class WidgetDataDto
 
     /// <summary>Why <see cref="Data"/> is null, if it is.</summary>
     public string? Note { get; set; }
+
+    /// <summary>
+    /// The widget's data could not be loaded (WO-2026-11 D-3) while the rest of the dashboard could.
+    /// The widget's own data route tries again.
+    /// </summary>
+    public bool Failed { get; set; }
 }
 
 public class DashboardDataDto
@@ -33,6 +40,12 @@ public class DashboardDataDto
 
     /// <summary>Every widget shown to the caller, in sort order.</summary>
     public List<WidgetDataDto> Widgets { get; set; } = new();
+
+    /// <summary>
+    /// The workspaces the dashboard covers for the caller (WO-2026-11 D-3), whatever workspace the
+    /// request chose; empty when nothing shown follows a workspace. More than one = a selector is offered.
+    /// </summary>
+    public List<DashboardWorkspaceOptionDto> Workspaces { get; set; } = new();
 }
 
 // ── Action items ─────────────────────────────────────────────────────────────

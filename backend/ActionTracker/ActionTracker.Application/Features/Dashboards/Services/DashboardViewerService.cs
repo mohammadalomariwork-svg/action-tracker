@@ -63,7 +63,7 @@ public sealed class DashboardViewerService : IDashboardViewerService
     private async Task<List<(Guid DashboardId, DashboardTargetType Via)>> MatchingAssignmentsAsync(
         DashboardViewer viewer, Guid? dashboardId, CancellationToken ct)
     {
-        var keys = new List<string> { viewer.UserId };
+        var keys = new List<string> { viewer.UserId, DashboardAudience.EveryoneId };
         keys.AddRange(viewer.RoleIds);
         keys.AddRange(viewer.GroupIds.Select(g => g.ToString()));
 
@@ -80,40 +80,28 @@ public sealed class DashboardViewerService : IDashboardViewerService
             .ToList();
     }
 
-    /// <summary>One entry per dashboard, with its best-ranked way to the viewer (User, then Group, then Role).</summary>
+    /// <summary>
+    /// One entry per dashboard, with its best-ranked way to the viewer (User, then Group, then Role or
+    /// Everyone — a role is named before everyone).
+    /// </summary>
     private static Dictionary<Guid, DashboardTargetType> BestRanked(IEnumerable<(Guid DashboardId, DashboardTargetType Via)> matches) =>
         matches.GroupBy(m => m.DashboardId)
-            .ToDictionary(g => g.Key, g => g.Select(m => m.Via).MinBy(DashboardAudience.Rank));
+            .ToDictionary(g => g.Key, g => g.Select(m => m.Via).OrderBy(DashboardAudience.Rank).ThenBy(v => (int)v).First());
 
     // ─────────────────────────────────────────────────────────────────────────
     // Mine
     // ─────────────────────────────────────────────────────────────────────────
 
-    public async Task<List<MyDashboardDto>> GetMineAsync(CancellationToken ct = default)
+    public async Task<List<DashboardViewDto>> GetMineAsync(CancellationToken ct = default)
     {
         var viewer = await LoadViewerAsync(ct);
-        if (viewer is null) return new List<MyDashboardDto>();
-
-        var matches = await MatchingAssignmentsAsync(viewer, null, ct);
-        var best = BestRanked(matches);
-        if (best.Count == 0) return new List<MyDashboardDto>();
-
-        var ids = best.Keys.ToList();
-        var dashboards = await _db.Dashboards.AsNoTracking()   // query filter: not deleted
-            .Where(d => d.IsActive && ids.Contains(d.Id))
-            .Select(d => new { d.Id, d.Name, d.Description, d.IsSystem, d.SystemKey, d.SortOrder })
-            .ToListAsync(ct);
+        if (viewer is null) return new List<DashboardViewDto>();
 
         // Each dashboard once, however many assignments reach the viewer.
-        var listed = dashboards.Select(d => (Dashboard: d, Via: best[d.Id]));
+        var assigned = BestRanked(await MatchingAssignmentsAsync(viewer, null, ct));
 
-        return listed
-            .Select(x => new MyDashboardDto
-            {
-                Id = x.Dashboard.Id, Name = x.Dashboard.Name, Description = x.Dashboard.Description,
-                IsSystem = x.Dashboard.IsSystem, SystemKey = x.Dashboard.SystemKey, SortOrder = x.Dashboard.SortOrder,
-                AssignedVia = x.Via,
-            })
+        return (await ResolveManyAsync(viewer, assigned, ct))
+            .Select(r => r.Dashboard)
             .OrderBy(d => DashboardAudience.Rank(d.AssignedVia))
             .ThenBy(d => d.SortOrder)
             .ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
@@ -138,17 +126,24 @@ public sealed class DashboardViewerService : IDashboardViewerService
         var viewer = await LoadViewerAsync(ct) ?? throw new KeyNotFoundException(NotFound);
 
         var assigned = BestRanked(await MatchingAssignmentsAsync(viewer, dashboardId, ct));
-        if (!assigned.TryGetValue(dashboardId, out var via)) throw new KeyNotFoundException(NotFound);
+        return (await ResolveManyAsync(viewer, assigned, ct)).SingleOrDefault() ?? throw new KeyNotFoundException(NotFound);
+    }
 
-        var dashboard = await _db.Dashboards.AsNoTracking()   // query filter: not deleted
-            .Where(d => d.Id == dashboardId && d.IsActive)
+    /// <summary>The active, live dashboards among <paramref name="assigned"/>, each with the widgets shown to the viewer.</summary>
+    private async Task<List<Resolved>> ResolveManyAsync(
+        DashboardViewer viewer, IReadOnlyDictionary<Guid, DashboardTargetType> assigned, CancellationToken ct)
+    {
+        var ids = assigned.Keys.ToList();
+        var dashboards = ids.Count == 0 ? new() : await _db.Dashboards.AsNoTracking()   // query filter: not deleted
+            .Where(d => d.IsActive && ids.Contains(d.Id))
             .Select(d => new { d.Id, d.Name, d.Description, d.IsSystem, d.SystemKey, d.SortOrder })
-            .FirstOrDefaultAsync(ct)
-            ?? throw new KeyNotFoundException(NotFound);
+            .ToListAsync(ct);
+        if (dashboards.Count == 0) return new List<Resolved>();
 
+        ids = dashboards.Select(d => d.Id).ToList();
         var widgets = await _db.DashboardWidgets.AsNoTracking()
-            .Where(w => w.DashboardId == dashboardId)
-            .Select(w => new { w.Id, w.WidgetKey, w.Title, w.SortOrder, w.ColSpan, w.ConfigJson, w.IsVisible })
+            .Where(w => ids.Contains(w.DashboardId))
+            .Select(w => new { w.Id, w.DashboardId, w.WidgetKey, w.Title, w.SortOrder, w.ColSpan, w.ConfigJson, w.IsVisible })
             .ToListAsync(ct);
         var widgetIds = widgets.Select(w => w.Id).ToList();
         var audience = (await _db.DashboardWidgetAudiences.AsNoTracking()
@@ -169,32 +164,35 @@ public sealed class DashboardViewerService : IDashboardViewerService
             .Where(x => x.Definition is not null)
             .Where(x => DashboardAudience.WidgetShownTo(audience[x.Row.Id].ToList(), viewer))
             .OrderBy(x => x.Row.SortOrder).ThenBy(x => x.Row.Id)
-            .Select(x => new Candidate(
+            .ToLookup(x => x.Row.DashboardId, x => new Candidate(
                 x.Row.Id, x.Row.WidgetKey, x.Row.Title, x.Row.SortOrder, x.Row.ColSpan, x.Row.ConfigJson,
-                x.Definition!, granted.Contains(x.Definition!.RequiredPermission)))
-            .ToList();
+                x.Definition!, granted.Contains(x.Definition!.RequiredPermission)));
 
-        var shown = candidates
-            .Where(c => c.HasPermission)
-            .Select(c => new DashboardViewWidgetDto
-            {
-                Id        = c.Id,
-                WidgetKey = c.WidgetKey,
-                Category  = c.Definition.Category,
-                Title     = c.Title ?? c.Definition.Title,
-                ColSpan   = c.ColSpan,
-                SortOrder = c.SortOrder,
-                Settings  = WidgetSettings.ToElement(c.ConfigJson),
-            })
-            .ToList();
-
-        return new Resolved(viewer, new DashboardViewDto
+        return dashboards.Select(dashboard =>
         {
-            Id = dashboard.Id, Name = dashboard.Name, Description = dashboard.Description,
-            IsSystem = dashboard.IsSystem, SystemKey = dashboard.SystemKey, SortOrder = dashboard.SortOrder,
-            AssignedVia = via, Widgets = shown,
-        }, candidates);
+            var own = candidates[dashboard.Id].ToList();
+            return new Resolved(viewer, new DashboardViewDto
+            {
+                Id = dashboard.Id, Name = dashboard.Name, Description = dashboard.Description,
+                IsSystem = dashboard.IsSystem, SystemKey = dashboard.SystemKey, SortOrder = dashboard.SortOrder,
+                AssignedVia = assigned[dashboard.Id],
+                Widgets = own.Where(c => c.HasPermission).Select(View).ToList(),
+            }, own);
+        }).ToList();
     }
+
+    private static DashboardViewWidgetDto View(Candidate c) => new()
+    {
+        Id          = c.Id,
+        WidgetKey   = c.WidgetKey,
+        Category    = c.Definition.Category,
+        Title       = c.Title ?? c.Definition.Title,
+        CustomTitle = c.Title,
+        TakesYear   = c.Definition.TakesYear,
+        ColSpan     = c.ColSpan,
+        SortOrder   = c.SortOrder,
+        Settings    = WidgetSettings.ToElement(c.ConfigJson),
+    };
 
     public async Task<DashboardViewDto> GetAsync(Guid dashboardId, CancellationToken ct = default) =>
         (await ResolveAsync(dashboardId, ct)).Dashboard;
@@ -208,12 +206,13 @@ public sealed class DashboardViewerService : IDashboardViewerService
         var resolved = await ResolveAsync(dashboardId, ct);
         if (widgetId is { } wid && resolved.Dashboard.Widgets.All(w => w.Id != wid))
             throw new KeyNotFoundException(WidgetNotFound);
-        var scopes = await ScopesAsync(resolved.Viewer.UserId, dashboardId, new Guid?[] { widgetId }, ct);
-        return scopes[widgetId ?? Guid.Empty];
+        var scopes = await ScopesAsync(resolved.Viewer.UserId, dashboardId, new Guid?[] { widgetId }, null, ct);
+        return scopes[widgetId ?? Guid.Empty].Covered;
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ShownWidget>> GetShownWidgetsAsync(Guid dashboardId, Guid? widgetId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<ShownWidget>> GetShownWidgetsAsync(
+        Guid dashboardId, Guid? widgetId, Guid? workspaceId = null, CancellationToken ct = default)
     {
         var resolved = await ResolveAsync(dashboardId, ct);
 
@@ -233,18 +232,24 @@ public sealed class DashboardViewerService : IDashboardViewerService
             chosen = resolved.Candidates.Where(c => c.HasPermission).ToList();
         }
 
-        var scopes = await ScopesAsync(resolved.Viewer.UserId, dashboardId, chosen.Select(c => (Guid?)c.Id).ToList(), ct);
+        var scopes = await ScopesAsync(
+            resolved.Viewer.UserId, dashboardId, chosen.Select(c => (Guid?)c.Id).ToList(), workspaceId, ct);
         return chosen
-            .Select(c => new ShownWidget { Id = c.Id, WidgetKey = c.WidgetKey, ConfigJson = c.ConfigJson, Scope = scopes[c.Id] })
+            .Select(c => new ShownWidget
+            {
+                Id = c.Id, WidgetKey = c.WidgetKey, ConfigJson = c.ConfigJson,
+                Scope = scopes[c.Id].Scope, Covered = scopes[c.Id].Covered,
+            })
             .ToList();
     }
 
     /// <summary>
     /// The data scope of the dashboard (key <see cref="Guid.Empty"/> for a null widget id) and
-    /// of each given widget, with the caller's access and the link rows read once.
+    /// of each given widget — as it stands (<c>Covered</c>) and narrowed to the workspace the caller
+    /// chose (<c>Scope</c>; the same when none) — with the caller's access and the link rows read once.
     /// </summary>
-    private async Task<Dictionary<Guid, DashboardDataScope>> ScopesAsync(
-        string userId, Guid dashboardId, IReadOnlyCollection<Guid?> widgetIds, CancellationToken ct)
+    private async Task<Dictionary<Guid, (DashboardDataScope Scope, DashboardDataScope Covered)>> ScopesAsync(
+        string userId, Guid dashboardId, IReadOnlyCollection<Guid?> widgetIds, Guid? workspaceId, CancellationToken ct)
     {
         // Link rows straight from their tables: no join to Workspace, so a link to a
         // private workspace is never lost (that would read as "no links" = everything).
@@ -274,12 +279,12 @@ public sealed class DashboardViewerService : IDashboardViewerService
                 .Select(p => (Id: p.Id, WorkspaceId: p.WorkspaceId))
                 .ToList();
 
-        var result = new Dictionary<Guid, DashboardDataScope>();
-        foreach (var widgetId in widgetIds.Distinct())
+        // One computation per distinct set of links (most widgets of a dashboard share theirs).
+        var known = new Dictionary<string, DashboardDataScope>();
+        async Task<DashboardDataScope> ScopeOfAsync(HashSet<Guid>? linked)
         {
-            var linked = DashboardScopeRules.Links(
-                dashboardLinks,
-                widgetId is { } w ? widgetLinks.Where(l => l.WidgetId == w).Select(l => l.WorkspaceId).ToList() : new List<Guid>());
+            var key = linked is null ? "all" : string.Join(',', linked.OrderBy(id => id));
+            if (known.TryGetValue(key, out var computed)) return computed;
 
             List<Guid>? workspaceIds = linked is null
                 ? own?.Distinct().OrderBy(id => id).ToList()   // not linked: exactly the resolver's answer
@@ -302,12 +307,61 @@ public sealed class DashboardViewerService : IDashboardViewerService
                     .ToList();
             }
 
-            result[widgetId ?? Guid.Empty] = new DashboardDataScope
+            return known[key] = new DashboardDataScope
             {
                 WorkspaceIds = workspaceIds, ProjectIds = projectIds, IsLinked = linked is not null,
             };
         }
+
+        var result = new Dictionary<Guid, (DashboardDataScope, DashboardDataScope)>();
+        foreach (var widgetId in widgetIds.Distinct())
+        {
+            var ownLinks = widgetId is { } w
+                ? widgetLinks.Where(l => l.WidgetId == w).Select(l => l.WorkspaceId).ToList()
+                : new List<Guid>();
+            var covered = await ScopeOfAsync(DashboardScopeRules.Links(dashboardLinks, ownLinks));
+            var scope = workspaceId is null
+                ? covered
+                : await ScopeOfAsync(DashboardScopeRules.Links(dashboardLinks, ownLinks, workspaceId));
+            result[widgetId ?? Guid.Empty] = (scope, covered);
+        }
         return result;
+    }
+
+    /// <inheritdoc />
+    public async Task<List<DashboardWorkspaceOptionDto>> GetWorkspaceOptionsAsync(
+        IReadOnlyCollection<ShownWidget> widgets, CancellationToken ct = default)
+    {
+        var userId = _db.CurrentUserId;
+        var scopes = widgets
+            .Where(w => WidgetCatalog.Find(w.WidgetKey) is { FollowsWorkspace: true })
+            .Select(w => w.Covered)
+            .ToList();
+        if (scopes.Count == 0 || string.IsNullOrEmpty(userId)) return new List<DashboardWorkspaceOptionDto>();
+
+        // Reached through a project role only: the workspace of each such project (its title is on the project already).
+        var projectIds = scopes.SelectMany(s => s.ProjectIds).Distinct().ToList();
+        var reached = projectIds.Count == 0
+            ? new List<Guid>()
+            : await _db.Projects.AsNoTracking().Where(p => projectIds.Contains(p.Id)).Select(p => p.WorkspaceId).Distinct().ToListAsync(ct);
+
+        // IgnoreQueryFilters: the rule is stated here — a workspace seen as a workspace, or one of the reached ones.
+        var all = _db.Workspaces.IgnoreQueryFilters().AsNoTracking();
+        var seen = all.WhereWorkspaceLevelVisibleTo(userId);
+        if (scopes.All(s => s.WorkspaceIds is not null))
+        {
+            var ids = scopes.SelectMany(s => s.WorkspaceIds!).Distinct().ToList();
+            seen = seen.Where(w => ids.Contains(w.Id));
+        }
+
+        var options = await seen.Select(w => new DashboardWorkspaceOptionDto { Id = w.Id, Title = w.Title }).ToListAsync(ct);
+        if (reached.Count > 0)
+            options.AddRange(await all.Where(w => reached.Contains(w.Id))
+                .Select(w => new DashboardWorkspaceOptionDto { Id = w.Id, Title = w.Title }).ToListAsync(ct));
+
+        return options.DistinctBy(o => o.Id)
+            .OrderBy(o => o.Title, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id)
+            .ToList();
     }
 
     // ─────────────────────────────────────────────────────────────────────────

@@ -32,7 +32,17 @@ public sealed record WidgetDefinition(
     string Description,
     string RequiredPermission,
     int DefaultColSpan,
-    IReadOnlyList<WidgetSettingDefinition> Settings);
+    IReadOnlyList<WidgetSettingDefinition> Settings)
+{
+    /// <summary>The widget measures a year the viewer picks (WO-2026-11 D-3): the strategy widgets.</summary>
+    public bool TakesYear => Category == WidgetCategory.Strategy;
+
+    /// <summary>
+    /// Its figures follow the workspace the viewer picks (WO-2026-11 D-3). Strategy figures keep their
+    /// org-unit scope (D-2, decision 3a), so they alone are no reason to offer a workspace selector.
+    /// </summary>
+    public bool FollowsWorkspace => Category != WidgetCategory.Strategy;
+}
 
 /// <summary>
 /// The permission names the catalogue uses — the same strings as

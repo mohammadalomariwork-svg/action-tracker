@@ -11,11 +11,12 @@ namespace ActionTracker.Application.Features.Dashboards.Interfaces;
 public interface IDashboardViewerService
 {
     /// <summary>
-    /// Active dashboards assigned to the caller directly, through a live group or through
-    /// a role — each once, ordered User, Group, Role, then sort order, then name.
-    /// Empty for an unknown or inactive user.
+    /// Active dashboards assigned to the caller directly, through a live group, through a role
+    /// or to everyone — each once, ordered User, Group, Role / Everyone, then sort order, then
+    /// name — each with the widgets shown to them (WO-2026-11 D-3; none = nothing on it is for
+    /// them). Empty for an unknown or inactive user.
     /// </summary>
-    Task<List<MyDashboardDto>> GetMineAsync(CancellationToken ct = default);
+    Task<List<DashboardViewDto>> GetMineAsync(CancellationToken ct = default);
 
     /// <summary>The dashboard with only the widgets shown to the caller: visible, in the catalogue, audience matching, required permission held.</summary>
     Task<DashboardViewDto> GetAsync(Guid dashboardId, CancellationToken ct = default);
@@ -36,8 +37,21 @@ public interface IDashboardViewerService
     /// shown to the caller (not assigned, inactive, hidden, not in the catalogue, audience),
     /// 403 (<see cref="DashboardWidgetForbiddenException"/>) when the audience matches but
     /// the caller lacks the widget's required permission. Without: every widget shown to them.
+    /// <para>
+    /// <paramref name="workspaceId"/> (WO-2026-11 D-3) is the workspace the caller chose: it narrows
+    /// each scope like one more link and never widens it — an unknown, hidden or unlinked workspace
+    /// leaves nothing.
+    /// </para>
     /// </summary>
-    Task<IReadOnlyList<ShownWidget>> GetShownWidgetsAsync(Guid dashboardId, Guid? widgetId, CancellationToken ct = default);
+    Task<IReadOnlyList<ShownWidget>> GetShownWidgetsAsync(
+        Guid dashboardId, Guid? widgetId, Guid? workspaceId = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// The workspaces these widgets' figures cover for the caller when none is chosen, by title
+    /// (WO-2026-11 D-3): the ones they see, plus those they reach only through a project role —
+    /// always inside the dashboard's links. Empty when no widget follows a workspace.
+    /// </summary>
+    Task<List<DashboardWorkspaceOptionDto>> GetWorkspaceOptionsAsync(IReadOnlyCollection<ShownWidget> widgets, CancellationToken ct = default);
 
     /// <summary>The widget catalogue for the builder.</summary>
     List<WidgetCatalogEntryDto> GetCatalog();

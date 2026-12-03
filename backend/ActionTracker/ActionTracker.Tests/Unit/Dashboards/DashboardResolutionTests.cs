@@ -14,7 +14,7 @@ namespace ActionTracker.Tests.Unit.Dashboards;
 /// </summary>
 public class DashboardResolutionTests : DashboardTestBase
 {
-    private async Task<List<MyDashboardDto>> MineAsync(string user) => await As(user, () => Viewer().GetMineAsync());
+    private async Task<List<DashboardViewDto>> MineAsync(string user) => await As(user, () => Viewer().GetMineAsync());
 
     private async Task<bool> CanOpenAsync(string user, Guid dashboardId)
     {
