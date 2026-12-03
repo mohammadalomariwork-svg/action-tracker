@@ -297,8 +297,8 @@
                       }
                     </div>
                   </td>
-                  <td><app-priority-badge [priority]="item.priority" /></td>
-                  <td><app-status-badge   [status]="item.status"   /></td>
+                  <td><app-priority-badge [priority]="item.priority" [code]="item.priorityCode" /></td>
+                  <td><app-status-badge   [status]="item.status"   [code]="item.statusCode" /></td>
                   <td class="td-due" [class.td-due--overdue]="item.isOverdue">
                     {{ item.dueDate | date:'MMM d, y' }}
                     @if (item.isOverdue) { <span class="overdue-tag">Overdue</span> }

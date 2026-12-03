@@ -32,8 +32,8 @@
                 }
               </span>
               <span class="dd-row__badges">
-                <app-status-badge [status]="item.status" />
-                <app-priority-badge [priority]="item.priority" />
+                <app-status-badge [status]="item.status" [code]="item.statusCode" />
+                <app-priority-badge [priority]="item.priority" [code]="item.priorityCode" />
                 @if (item.isEscalated) {
                   <span class="dd-chip dd-chip--bad"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Escalated</span>
                 }

@@ -6,6 +6,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { DrilldownPanelComponent } from './drilldown-panel.component';
 import { DrilldownRequest } from './drilldown.model';
 import { DashboardWidgetService } from '../../../services/dashboard-widget.service';
+import { API_ACTION_ITEMS } from '../../../shared/testing/api-fixtures';
 
 const page = { items: [], totalCount: 0, pageNumber: 1, pageSize: 20, totalPages: 0, hasNextPage: false, hasPreviousPage: false };
 
@@ -46,6 +47,23 @@ describe('DrilldownPanelComponent — where an action list comes from (WO-2026-1
     expect(mine.request.params.get('mine')).toBe('true');
     expect(mine.request.params.get('openOnly')).toBe('true');
     mine.flush({ success: true, data: page });
+  });
+});
+
+describe('DrilldownPanelComponent — badges read the JSON the API sends', () => {
+  it('shows every item\'s status and priority by name (camelCase strings + codes), none as Unknown', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    const http = TestBed.inject(HttpTestingController);
+    const f = TestBed.createComponent(DrilldownPanelComponent);
+    f.componentRef.setInput('request', { kind: 'actions', scope: 'all', title: 'x', filter: {} } as DrilldownRequest);
+    f.detectChanges();
+    http.expectOne(r => r.url.endsWith('/action-items')).flush({ success: true, data: {
+      items: API_ACTION_ITEMS, totalCount: 7, pageNumber: 1, pageSize: 20, totalPages: 1, hasNextPage: false, hasPreviousPage: false } });
+    f.detectChanges();
+    const read = (sel: string) => [...(f.nativeElement as HTMLElement).querySelectorAll(sel)].map(e => e.textContent!.trim());
+    expect(read('app-status-badge .badge')).toEqual(['To Do', 'In Progress', 'In Review', 'Done', 'Overdue', 'Deferred', 'Cancelled']);
+    expect(read('app-priority-badge .badge')).toEqual(['Low', 'Medium', 'High', 'Critical', 'Low', 'Medium', 'High']);
+    http.verify();
   });
 });
 

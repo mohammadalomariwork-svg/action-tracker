@@ -19,29 +19,33 @@
     flex-shrink: 0;
   }
 
+  // The tones' text uses the drawer's on-tint tokens, as the status badge does:
+  // the badge sits in the drill-down drawer and on the dashboard pages, so one
+  // value must reach 4.5:1 on both, rows at rest and hovered, in both themes
+
   // Critical — red, with a keyline so it outranks High at a glance
   &--red {
     background: rgba(var(--errr), 0.16);
-    color: var(--err);
+    color: var(--err-on-tint);
     box-shadow: inset 0 0 0 1px rgba(var(--errr), 0.45);
   }
 
   // High — amber
   &--orange {
     background: rgba(var(--warnr), 0.16);
-    color: var(--warn);
+    color: var(--drawer-warn-on-tint);
   }
 
   // Medium — amber
   &--yellow {
     background: rgba(var(--warnr), 0.16);
-    color: var(--warn);
+    color: var(--drawer-warn-on-tint);
   }
 
   // Low — green
   &--green {
     background: rgba(var(--okr), 0.15);
-    color: var(--ok);
+    color: var(--drawer-ok-on-tint);
   }
 
   &--gray {

@@ -26,34 +26,36 @@
     color: var(--t2);
   }
 
+  // The tones' text uses the drawer's on-tint tokens: the badge sits in the
+  // drill-down drawer (lighter --el in dark) and on the dashboard pages, so one
+  // value must reach 4.5:1 on both, rows at rest and hovered, in both themes
+  // (the plain --accent / --accent2 / --ok / --err fall to 2.8–4.4 there)
+
   // InProgress
   &--blue {
     background: rgba(var(--ar), 0.15);
-    color: var(--accent);
+    color: var(--drawer-accent-on-tint);
   }
 
   // InReview
   &--purple {
     background: rgba(var(--a2r), 0.15);
-    color: var(--accent2);
+    color: var(--drawer-accent2-on-tint);
   }
 
   // Done
   &--green {
     background: rgba(var(--okr), 0.15);
-    color: var(--ok);
+    color: var(--drawer-ok-on-tint);
   }
 
   // Overdue
   &--red {
     background: rgba(var(--errr), 0.15);
-    color: var(--err);
+    color: var(--err-on-tint);
   }
 
-  // Deferred — amber, as in the dashboards' status charts. The badge also
-  // sits in the drill-down drawer (lighter --el in dark), so its text is the
-  // drawer's amber: 4.5:1 there and on the darker page surfaces, rows at rest
-  // and hovered, in both themes
+  // Deferred — amber, as in the dashboards' status charts
   &--amber {
     background: rgba(var(--warnr), 0.15);
     color: var(--drawer-warn-on-tint);

@@ -99,10 +99,12 @@
   // card, so three tones need lighter text there; red reuses --err-on-tint
   // (5.5:1 there). Figures: rows at rest / hovered, measured in the browser.
   // Light: the drawer is white and the on-tint tokens pass, so these alias them.
-  // The status badge's Deferred tone uses the amber too (it shows in the drawer).
-  --drawer-accent-on-tint: #9BC2FF;      // blue  5.1 / 5.2 (sky lightened; --accent-on-tint is 4.1:1 there)
-  --drawer-ok-on-tint:     #4ADE80;      // green 5.3 / 5.4 (--ok-on-tint is 4.0:1 there)
-  --drawer-warn-on-tint:   #FBBF24;      // amber 5.2 / 5.4 (--warn is 4.1:1 there)
+  // The status and priority badges use these too (and --err-on-tint for red):
+  // they show in the drawer and on the pages, so one value must pass on both.
+  --drawer-accent-on-tint:  #9BC2FF;     // blue  5.1 / 5.2 (sky lightened; --accent-on-tint is 4.1:1 there)
+  --drawer-accent2-on-tint: #C4B5FD;     // purple, the In Review badge 5.1 (--accent2 is 3.3:1 there)
+  --drawer-ok-on-tint:      #4ADE80;     // green 5.3 / 5.4 (--ok-on-tint is 4.0:1 there)
+  --drawer-warn-on-tint:    #FBBF24;     // amber 5.2 / 5.4 (--warn is 4.1:1 there)
 
   // Backdrop strengths (see _background.scss)
   --bgx-royal: 0.20;
@@ -167,9 +169,10 @@
   --accent-on-tint: var(--brand-royal-deep);   // blue chip (5.9:1; --accent is 4.4:1 there)
   --t3-on-tint:     var(--t3);
 
-  --drawer-accent-on-tint: var(--accent-on-tint);   // blue  5.9 / 5.5
-  --drawer-ok-on-tint:     var(--ok-on-tint);       // green 6.0 / 5.6
-  --drawer-warn-on-tint:   var(--warn);             // amber 5.9 / 5.5 (red, --err-on-tint: 5.1 / 4.7)
+  --drawer-accent-on-tint:  var(--accent-on-tint);  // blue  5.9 / 5.5
+  --drawer-accent2-on-tint: #5A2FD6;                // purple, the In Review badge 5.5 (--accent2 is 4.3:1 on a hovered row)
+  --drawer-ok-on-tint:      var(--ok-on-tint);      // green 6.0 / 5.6
+  --drawer-warn-on-tint:    var(--warn);            // amber 5.9 / 5.5 (red, --err-on-tint: 5.1 / 4.7)
 
   --bgx-royal: 0.09;
   --bgx-sky:   0.16;

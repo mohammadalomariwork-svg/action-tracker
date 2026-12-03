@@ -75,8 +75,8 @@ import { WidgetStatusComponent } from '../widget-status.component';
                         }
                       </div>
                     </td>
-                    <td><app-priority-badge [priority]="item.priority" /></td>
-                    <td><app-status-badge   [status]="item.status"   /></td>
+                    <td><app-priority-badge [priority]="item.priority" [code]="item.priorityCode" /></td>
+                    <td><app-status-badge   [status]="item.status"   [code]="item.statusCode" /></td>
                     <td>
                       <div class="due-cell" [class]="dueDateClass(item)">
                         <span class="due-date">{{ item.dueDate | date:'MMM d, y' }}</span>
