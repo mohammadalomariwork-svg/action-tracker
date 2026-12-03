@@ -87,6 +87,23 @@
   --info:  #3B82F6;  --infor:  59, 130, 246;
   --teal:  #0D9488;  --tealr:  13, 148, 136;
 
+  // Text on a light tint of its own tone (dashboard chips, table header
+  // rows). A tint lifts a dark card and dims a white one, so the plain
+  // tone can drop below 4.5:1 on it: these keep it above.
+  --err-on-tint:    #FCA5A5;             // red chip (6.8:1; --err is 3.4:1 there)
+  --ok-on-tint:     var(--ok);           // green chip (5.0:1)
+  --accent-on-tint: var(--brand-sky);    // blue chip (5.1:1; --accent is 4.3:1 there)
+  --t3-on-tint:     var(--t2);           // header row (7.1:1; --t3 is 4.4:1 there)
+
+  // The drill-down drawer's chips: their tint sits on --el, lighter than a
+  // card, so three tones need lighter text there; red reuses --err-on-tint
+  // (5.5:1 there). Figures: rows at rest / hovered, measured in the browser.
+  // Light: the drawer is white and the on-tint tokens pass, so these alias them.
+  // The status badge's Deferred tone uses the amber too (it shows in the drawer).
+  --drawer-accent-on-tint: #9BC2FF;      // blue  5.1 / 5.2 (sky lightened; --accent-on-tint is 4.1:1 there)
+  --drawer-ok-on-tint:     #4ADE80;      // green 5.3 / 5.4 (--ok-on-tint is 4.0:1 there)
+  --drawer-warn-on-tint:   #FBBF24;      // amber 5.2 / 5.4 (--warn is 4.1:1 there)
+
   // Backdrop strengths (see _background.scss)
   --bgx-royal: 0.20;
   --bgx-sky:   0.09;
@@ -144,6 +161,15 @@
   --err:   #B91C1C;  --errr:   220, 38, 38;
   --info:  #2A5CF0;  --infor:  42, 92, 240;
   --teal:  #0F766E;  --tealr:  13, 148, 136;
+
+  --err-on-tint:    var(--err);
+  --ok-on-tint:     #166534;                    // green chip (6.0:1; --ok is 4.2:1 there)
+  --accent-on-tint: var(--brand-royal-deep);   // blue chip (5.9:1; --accent is 4.4:1 there)
+  --t3-on-tint:     var(--t3);
+
+  --drawer-accent-on-tint: var(--accent-on-tint);   // blue  5.9 / 5.5
+  --drawer-ok-on-tint:     var(--ok-on-tint);       // green 6.0 / 5.6
+  --drawer-warn-on-tint:   var(--warn);             // amber 5.9 / 5.5 (red, --err-on-tint: 5.1 / 4.7)
 
   --bgx-royal: 0.09;
   --bgx-sky:   0.16;

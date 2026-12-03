@@ -228,10 +228,13 @@
   background: var(--sfh);
   color: var(--t2);
 
-  &--brand { background: rgba(var(--ar), 0.15);    color: var(--accent); }
-  &--good  { background: rgba(var(--okr), 0.15);   color: var(--ok); }
-  &--warn  { background: rgba(var(--warnr), 0.17); color: var(--warn); }
-  &--bad   { background: rgba(var(--errr), 0.15);  color: var(--err); }
+  // Each tone's text reaches 4.5:1 on its tint over the drawer, rows at rest
+  // and hovered, in both themes: the on-tint tokens where they pass, the
+  // --drawer-*-on-tint tokens where the drawer's lighter dark surface needs more
+  &--brand { background: rgba(var(--ar), 0.15);    color: var(--drawer-accent-on-tint); }
+  &--good  { background: rgba(var(--okr), 0.15);   color: var(--drawer-ok-on-tint); }
+  &--warn  { background: rgba(var(--warnr), 0.17); color: var(--drawer-warn-on-tint); }
+  &--bad   { background: rgba(var(--errr), 0.15);  color: var(--err-on-tint); }
 }
 
 .dd-bar {

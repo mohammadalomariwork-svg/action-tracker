@@ -49,4 +49,20 @@
     background: rgba(var(--errr), 0.15);
     color: var(--err);
   }
+
+  // Deferred — amber, as in the dashboards' status charts. The badge also
+  // sits in the drill-down drawer (lighter --el in dark), so its text is the
+  // drawer's amber: 4.5:1 there and on the darker page surfaces, rows at rest
+  // and hovered, in both themes
+  &--amber {
+    background: rgba(var(--warnr), 0.15);
+    color: var(--drawer-warn-on-tint);
+  }
+
+  // Cancelled — muted: an outline and no fill (To Do is filled), secondary text
+  &--muted {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--bdh);
+    color: var(--t2);
+  }
 }

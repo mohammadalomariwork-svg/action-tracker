@@ -102,7 +102,7 @@
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: var(--t3);
+      color: var(--t3-on-tint);   // --t3 falls below 4.5:1 on the tinted row in dark
       background: rgba(var(--ar), 0.05);
       white-space: nowrap;
 
@@ -174,10 +174,12 @@
     background: var(--sfh);
     color: var(--t2);
 
-    &--brand { background: rgba(var(--ar), 0.15);    color: var(--accent); }
-    &--good  { background: rgba(var(--okr), 0.15);   color: var(--ok); }
+    // Each tone's text reaches 4.5:1 on its own tint in both themes (the
+    // *-on-tint tokens: plain --err in dark, --ok in light and --accent in both do not)
+    &--brand { background: rgba(var(--ar), 0.15);    color: var(--accent-on-tint); }
+    &--good  { background: rgba(var(--okr), 0.15);   color: var(--ok-on-tint); }
     &--warn  { background: rgba(var(--warnr), 0.17); color: var(--warn); }
-    &--bad   { background: rgba(var(--errr), 0.15);  color: var(--err); }
+    &--bad   { background: rgba(var(--errr), 0.15);  color: var(--err-on-tint); }
   }
 }
 

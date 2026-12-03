@@ -8,12 +8,6 @@
 @include blocks.chips;
 @include blocks.panel-empty;
 
-// The new widgets' chips and table headers reach 4.5:1 in both themes: chip text in --t1
-// on the tone's tint, headers in --t2. (The older dashboard chips and headers measure
-// 3.4–4.4 and keep their look: the existing pages do not change in D-2.)
-td .chip { color: var(--t1); }
-.dash-table th { color: var(--t2); }
-
 // A due date, with an "Overdue" chip beside it when it has passed
 .risk-due + .chip {
   margin-left: 6px;

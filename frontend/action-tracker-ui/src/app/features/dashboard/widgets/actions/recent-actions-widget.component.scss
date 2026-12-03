@@ -31,7 +31,7 @@ th {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--t3);
+  color: var(--t3-on-tint);   // as the other dashboard tables' header rows
   background: rgba(var(--ar), 0.05);
   white-space: nowrap;
 
