@@ -19,8 +19,9 @@ import { healthDrill, healthLegend } from '../project-groups';
   providers: [provideCharts(withDefaultRegisterables())],
   template: `
     <app-dash-panel title="Health" subtitle="Is each project where it should be?" icon="bi bi-heart-pulse">
-      @if (loading() || failed()) {
-        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Projects could not be loaded." (retry)="retry.emit()" />
+      @if (blank()) {
+        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Projects could not be loaded."
+                           emptyText="No projects to report on yet." (retry)="retry.emit()" />
       } @else if (data(); as d) {
         <div class="donut">
           <div class="donut__chart">

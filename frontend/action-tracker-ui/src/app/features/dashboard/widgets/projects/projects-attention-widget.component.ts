@@ -27,8 +27,9 @@ import { allProjectsDrill } from '../project-groups';
           View all {{ d.projects.length }}
         </button>
       }
-      @if (loading() || failed()) {
-        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Projects could not be loaded." (retry)="retry.emit()" />
+      @if (blank()) {
+        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Projects could not be loaded."
+                           emptyText="No projects to report on yet." (retry)="retry.emit()" />
       } @else if (data(); as d) {
         <div class="dash-table-wrap">
           <table class="dash-table">

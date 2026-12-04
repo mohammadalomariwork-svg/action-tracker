@@ -109,7 +109,7 @@ public static class WidgetCatalog
     /// <summary>Every widget, in palette order.</summary>
     public static IReadOnlyList<WidgetDefinition> All { get; } =
     [
-        // ── Strategy (StrategyDashboardComponent) ────────────────────────────
+        // ── Strategy ─────────────────────────────────────────────────────────
         W("strategy.stats",             Strategy, "Strategy at a glance",
           "Plans, objectives, KPIs, average achievement, KPIs reporting, strategic projects and actuals awaiting approval.", Plans, 3),
         W("strategy.kpi-health",        Strategy, "KPI health",
@@ -123,7 +123,7 @@ public static class WidgetCatalog
         W("strategy.plans",             Strategy, "Strategic plans",
           "Plans in scope with their cycle, status and KPI achievement.", Plans, 3),
 
-        // ── Projects (ProjectsDashboardComponent) ────────────────────────────
+        // ── Projects ─────────────────────────────────────────────────────────
         W("projects.stats",               Projects, "Portfolio at a glance",
           "Total, active, completed, on track, at risk and delayed projects, and average progress.", Dash, 3),
         W("projects.health",              Projects, "Project health",
@@ -148,7 +148,7 @@ public static class WidgetCatalog
         W("projects.behind-baseline",     Projects, "Behind baseline",
           "Active and on-hold projects, and their open milestones, whose planned end is later than the baseline.", Dash, 2, TopN(8)),
 
-        // ── Tasks (ActionsDashboardComponent, TeamDashboardComponent) ────────
+        // ── Tasks ────────────────────────────────────────────────────────────
         W("actions.stats",                Tasks, "Action items at a glance",
           "Total, open, completed, overdue and escalated items, completion and on-time rates.", Dash, 3),
         // WO-2026-11 D-2: the Overview's five action cards.
@@ -170,7 +170,7 @@ public static class WidgetCatalog
         W("actions.by-tag",               Tasks, "Action items by tag",
           "Action items by custom tag.", Dash, 1, TopN(8)),
 
-        // ── Staff performance (TeamDashboardComponent, D-5) ──────────────────
+        // ── Staff performance (D-5) ──────────────────────────────────────────
         W("staff.team-activity",     Staff, "Team activity",
           "Action items per person, busiest first.", Dash, 1, TopN(10)),
         W("staff.workload",          Staff, "Team workload",

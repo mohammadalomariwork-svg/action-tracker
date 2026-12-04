@@ -1,8 +1,7 @@
 // Dashboard widgets (WO-2026-11 D-2). A widget is drawn from a WidgetState: the data
 // (a slice of an existing dashboard response, under the same property names), and
-// whether it is still loading or failed to load. The existing dashboard pages build
-// the state from their own requests; a stored dashboard gets it from
-// GET /api/dashboards/{id}/data (WidgetDataDto.data).
+// whether it is still loading or failed to load. DashboardViewComponent builds the state
+// from GET /api/dashboards/{id}/data (WidgetDataDto.data).
 
 import {
   ActionItemsDashboard, ActionTrendPoint, ChartSlice, MilestoneRow, MyActionsDashboard,
@@ -60,22 +59,75 @@ export interface WidgetCatalogEntry {
   settings: WidgetSettingField[];
 }
 
+// ── The dashboards assigned to the caller (GET /api/dashboards/mine) ─────────
+
+/** One widget of a dashboard, as the caller may see it. */
+export interface DashboardViewWidget {
+  id: string;
+  widgetKey: WidgetKey;
+  /** The override, else the catalogue's title. */
+  title: string;
+  /** The override alone; missing = the widget keeps the title it draws itself. */
+  customTitle?: string | null;
+  /** The widget measures the year of the data request. */
+  takesYear: boolean;
+  /** 1 = a third, 3 = the whole row; two 2-wide widgets next to each other share a row (dashboard-rows.util.ts). */
+  colSpan: number;
+  sortOrder: number;
+  settings: WidgetSettingValues;
+}
+
+/** The standard dashboards' keys (SystemDashboards.cs). */
+export type SystemDashboardKey = 'overview' | 'actions' | 'projects' | 'strategy';
+
+/**
+ * A dashboard assigned to the caller, with the widgets shown to them. No widgets = nothing
+ * on it is for them: it has no tab and is never the first dashboard.
+ */
+export interface DashboardView {
+  id: string;
+  name: string;
+  description?: string | null;
+  isSystem: boolean;
+  systemKey?: SystemDashboardKey | null;
+  sortOrder: number;
+  assignedVia: 'user' | 'group' | 'role' | 'everyone';
+  widgets: DashboardViewWidget[];
+}
+
 // ── Responses of the widget data routes ──────────────────────────────────────
+// The API leaves null properties out.
 
 export interface WidgetData {
   widgetId: string;
   widgetKey: WidgetKey;
   /** As stored; missing settings take their default. */
   settings: WidgetSettingValues;
-  /** Null when the widget has no data yet (the three D-5 staff widgets). */
-  data: unknown;
-  note: string | null;
+  /** Missing when the widget has no data yet (the three D-5 staff widgets) or it failed to load. */
+  data?: unknown;
+  note?: string | null;
+  /** This widget could not be loaded while the rest of the dashboard could; its own route tries again. */
+  failed: boolean;
+}
+
+/** A workspace the caller can narrow a dashboard to. */
+export interface DashboardWorkspaceOption {
+  id: string;
+  title: string;
 }
 
 export interface DashboardData {
   dashboardId: string;
   year: number;
   widgets: WidgetData[];
+  /** The workspaces the dashboard covers for the caller, whatever workspace was chosen. */
+  workspaces: DashboardWorkspaceOption[];
+}
+
+/** What a dashboard is shown for: the strategy widgets' year and the workspace it is narrowed to. */
+export interface DashboardDataOptions {
+  year?: number;
+  workspaceId?: string;
 }
 
 // ── Data of each widget (WidgetDataDtos.cs) ─────────────────────────────────

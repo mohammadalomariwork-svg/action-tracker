@@ -1,7 +1,5 @@
 // ═══════════════════════════════════════════════════════════════════
-// Page-level layout shared by the dashboards (Overview, Action Items,
-// Projects, Strategy). Each page's SCSS starts with:
-//   @use '../shared/dash-page';
+// Page-level layout of a dashboard (DashboardViewComponent).
 // The blocks inside the panels (stat cards, charts, tables …) belong to
 // the widgets and live in _dash-blocks.scss (WO-2026-11 D-2).
 // ═══════════════════════════════════════════════════════════════════
@@ -36,8 +34,10 @@ app-page-header {
   display: grid;
   gap: 1.1rem;
 
-  &--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  &--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  &--2   { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  &--3   { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  &--1-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  &--2-1 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 
   @media (max-width: 1280px) {
     &--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -45,7 +45,9 @@ app-page-header {
 
   @media (max-width: 900px) {
     &--2,
-    &--3 { grid-template-columns: minmax(0, 1fr); }
+    &--3,
+    &--1-2,
+    &--2-1 { grid-template-columns: minmax(0, 1fr); }
   }
 }
 

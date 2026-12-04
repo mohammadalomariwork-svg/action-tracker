@@ -7,19 +7,19 @@ import { ActionsRecentData, WidgetKey } from '../../../../models/dashboard-widge
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { PriorityBadgeComponent } from '../../../../shared/components/priority-badge/priority-badge.component';
 import { DashPanelComponent } from '../../shared/dash-panel.component';
+import { NewActionButtonComponent } from '../../new-action/new-action-button.component';
 import { DashboardWidget } from '../dashboard-widget';
 import { WidgetStatusComponent } from '../widget-status.component';
 
 /**
- * `actions.recent` — the latest action items, each row linking to its item. Shows the
- * items it is given: the Overview loads 5, a stored widget `topN` (the server loads them).
- * A host may project a button into the empty state with the `emptyAction` attribute.
+ * `actions.recent` — the latest action items (`topN` of them, loaded by the server), each
+ * row linking to its item. Its empty state offers New Action.
  */
 @Component({
   selector: 'app-recent-actions-widget',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, DatePipe, StatusBadgeComponent, PriorityBadgeComponent, DashPanelComponent, WidgetStatusComponent],
+  imports: [RouterLink, DatePipe, StatusBadgeComponent, PriorityBadgeComponent, DashPanelComponent, WidgetStatusComponent, NewActionButtonComponent],
   template: `
     <app-dash-panel title="Recent Items" subtitle="Latest action items — select a row to open it" icon="bi bi-clock-history">
       <a panelActions routerLink="/actions" class="panel-link">View all <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
@@ -43,7 +43,7 @@ import { WidgetStatusComponent } from '../widget-status.component';
           <div class="empty-panel">
             <span class="empty-panel__icon"><i class="bi bi-inbox" aria-hidden="true"></i></span>
             <p>No action items yet. Create your first one!</p>
-            <ng-content select="[emptyAction]" />
+            <app-new-action-button />
           </div>
         } @else {
           <div class="mini-table-wrap">

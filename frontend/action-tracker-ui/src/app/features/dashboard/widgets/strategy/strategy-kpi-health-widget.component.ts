@@ -24,8 +24,9 @@ export const KPI_HEALTH_LABEL: Record<string, string> = {
   providers: [provideCharts(withDefaultRegisterables())],
   template: `
     <app-dash-panel title="KPI health" [subtitle]="'Approved actuals against targets, ' + (data()?.year ?? '')" icon="bi bi-heart-pulse">
-      @if (loading() || failed()) {
-        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="KPIs could not be loaded." (retry)="retry.emit()" />
+      @if (blank()) {
+        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="KPIs could not be loaded."
+                           emptyText="No KPIs have been defined yet." (retry)="retry.emit()" />
       } @else if (data(); as d) {
         <div class="donut">
           <div class="donut__chart">

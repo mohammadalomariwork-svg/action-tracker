@@ -19,8 +19,9 @@ import { projectsDrill, statusLegend } from '../project-groups';
   providers: [provideCharts(withDefaultRegisterables())],
   template: `
     <app-dash-panel title="By status" subtitle="Where projects are in their life cycle" icon="bi bi-diagram-3">
-      @if (loading() || failed()) {
-        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Projects could not be loaded." (retry)="retry.emit()" />
+      @if (blank()) {
+        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Projects could not be loaded."
+                           emptyText="No projects to report on yet." (retry)="retry.emit()" />
       } @else {
         <div class="chart-box chart-box--sm">
           <canvas baseChart type="bar" [data]="chart()" [options]="options()"

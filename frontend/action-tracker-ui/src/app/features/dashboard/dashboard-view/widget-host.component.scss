@@ -1,0 +1,23 @@
+@use '../shared/dash-blocks' as blocks;
+
+// The widget's own panel or stat row is the grid / flex item
+:host {
+  display: contents;
+}
+
+// A stat row with a title: the two are one item
+:host(.wh--titled) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.wh__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--th);
+}
+
+@include blocks.panel-empty;

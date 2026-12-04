@@ -1,0 +1,30 @@
+:host {
+  display: contents;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 1.05rem;
+  border-radius: var(--r-md);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: transform 0.15s var(--ease), box-shadow 0.2s var(--ease),
+              background-color 0.2s var(--ease), border-color 0.2s var(--ease);
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:active { transform: scale(0.97); }
+  &:disabled { opacity: 0.6; cursor: not-allowed; }
+
+  &.btn-primary {
+    background: var(--accent-fill);
+    color: var(--on-fill);
+    font-weight: 700;
+    box-shadow: 0 1px 2px rgba(var(--brand-navy-r), 0.28), 0 6px 18px rgba(var(--brand-royal-r), 0.30);
+    &:hover:not(:disabled) { background: var(--accent-fill-h); transform: translateY(-1px); }
+  }
+}

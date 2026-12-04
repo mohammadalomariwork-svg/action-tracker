@@ -25,17 +25,18 @@ import { PermissionStateService } from '../../features/permissions/services/perm
  * - Redirects to `/access-denied?reason=insufficient-permissions` when the
  *   user lacks the required permission.
  */
-export const permissionGuard: CanActivateFn = async (route: ActivatedRouteSnapshot) => {
-  const permissionState = inject(PermissionStateService);
-  const router          = inject(Router);
-
+export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
   const area   = route.data['requiredArea']   as string | undefined;
   const action = route.data['requiredAction'] as string | undefined;
 
   // Routes without permission requirements are always allowed.
-  if (!area || !action) {
-    return true;
-  }
+  return !area || !action ? true : requirePermission(area, action);
+};
+
+/** The check behind {@link permissionGuard}, for a guard that names its permission itself. */
+export async function requirePermission(area: string, action: string): Promise<boolean> {
+  const permissionState = inject(PermissionStateService);
+  const router          = inject(Router);
 
   const deny = () => {
     router.navigate(['/access-denied'], {
@@ -62,4 +63,4 @@ export const permissionGuard: CanActivateFn = async (route: ActivatedRouteSnapsh
   }
 
   return permissionState.hasPermission(area, action) ? true : deny();
-};
+}

@@ -19,8 +19,9 @@ import { projectsDrill, typeLegend } from '../project-groups';
   providers: [provideCharts(withDefaultRegisterables())],
   template: `
     <app-dash-panel title="Strategic vs operational" subtitle="Portfolio mix" icon="bi bi-bullseye">
-      @if (loading() || failed()) {
-        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Projects could not be loaded." (retry)="retry.emit()" />
+      @if (blank()) {
+        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Projects could not be loaded."
+                           emptyText="No projects to report on yet." (retry)="retry.emit()" />
       } @else {
         <div class="donut">
           <div class="donut__chart">

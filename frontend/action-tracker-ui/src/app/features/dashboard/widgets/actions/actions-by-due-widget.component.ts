@@ -18,8 +18,9 @@ import { barData, labelOf, legendOf } from '../widget-charts';
   providers: [provideCharts(withDefaultRegisterables())],
   template: `
     <app-dash-panel title="Open by due date" subtitle="How soon the open work is due" icon="bi bi-calendar-event">
-      @if (loading() || failed()) {
-        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Action items could not be loaded." (retry)="retry.emit()" />
+      @if (blank()) {
+        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Action items could not be loaded."
+                           emptyText="No open action items." (retry)="retry.emit()" />
       } @else {
         <div class="chart-box chart-box--sm">
           <canvas baseChart type="bar" [data]="chart()" [options]="options()"

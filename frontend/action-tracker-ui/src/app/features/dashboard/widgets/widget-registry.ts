@@ -53,7 +53,12 @@ export interface WidgetRegistration {
   defaultColSpan: number;
   /** The settings form's fields (WidgetSettingsFormComponent draws them); empty = no settings. */
   settings: WidgetSettingField[];
+  /** A row of figures without a panel, so without a title of its own (WO-2026-11 D-3). */
+  statRow: boolean;
 }
+
+const STAT_ROWS: ReadonlySet<WidgetKey> = new Set<WidgetKey>(
+  ['actions.stats', 'actions.summary', 'projects.stats', 'projects.portfolio', 'strategy.stats']);
 
 /**
  * The widget for each catalogue key (WO-2026-11 D-2). The three new staff-performance
@@ -106,6 +111,7 @@ export const WIDGET_REGISTRY: ReadonlyMap<WidgetKey, WidgetRegistration> = new M
       component: COMPONENTS[entry.key]!,
       defaultColSpan: entry.defaultColSpan,
       settings: entry.settings,
+      statRow: STAT_ROWS.has(entry.key),
     }]));
 
 /** The registration of `key`, or null for a key without a widget (unknown, or built later). */

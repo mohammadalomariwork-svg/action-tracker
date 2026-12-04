@@ -4,6 +4,7 @@ import { loginGuard } from './core/guards/login.guard';
 import { roleGuard } from './core/guards/role.guard';
 import { adminGuard } from './core/guards/admin.guard';
 import { permissionGuard } from './core/guards/permission-data.guard';
+import { dashboardMatcher, strategyAddressGuard } from './features/dashboard/dashboard-view/dashboard.matcher';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
@@ -43,41 +44,14 @@ export const routes: Routes = [
       import('./layout/layout.component').then(m => m.LayoutComponent),
     canActivate: [authGuard],
     children: [
+      // Every dashboard: /dashboard (the user's first), /dashboard/:id, and the addresses of the old pages
       {
-        path: 'dashboard',
-        canActivate: [permissionGuard],
+        matcher: dashboardMatcher,
+        canActivate: [permissionGuard, strategyAddressGuard],
         data: { requiredArea: 'Dashboard', requiredAction: 'View' },
         loadComponent: () =>
-          import('./features/dashboard/team-dashboard/team-dashboard.component').then(
-            m => m.TeamDashboardComponent
-          ),
-      },
-      // Deeper dashboards — reached from the tabs on the overview
-      {
-        path: 'dashboard/actions',
-        canActivate: [permissionGuard],
-        data: { requiredArea: 'Dashboard', requiredAction: 'View' },
-        loadComponent: () =>
-          import('./features/dashboard/actions-dashboard/actions-dashboard.component').then(
-            m => m.ActionsDashboardComponent
-          ),
-      },
-      {
-        path: 'dashboard/projects',
-        canActivate: [permissionGuard],
-        data: { requiredArea: 'Dashboard', requiredAction: 'View' },
-        loadComponent: () =>
-          import('./features/dashboard/projects-dashboard/projects-dashboard.component').then(
-            m => m.ProjectsDashboardComponent
-          ),
-      },
-      {
-        path: 'dashboard/strategy',
-        canActivate: [permissionGuard],
-        data: { requiredArea: 'StrategicPlans', requiredAction: 'View' },
-        loadComponent: () =>
-          import('./features/dashboard/strategy-dashboard/strategy-dashboard.component').then(
-            m => m.StrategyDashboardComponent
+          import('./features/dashboard/dashboard-view/dashboard-view.component').then(
+            m => m.DashboardViewComponent
           ),
       },
       {

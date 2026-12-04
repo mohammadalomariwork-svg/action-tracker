@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 /**
- * A panel widget's loading skeleton or failure message (WO-2026-11 D-2) — the
- * Overview's markup, shared by every panel widget. Renders nothing once the
- * data is there; the widget draws its content then.
+ * What a panel widget shows instead of its content (WO-2026-11 D-2): the loading
+ * skeleton, the failure with "Try again", or — loaded with nothing to draw — its
+ * empty text (D-3).
  */
 @Component({
   selector: 'app-widget-status',
@@ -18,6 +18,8 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
         <p>{{ failedText() }}</p>
         <button type="button" class="btn btn-sm btn-outline-primary" (click)="retry.emit()">Try again</button>
       </div>
+    } @else if (emptyText()) {
+      <p class="panel-empty">{{ emptyText() }}</p>
     }
   `,
   styleUrl: './widget-status.component.scss',
@@ -26,5 +28,6 @@ export class WidgetStatusComponent {
   readonly loading    = input(false);
   readonly failed     = input(false);
   readonly failedText = input('This could not be loaded.');
+  readonly emptyText  = input('');
   readonly retry      = output<void>();
 }

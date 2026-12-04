@@ -7,17 +7,17 @@ import {
 } from '../../../models/dashboard-widget.model';
 import { DrilldownRequest } from '../shared/drilldown.model';
 import { settingValue } from './widget-catalog';
+import { isWidgetEmpty } from './widget-empty';
 
 /**
  * Base of every dashboard widget (WO-2026-11 D-2). A widget draws one catalogue key
  * from a {@link WidgetState} and its settings, and emits a DrilldownRequest when a
  * figure, segment or row is selected; the page hosts the drill-down drawer.
  *
- * - The data never comes from the widget itself: the dashboard pages pass what
- *   their own requests returned, a stored dashboard what the widget data route
- *   returned. So a page that shows ten widgets still makes the requests it made.
- * - When `widgetRef` is set (a stored dashboard), action drill-downs carry it and the
- *   drawer lists them through the widget's scoped route; the pages leave it unset.
+ * - The data never comes from the widget itself: DashboardViewComponent loads a whole
+ *   dashboard with one request and passes each widget its part.
+ * - `widgetRef` names the stored widget: action drill-downs carry it and the drawer
+ *   lists them through the widget's scoped route.
  * - Chart.js calls its callbacks outside Angular's zone: chart widgets wrap them in
  *   {@link inZone}. Chart widgets provide `provideCharts(withDefaultRegisterables())`
  *   themselves and draw their canvas in a fixed-height box.
@@ -31,7 +31,7 @@ export abstract class DashboardWidget<T> {
   readonly state     = input.required<WidgetState<T>>();
   /** Stored settings; a missing or invalid one takes its catalogue default. */
   readonly settings  = input<WidgetSettingValues>({});
-  /** The stored widget this one is (unset on the dashboard pages). */
+  /** The stored widget this one is. */
   readonly widgetRef = input<WidgetRef | null>(null);
 
   readonly drill = output<DrilldownRequest>();
@@ -41,6 +41,8 @@ export abstract class DashboardWidget<T> {
   readonly data    = computed(() => this.state().data);
   readonly loading = computed(() => this.state().loading);
   readonly failed  = computed(() => this.state().failed);
+  /** Nothing to draw: loading, failed, or loaded without anything in it (`WidgetStatusComponent` words it). */
+  readonly blank   = computed(() => this.loading() || this.failed() || isWidgetEmpty(this.key, this.data()));
 
   private readonly zone = inject(NgZone);
   /** Read by chart options so the colours resolved from CSS variables refresh on a theme change. */

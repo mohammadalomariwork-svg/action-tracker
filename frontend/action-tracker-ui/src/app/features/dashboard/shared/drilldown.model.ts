@@ -41,7 +41,7 @@ export interface ActionDrill extends DrillBase {
   /**
    * Set by a widget of a stored dashboard (WO-2026-11 D-2): the list then comes from
    * GET /api/dashboards/{dashboardId}/widgets/{widgetId}/items, whose scope the server
-   * sets to the widget's. Unset on the dashboard pages (today's list routes).
+   * sets to the widget's. Unset: the caller's own lists (GET /api/action-items, /my-actions).
    */
   widget?: WidgetRef;
 }

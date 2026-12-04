@@ -1,0 +1,101 @@
+import {
+  ActionsByAgeData, ActionsByDueData, ActionsByPriorityData, ActionsByTagData, ActionsByWorkspaceData, ActionsStatsData,
+  ActionsStatusData, ActionsSummaryData, ActionsTrendData, BehindBaselineData, DashboardViewWidget, ProjectMilestonesData,
+  ProjectRowsData, ProjectsByClassificationData, ProjectsStatsData, StrategyKpiHealthData, StrategyKpisData,
+  StrategyObjectivesData, StrategyPlansData, StrategyProjectsData, StrategyStatsData, TeamData, WidgetKey,
+} from '../../../models/dashboard-widget.model';
+import { underWay } from './project-groups';
+
+/** Widgets that speak of the same records: their panels say "nothing to report yet" together. */
+export type EmptyGroupKey = 'actions' | 'projects' | 'strategy';
+
+export interface EmptyGroupMessage {
+  icon: string;
+  text: string;
+  link?: { label: string; route: string };
+}
+
+/** What a group's panels are replaced with when there are no records — one line instead of a page of empty panels. */
+export const EMPTY_GROUPS: Readonly<Record<EmptyGroupKey, EmptyGroupMessage>> = {
+  actions:  { icon: 'bi bi-inbox',    text: 'No action items to report on yet.' },
+  projects: { icon: 'bi bi-kanban',   text: 'No projects to report on yet.' },
+  strategy: { icon: 'bi bi-bullseye', text: 'There are no strategic plans in your scope yet.',
+              link: { label: 'Go to Strategy', route: '/strategy' } },
+};
+
+/** A widget without a rule always speaks for itself (My Actions, Team Activity, Recent Items, the risk panels). */
+interface EmptyRule<T> {
+  group: EmptyGroupKey;
+  /** This panel has nothing to draw. Stat rows have none: they show their zeros. */
+  empty?: (data: T) => boolean;
+  /** The data says there are no records at all — not merely none this panel draws. */
+  none?: (data: T) => boolean;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the data type differs per key
+const RULES: Partial<Record<WidgetKey, EmptyRule<any>>> = {
+  'actions.stats':                { group: 'actions', none: (d: ActionsStatsData) => d.total === 0 },
+  'actions.summary':              { group: 'actions', none: (d: ActionsSummaryData) => d.total === 0 },
+  'actions.status':               { group: 'actions', empty: (d: ActionsStatusData) => d.total === 0, none: (d: ActionsStatusData) => d.total === 0 },
+  'actions.created-vs-completed': { group: 'actions', empty: (d: ActionsTrendData) => d.trend.every(t => t.created === 0 && t.completed === 0) },
+  'actions.by-priority':          { group: 'actions', empty: (d: ActionsByPriorityData) => noCount(d.byPriority) },
+  'actions.by-due':               { group: 'actions', empty: (d: ActionsByDueData) => noCount(d.byDue) },
+  'actions.by-age':               { group: 'actions', empty: (d: ActionsByAgeData) => noCount(d.byAge) },
+  'actions.by-workspace':         { group: 'actions', empty: (d: ActionsByWorkspaceData) => d.byWorkspace.length === 0 },
+  'actions.by-tag':               { group: 'actions', empty: (d: ActionsByTagData) => d.tags.length === 0 },
+  'staff.workload':               { group: 'actions', empty: (d: TeamData) => d.team.length === 0 },
+
+  'projects.stats':               { group: 'projects', none: (d: ProjectsStatsData) => d.total === 0 },
+  'projects.health':              { group: 'projects', empty: noProjects, none: noProjects },
+  'projects.status':              { group: 'projects', empty: noProjects, none: noProjects },
+  'projects.type-split':          { group: 'projects', empty: noProjects, none: noProjects },
+  'projects.progress-bands':      { group: 'projects', empty: (d: ProjectRowsData) => underWay(d.projects).length === 0, none: noProjects },
+  'projects.health-by-workspace': { group: 'projects', empty: noProjects, none: noProjects },
+  'projects.attention':           { group: 'projects', empty: noProjects, none: noProjects },
+  'projects.milestones':          { group: 'projects', empty: (d: ProjectMilestonesData) => d.milestonesTotal === 0 },
+  'projects.by-classification':   { group: 'projects', empty: (d: ProjectsByClassificationData) => d.groups.length === 0 },
+  'projects.behind-baseline':     { group: 'projects', empty: (d: BehindBaselineData) => d.projects.length + d.milestones.length === 0 },
+
+  'strategy.stats':               { group: 'strategy', none: (d: StrategyStatsData) => d.plans === 0 },
+  'strategy.kpi-health':          { group: 'strategy', empty: (d: StrategyKpiHealthData) => d.kpiRows.length === 0 },
+  'strategy.objectives-ranked':   { group: 'strategy', empty: (d: StrategyObjectivesData) => d.objectiveRows.length === 0 },
+  'strategy.kpis-weakest':        { group: 'strategy', empty: (d: StrategyKpisData) => d.kpiRows.length === 0 },
+  'strategy.projects':            { group: 'strategy', empty: (d: StrategyProjectsData) => d.projectRows.length === 0 },
+  'strategy.plans':               { group: 'strategy', empty: (d: StrategyPlansData) => d.planRows.length === 0, none: (d: StrategyPlansData) => d.planRows.length === 0 },
+};
+
+function noCount(slices: readonly { count: number }[]): boolean {
+  return slices.every(s => s.count === 0);
+}
+
+function noProjects(data: ProjectRowsData): boolean {
+  return data.total === 0;
+}
+
+/** Whether widget `key` has nothing to draw. False while there is no data (loading, failed). */
+export function isWidgetEmpty(key: WidgetKey, data: unknown): boolean {
+  return data != null && (RULES[key]?.empty?.(data) ?? false);
+}
+
+/**
+ * The widgets that give way to their group's one message, by id: some widget of the group
+ * says there are no records at all, and none of its panels has anything to draw.
+ */
+export function emptyGroups(
+  widgets: readonly Pick<DashboardViewWidget, 'id' | 'widgetKey'>[],
+  dataOf: (widgetId: string) => unknown,
+): ReadonlyMap<string, EmptyGroupKey> {
+  const replaced = new Map<string, EmptyGroupKey>();
+  for (const group of Object.keys(EMPTY_GROUPS) as EmptyGroupKey[]) {
+    const members = widgets.filter(w => RULES[w.widgetKey]?.group === group);
+    const panels  = members.filter(w => RULES[w.widgetKey]!.empty);
+    const saysNone = members.some(w => {
+      const data = dataOf(w.id);
+      return data != null && (RULES[w.widgetKey]!.none?.(data) ?? false);
+    });
+    if (saysNone && panels.every(w => isWidgetEmpty(w.widgetKey, dataOf(w.id)))) {
+      panels.forEach(w => replaced.set(w.id, group));
+    }
+  }
+  return replaced;
+}

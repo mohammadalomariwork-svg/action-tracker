@@ -80,7 +80,7 @@ describe('DashboardWidgetService (WO-2026-11 D-2)', () => {
 
   it('reads a whole dashboard and one widget, with the year when given', () => {
     let year = 0;
-    svc.getDashboardData('D1', 2025).subscribe(d => year = d.year);
+    svc.getDashboardData('D1', { year: 2025 }).subscribe(d => year = d.year);
     const req = http.expectOne(r => r.url.endsWith('/dashboards/D1/data'));
     expect(req.request.params.get('year')).toBe('2025');
     req.flush({ success: true, data: { dashboardId: 'D1', year: 2025, widgets: [] } });

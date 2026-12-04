@@ -135,3 +135,18 @@ export const WIDGET_DATA: Record<string, unknown> = {
 };
 
 export const DATA_KEYS = Object.keys(WIDGET_DATA) as WidgetKey[];
+
+/** The same widgets' data for someone without a single record (WO-2026-11 D-3). */
+export const NO_RECORDS: Record<string, unknown> = {
+  'actions.stats': { total: 0 }, 'actions.summary': { total: 0 }, 'actions.status': { total: 0, byStatus: [] },
+  'actions.created-vs-completed': { trend: [{ created: 0, completed: 0 }] }, 'actions.by-priority': { byPriority: [{ count: 0 }] },
+  'actions.by-due': { byDue: [{ count: 0 }] }, 'actions.by-age': { byAge: [] }, 'actions.by-workspace': { byWorkspace: [] },
+  'actions.by-tag': { tags: [] }, 'staff.workload': { team: [] }, 'staff.team-activity': { team: [] },
+  'projects.stats': { total: 0 }, 'projects.health': { total: 0, projects: [] }, 'projects.status': { total: 0, projects: [] },
+  'projects.type-split': { total: 0, projects: [] }, 'projects.progress-bands': { total: 0, projects: [] },
+  'projects.health-by-workspace': { total: 0, projects: [] }, 'projects.attention': { total: 0, projects: [] },
+  'projects.milestones': { milestonesTotal: 0, milestones: [] }, 'projects.by-classification': { groups: [], projects: [] },
+  'projects.behind-baseline': { projects: [], milestones: [] },
+  'strategy.stats': { plans: 0 }, 'strategy.kpi-health': { kpiRows: [] }, 'strategy.objectives-ranked': { objectiveRows: [], kpiRows: [] },
+  'strategy.kpis-weakest': { kpiRows: [] }, 'strategy.projects': { projectRows: [] }, 'strategy.plans': { planRows: [] },
+};

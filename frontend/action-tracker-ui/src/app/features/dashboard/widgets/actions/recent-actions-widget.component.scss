@@ -6,6 +6,12 @@
 @include panel.panel-link;
 @include panel.empty-panel;
 
+// New Action under the empty text (nothing for people who may not create action items)
+.empty-panel app-new-action-button:not(:empty) {
+  display: flex;
+  margin-top: 0.75rem;
+}
+
 // ── Mini table — compact rows ─────────────────────────
 .mini-table-wrap {
   overflow-x: auto;

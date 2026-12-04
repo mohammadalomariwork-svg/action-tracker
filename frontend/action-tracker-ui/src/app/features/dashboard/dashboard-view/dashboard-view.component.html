@@ -1,0 +1,123 @@
+<!-- ── Header tools, the same on every dashboard ─────────────────── -->
+<ng-template #tools>
+  @if (page() === 'dashboard') {
+    @if (workspaces().length > 1) {
+      <label class="dash-pick">
+        <span>Workspace</span>
+        <select class="form-select form-select-sm" [ngModel]="workspaceId()" (ngModelChange)="workspaceId.set($event)"
+                aria-label="Workspace to show this dashboard for">
+          <option value="">All workspaces</option>
+          @for (w of workspaces(); track w.id) {
+            <option [value]="w.id">{{ w.title }}</option>
+          }
+        </select>
+      </label>
+    }
+    @if (takesYear()) {
+      <label class="dash-pick">
+        <span>Year</span>
+        <select class="form-select form-select-sm" [ngModel]="year()" (ngModelChange)="year.set($event)"
+                aria-label="Year to measure KPI achievement for">
+          @for (y of years; track y) {
+            <option [ngValue]="y">{{ y }}</option>
+          }
+        </select>
+      </label>
+    }
+  }
+  <app-new-action-button />
+  @if (tabs().length > 0) {
+    <app-dash-tabs [dashboards]="tabs()" [currentId]="dashboard()?.id ?? null" (click)="tabPicked = true" />
+  }
+</ng-template>
+
+<div class="dash" [class.dash--home]="isOverview()">
+
+  <!-- ── Header: the greeting on the Overview, the name elsewhere ── -->
+  @if (isOverview()) {
+    <div class="home-top">
+      <div class="home-top__lead">
+        <app-breadcrumb [items]="breadcrumb()" />
+        <h1 class="home-greeting">
+          <!-- One wrapper so the flex gap only separates the greeting from the date -->
+          <span>{{ greeting }}, <span class="home-greeting__name">{{ firstName() }}</span>! 👋</span>
+          <span class="home-greeting__date">{{ today | date:'EEEE, d MMMM' }}</span>
+        </h1>
+      </div>
+      <div class="home-top__tools"><ng-container [ngTemplateOutlet]="tools" /></div>
+    </div>
+  } @else {
+    <app-breadcrumb [items]="breadcrumb()" />
+    @if (page() !== 'loading') {
+      <app-page-header [title]="dashboard()?.name ?? 'Dashboard'" [subtitle]="dashboard()?.description ?? ''"
+                       [icon]="dashboard() ? icon(dashboard()!) : 'bi bi-speedometer2'">
+        <ng-container [ngTemplateOutlet]="tools" />
+      </app-page-header>
+    }
+  }
+
+  @switch (page()) {
+    @case ('loading') {
+      <div class="dash-skel" role="status"><span class="visually-hidden">Loading your dashboards…</span></div>
+    }
+    @case ('list-failed') {
+      <div class="dash-state dash-state--bad" role="alert">
+        <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+        <p>{{ listFailed() || 'Your dashboards could not be loaded.' }}</p>
+        <button type="button" class="btn btn-sm btn-outline-primary" (click)="loadMine()">Try again</button>
+      </div>
+    }
+    @case ('none') {
+      <div class="dash-state">
+        <i class="bi bi-grid-1x2" aria-hidden="true"></i>
+        <p>You have no dashboards yet. An administrator can assign one to you.</p>
+        <a class="btn btn-sm btn-outline-primary" routerLink="/actions">Go to My Actions</a>
+      </div>
+    }
+    @case ('not-found') {
+      <div class="dash-state">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <p>This dashboard was not found. It may have been removed, or it is not assigned to you.</p>
+        <a class="btn btn-sm btn-outline-primary" routerLink="/dashboard">Go to your dashboard</a>
+      </div>
+    }
+    @case ('nothing-on-it') {
+      <div class="dash-state">
+        <i class="bi bi-eye-slash" aria-hidden="true"></i>
+        <p>There is nothing on this dashboard that you can see.</p>
+        <a class="btn btn-sm btn-outline-primary" routerLink="/dashboard">Go to your dashboard</a>
+      </div>
+    }
+    @case ('dashboard') {
+      @if (failure(); as f) {
+        <div class="dash-state dash-state--bad" role="alert">
+          <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+          <p>This dashboard could not be loaded.{{ f.reason ? ' ' + f.reason : '' }}</p>
+          <button type="button" class="btn btn-sm btn-outline-primary" (click)="load()">Try again</button>
+        </div>
+      } @else {
+        @for (row of rows(); track row.id) {
+          <div [class]="row.cssClass">
+            @for (block of row.blocks; track block.id) {
+              @if (block.widget; as widget) {
+                <app-widget-host [widget]="widget" [dashboardId]="dashboard()!.id" [state]="stateOf(widget)" [note]="noteOf(widget)"
+                                 (drill)="openDrill($event)" (retry)="retry(widget)" />
+              } @else if (block.message; as message) {
+                <div class="dash-state">
+                  <i [class]="message.icon" aria-hidden="true"></i>
+                  <p>{{ message.text }}</p>
+                  @if (message.link; as link) {
+                    <a class="btn btn-sm btn-outline-primary" [routerLink]="link.route">{{ link.label }}</a>
+                  }
+                </div>
+              }
+            }
+          </div>
+        }
+      }
+    }
+  }
+</div>
+
+<app-new-action-drawer (created)="load(true)" />
+<app-drilldown-panel [request]="drill()" (closed)="drill.set(null)" />

@@ -17,8 +17,9 @@ import { WidgetStatusComponent } from '../widget-status.component';
   providers: [provideCharts(withDefaultRegisterables())],
   template: `
     <app-dash-panel title="Created vs completed" [subtitle]="'Last ' + weeks() + ' weeks'" icon="bi bi-graph-up">
-      @if (loading() || failed()) {
-        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="The trend could not be loaded." (retry)="retry.emit()" />
+      @if (blank()) {
+        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="The trend could not be loaded."
+                           emptyText="No action items were created or completed in these weeks." (retry)="retry.emit()" />
       } @else {
         <div class="chart-box">
           <canvas baseChart type="line" [data]="chart()" [options]="options()"

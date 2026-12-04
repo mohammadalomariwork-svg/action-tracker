@@ -10,7 +10,7 @@ import { WidgetKey, WidgetRef, WidgetState } from '../../../models/dashboard-wid
 import { DrilldownRequest } from '../shared/drilldown.model';
 import { DashboardWidget } from './dashboard-widget';
 import { WIDGET_REGISTRY } from './widget-registry';
-import { WIDGET_DATA } from './testing/widget-test-data';
+import { NO_RECORDS, WIDGET_DATA } from './testing/widget-test-data';
 
 // WO-2026-11 D-2: every registered widget draws from a WidgetState, shows loading and
 // failure itself, emits its drill-downs (charts inside Angular's zone), carries its
@@ -69,6 +69,16 @@ describe('Dashboard widgets (WO-2026-11 D-2)', () => {
     });
   }
 
+  it('a panel with nothing to draw says so: no blank chart, no table without rows (WO-2026-11 D-3)', () => {
+    for (const key of WIDGET_REGISTRY.keys()) {
+      if (STAT_ROWS.has(key) || !(key in NO_RECORDS)) continue;
+      const f = create(key, { data: NO_RECORDS[key], loading: false, failed: false });
+      expect(f.nativeElement.querySelector('canvas, tbody')).withContext(key).toBeNull();
+      expect(f.nativeElement.querySelector('.panel-empty, .rb-empty')?.textContent.trim().length ?? 0).withContext(key).toBeGreaterThan(10);
+      expect(text(f)).withContext(key).not.toContain('Try again');
+    }
+  });
+
   describe('chart widgets', () => {
     const chartKeys = () => [...WIDGET_REGISTRY.keys()].filter(key => {
       const f = create(key, loaded(key));
@@ -118,7 +128,7 @@ describe('Dashboard widgets (WO-2026-11 D-2)', () => {
       expect(got[0]).toEqual(jasmine.objectContaining({ kind: 'actions', filter: {}, widget: ref }));
     });
 
-    it('on the pages (no ref) an action list has none', () => {
+    it('without a ref an action list has none', () => {
       const f = create('actions.stats', loaded('actions.stats'));
       const got: DrilldownRequest[] = [];
       f.componentInstance.drill.subscribe(r => got.push(r));

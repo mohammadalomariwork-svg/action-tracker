@@ -24,8 +24,9 @@ const PLAN_STATUS_COLOR: Record<string, string> = { '0': TONE.neutral, '1': TONE
       <div panelActions>
         <app-dash-legend [items]="legend()" (pick)="openPlans($event)" />
       </div>
-      @if (loading() || failed()) {
-        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Plans could not be loaded." (retry)="retry.emit()" />
+      @if (blank()) {
+        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Plans could not be loaded."
+                           emptyText="There are no strategic plans in your scope yet." (retry)="retry.emit()" />
       } @else {
         <div class="dash-table-wrap">
           <table class="dash-table">

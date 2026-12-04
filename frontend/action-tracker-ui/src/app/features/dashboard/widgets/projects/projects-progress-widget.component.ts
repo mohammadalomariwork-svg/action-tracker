@@ -19,8 +19,9 @@ import { PROGRESS_BANDS, progressLegend, projectsDrill, underWay } from '../proj
   providers: [provideCharts(withDefaultRegisterables())],
   template: `
     <app-dash-panel title="Progress of projects under way" subtitle="Active and on-hold projects by completion" icon="bi bi-bar-chart-steps">
-      @if (loading() || failed()) {
-        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Projects could not be loaded." (retry)="retry.emit()" />
+      @if (blank()) {
+        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Projects could not be loaded."
+                           emptyText="No projects are under way." (retry)="retry.emit()" />
       } @else {
         <div class="chart-box">
           <canvas baseChart type="bar" [data]="chart()" [options]="options()"

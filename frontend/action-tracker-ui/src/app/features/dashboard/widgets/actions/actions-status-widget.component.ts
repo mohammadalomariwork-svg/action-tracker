@@ -19,8 +19,9 @@ import { doughnutData, labelOf, legendOf } from '../widget-charts';
   providers: [provideCharts(withDefaultRegisterables())],
   template: `
     <app-dash-panel title="By status" subtitle="Every action item" icon="bi bi-pie-chart">
-      @if (loading() || failed()) {
-        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Action items could not be loaded." (retry)="retry.emit()" />
+      @if (blank()) {
+        <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Action items could not be loaded."
+                           emptyText="No action items to report on yet." (retry)="retry.emit()" />
       } @else if (data(); as d) {
         <div class="donut">
           <div class="donut__chart">
