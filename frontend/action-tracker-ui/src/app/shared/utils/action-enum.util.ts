@@ -6,9 +6,9 @@ import { ActionPriority, ActionStatus } from '../../core/models/action-item.mode
  * The API writes enums as camelCase strings (`JsonStringEnumConverter` in Program.cs):
  * an action item carries `status: "inProgress"` with the number in `statusCode`
  * (`priority: "high"` / `priorityCode` alike), and `/management`'s recent activity
- * sends the PascalCase name (`"InProgress"`). The `ActionItem` model still types
- * `status` / `priority` as the numeric enums, so code keyed by `ActionStatus` /
- * `ActionPriority` must go through these.
+ * sends the PascalCase name (`"InProgress"`). Code keyed by `ActionStatus` /
+ * `ActionPriority` reads an action item's `statusCode` / `priorityCode`, and goes
+ * through these where a response has only the name.
  *
  * The code wins when it is a known value; otherwise the value is read as a number,
  * a numeric string or a name in any casing / spacing ("toDo", "ToDo", "To Do").
@@ -21,6 +21,41 @@ export function toActionStatus(value: unknown, code?: unknown): ActionStatus | n
 /** As {@link toActionStatus}, for `priority` / `priorityCode`. */
 export function toActionPriority(value: unknown, code?: unknown): ActionPriority | null {
   return read(PRIORITY, value, code);
+}
+
+/** What each status is called on screen — as the API's `statusLabel`. */
+export const ACTION_STATUS_LABELS: Record<ActionStatus, string> = {
+  [ActionStatus.ToDo]:       'To Do',
+  [ActionStatus.InProgress]: 'In Progress',
+  [ActionStatus.InReview]:   'In Review',
+  [ActionStatus.Done]:       'Done',
+  [ActionStatus.Overdue]:    'Overdue',
+  [ActionStatus.Deferred]:   'Deferred',
+  [ActionStatus.Cancelled]:  'Cancelled',
+};
+
+/**
+ * The label for a status that arrives as a name without a `statusLabel` (workflow requests,
+ * `/dashboard/status-breakdown`): "InProgress" → "In Progress". An unknown value is shown as it is.
+ */
+export function actionStatusLabel(value: string | null | undefined): string {
+  const status = toActionStatus(value);
+  return status === null ? value ?? '' : ACTION_STATUS_LABELS[status];
+}
+
+export interface ActionStatusOption { value: ActionStatus; label: string; }
+
+/**
+ * The statuses an edit form offers: its usual ones, plus the item's own when that is not
+ * among them (Deferred, Cancelled) — otherwise the list could not show it and the save
+ * would move the item to another status.
+ */
+export function withCurrentStatus(
+  options: ActionStatusOption[], current: ActionStatus | null | undefined,
+): ActionStatusOption[] {
+  return current == null || options.some(o => o.value === current)
+    ? options
+    : [...options, { value: current, label: ACTION_STATUS_LABELS[current] }];
 }
 
 interface EnumTable { names: Map<string, number>; values: Set<number>; }

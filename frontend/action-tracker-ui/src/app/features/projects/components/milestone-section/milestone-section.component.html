@@ -265,7 +265,7 @@
                                 <a class="ms-ai-title" [routerLink]="['/actions', a.id, 'view']">{{ a.title }}</a>
                                 <app-sub-item-count class="ms-1" [done]="a.subItemDoneCount" [total]="a.subItemCount" />
                               </td>
-                              <td><span [ngClass]="actionStatusClass(a.status)">{{ a.statusLabel }}</span></td>
+                              <td><span [ngClass]="actionStatusClass(a.statusCode)">{{ a.statusLabel }}</span></td>
                               <td class="text-muted">{{ a.priorityLabel }}</td>
                               <td class="text-muted">
                                 @if (a.assignees.length > 0) {
@@ -395,7 +395,7 @@
                     <div class="ms-card-action-item">
                       <div class="ms-card-action-item__header">
                         <a class="ms-ai-id" [routerLink]="['/actions', a.id, 'view']">{{ a.actionId }}</a>
-                        <span [ngClass]="actionStatusClass(a.status)">{{ a.statusLabel }}</span>
+                        <span [ngClass]="actionStatusClass(a.statusCode)">{{ a.statusLabel }}</span>
                       </div>
                       <a class="ms-ai-title" [routerLink]="['/actions', a.id, 'view']">{{ a.title }}</a>
                       <app-sub-item-count class="ms-1" [done]="a.subItemDoneCount" [total]="a.subItemCount" />

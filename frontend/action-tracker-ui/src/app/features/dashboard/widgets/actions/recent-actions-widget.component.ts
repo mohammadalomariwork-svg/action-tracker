@@ -104,7 +104,7 @@ export class RecentActionsWidgetComponent extends DashboardWidget<ActionsRecentD
   }
 
   dueDateClass(item: ActionItem): string {
-    if (item.isOverdue || item.status === ActionStatus.Overdue) return 'due--overdue';
+    if (item.isOverdue || item.statusCode === ActionStatus.Overdue) return 'due--overdue';
     if (item.daysUntilDue <= 3) return 'due--warning';
     return '';
   }

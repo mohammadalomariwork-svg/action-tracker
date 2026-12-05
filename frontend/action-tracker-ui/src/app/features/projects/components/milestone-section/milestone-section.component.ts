@@ -22,7 +22,7 @@ import {
   MilestoneResponse,
   MilestoneCreate,
   MilestoneUpdate,
-  MilestoneStatus,
+  MilestoneStatusName,
 } from '../../models/milestone.models';
 import {
   AssignableUser, ActionItem, ActionItemCreate, ActionStatus, ActionPriority,
@@ -102,7 +102,6 @@ export class MilestoneSectionComponent implements OnInit {
   readonly itemsNoticeByMilestone = signal<Record<string, string>>({});
 
   readonly NO_PHASE_LABEL = NO_PHASE_LABEL;
-  readonly MilestoneStatus = MilestoneStatus;
 
   // ── Action Item form state ─────────────────────────────
   readonly showActionForm = signal(false);
@@ -254,14 +253,13 @@ export class MilestoneSectionComponent implements OnInit {
 
   // ── Status badge class ──────────────────────────────────────────────────────
 
-  statusBadgeClass(s: MilestoneStatus): string {
-    switch (+s) {
-      case MilestoneStatus.NotStarted: return 'ms-status-badge--not-started';
-      case MilestoneStatus.InProgress: return 'ms-status-badge--in-progress';
-      case MilestoneStatus.Completed:  return 'ms-status-badge--completed';
-      case MilestoneStatus.Delayed:    return 'ms-status-badge--delayed';
-      case MilestoneStatus.Cancelled:  return 'ms-status-badge--cancelled';
-      default:                         return 'ms-status-badge--not-started';
+  statusBadgeClass(s: MilestoneStatusName): string {
+    switch (s) {
+      case 'notStarted': return 'ms-status-badge--not-started';
+      case 'inProgress': return 'ms-status-badge--in-progress';
+      case 'completed':  return 'ms-status-badge--completed';
+      case 'delayed':    return 'ms-status-badge--delayed';
+      case 'cancelled':  return 'ms-status-badge--cancelled';
     }
   }
 
@@ -483,29 +481,12 @@ export class MilestoneSectionComponent implements OnInit {
   }
 
   actionStatusClass(s: ActionStatus): string {
-    const STATUS_MAP: Record<string, ActionStatus> = {
-      todo: ActionStatus.ToDo, inprogress: ActionStatus.InProgress,
-      inreview: ActionStatus.InReview, done: ActionStatus.Done, overdue: ActionStatus.Overdue,
-    };
-    const st = typeof s === 'number' ? s
-      : STATUS_MAP[String(s).toLowerCase()] ?? ActionStatus.ToDo;
-    switch (st) {
+    switch (s) {
       case ActionStatus.InProgress: return 'ms-ai-status ms-ai-status--inprogress';
       case ActionStatus.InReview:   return 'ms-ai-status ms-ai-status--inreview';
       case ActionStatus.Done:       return 'ms-ai-status ms-ai-status--done';
       case ActionStatus.Overdue:    return 'ms-ai-status ms-ai-status--overdue';
       default:                      return 'ms-ai-status ms-ai-status--todo';
-    }
-  }
-
-  milestoneStatusClass(s: MilestoneStatus): string {
-    switch (+s) {
-      case MilestoneStatus.NotStarted: return 'badge bg-secondary';
-      case MilestoneStatus.InProgress: return 'badge bg-primary';
-      case MilestoneStatus.Completed:  return 'badge bg-success';
-      case MilestoneStatus.Delayed:    return 'badge bg-warning text-dark';
-      case MilestoneStatus.Cancelled:  return 'badge bg-danger';
-      default:                         return 'badge bg-light text-dark';
     }
   }
 

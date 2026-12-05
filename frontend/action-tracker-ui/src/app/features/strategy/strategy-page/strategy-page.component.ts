@@ -162,7 +162,7 @@ export class StrategyPageComponent implements OnInit {
   readonly currentPendingRequest = computed(() => {
     const list = this.approvalHistory();
     // History is ordered newest-first, so the first Pending row is the active one.
-    return list.find(r => (r.status === 'Pending' || r.status === 0)) ?? null;
+    return list.find(r => r.status === 'pending') ?? null;
   });
 
   // Submit / revision dialog

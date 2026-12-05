@@ -1,6 +1,6 @@
 import { ActionPriority, ActionStatus } from '../../core/models/action-item.model';
 import { API_ACTION_ITEMS, API_MANAGEMENT_DASHBOARD, API_RECENT_ACTIVITY } from '../testing/api-fixtures';
-import { toActionPriority, toActionStatus } from './action-enum.util';
+import { actionStatusLabel, toActionPriority, toActionStatus, withCurrentStatus } from './action-enum.util';
 
 describe('toActionStatus / toActionPriority — the values the API sends', () => {
   const statuses = [ActionStatus.ToDo, ActionStatus.InProgress, ActionStatus.InReview, ActionStatus.Done,
@@ -49,5 +49,19 @@ describe('toActionStatus / toActionPriority — the values the API sends', () =>
     }
     expect(toActionPriority('urgent')).toBeNull();
     expect(toActionPriority(5)).toBeNull();
+  });
+
+  it('names a status that arrives without a label, and shows an unknown one as it is', () => {
+    expect(API_RECENT_ACTIVITY.map(a => actionStatusLabel(a['status'] as string)))
+      .toEqual(API_ACTION_ITEMS.map(i => i['statusLabel'] as string));
+    expect(actionStatusLabel('Archived')).toBe('Archived');
+    expect(actionStatusLabel(null)).toBe('');
+  });
+
+  it('an edit form offers the item\'s own status when its list does not have it', () => {
+    const options = [{ value: ActionStatus.ToDo, label: 'To Do' }];
+    expect(withCurrentStatus(options, ActionStatus.ToDo)).toBe(options);
+    expect(withCurrentStatus(options, undefined)).withContext('a new item').toBe(options);
+    expect(withCurrentStatus(options, ActionStatus.Deferred)).toEqual([...options, { value: ActionStatus.Deferred, label: 'Deferred' }]);
   });
 });

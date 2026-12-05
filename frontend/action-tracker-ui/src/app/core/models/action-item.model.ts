@@ -15,6 +15,16 @@ export enum ActionPriority {
   Critical = 4
 }
 
+/**
+ * How the API writes an action item's status: the enum's camelCase name, with the number
+ * in `statusCode`. Compare `statusCode` with `ActionStatus`, never `status`.
+ */
+export type ActionStatusName =
+  'toDo' | 'inProgress' | 'inReview' | 'done' | 'overdue' | 'deferred' | 'cancelled';
+
+/** As {@link ActionStatusName}, for `priority` / `priorityCode`. */
+export type ActionPriorityName = 'low' | 'medium' | 'high' | 'critical';
+
 export interface AssigneeInfo {
   userId: string;
   fullName: string;
@@ -48,11 +58,11 @@ export interface ActionItem {
   milestoneName: string | null;
   isStandalone: boolean;
   assignees: AssigneeInfo[];
-  priority: ActionPriority;
-  priorityCode: number;
+  priority: ActionPriorityName;
+  priorityCode: ActionPriority;
   priorityLabel: string;
-  status: ActionStatus;
-  statusCode: number;
+  status: ActionStatusName;
+  statusCode: ActionStatus;
   statusLabel: string;
   /** Planned start. */
   startDate: string | null;

@@ -59,8 +59,11 @@ export const MilestoneStatusLabels: Record<MilestoneStatus, string> = {
   [MilestoneStatus.Cancelled]: 'Cancelled',
 };
 
-/** Maps camelCase API strings to numeric enum values */
-export const MilestoneStatusFromApi: Record<string, MilestoneStatus> = {
+/** How the API writes a milestone's status (there is no numeric code beside it). */
+export type MilestoneStatusName = 'notStarted' | 'inProgress' | 'completed' | 'delayed' | 'cancelled';
+
+/** The numeric enum behind each API name: read `MilestoneResponse.status` through this. */
+export const MilestoneStatusFromApi: Record<MilestoneStatusName, MilestoneStatus> = {
   notStarted: MilestoneStatus.NotStarted,
   inProgress: MilestoneStatus.InProgress,
   completed: MilestoneStatus.Completed,
@@ -87,7 +90,7 @@ export interface MilestoneResponse {
   isGeneral?: boolean;
   /** P-4: the caller may delete it — they may change the project's milestones now and it holds no action item. */
   canDelete?: boolean;
-  status: MilestoneStatus;
+  status: MilestoneStatusName;
   completionPercentage: number;
   approverUserId?: string;
   approverName?: string;

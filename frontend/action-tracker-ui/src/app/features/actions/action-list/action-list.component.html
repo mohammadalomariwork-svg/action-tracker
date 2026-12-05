@@ -266,7 +266,7 @@
             }
 
             @for (item of items(); track trackById($index, item)) {
-              <tr [class.table-danger]="item.isOverdue || item.status === ActionStatus.Overdue"
+              <tr [class.table-danger]="item.isOverdue || item.statusCode === ActionStatus.Overdue"
                   [class.wa-deleted-row]="item.isDeleted">
 
                 <!-- ID -->
@@ -314,10 +314,10 @@
                 </td>
 
                 <!-- Priority -->
-                <td><span [class]="priorityClass(item.priority)">{{ item.priorityLabel }}</span></td>
+                <td><span [class]="priorityClass(item.priorityCode)">{{ item.priorityLabel }}</span></td>
 
                 <!-- Status -->
-                <td><span [class]="statusClass(item.status)">{{ item.statusLabel }}</span></td>
+                <td><span [class]="statusClass(item.statusCode)">{{ item.statusLabel }}</span></td>
 
                 <!-- Planned start -->
                 <td>
@@ -400,7 +400,7 @@
       @for (item of items(); track trackById($index, item)) {
         <div class="wa-action-card"
              [class.wa-action-card--deleted]="item.isDeleted"
-             [class.border-danger]="item.isOverdue || item.status === ActionStatus.Overdue">
+             [class.border-danger]="item.isOverdue || item.statusCode === ActionStatus.Overdue">
 
           <!-- Card header: ID + badges -->
           <div class="wa-action-card__header">
@@ -412,8 +412,8 @@
               @if (item.isDeleted) {
                 <span class="badge bg-danger">Deleted</span>
               }
-              <span [class]="priorityClass(item.priority)">{{ item.priorityLabel }}</span>
-              <span [class]="statusClass(item.status)">{{ item.statusLabel }}</span>
+              <span [class]="priorityClass(item.priorityCode)">{{ item.priorityLabel }}</span>
+              <span [class]="statusClass(item.statusCode)">{{ item.statusLabel }}</span>
             </div>
           </div>
 
@@ -553,7 +553,7 @@
               }
             } @else {
               @for (item of viaItems(); track trackById($index, item)) {
-                <tr [class.table-danger]="item.isOverdue || item.status === ActionStatus.Overdue">
+                <tr [class.table-danger]="item.isOverdue || item.statusCode === ActionStatus.Overdue">
                   <td>
                     <a class="wa-action-id" [routerLink]="['/actions', item.id, 'view']">{{ item.actionId }}</a>
                   </td>
@@ -574,7 +574,7 @@
                       <span class="wa-assignee-text">{{ assigneeNames(item) }}</span>
                     </div>
                   </td>
-                  <td><span [class]="statusClass(item.status)">{{ item.statusLabel }}</span></td>
+                  <td><span [class]="statusClass(item.statusCode)">{{ item.statusLabel }}</span></td>
                   <td><span [class]="dueDateClass(item)">{{ item.dueDate | date:'MMM d, y' }}</span></td>
                   <td>
                     <app-sub-item-count [done]="item.subItemDoneCount" [total]="item.subItemCount" [mine]="item.mySubItemCount" />
@@ -597,11 +597,11 @@
       <div class="d-block d-md-none">
         @for (item of viaItems(); track trackById($index, item)) {
           <div class="wa-action-card"
-               [class.border-danger]="item.isOverdue || item.status === ActionStatus.Overdue">
+               [class.border-danger]="item.isOverdue || item.statusCode === ActionStatus.Overdue">
             <div class="wa-action-card__header">
               <div class="d-flex align-items-center gap-2 flex-wrap">
                 <a class="wa-action-id" [routerLink]="['/actions', item.id, 'view']">{{ item.actionId }}</a>
-                <span [class]="statusClass(item.status)">{{ item.statusLabel }}</span>
+                <span [class]="statusClass(item.statusCode)">{{ item.statusLabel }}</span>
               </div>
             </div>
             <a class="wa-action-card__title text-decoration-none"
@@ -699,7 +699,7 @@
               </tr>
             }
             @for (item of createdByItems(); track trackById($index, item)) {
-              <tr [class.table-danger]="item.isOverdue || item.status === ActionStatus.Overdue"
+              <tr [class.table-danger]="item.isOverdue || item.statusCode === ActionStatus.Overdue"
                   [class.wa-deleted-row]="item.isDeleted">
                 <td>
                   <a class="wa-action-id" [routerLink]="['/actions', item.id, 'view']">{{ item.actionId }}</a>
@@ -732,8 +732,8 @@
                     <span class="wa-assignee-text">{{ assigneeNames(item) }}</span>
                   </div>
                 </td>
-                <td><span [class]="priorityClass(item.priority)">{{ item.priorityLabel }}</span></td>
-                <td><span [class]="statusClass(item.status)">{{ item.statusLabel }}</span></td>
+                <td><span [class]="priorityClass(item.priorityCode)">{{ item.priorityLabel }}</span></td>
+                <td><span [class]="statusClass(item.statusCode)">{{ item.statusLabel }}</span></td>
                 <td>
                   <span [class]="dueDateClass(item)">{{ item.dueDate | date:'MMM d, y' }}</span>
                 </td>
@@ -798,15 +798,15 @@
       }
       @for (item of createdByItems(); track trackById($index, item)) {
         <div class="wa-action-card"
-             [class.border-danger]="item.isOverdue || item.status === ActionStatus.Overdue">
+             [class.border-danger]="item.isOverdue || item.statusCode === ActionStatus.Overdue">
           <div class="wa-action-card__header">
             <div class="d-flex align-items-center gap-2 flex-wrap">
               <a class="wa-action-id" [routerLink]="['/actions', item.id, 'view']">{{ item.actionId }}</a>
               @if (item.isEscalated) {
                 <i class="bi bi-exclamation-triangle-fill text-danger" title="Escalated"></i>
               }
-              <span [class]="priorityClass(item.priority)">{{ item.priorityLabel }}</span>
-              <span [class]="statusClass(item.status)">{{ item.statusLabel }}</span>
+              <span [class]="priorityClass(item.priorityCode)">{{ item.priorityLabel }}</span>
+              <span [class]="statusClass(item.statusCode)">{{ item.statusLabel }}</span>
             </div>
           </div>
           <a class="wa-action-card__title text-decoration-none"
@@ -998,7 +998,7 @@
         <div class="col-6">
           <label class="form-label">Status</label>
           <select class="form-select" [(ngModel)]="actionForm.status" (ngModelChange)="onStatusChange()">
-            @for (opt of STATUS_OPTIONS; track opt.value) {
+            @for (opt of editStatusOptions; track opt.value) {
               <option [ngValue]="opt.value">{{ opt.label }}</option>
             }
           </select>

@@ -87,15 +87,15 @@
             </td>
             <td>
               @if (row.current) {
-                <span class="badge" [class]="statusClass(row.current.status)">
-                  {{ statusName(row.current.status) }}
+                <span class="badge" [class]="STATUS_CONFIG[row.current.status].cssClass">
+                  {{ STATUS_CONFIG[row.current.status].label }}
                 </span>
               } @else {
                 <span class="text-muted small">—</span>
               }
             </td>
             <td>
-              @if (row.current && statusName(row.current.status) === 'Approved' && row.current.achievementPercent != null) {
+              @if (row.current && row.current.status === 'approved' && row.current.achievementPercent != null) {
                 <span [class]="achievementClass(row)">
                   {{ row.current.achievementPercent | number:'1.0-2' }}%
                 </span>
@@ -194,7 +194,7 @@
               <tbody>
                 @for (h of historyRows(); track trackByActualId($index, h)) {
                   <tr>
-                    <td><span class="badge" [class]="statusClass(h.status)">{{ statusName(h.status) }}</span></td>
+                    <td><span class="badge" [class]="STATUS_CONFIG[h.status].cssClass">{{ STATUS_CONFIG[h.status].label }}</span></td>
                     <td>{{ h.actualValue }}</td>
                     <td>{{ h.submittedByDisplayName || '—' }}</td>
                     <td>{{ h.reviewedByDisplayName || '—' }}</td>

@@ -1,12 +1,11 @@
 /**
  * Responses as the API serialises them (WO-2026-11, 2026-12-03): generated from the DTOs
- * (`ActionItemResponseDto`, `RecentActivityDto`, `ManagementDashboardDto`) with the API's own
+ * (`ActionItemResponseDto`, `RecentActivityDto`, `ManagementDashboardDto` and the others below) with the API's own
  * JSON options — camelCase enum strings (`status: 'deferred'`, the number in `statusCode`),
  * dates as `yyyy-MM-ddTHH:mm:ss.fffZ`, null properties left out. `/management`'s recent
  * activity and at-risk rows send the PascalCase name (`'InProgress'`).
  *
- * Use these in specs instead of hand-written objects typed with the numeric enums: the
- * `ActionItem` model types `status` / `priority` as numbers, the API does not.
+ * Use these in specs instead of hand-written objects.
  */
 
 /** One action item per status, To Do … Cancelled (ids 00000001 … 00000007); priorities cycle Low, Medium, High, Critical. */
@@ -628,3 +627,295 @@ export const API_MANAGEMENT_DASHBOARD: Record<string, unknown> = {
     }
   ]
 };
+
+/** One milestone per status, Not Started … Cancelled (the API has no numeric code for it). */
+export const API_MILESTONES: ReadonlyArray<Record<string, unknown>> = [
+  {
+    id: 'dddddddd-1111-4222-8333-444444444441',
+    milestoneCode: 'MS-001',
+    name: 'NotStarted milestone',
+    projectId: 'bbbbbbbb-1111-4222-8333-444444444444',
+    sequenceOrder: 1,
+    plannedStartDate: '2026-12-01T00:00:00.000Z',
+    plannedDueDate: '2026-12-10T00:00:00.000Z',
+    isDeadlineFixed: false,
+    phaseLabel: 'No phase',
+    isGeneral: false,
+    canDelete: true,
+    status: 'notStarted',
+    completionPercentage: 0,
+    addedAfterBaseline: false,
+    createdAt: '2026-11-20T06:15:42.123Z',
+    statusLabel: 'Not Started'
+  },
+  {
+    id: 'dddddddd-1111-4222-8333-444444444442',
+    milestoneCode: 'MS-002',
+    name: 'InProgress milestone',
+    projectId: 'bbbbbbbb-1111-4222-8333-444444444444',
+    sequenceOrder: 2,
+    plannedStartDate: '2026-12-01T00:00:00.000Z',
+    plannedDueDate: '2026-12-10T00:00:00.000Z',
+    isDeadlineFixed: false,
+    phase: 'initiation',
+    phaseLabel: 'Initiation',
+    isGeneral: false,
+    canDelete: true,
+    status: 'inProgress',
+    completionPercentage: 0,
+    addedAfterBaseline: false,
+    createdAt: '2026-11-20T06:15:42.123Z',
+    statusLabel: 'In Progress'
+  },
+  {
+    id: 'dddddddd-1111-4222-8333-444444444443',
+    milestoneCode: 'MS-003',
+    name: 'Completed milestone',
+    projectId: 'bbbbbbbb-1111-4222-8333-444444444444',
+    sequenceOrder: 3,
+    plannedStartDate: '2026-12-01T00:00:00.000Z',
+    plannedDueDate: '2026-12-10T00:00:00.000Z',
+    isDeadlineFixed: false,
+    phase: 'planning',
+    phaseLabel: 'Planning',
+    isGeneral: false,
+    canDelete: true,
+    status: 'completed',
+    completionPercentage: 0,
+    addedAfterBaseline: false,
+    createdAt: '2026-11-20T06:15:42.123Z',
+    statusLabel: 'Completed'
+  },
+  {
+    id: 'dddddddd-1111-4222-8333-444444444444',
+    milestoneCode: 'MS-004',
+    name: 'Delayed milestone',
+    projectId: 'bbbbbbbb-1111-4222-8333-444444444444',
+    sequenceOrder: 4,
+    plannedStartDate: '2026-12-01T00:00:00.000Z',
+    plannedDueDate: '2026-12-10T00:00:00.000Z',
+    isDeadlineFixed: false,
+    phase: 'execution',
+    phaseLabel: 'Execution',
+    isGeneral: false,
+    canDelete: true,
+    status: 'delayed',
+    completionPercentage: 0,
+    addedAfterBaseline: false,
+    createdAt: '2026-11-20T06:15:42.123Z',
+    statusLabel: 'Delayed'
+  },
+  {
+    id: 'dddddddd-1111-4222-8333-444444444445',
+    milestoneCode: 'MS-005',
+    name: 'Cancelled milestone',
+    projectId: 'bbbbbbbb-1111-4222-8333-444444444444',
+    sequenceOrder: 5,
+    plannedStartDate: '2026-12-01T00:00:00.000Z',
+    plannedDueDate: '2026-12-10T00:00:00.000Z',
+    isDeadlineFixed: false,
+    phase: 'monitoringAndControlling',
+    phaseLabel: 'Monitoring & Controlling',
+    isGeneral: false,
+    canDelete: true,
+    status: 'cancelled',
+    completionPercentage: 0,
+    addedAfterBaseline: false,
+    createdAt: '2026-11-20T06:15:42.123Z',
+    statusLabel: 'Cancelled'
+  }
+];
+
+/** A pending status-change request, In Progress → Deferred (`WorkflowRequestResponseDto`: C# enum names). */
+export const API_STATUS_CHANGE_REQUEST: Record<string, unknown> = {
+  id: 'eeeeeeee-1111-4222-8333-444444444444',
+  actionItemId: '00000002-1111-4222-8333-444444444444',
+  actionItemCode: 'ACT-1042',
+  actionItemTitle: 'InProgress item',
+  requestType: 'StatusChangeRequest',
+  status: 'Pending',
+  requestedByUserId: 'u-17',
+  requestedByDisplayName: 'Hessa Al Mansoori',
+  requestedNewStatus: 'Deferred',
+  currentStatus: 'InProgress',
+  reason: 'Waiting for the vendor',
+  createdAt: '2026-11-20T06:15:42.123Z'
+};
+
+/** `GET /api/kpi-actuals/grid`: Q1 approved, Q2 pending approval, Q3 a draft, Q4 nothing yet. */
+export const API_KPI_ACTUAL_GRID: Record<string, unknown> = {
+  kpiId: 'ffffffff-3333-4222-8333-444444444444',
+  kpiTargetId: 'ffffffff-2222-4222-8333-444444444444',
+  kpiName: 'Service uptime',
+  periodType: 'quarter',
+  periodTypeName: 'Quarter',
+  year: 2026,
+  rows: [
+    {
+      periodType: 'quarter',
+      periodIndex: 1,
+      year: 2026,
+      periodLabel: 'Q1',
+      targetValue: 99,
+      direction: 'higherIsBetter',
+      current: {
+        id: 'ffffffff-1111-4222-8333-444444444441',
+        kpiTargetId: 'ffffffff-2222-4222-8333-444444444444',
+        kpiId: 'ffffffff-3333-4222-8333-444444444444',
+        kpiName: 'Service uptime',
+        strategicObjectiveId: '00000000-0000-0000-0000-000000000000',
+        orgUnitId: '00000000-0000-0000-0000-000000000000',
+        orgUnitName: 'Digital Services',
+        periodType: 'quarter',
+        periodTypeName: 'Quarter',
+        periodIndex: 1,
+        year: 2026,
+        periodLabel: 'Q1',
+        actualValue: 97.5,
+        targetValue: 99,
+        direction: 'higherIsBetter',
+        directionName: 'HigherIsBetter',
+        achievementPercent: 98.48,
+        status: 'approved',
+        statusName: 'Approved',
+        submittedByDisplayName: 'Hessa Al Mansoori',
+        createdAtUtc: '2026-11-20T06:15:42.123Z',
+        documentCount: 0
+      },
+      periodEndUtc: '2026-03-28T00:00:00.000Z',
+      periodHasEnded: true
+    },
+    {
+      periodType: 'quarter',
+      periodIndex: 2,
+      year: 2026,
+      periodLabel: 'Q2',
+      targetValue: 99,
+      direction: 'higherIsBetter',
+      current: {
+        id: 'ffffffff-1111-4222-8333-444444444442',
+        kpiTargetId: 'ffffffff-2222-4222-8333-444444444444',
+        kpiId: 'ffffffff-3333-4222-8333-444444444444',
+        kpiName: 'Service uptime',
+        strategicObjectiveId: '00000000-0000-0000-0000-000000000000',
+        orgUnitId: '00000000-0000-0000-0000-000000000000',
+        orgUnitName: 'Digital Services',
+        periodType: 'quarter',
+        periodTypeName: 'Quarter',
+        periodIndex: 2,
+        year: 2026,
+        periodLabel: 'Q2',
+        actualValue: 97.5,
+        targetValue: 99,
+        direction: 'higherIsBetter',
+        directionName: 'HigherIsBetter',
+        achievementPercent: 98.48,
+        status: 'pendingApproval',
+        statusName: 'PendingApproval',
+        submittedByDisplayName: 'Hessa Al Mansoori',
+        createdAtUtc: '2026-11-20T06:15:42.123Z',
+        documentCount: 0
+      },
+      periodEndUtc: '2026-06-28T00:00:00.000Z',
+      periodHasEnded: true
+    },
+    {
+      periodType: 'quarter',
+      periodIndex: 3,
+      year: 2026,
+      periodLabel: 'Q3',
+      targetValue: 99,
+      direction: 'higherIsBetter',
+      current: {
+        id: 'ffffffff-1111-4222-8333-444444444443',
+        kpiTargetId: 'ffffffff-2222-4222-8333-444444444444',
+        kpiId: 'ffffffff-3333-4222-8333-444444444444',
+        kpiName: 'Service uptime',
+        strategicObjectiveId: '00000000-0000-0000-0000-000000000000',
+        orgUnitId: '00000000-0000-0000-0000-000000000000',
+        orgUnitName: 'Digital Services',
+        periodType: 'quarter',
+        periodTypeName: 'Quarter',
+        periodIndex: 3,
+        year: 2026,
+        periodLabel: 'Q3',
+        actualValue: 97.5,
+        targetValue: 99,
+        direction: 'higherIsBetter',
+        directionName: 'HigherIsBetter',
+        achievementPercent: 98.48,
+        status: 'draft',
+        statusName: 'Draft',
+        createdAtUtc: '2026-11-20T06:15:42.123Z',
+        documentCount: 0
+      },
+      periodEndUtc: '2026-09-28T00:00:00.000Z',
+      periodHasEnded: true
+    },
+    {
+      periodType: 'quarter',
+      periodIndex: 4,
+      year: 2026,
+      periodLabel: 'Q4',
+      targetValue: 99,
+      direction: 'higherIsBetter',
+      periodEndUtc: '2026-12-28T00:00:00.000Z',
+      periodHasEnded: false
+    }
+  ]
+};
+
+/** Strategic-plan approval requests: pending (initial), approved (revision), rejected (initial). */
+export const API_PLAN_APPROVAL_REQUESTS: ReadonlyArray<Record<string, unknown>> = [
+  {
+    id: '99999999-1111-4222-8333-444444444441',
+    strategicPlanId: '99999999-2222-4222-8333-444444444444',
+    planName: 'Digital 2026',
+    orgUnitId: '00000000-0000-0000-0000-000000000000',
+    orgUnitName: 'Digital Services',
+    requestType: 'initial',
+    requestTypeName: 'Initial',
+    status: 'pending',
+    statusName: 'Pending',
+    requestedByUserId: 'u-17',
+    requestedByDisplayName: 'Hessa Al Mansoori',
+    justification: 'Ready for review',
+    createdAt: '2026-11-20T06:15:42.123Z',
+    level: 1,
+    totalLevels: 2
+  },
+  {
+    id: '99999999-1111-4222-8333-444444444442',
+    strategicPlanId: '99999999-2222-4222-8333-444444444444',
+    planName: 'Digital 2026',
+    orgUnitId: '00000000-0000-0000-0000-000000000000',
+    orgUnitName: 'Digital Services',
+    requestType: 'revision',
+    requestTypeName: 'Revision',
+    status: 'approved',
+    statusName: 'Approved',
+    requestedByUserId: 'u-17',
+    requestedByDisplayName: 'Hessa Al Mansoori',
+    justification: 'Ready for review',
+    createdAt: '2026-11-20T06:15:42.123Z',
+    level: 1,
+    totalLevels: 2
+  },
+  {
+    id: '99999999-1111-4222-8333-444444444443',
+    strategicPlanId: '99999999-2222-4222-8333-444444444444',
+    planName: 'Digital 2026',
+    orgUnitId: '00000000-0000-0000-0000-000000000000',
+    orgUnitName: 'Digital Services',
+    requestType: 'initial',
+    requestTypeName: 'Initial',
+    status: 'rejected',
+    statusName: 'Rejected',
+    requestedByUserId: 'u-17',
+    requestedByDisplayName: 'Hessa Al Mansoori',
+    justification: 'Ready for review',
+    createdAt: '2026-11-20T06:15:42.123Z',
+    level: 1,
+    totalLevels: 2
+  }
+];

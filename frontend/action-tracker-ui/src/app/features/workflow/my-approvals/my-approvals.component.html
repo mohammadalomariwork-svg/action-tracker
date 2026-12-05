@@ -174,11 +174,11 @@
                   @if (request.requestType === 'StatusChangeRequest') {
                     <div class="detail-row">
                       <span class="detail-label">Current Status:</span>
-                      <span class="detail-value">{{ request.currentStatus }}</span>
+                      <span class="detail-value">{{ actionStatusLabel(request.currentStatus) }}</span>
                     </div>
                     <div class="detail-row">
                       <span class="detail-label">Requested Status:</span>
-                      <span class="detail-value detail-value--highlight">{{ request.requestedNewStatus }}</span>
+                      <span class="detail-value detail-value--highlight">{{ actionStatusLabel(request.requestedNewStatus) }}</span>
                     </div>
                   }
                 </div>
@@ -267,11 +267,11 @@
                   @if (request.requestType === 'StatusChangeRequest') {
                     <div class="detail-row">
                       <span class="detail-label">Current Status:</span>
-                      <span class="detail-value">{{ request.currentStatus }}</span>
+                      <span class="detail-value">{{ actionStatusLabel(request.currentStatus) }}</span>
                     </div>
                     <div class="detail-row">
                       <span class="detail-label">Requested Status:</span>
-                      <span class="detail-value detail-value--highlight">{{ request.requestedNewStatus }}</span>
+                      <span class="detail-value detail-value--highlight">{{ actionStatusLabel(request.requestedNewStatus) }}</span>
                     </div>
                   }
                 </div>
@@ -395,9 +395,9 @@
                     <span class="text-muted ms-2">· {{ req.orgUnitName }}</span>
                   </div>
                   <div class="request-badges">
-                    <span class="badge bg-info text-dark">{{ strategyRequestTypeLabel(req.requestType) }}</span>
-                    <span class="badge ms-1" [ngClass]="strategyApprovalStatusClass(req.status)">
-                      {{ strategyApprovalStatusLabel(req.status) }}
+                    <span class="badge bg-info text-dark">{{ req.requestTypeName }}</span>
+                    <span class="badge ms-1" [ngClass]="STRATEGIC_PLAN_APPROVAL_STATUS_CONFIG[req.status].cssClass">
+                      {{ STRATEGIC_PLAN_APPROVAL_STATUS_CONFIG[req.status].label }}
                     </span>
                   </div>
                 </div>
@@ -438,9 +438,9 @@
                     <span class="text-muted ms-2">· {{ req.orgUnitName }}</span>
                   </div>
                   <div class="request-badges">
-                    <span class="badge bg-info text-dark">{{ strategyRequestTypeLabel(req.requestType) }}</span>
-                    <span class="badge ms-1" [ngClass]="strategyApprovalStatusClass(req.status)">
-                      {{ strategyApprovalStatusLabel(req.status) }}
+                    <span class="badge bg-info text-dark">{{ req.requestTypeName }}</span>
+                    <span class="badge ms-1" [ngClass]="STRATEGIC_PLAN_APPROVAL_STATUS_CONFIG[req.status].cssClass">
+                      {{ STRATEGIC_PLAN_APPROVAL_STATUS_CONFIG[req.status].label }}
                     </span>
                   </div>
                 </div>
@@ -487,8 +487,8 @@
                   </div>
                   <div class="request-badges">
                     <span class="badge bg-info text-dark">{{ req.periodLabel }} {{ req.year }}</span>
-                    <span class="badge ms-1" [ngClass]="kpiActualStatusClass(req.status)">
-                      {{ kpiActualStatusName(req.status) }}
+                    <span class="badge ms-1" [ngClass]="KPI_ACTUAL_STATUS_CONFIG[req.status].cssClass">
+                      {{ KPI_ACTUAL_STATUS_CONFIG[req.status].label }}
                     </span>
                   </div>
                 </div>
@@ -539,8 +539,8 @@
                   </div>
                   <div class="request-badges">
                     <span class="badge bg-info text-dark">{{ req.periodLabel }} {{ req.year }}</span>
-                    <span class="badge ms-1" [ngClass]="kpiActualStatusClass(req.status)">
-                      {{ kpiActualStatusName(req.status) }}
+                    <span class="badge ms-1" [ngClass]="KPI_ACTUAL_STATUS_CONFIG[req.status].cssClass">
+                      {{ KPI_ACTUAL_STATUS_CONFIG[req.status].label }}
                     </span>
                   </div>
                 </div>
@@ -616,7 +616,7 @@
               @if (selectedStrategyRequest(); as req) {
                 <p><strong>Plan:</strong> {{ req.planName }}</p>
                 <p><strong>Org unit:</strong> {{ req.orgUnitName }}</p>
-                <p><strong>Type:</strong> {{ strategyRequestTypeLabel(req.requestType) }}</p>
+                <p><strong>Type:</strong> {{ req.requestTypeName }}</p>
                 <p><strong>Justification:</strong> {{ req.justification }}</p>
               }
               <textarea

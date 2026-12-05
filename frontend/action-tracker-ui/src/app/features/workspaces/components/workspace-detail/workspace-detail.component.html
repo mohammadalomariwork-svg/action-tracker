@@ -603,8 +603,8 @@
                           <span class="wa-assignee-text">{{ assigneeNames(item) }}</span>
                         </div>
                       </td>
-                      <td><span [class]="priorityClass(item.priority)">{{ item.priorityLabel }}</span></td>
-                      <td><span [class]="statusClass(item.status)">{{ item.statusLabel }}</span></td>
+                      <td><span [class]="priorityClass(item.priorityCode)">{{ item.priorityLabel }}</span></td>
+                      <td><span [class]="statusClass(item.statusCode)">{{ item.statusLabel }}</span></td>
                       <td>
                         <span class="text-muted">{{ item.startDate ? (item.startDate | date:'MMM d, y') : '—' }}</span>
                       </td>
@@ -691,8 +691,8 @@
                       @if (item.isDeleted) {
                         <span class="badge bg-danger">Deleted</span>
                       }
-                      <span [class]="priorityClass(item.priority)">{{ item.priorityLabel }}</span>
-                      <span [class]="statusClass(item.status)">{{ item.statusLabel }}</span>
+                      <span [class]="priorityClass(item.priorityCode)">{{ item.priorityLabel }}</span>
+                      <span [class]="statusClass(item.statusCode)">{{ item.statusLabel }}</span>
                     </div>
                   </div>
 
@@ -932,7 +932,7 @@
         <div class="col-6">
           <label class="form-label">Status</label>
           <select class="form-select" [(ngModel)]="actionForm.status" (ngModelChange)="onStatusChange()">
-            @for (opt of STATUS_OPTIONS; track opt.value) {
+            @for (opt of editStatusOptions; track opt.value) {
               <option [ngValue]="opt.value">{{ opt.label }}</option>
             }
           </select>

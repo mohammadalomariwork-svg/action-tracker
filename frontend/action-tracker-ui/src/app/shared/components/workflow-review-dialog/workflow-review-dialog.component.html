@@ -53,11 +53,11 @@
         @if (req.requestType === 'StatusChangeRequest') {
           <div class="wrd-info-item">
             <span class="wrd-info-label">Current Status</span>
-            <span class="wrd-info-value">{{ req.currentStatus }}</span>
+            <span class="wrd-info-value">{{ actionStatusLabel(req.currentStatus) }}</span>
           </div>
           <div class="wrd-info-item">
             <span class="wrd-info-label">Requested Status</span>
-            <span class="wrd-info-value text-primary fw-semibold">{{ req.requestedNewStatus }}</span>
+            <span class="wrd-info-value text-primary fw-semibold">{{ actionStatusLabel(req.requestedNewStatus) }}</span>
           </div>
         }
 

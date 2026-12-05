@@ -115,7 +115,7 @@ export class DrilldownPanelComponent {
   }
 
   dueNote(item: ActionItem): string {
-    if (item.status === ActionStatus.Done) return '';
+    if (item.statusCode === ActionStatus.Done) return '';
     if (item.isOverdue || item.daysUntilDue < 0) return `${Math.abs(item.daysUntilDue)}d overdue`;
     if (item.daysUntilDue === 0) return 'Due today';
     if (item.daysUntilDue === 1) return 'Due tomorrow';
@@ -123,7 +123,7 @@ export class DrilldownPanelComponent {
   }
 
   isLate(item: ActionItem): boolean {
-    return item.status !== ActionStatus.Done && (item.isOverdue || item.daysUntilDue < 0);
+    return item.statusCode !== ActionStatus.Done && (item.isOverdue || item.daysUntilDue < 0);
   }
 
   close(): void {

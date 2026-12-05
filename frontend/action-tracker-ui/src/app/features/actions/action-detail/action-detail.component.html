@@ -85,8 +85,8 @@
               } @else {
                 <span class="badge bg-primary">Project-linked</span>
               }
-              <span [class]="priorityClass(ai.priority)">{{ ai.priorityLabel }}</span>
-              <span [class]="statusClass(ai.status)">{{ ai.statusLabel }}</span>
+              <span [class]="priorityClass(ai.priorityCode)">{{ ai.priorityLabel }}</span>
+              <span [class]="statusClass(ai.statusCode)">{{ ai.statusLabel }}</span>
               @if (ai.isOverdue) {
                 <span class="badge bg-danger">Overdue</span>
               }
@@ -176,12 +176,12 @@
 
         <div class="wd-detail-item">
           <span class="wd-detail-label">Priority</span>
-          <span class="wd-detail-value"><span [class]="priorityClass(ai.priority)">{{ ai.priorityLabel }}</span></span>
+          <span class="wd-detail-value"><span [class]="priorityClass(ai.priorityCode)">{{ ai.priorityLabel }}</span></span>
         </div>
 
         <div class="wd-detail-item">
           <span class="wd-detail-label">Status</span>
-          <span class="wd-detail-value"><span [class]="statusClass(ai.status)">{{ ai.statusLabel }}</span></span>
+          <span class="wd-detail-value"><span [class]="statusClass(ai.statusCode)">{{ ai.statusLabel }}</span></span>
         </div>
 
         <div class="wd-detail-item">
@@ -396,7 +396,7 @@
             }
             @if (req.requestType === 'StatusChangeRequest') {
               <div class="wf-request-entry__detail small text-muted">
-                {{ req.currentStatus }} &rarr; {{ req.requestedNewStatus }}
+                {{ actionStatusLabel(req.currentStatus) }} &rarr; {{ actionStatusLabel(req.requestedNewStatus) }}
               </div>
             }
             @if (req.reviewComment) {
@@ -574,7 +574,7 @@
         <div class="col-6">
           <label class="form-label">Status</label>
           <select class="form-select" [(ngModel)]="editForm.status" (ngModelChange)="onStatusChange()">
-            @for (opt of STATUS_OPTIONS; track opt.value) {
+            @for (opt of editStatusOptions; track opt.value) {
               <option [ngValue]="opt.value">{{ opt.label }}</option>
             }
           </select>

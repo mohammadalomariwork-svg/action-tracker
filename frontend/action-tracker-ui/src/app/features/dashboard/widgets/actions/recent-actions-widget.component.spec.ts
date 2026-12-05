@@ -15,4 +15,10 @@ describe('RecentActionsWidgetComponent — badges read the JSON the API sends', 
     expect(read('table.mini-table app-status-badge .badge')).toEqual(['To Do', 'In Progress', 'In Review', 'Done', 'Overdue', 'Deferred', 'Cancelled']);
     expect(read('table.mini-table app-priority-badge .badge')).toEqual(['Low', 'Medium', 'High', 'Critical', 'Low', 'Medium', 'High']);
   });
+
+  it('shows the due date of an item flagged Overdue as late', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const c = TestBed.createComponent(RecentActionsWidgetComponent).componentInstance;
+    expect(API_ACTION_ITEMS.map(i => c.dueDateClass(i as unknown as ActionItem))).toEqual(['', '', '', '', 'due--overdue', '', '']);
+  });
 });

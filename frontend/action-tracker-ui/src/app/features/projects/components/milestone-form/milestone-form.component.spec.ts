@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { MilestoneFormComponent } from './milestone-form.component';
-import { MilestoneResponse, MilestoneStatus } from '../../models/milestone.models';
+import { MilestoneResponse } from '../../models/milestone.models';
 import { toWorkspaceCalendarRules } from '../../../../services/workspace-calendar.service';
 
 const day = (dow: string, working: boolean) => ({ dayOfWeek: dow, isWorkingDay: working, startTime: working ? '08:00:00' : null, endTime: working ? '17:00:00' : null });
@@ -15,7 +15,7 @@ const calendar = toWorkspaceCalendarRules({
 const milestone: MilestoneResponse = {
   id: 'M1', milestoneCode: 'MS-1', name: 'Design', projectId: 'P1', sequenceOrder: 1,
   plannedStartDate: '2030-06-10T00:00:00', plannedDueDate: '2030-06-21T00:00:00', isDeadlineFixed: false,
-  phaseLabel: 'No phase', status: MilestoneStatus.NotStarted, completionPercentage: 0, createdAt: '2030-01-01T00:00:00', statusLabel: 'Not Started',
+  phaseLabel: 'No phase', status: 'notStarted', completionPercentage: 0, createdAt: '2030-01-01T00:00:00', statusLabel: 'Not Started',
 };
 
 /** WO-2026-11 P-3: the milestone form (extracted from the List view) and item 7 — moving the milestone's items with it. */

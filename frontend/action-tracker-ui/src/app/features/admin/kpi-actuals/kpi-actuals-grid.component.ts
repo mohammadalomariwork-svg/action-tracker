@@ -20,11 +20,11 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 import { DocumentsSectionComponent } from '../../../shared/components/documents-section/documents-section.component';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import {
+  KPI_ACTUAL_PERIOD_TYPE,
   KPI_ACTUAL_STATUS_CONFIG,
   KpiActual,
   KpiActualGridResponse,
   KpiActualGridRow,
-  statusName,
 } from '../../../models/kpi-actual.model';
 
 interface EditableRow extends KpiActualGridRow {
@@ -132,14 +132,6 @@ export class KpiActualsGridComponent implements OnInit {
 
   // ── Status helpers ──────────────────────────────────────────────────────
 
-  statusName(s: string | number): string {
-    return statusName(s as any);
-  }
-
-  statusClass(s: string | number): string {
-    return this.STATUS_CONFIG[this.statusName(s)]?.cssClass ?? 'bg-secondary';
-  }
-
   achievementClass(row: EditableRow): string {
     const pct = row.current?.achievementPercent;
     if (pct == null) return 'text-muted';
@@ -150,7 +142,7 @@ export class KpiActualsGridComponent implements OnInit {
 
   isEditable(row: EditableRow): boolean {
     if (!row.current) return true;
-    return this.statusName(row.current.status) === 'Draft';
+    return row.current.status === 'draft';
   }
 
   // ── Save / Create ───────────────────────────────────────────────────────
@@ -183,7 +175,7 @@ export class KpiActualsGridComponent implements OnInit {
     } else {
       this.svc.create({
         kpiTargetId: this.targetId(),
-        periodType: row.periodType as any,
+        periodType: row.periodType,
         periodIndex: row.periodIndex,
         year: row.year,
         actualValue,
@@ -263,7 +255,7 @@ export class KpiActualsGridComponent implements OnInit {
 
   openHistory(row: EditableRow): void {
     this.historyLabel.set(`${row.periodLabel} ${row.year}`);
-    this.svc.getHistory(this.targetId(), row.periodType as number, row.periodIndex, row.year)
+    this.svc.getHistory(this.targetId(), KPI_ACTUAL_PERIOD_TYPE[row.periodType], row.periodIndex, row.year)
       .subscribe({
         next: r => {
           if (r.success) {

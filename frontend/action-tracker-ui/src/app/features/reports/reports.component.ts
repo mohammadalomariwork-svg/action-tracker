@@ -21,6 +21,7 @@ import { ActionStatus, ActionPriority } from '../../core/models/action-item.mode
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { BreadcrumbComponent } from '../../shared/components/breadcrumb/breadcrumb.component';
 import { HasPermissionDirective } from '../../shared';
+import { actionStatusLabel } from '../../shared/utils/action-enum.util';
 
 // ── Static data for chart labels (not server-driven) ──────────────────────────
 
@@ -98,6 +99,7 @@ export class ReportsComponent implements OnInit {
 
   // ── Static options exposed ────────────────────────────
   readonly STATUS_OPTIONS   = STATUS_OPTIONS;
+  readonly actionStatusLabel = actionStatusLabel;
   readonly PRIORITY_OPTIONS = PRIORITY_OPTIONS;
 
   // ── Bar chart: Actions by Category ───────────────────

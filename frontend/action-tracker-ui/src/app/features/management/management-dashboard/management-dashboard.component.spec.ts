@@ -21,6 +21,7 @@ describe('ManagementDashboardComponent — badges read the JSON the API sends', 
     // criticalActions = High / Critical items not Done: In Review (High) and Cancelled (High)
     expect(read('table.crit-table app-status-badge .badge')).toEqual(['In Review', 'Cancelled']);
     expect(read('table.crit-table app-priority-badge .badge')).toEqual(['High', 'High']);
+    expect(f.componentInstance.doughnutData.labels).toEqual(['To Do', 'In Progress', 'In Review', 'Done', 'Overdue', 'Deferred', 'Cancelled']);
     f.destroy();
   });
 });

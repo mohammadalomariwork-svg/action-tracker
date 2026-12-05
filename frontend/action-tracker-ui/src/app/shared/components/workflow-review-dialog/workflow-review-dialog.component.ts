@@ -7,6 +7,7 @@ import {
   WORKFLOW_STATUS_CONFIG,
   WORKFLOW_TYPE_LABELS,
 } from '../../../models/workflow.model';
+import { actionStatusLabel } from '../../utils/action-enum.util';
 
 @Component({
   selector: 'app-workflow-review-dialog',
@@ -28,6 +29,7 @@ export class WorkflowReviewDialogComponent {
 
   readonly WORKFLOW_STATUS_CONFIG = WORKFLOW_STATUS_CONFIG;
   readonly WORKFLOW_TYPE_LABELS = WORKFLOW_TYPE_LABELS;
+  readonly actionStatusLabel = actionStatusLabel;
 
   approve(): void {
     this.submitting.set(true);

@@ -15,6 +15,7 @@ import {
   MilestoneStatus,
   MilestoneStatusLabels,
   MilestoneStatusFromApi,
+  MilestoneStatusName,
   MilestoneStats,
   MilestoneUpdate,
   ProjectPhase,
@@ -41,6 +42,7 @@ import { ActualDatesFieldsComponent } from '../../../../shared/components/actual
 import {
   actualDatesPatch, actualDatesProblem, actualEndEditableFor, todayInTimeZone, toDateInput,
 } from '../../../../shared/utils/actual-dates.util';
+import { ActionStatusOption, withCurrentStatus } from '../../../../shared/utils/action-enum.util';
 import { toActionItemUpdate } from '../../../../shared/utils/action-item-payload.util';
 import { SubItemCountComponent } from '../../../../shared/components/sub-item-count/sub-item-count.component';
 import { TagChipsComponent } from '../../../../shared/components/tag-chips/tag-chips.component';
@@ -185,11 +187,6 @@ export class MilestoneDetailComponent implements OnInit {
     return a == null || b == null ? a == null && b == null : +a === +b;
   }
 
-  private resolveMilestoneStatus(val: unknown): MilestoneStatus {
-    if (typeof val === 'number') return val;
-    return MilestoneStatusFromApi[String(val)] ?? MilestoneStatus.NotStarted;
-  }
-
   // Delete
   deletingActionId: string | null = null;
 
@@ -215,23 +212,9 @@ export class MilestoneDetailComponent implements OnInit {
     { value: ActionPriority.Critical, label: 'Critical' },
   ];
 
-  private readonly STATUS_MAP: Record<string, ActionStatus> = {
-    toDo: ActionStatus.ToDo, inProgress: ActionStatus.InProgress,
-    inReview: ActionStatus.InReview, done: ActionStatus.Done, overdue: ActionStatus.Overdue,
-  };
-  private readonly PRIORITY_MAP: Record<string, ActionPriority> = {
-    low: ActionPriority.Low, medium: ActionPriority.Medium,
-    high: ActionPriority.High, critical: ActionPriority.Critical,
-  };
-
-  private resolveStatus(val: unknown): ActionStatus {
-    if (typeof val === 'number') return val;
-    return this.STATUS_MAP[String(val)] ?? ActionStatus.ToDo;
-  }
-
-  private resolvePriority(val: unknown): ActionPriority {
-    if (typeof val === 'number') return val;
-    return this.PRIORITY_MAP[String(val)] ?? ActionPriority.Medium;
+  /** The edit form's statuses: a Deferred or Cancelled item keeps its own. */
+  get editStatusOptions(): ActionStatusOption[] {
+    return withCurrentStatus(this.STATUS_OPTIONS, this.editingItemRef?.statusCode);
   }
 
   get actionTotalPages(): number {
@@ -419,8 +402,8 @@ export class MilestoneDetailComponent implements OnInit {
       title:       item.title,
       description: item.description,
       assigneeIds: item.assignees.map(a => a.userId),
-      priority:    this.resolvePriority(item.priority),
-      status:      this.resolveStatus(item.status),
+      priority:    item.priorityCode,
+      status:      item.statusCode,
       startDate:   item.startDate ? item.startDate.slice(0, 10) : '',
       dueDate:     item.dueDate.slice(0, 10),
       actualStartDate: toDateInput(item.actualStartDate),
@@ -604,7 +587,7 @@ export class MilestoneDetailComponent implements OnInit {
       plannedDueDate: this.milestone.plannedDueDate?.slice(0, 10) ?? '',
       actualCompletionDate: this.milestone.actualCompletionDate?.slice(0, 10) ?? '',
       isDeadlineFixed: this.milestone.isDeadlineFixed,
-      status: this.resolveMilestoneStatus(this.milestone.status),
+      status: MilestoneStatusFromApi[this.milestone.status],
       completionPercentage: this.milestone.completionPercentage,
       approverUserId: this.milestone.approverUserId ?? '',
     };
@@ -739,14 +722,13 @@ export class MilestoneDetailComponent implements OnInit {
   }
 
   // ── Milestone helpers ──────────────────────────────────
-  milestoneStatusClass(s: MilestoneStatus): string {
-    switch (+s) {
-      case MilestoneStatus.NotStarted: return 'badge bg-secondary';
-      case MilestoneStatus.InProgress: return 'badge bg-primary';
-      case MilestoneStatus.Completed:  return 'badge bg-success';
-      case MilestoneStatus.Delayed:    return 'badge bg-warning text-dark';
-      case MilestoneStatus.Cancelled:  return 'badge bg-danger';
-      default:                         return 'badge bg-light text-dark';
+  milestoneStatusClass(s: MilestoneStatusName): string {
+    switch (s) {
+      case 'notStarted': return 'badge bg-secondary';
+      case 'inProgress': return 'badge bg-primary';
+      case 'completed':  return 'badge bg-success';
+      case 'delayed':    return 'badge bg-warning text-dark';
+      case 'cancelled':  return 'badge bg-danger';
     }
   }
 
@@ -796,7 +778,7 @@ export class MilestoneDetailComponent implements OnInit {
   }
 
   dueDateClass(item: ActionItem): string {
-    if (item.isOverdue || item.status === ActionStatus.Overdue) return 'text-danger fw-semibold';
+    if (item.isOverdue || item.statusCode === ActionStatus.Overdue) return 'text-danger fw-semibold';
     if (item.daysUntilDue <= 3) return 'text-warning fw-semibold';
     return '';
   }

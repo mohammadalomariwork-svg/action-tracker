@@ -13,7 +13,6 @@ import { KpiActualsService } from '../../../services/kpi-actuals.service';
 import {
   KpiActual,
   KPI_ACTUAL_STATUS_CONFIG,
-  statusName as kpiActualStatusName,
 } from '../../../models/kpi-actual.model';
 import {
   WorkflowRequest,
@@ -28,6 +27,7 @@ import {
 } from '../../../models/strategic-plan-workflow.model';
 import { PagedResult } from '../../../core/models/api-response.model';
 import { ToastService } from '../../../core/services/toast.service';
+import { actionStatusLabel } from '../../../shared/utils/action-enum.util';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 
@@ -110,6 +110,7 @@ export class MyApprovalsComponent implements OnInit, OnDestroy {
   readonly isKpiActualApproving = signal(true);
   readonly isKpiActualSubmitting = signal(false);
   readonly KPI_ACTUAL_STATUS_CONFIG = KPI_ACTUAL_STATUS_CONFIG;
+  readonly actionStatusLabel = actionStatusLabel;
 
   // ── Template constants ─────────────────────────────────
   readonly WORKFLOW_STATUS_CONFIG = WORKFLOW_STATUS_CONFIG;
@@ -369,27 +370,6 @@ export class MyApprovalsComponent implements OnInit, OnDestroy {
     });
   }
 
-  strategyApprovalStatusClass(status: string | number): string {
-    const key = typeof status === 'number'
-      ? (['Pending', 'Approved', 'Rejected'][status] ?? 'Pending')
-      : status;
-    return STRATEGIC_PLAN_APPROVAL_STATUS_CONFIG[key]?.cssClass ?? 'bg-secondary';
-  }
-
-  strategyApprovalStatusLabel(status: string | number): string {
-    const key = typeof status === 'number'
-      ? (['Pending', 'Approved', 'Rejected'][status] ?? 'Pending')
-      : status;
-    return STRATEGIC_PLAN_APPROVAL_STATUS_CONFIG[key]?.label ?? key;
-  }
-
-  strategyRequestTypeLabel(value: string | number): string {
-    if (typeof value === 'number') {
-      return value === 1 ? 'Revision' : 'Initial';
-    }
-    return value || 'Initial';
-  }
-
   // ── KPI Actuals approvals (CR-001-F) ───────────────────
   loadKpiActualApprovals(): void {
     this.kpiActualsSvc.getPendingReviews().pipe(takeUntil(this.destroy$)).subscribe({
@@ -441,14 +421,6 @@ export class MyApprovalsComponent implements OnInit, OnDestroy {
         this.toastSvc.error(err?.error?.message ?? 'Failed to submit review.');
       },
     });
-  }
-
-  kpiActualStatusName(value: string | number): string {
-    return kpiActualStatusName(value as any);
-  }
-
-  kpiActualStatusClass(value: string | number): string {
-    return this.KPI_ACTUAL_STATUS_CONFIG[this.kpiActualStatusName(value)]?.cssClass ?? 'bg-secondary';
   }
 
   // ── Helpers ────────────────────────────────────────────

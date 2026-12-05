@@ -34,6 +34,7 @@ import { ActualDatesFieldsComponent } from '../../../../shared/components/actual
 import {
   actualDatesPatch, actualDatesProblem, actualEndEditableFor, todayInTimeZone, toDateInput,
 } from '../../../../shared/utils/actual-dates.util';
+import { ActionStatusOption, withCurrentStatus } from '../../../../shared/utils/action-enum.util';
 import { toActionItemUpdate } from '../../../../shared/utils/action-item-payload.util';
 import { SubItemCountComponent } from '../../../../shared/components/sub-item-count/sub-item-count.component';
 import { TagChipsComponent } from '../../../../shared/components/tag-chips/tag-chips.component';
@@ -258,23 +259,9 @@ export class WorkspaceDetailComponent implements OnInit {
   projectStatusOptions: ProjectStatusOption[] = [];
   projectStatusHint: string | null = null;
 
-  private readonly STATUS_MAP: Record<string, ActionStatus> = {
-    todo: ActionStatus.ToDo, inprogress: ActionStatus.InProgress,
-    inreview: ActionStatus.InReview, done: ActionStatus.Done, overdue: ActionStatus.Overdue,
-  };
-  private readonly PRIORITY_MAP: Record<string, ActionPriority> = {
-    low: ActionPriority.Low, medium: ActionPriority.Medium,
-    high: ActionPriority.High, critical: ActionPriority.Critical,
-  };
-
-  private resolveStatus(val: unknown): ActionStatus {
-    if (typeof val === 'number') return val;
-    return this.STATUS_MAP[String(val).toLowerCase()] ?? ActionStatus.ToDo;
-  }
-
-  private resolvePriority(val: unknown): ActionPriority {
-    if (typeof val === 'number') return val;
-    return this.PRIORITY_MAP[String(val).toLowerCase()] ?? ActionPriority.Medium;
+  /** The edit form's statuses: a Deferred or Cancelled item keeps its own. */
+  get editStatusOptions(): ActionStatusOption[] {
+    return withCurrentStatus(this.STATUS_OPTIONS, this.editingItemRef?.statusCode);
   }
 
   get actionTotalPages(): number {
@@ -477,8 +464,8 @@ export class WorkspaceDetailComponent implements OnInit {
       title:       item.title,
       description: item.description,
       assigneeIds: item.assignees.map(a => a.userId),
-      priority:    this.resolvePriority(item.priority),
-      status:      this.resolveStatus(item.status),
+      priority:    item.priorityCode,
+      status:      item.statusCode,
       startDate:   item.startDate ? item.startDate.slice(0, 10) : '',
       dueDate:     item.dueDate.slice(0, 10),
       actualStartDate: toDateInput(item.actualStartDate),
@@ -1189,7 +1176,7 @@ export class WorkspaceDetailComponent implements OnInit {
   }
 
   dueDateClass(item: ActionItem): string {
-    if (item.isOverdue || item.status === ActionStatus.Overdue) return 'text-danger fw-semibold';
+    if (item.isOverdue || item.statusCode === ActionStatus.Overdue) return 'text-danger fw-semibold';
     if (item.daysUntilDue <= 3) return 'text-warning fw-semibold';
     return '';
   }

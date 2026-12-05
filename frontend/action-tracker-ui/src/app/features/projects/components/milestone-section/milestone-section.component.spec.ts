@@ -10,13 +10,16 @@ import { ActionItemService } from '../../../../core/services/action-item.service
 import { ProjectPeopleService } from '../../../../services/project-people.service';
 import { WorkspaceCalendarService } from '../../../../services/workspace-calendar.service';
 import { PermissionStateService } from '../../../permissions/services/permission-state.service';
-import { MilestoneResponse, MilestoneStatus } from '../../models/milestone.models';
+import { ActionStatus } from '../../../../core/models/action-item.model';
+import { API_ACTION_ITEMS, API_MILESTONES } from '../../../../shared/testing/api-fixtures';
+import { provideApi } from '../../../../shared/testing/api-responder';
+import { MilestoneResponse, MilestoneStatusName } from '../../models/milestone.models';
 
 function milestone(over: Partial<MilestoneResponse> = {}): MilestoneResponse {
   return {
     id: 'M1', milestoneCode: 'MS-2030-001', name: 'Design', projectId: 'P1', sequenceOrder: 1,
     plannedStartDate: '2030-06-03T00:00:00Z', plannedDueDate: '2030-06-14T00:00:00Z', isDeadlineFixed: false,
-    phaseLabel: 'No phase', status: MilestoneStatus.NotStarted, completionPercentage: 0,
+    phaseLabel: 'No phase', status: 'notStarted', completionPercentage: 0,
     createdAt: '2030-01-01T00:00:00Z', statusLabel: 'Not Started', canDelete: true,
     ...over,
   };
@@ -151,5 +154,16 @@ describe('MilestoneSectionComponent (WO-2026-11 P-4)', () => {
     expect(items.create).toHaveBeenCalled();
     expect(items.create.calls.mostRecent().args[0].milestoneId).toBeUndefined();
     expect(milestones.getByProject).toHaveBeenCalledTimes(2);   // reloaded: the General milestone may be new
+  });
+});
+
+describe('MilestoneSectionComponent — reads the statuses the API sends', () => {
+  it('has a colour of its own for each milestone and action-item status', () => {
+    TestBed.configureTestingModule({ providers: provideApi({}).providers });
+    const c = TestBed.createComponent(MilestoneSectionComponent).componentInstance;
+    expect(API_MILESTONES.map(m => c.statusBadgeClass(m['status'] as MilestoneStatusName))).toEqual([
+      'ms-status-badge--not-started', 'ms-status-badge--in-progress', 'ms-status-badge--completed', 'ms-status-badge--delayed', 'ms-status-badge--cancelled']);
+    expect(API_ACTION_ITEMS.slice(1, 5).map(i => c.actionStatusClass(i['statusCode'] as ActionStatus).split('--')[1]))
+      .toEqual(['inprogress', 'inreview', 'done', 'overdue']);
   });
 });

@@ -139,10 +139,7 @@ export class MilestoneFormComponent implements OnInit {
       this.originalPlannedDueDate.set(this.formPlannedDueDate() || null);
       this.formActualCompletionDate.set(m.actualCompletionDate?.substring(0, 10) ?? '');
       this.formIsDeadlineFixed.set(m.isDeadlineFixed);
-      const status = typeof m.status === 'string'
-        ? (MilestoneStatusFromApi[m.status] ?? MilestoneStatus.NotStarted)
-        : m.status;
-      this.formStatus.set(status);
+      this.formStatus.set(MilestoneStatusFromApi[m.status]);
       this.formCompletionPercentage.set(m.completionPercentage);
       this.formApproverUserId.set(m.approverUserId ?? '');
     }

@@ -21,6 +21,7 @@ import {
 } from '../../../../../shared/utils/actual-dates.util';
 import { plannedDatesChanged, scheduleReasonProblem, scheduleReasonValue } from '../../../../../shared/utils/schedule-baseline.util';
 import { cleanTags, tagsPatch, tagsProblem } from '../../../../../shared/utils/tag-rules.util';
+import { withCurrentStatus } from '../../../../../shared/utils/action-enum.util';
 import { toActionItemUpdate } from '../../../../../shared/utils/action-item-payload.util';
 
 /** What a new item starts with, or the dates a dragged bar proposes for an existing one. */
@@ -98,7 +99,8 @@ export class GanttItemFormComponent implements OnInit {
   private originalTags: string[] = [];
   private snapshot = '';
 
-  readonly STATUS_OPTIONS = STATUS_OPTIONS;
+  /** A Deferred or Cancelled item keeps its own status. */
+  readonly statusOptions = computed(() => withCurrentStatus(STATUS_OPTIONS, this.item()?.statusCode));
   readonly PRIORITY_OPTIONS = PRIORITY_OPTIONS;
 
   readonly editing = computed(() => !!this.item());
@@ -131,8 +133,8 @@ export class GanttItemFormComponent implements OnInit {
       this.title.set(ai.title);
       this.description.set(ai.description ?? '');
       this.milestoneId.set(ai.milestoneId);
-      this.priority.set(Number(ai.priorityCode ?? ai.priority) as ActionPriority);
-      this.status.set(Number(ai.statusCode ?? ai.status) as ActionStatus);
+      this.priority.set(ai.priorityCode);
+      this.status.set(ai.statusCode);
       this.progress.set(ai.progress ?? 0);
       this.assignees.set(ai.assignees.map(a => ({ userId: a.userId, fullName: a.fullName, email: a.email })));
       this.startDate.set(toDay(ai.startDate) ?? '');
@@ -219,8 +221,8 @@ export class GanttItemFormComponent implements OnInit {
       if (this.title().trim() !== ai.title) patch.title = this.title().trim();
       if (this.description().trim() !== (ai.description ?? '').trim()) patch.description = this.description().trim();
       if ((this.milestoneId() ?? null) !== (ai.milestoneId ?? null) && this.milestoneId()) patch.milestoneId = this.milestoneId()!;
-      if (this.priority() !== Number(ai.priorityCode ?? ai.priority)) patch.priority = this.priority();
-      if (this.status() !== Number(ai.statusCode ?? ai.status)) patch.status = this.status();
+      if (this.priority() !== ai.priorityCode) patch.priority = this.priority();
+      if (this.status() !== ai.statusCode) patch.status = this.status();
       if (+this.progress() !== (ai.progress ?? 0)) patch.progress = +this.progress();
       const ids = this.assignees().map(a => a.userId).sort();
       const before = ai.assignees.map(a => a.userId).sort();

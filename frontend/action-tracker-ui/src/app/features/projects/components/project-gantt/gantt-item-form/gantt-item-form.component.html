@@ -48,7 +48,7 @@
         <label class="form-label" [for]="id('status')">Status</label>
         <select [id]="id('status')" class="form-select" [compareWith]="compareNumeric"
                 [ngModel]="status()" (ngModelChange)="onStatusChange($event)">
-          @for (s of STATUS_OPTIONS; track s.value) {
+          @for (s of statusOptions(); track s.value) {
             <option [ngValue]="s.value">{{ s.label }}</option>
           }
         </select>

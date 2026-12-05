@@ -46,6 +46,7 @@ import { ScheduleReasonComponent } from '../../../shared/components/schedule-rea
 import { DateChangeRequestDialogComponent } from '../../../shared/components/date-change-request-dialog/date-change-request-dialog.component';
 import { plannedDatesChanged, scheduleReasonProblem, scheduleReasonValue } from '../../../shared/utils/schedule-baseline.util';
 import { TagInputComponent } from '../../../shared/components/tag-input/tag-input.component';
+import { ActionStatusOption, actionStatusLabel, withCurrentStatus } from '../../../shared/utils/action-enum.util';
 import { tagsPatch, tagsProblem } from '../../../shared/utils/tag-rules.util';
 
 interface EditFormData {
@@ -109,6 +110,7 @@ export class ActionDetailComponent implements OnInit {
 
   readonly ActionStatus   = ActionStatus;
   readonly ActionPriority = ActionPriority;
+  readonly actionStatusLabel = actionStatusLabel;
 
   readonly workspaceId = computed(() => this.item()?.workspaceId ?? '');
   /**
@@ -240,14 +242,10 @@ export class ActionDetailComponent implements OnInit {
     { value: ActionPriority.Critical, label: 'Critical' },
   ];
 
-  private readonly STATUS_MAP: Record<string, ActionStatus> = {
-    todo: ActionStatus.ToDo, inprogress: ActionStatus.InProgress,
-    inreview: ActionStatus.InReview, done: ActionStatus.Done, overdue: ActionStatus.Overdue,
-  };
-  private readonly PRIORITY_MAP: Record<string, ActionPriority> = {
-    low: ActionPriority.Low, medium: ActionPriority.Medium,
-    high: ActionPriority.High, critical: ActionPriority.Critical,
-  };
+  /** The edit form's statuses: a Deferred or Cancelled item keeps its own. */
+  get editStatusOptions(): ActionStatusOption[] {
+    return withCurrentStatus(this.STATUS_OPTIONS, this.item()?.statusCode);
+  }
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id')!;
@@ -361,8 +359,8 @@ export class ActionDetailComponent implements OnInit {
       title:       ai.title,
       description: ai.description,
       assigneeIds: ai.assignees.map(a => a.userId),
-      priority:    this.resolvePriority(ai.priority),
-      status:      this.resolveStatus(ai.status),
+      priority:    ai.priorityCode,
+      status:      ai.statusCode,
       startDate:   ai.startDate ? ai.startDate.slice(0, 10) : '',
       dueDate:     ai.dueDate.slice(0, 10),
       actualStartDate: toDateInput(ai.actualStartDate),
@@ -683,18 +681,8 @@ export class ActionDetailComponent implements OnInit {
   }
 
   dueDateClass(item: ActionItem): string {
-    if (item.isOverdue || item.status === ActionStatus.Overdue) return 'text-danger fw-semibold';
+    if (item.isOverdue || item.statusCode === ActionStatus.Overdue) return 'text-danger fw-semibold';
     if (item.daysUntilDue <= 3) return 'text-warning fw-semibold';
     return '';
-  }
-
-  private resolveStatus(val: unknown): ActionStatus {
-    if (typeof val === 'number') return val;
-    return this.STATUS_MAP[String(val).toLowerCase()] ?? ActionStatus.ToDo;
-  }
-
-  private resolvePriority(val: unknown): ActionPriority {
-    if (typeof val === 'number') return val;
-    return this.PRIORITY_MAP[String(val).toLowerCase()] ?? ActionPriority.Medium;
   }
 }

@@ -175,7 +175,7 @@
             <div class="breakdown-bars">
               @for (item of statusBreakdown(); track item.status) {
                 <div class="breakdown-row">
-                  <span class="breakdown-label">{{ item.status }}</span>
+                  <span class="breakdown-label">{{ actionStatusLabel(item.status) }}</span>
                   <div class="breakdown-track">
                     <div
                       class="breakdown-fill"

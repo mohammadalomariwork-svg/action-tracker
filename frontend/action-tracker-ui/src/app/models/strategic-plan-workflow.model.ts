@@ -5,8 +5,9 @@
 
 import { StrategicPlanStatus } from '../features/admin/models/strategic-plans.models';
 
-export type StrategicPlanApprovalStatus = 'Pending' | 'Approved' | 'Rejected';
-export type StrategicPlanApprovalRequestType = 'Initial' | 'Revision';
+// The API writes these enums as camelCase names.
+export type StrategicPlanApprovalStatus = 'pending' | 'approved' | 'rejected';
+export type StrategicPlanApprovalRequestType = 'initial' | 'revision';
 
 export interface StrategicPlanApprovalRequest {
   id: string;
@@ -14,9 +15,9 @@ export interface StrategicPlanApprovalRequest {
   planName: string;
   orgUnitId: string;
   orgUnitName: string;
-  requestType: StrategicPlanApprovalRequestType | number;
+  requestType: StrategicPlanApprovalRequestType;
   requestTypeName: string;
-  status: StrategicPlanApprovalStatus | number;
+  status: StrategicPlanApprovalStatus;
   statusName: string;
   requestedByUserId: string;
   requestedByDisplayName: string;
@@ -95,8 +96,8 @@ export interface ApprovalAuthorityDto {
   sourceOrgUnitName: string;
 }
 
-export const STRATEGIC_PLAN_APPROVAL_STATUS_CONFIG: Record<string, { label: string; cssClass: string }> = {
-  Pending:  { label: 'Pending',  cssClass: 'bg-warning text-dark' },
-  Approved: { label: 'Approved', cssClass: 'bg-success text-white' },
-  Rejected: { label: 'Rejected', cssClass: 'bg-danger text-white' },
+export const STRATEGIC_PLAN_APPROVAL_STATUS_CONFIG: Record<StrategicPlanApprovalStatus, { label: string; cssClass: string }> = {
+  pending:  { label: 'Pending',  cssClass: 'bg-warning text-dark' },
+  approved: { label: 'Approved', cssClass: 'bg-success text-white' },
+  rejected: { label: 'Rejected', cssClass: 'bg-danger text-white' },
 };

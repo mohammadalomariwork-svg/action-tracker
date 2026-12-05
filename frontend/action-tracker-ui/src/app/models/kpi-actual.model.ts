@@ -5,14 +5,16 @@
  * fields all live on the entity. There is no separate "request" table.
  */
 
-export type KpiActualStatus = 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected';
-export type KpiActualPeriodType = 'Quarter' | 'SemiAnnual' | 'Annual';
-export type KpiDirection = 'HigherIsBetter' | 'LowerIsBetter' | 'OnTarget';
+// The API writes these enums as camelCase names.
+export type KpiActualStatus = 'draft' | 'pendingApproval' | 'approved' | 'rejected';
+export type KpiActualPeriodType = 'quarter' | 'semiAnnual' | 'annual';
+export type KpiDirection = 'higherIsBetter' | 'lowerIsBetter' | 'onTarget';
 
+/** `GET /kpi-actuals/history` takes the period type as a number. */
 export const KPI_ACTUAL_PERIOD_TYPE: Record<KpiActualPeriodType, number> = {
-  Quarter: 0,
-  SemiAnnual: 1,
-  Annual: 2,
+  quarter: 0,
+  semiAnnual: 1,
+  annual: 2,
 };
 
 export interface KpiActual {
@@ -24,7 +26,7 @@ export interface KpiActual {
   orgUnitId: string;
   orgUnitName: string;
 
-  periodType: KpiActualPeriodType | number;
+  periodType: KpiActualPeriodType;
   periodTypeName: string;
   periodIndex: number;
   year: number;
@@ -32,13 +34,13 @@ export interface KpiActual {
 
   actualValue: number;
   targetValue?: number | null;
-  direction: KpiDirection | number;
+  direction: KpiDirection;
   directionName: string;
   achievementPercent?: number | null;
 
   notes?: string | null;
 
-  status: KpiActualStatus | number;
+  status: KpiActualStatus;
   statusName: string;
 
   submittedByUserId?: string | null;
@@ -58,12 +60,12 @@ export interface KpiActual {
 }
 
 export interface KpiActualGridRow {
-  periodType: KpiActualPeriodType | number;
+  periodType: KpiActualPeriodType;
   periodIndex: number;
   year: number;
   periodLabel: string;
   targetValue?: number | null;
-  direction: KpiDirection | number;
+  direction: KpiDirection;
   current?: KpiActual | null;
   periodEndUtc: string;
   periodHasEnded: boolean;
@@ -73,7 +75,7 @@ export interface KpiActualGridResponse {
   kpiId: string;
   kpiTargetId: string;
   kpiName: string;
-  periodType: KpiActualPeriodType | number;
+  periodType: KpiActualPeriodType;
   periodTypeName: string;
   year: number;
   rows: KpiActualGridRow[];
@@ -81,7 +83,7 @@ export interface KpiActualGridResponse {
 
 export interface CreateKpiActualRequest {
   kpiTargetId: string;
-  periodType: KpiActualPeriodType | number;
+  periodType: KpiActualPeriodType;
   periodIndex: number;
   year: number;
   actualValue: number;
@@ -107,16 +109,9 @@ export interface KpiActualSummary {
   pendingKpiActuals: number;
 }
 
-export const KPI_ACTUAL_STATUS_CONFIG: Record<string, { label: string; cssClass: string }> = {
-  Draft:           { label: 'Draft',            cssClass: 'bg-secondary text-white' },
-  PendingApproval: { label: 'Pending Approval', cssClass: 'bg-warning text-dark' },
-  Approved:        { label: 'Approved',         cssClass: 'bg-success text-white' },
-  Rejected:        { label: 'Rejected',         cssClass: 'bg-danger text-white' },
+export const KPI_ACTUAL_STATUS_CONFIG: Record<KpiActualStatus, { label: string; cssClass: string }> = {
+  draft:           { label: 'Draft',            cssClass: 'bg-secondary text-white' },
+  pendingApproval: { label: 'Pending Approval', cssClass: 'bg-warning text-dark' },
+  approved:        { label: 'Approved',         cssClass: 'bg-success text-white' },
+  rejected:        { label: 'Rejected',         cssClass: 'bg-danger text-white' },
 };
-
-export function statusName(status: KpiActualStatus | number): string {
-  if (typeof status === 'number') {
-    return ['Draft', 'PendingApproval', 'Approved', 'Rejected'][status] ?? 'Draft';
-  }
-  return status;
-}

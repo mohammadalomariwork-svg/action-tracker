@@ -37,6 +37,7 @@ import { ActualDatesFieldsComponent } from '../../../shared/components/actual-da
 import {
   actualDatesPatch, actualDatesProblem, actualEndEditableFor, todayInTimeZone, toDateInput,
 } from '../../../shared/utils/actual-dates.util';
+import { ActionStatusOption, withCurrentStatus } from '../../../shared/utils/action-enum.util';
 import { toActionItemUpdate } from '../../../shared/utils/action-item-payload.util';
 import { TagChipsComponent } from '../../../shared/components/tag-chips/tag-chips.component';
 import { TagInputComponent } from '../../../shared/components/tag-input/tag-input.component';
@@ -214,17 +215,6 @@ export class ActionListComponent implements OnInit, OnDestroy {
   readonly STATUS_OPTIONS   = STATUS_OPTIONS;
   readonly PRIORITY_OPTIONS = PRIORITY_OPTIONS;
   readonly PAGE_SIZE_OPTIONS = [10, 20, 50];
-
-  // ── Claim maps (same as workspace-detail) ─────────────
-  private readonly STATUS_MAP: Record<string, ActionStatus> = {
-    todo: ActionStatus.ToDo, inprogress: ActionStatus.InProgress,
-    inreview: ActionStatus.InReview, done: ActionStatus.Done,
-    overdue: ActionStatus.Overdue,
-  };
-  private readonly PRIORITY_MAP: Record<string, ActionPriority> = {
-    low: ActionPriority.Low, medium: ActionPriority.Medium,
-    high: ActionPriority.High, critical: ActionPriority.Critical,
-  };
 
   // ── Lifecycle ─────────────────────────────────────────
   ngOnInit(): void {
@@ -500,14 +490,9 @@ export class ActionListComponent implements OnInit, OnDestroy {
     return !!this.editingActionId && actualEndEditableFor(this.actionForm.status, this.editingStandalone);
   }
 
-  private resolveStatus(val: unknown): ActionStatus {
-    if (typeof val === 'number') return val;
-    return this.STATUS_MAP[String(val).toLowerCase()] ?? ActionStatus.ToDo;
-  }
-
-  private resolvePriority(val: unknown): ActionPriority {
-    if (typeof val === 'number') return val;
-    return this.PRIORITY_MAP[String(val).toLowerCase()] ?? ActionPriority.Medium;
+  /** The edit form's statuses: a Deferred or Cancelled item keeps its own. */
+  get editStatusOptions(): ActionStatusOption[] {
+    return withCurrentStatus(this.STATUS_OPTIONS, this.editingItemRef?.statusCode);
   }
 
   // ── Planned dates after the baseline (WO-2026-11 P-4b) ─
@@ -577,8 +562,8 @@ export class ActionListComponent implements OnInit, OnDestroy {
       title:       item.title,
       description: item.description,
       assigneeIds: item.assignees.map(a => a.userId),
-      priority:    this.resolvePriority(item.priority),
-      status:      this.resolveStatus(item.status),
+      priority:    item.priorityCode,
+      status:      item.statusCode,
       startDate:   item.startDate ? item.startDate.slice(0, 10) : '',
       dueDate:     item.dueDate.slice(0, 10),
       actualStartDate: toDateInput(item.actualStartDate),
@@ -805,7 +790,7 @@ export class ActionListComponent implements OnInit, OnDestroy {
 
   // ── Due-date helpers ──────────────────────────────────
   dueDateClass(item: ActionItem): string {
-    if (item.isOverdue || item.status === ActionStatus.Overdue) return 'text-danger fw-semibold';
+    if (item.isOverdue || item.statusCode === ActionStatus.Overdue) return 'text-danger fw-semibold';
     if (item.daysUntilDue <= 3) return 'text-warning fw-semibold';
     return '';
   }
@@ -861,8 +846,8 @@ export class ActionListComponent implements OnInit, OnDestroy {
           i.workspaceTitle ?? '',
           i.projectName   ?? '',
           i.milestoneName ?? '',
-          i.priorityLabel ?? this.priorityLabel(i.priority),
-          i.statusLabel   ?? this.statusLabel(i.status),
+          i.priorityLabel,
+          i.statusLabel,
           (i.assignees ?? []).map(a => a.fullName).join(', '),
           i.startDate ? i.startDate.slice(0, 10) : '',
           i.dueDate.slice(0, 10),
@@ -906,16 +891,14 @@ export class ActionListComponent implements OnInit, OnDestroy {
         const stats = this.myStats();
         const now   = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 
-        const priorityBadge = (p: number): string => {
+        const priorityBadge = (i: ActionItem): string => {
           const map: Record<number, string> = { 4: '#dc3545', 3: '#fd7e14', 2: '#0dcaf0', 1: '#6c757d' };
-          const labels: Record<number, string> = { 4: 'Critical', 3: 'High', 2: 'Medium', 1: 'Low' };
-          return `<span style="background:${map[p]??'#6c757d'};color:#fff;padding:2px 8px;border-radius:4px;font-size:11px;">${labels[p]??p}</span>`;
+          return `<span style="background:${map[i.priorityCode]??'#6c757d'};color:#fff;padding:2px 8px;border-radius:4px;font-size:11px;">${i.priorityLabel}</span>`;
         };
-        const statusBadge = (s: number): string => {
+        const statusBadge = (i: ActionItem): string => {
           const map: Record<number, string> = { 1: '#6c757d', 2: '#0d6efd', 3: '#ffc107', 4: '#198754', 5: '#dc3545' };
-          const labels: Record<number, string> = { 1: 'To Do', 2: 'In Progress', 3: 'In Review', 4: 'Done', 5: 'Overdue' };
-          const fg = s === 3 ? '#000' : '#fff';
-          return `<span style="background:${map[s]??'#6c757d'};color:${fg};padding:2px 8px;border-radius:4px;font-size:11px;">${labels[s]??s}</span>`;
+          const fg = i.statusCode === ActionStatus.InReview ? '#000' : '#fff';
+          return `<span style="background:${map[i.statusCode]??'#6c757d'};color:${fg};padding:2px 8px;border-radius:4px;font-size:11px;">${i.statusLabel}</span>`;
         };
 
         const rows = items.map(i => `
@@ -924,8 +907,8 @@ export class ActionListComponent implements OnInit, OnDestroy {
             <td><strong>${i.title}</strong>${i.description ? `<br><small style="color:#666">${i.description.slice(0,80)}${i.description.length>80?'…':''}</small>` : ''}</td>
             <td>${i.workspaceTitle ?? ''}</td>
             <td>${(i.assignees ?? []).map(a => a.fullName).join(', ')}</td>
-            <td>${priorityBadge(+i.priority)}</td>
-            <td>${statusBadge(+i.status)}</td>
+            <td>${priorityBadge(i)}</td>
+            <td>${statusBadge(i)}</td>
             <td style="text-align:center">${i.progress}%</td>
             <td>${i.dueDate.slice(0,10)}</td>
             <td style="text-align:center">${i.isEscalated ? '🚨' : ''}</td>
@@ -987,18 +970,6 @@ export class ActionListComponent implements OnInit, OnDestroy {
         this.cdr.markForCheck();
       },
     });
-  }
-
-  // ── Label helpers for export ──────────────────────────
-  private priorityLabel(p: ActionPriority): string {
-    return ({ [ActionPriority.Critical]: 'Critical', [ActionPriority.High]: 'High',
-              [ActionPriority.Medium]: 'Medium', [ActionPriority.Low]: 'Low' } as Record<number, string>)[+p] ?? String(p);
-  }
-
-  private statusLabel(s: ActionStatus): string {
-    return ({ [ActionStatus.ToDo]: 'To Do', [ActionStatus.InProgress]: 'In Progress',
-              [ActionStatus.InReview]: 'In Review', [ActionStatus.Done]: 'Done',
-              [ActionStatus.Overdue]: 'Overdue' } as Record<number, string>)[+s] ?? String(s);
   }
 
   trackById(_: number, item: ActionItem): string { return item.id; }

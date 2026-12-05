@@ -56,7 +56,8 @@ export interface KpiTarget {
   baseline?: number | null;
   dataSource?: string | null;
   calculationNotes?: string | null;
-  direction: KpiDirection;
+  /** The API's name; `KpiDirection` is only for requests. */
+  direction: 'higherIsBetter' | 'lowerIsBetter' | 'onTarget';
   createdAt?: string;
   updatedAt?: string;
   createdBy?: string;

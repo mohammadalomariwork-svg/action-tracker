@@ -18,6 +18,7 @@ import { WorkspaceSummary }       from '../../workspaces/models/workspace.model'
 import { KpiCardComponent }       from '../../../shared/components/kpi-card/kpi-card.component';
 import { StatusBadgeComponent }   from '../../../shared/components/status-badge/status-badge.component';
 import { PriorityBadgeComponent } from '../../../shared/components/priority-badge/priority-badge.component';
+import { actionStatusLabel } from '../../../shared/utils/action-enum.util';
 import { PageHeaderComponent }    from '../../../shared/components/page-header/page-header.component';
 import { BreadcrumbComponent }    from '../../../shared/components/breadcrumb/breadcrumb.component';
 
@@ -267,7 +268,7 @@ export class ManagementDashboardComponent implements OnInit, OnDestroy {
     // Doughnut
     const sb = data.statusBreakdown;
     this.doughnutData = {
-      labels: sb.map(s => s.status),
+      labels: sb.map(s => actionStatusLabel(s.status)),
       datasets: [{
         data:            sb.map(s => s.count),
         backgroundColor: sb.map(s => STATUS_COLORS[s.status.replace(/\s/g, '')] ?? s.color),

@@ -37,6 +37,7 @@ import { WorkingDaysComponent } from '../../../shared/components/working-days/wo
 import { nonWorkingDatesMessage, workingDayValidator } from '../../../shared/validators/working-day.validator';
 import { injectWorkspaceCalendar } from '../../../services/workspace-calendar.service';
 import { actualDatesPatch, actualDatesProblem, todayInTimeZone, toDateInput } from '../../../shared/utils/actual-dates.util';
+import { withCurrentStatus } from '../../../shared/utils/action-enum.util';
 import { toActionItemUpdate } from '../../../shared/utils/action-item-payload.util';
 import { TagInputComponent } from '../../../shared/components/tag-input/tag-input.component';
 import { cleanTags, tagsPatch, tagsProblem } from '../../../shared/utils/tag-rules.util';
@@ -130,10 +131,10 @@ export class ActionFormComponent implements OnInit, OnDestroy {
 
   readonly filteredStatusOptions = computed(() => {
     const item = this.editItem();
-    if (item?.isStandalone && this.isEditMode()) {
-      return STATUS_OPTIONS.filter(o => !this.RESTRICTED_STATUSES.includes(o.value));
-    }
-    return STATUS_OPTIONS;
+    const options = item?.isStandalone && this.isEditMode()
+      ? STATUS_OPTIONS.filter(o => !this.RESTRICTED_STATUSES.includes(o.value))
+      : STATUS_OPTIONS;
+    return withCurrentStatus(options, item?.statusCode);
   });
 
   readonly pageTitle = computed(() => {
@@ -307,8 +308,8 @@ export class ActionFormComponent implements OnInit, OnDestroy {
           description: item.description,
           workspaceId: item.workspaceId,
           assigneeIds: item.assignees.map(a => a.userId),
-          priority:    item.priority,
-          status:      item.status,
+          priority:    item.priorityCode,
+          status:      item.statusCode,
           startDate:   item.startDate ? item.startDate.slice(0, 10) : '',
           dueDate:     item.dueDate.slice(0, 10),
           actualStartDate: toDateInput(item.actualStartDate),
