@@ -60,6 +60,7 @@ public class DashboardWidgetDataIntegrationTests : DashboardWidgetTestBase, ICla
         "projects.portfolio" => ("/api/workspaces/summary", true),
         "strategy.stats"     => ($"/api/dashboard/strategy?year={year ?? DateTime.UtcNow.Year}", true),
         "actions.by-tag" or "projects.behind-baseline" => null,             // new — checked on their own
+        "staff.on-time-ranking" or "staff.overdue-by-person" or "staff.scorecard" => null,   // D-5 — StaffPerformanceIntegrationTests
         _ when key.StartsWith("risks.")    => null,
         _ when key.StartsWith("actions.") || key.StartsWith("staff.") => ("/api/dashboard/action-items", false),
         _ when key.StartsWith("projects.") => ("/api/dashboard/projects", false),
@@ -164,7 +165,7 @@ public class DashboardWidgetDataIntegrationTests : DashboardWidgetTestBase, ICla
     }
 
     [Fact]
-    public async Task Admin_is_shown_every_widget_and_the_staff_widgets_of_D5_say_they_have_no_data_yet()
+    public async Task Admin_with_ManagementDashboard_View_is_shown_every_widget_each_with_data()
     {
         var w = await BuildWorldAsync();
         await GrantViewAsync(w.Admin, PermissionCatalogSeeder.AreaManagementDashboard, "ManagementDashboard");
@@ -172,9 +173,9 @@ public class DashboardWidgetDataIntegrationTests : DashboardWidgetTestBase, ICla
         var batch = await DataAsync($"/api/dashboards/{dash}/data", w.Admin);
 
         Entries(batch).Select(e => e["widgetKey"]!.GetValue<string>()).Should().Equal(AllKeys);
-        var noData = Entries(batch).Where(e => e["data"] is null).Select(e => e["widgetKey"]!.GetValue<string>()).ToList();
-        noData.Should().BeEquivalentTo(AllKeys.Except(ProviderKeys));
-        noData.Should().HaveCount(3).And.OnlyContain(k => k.StartsWith("staff."));
+        ProviderKeys.Should().BeEquivalentTo(AllKeys, "every catalogue key has a provider since D-5");
+        Entries(batch).Where(e => e["data"] is null || e["note"] is not null || e["failed"]!.GetValue<bool>())
+            .Select(e => e["widgetKey"]!.GetValue<string>()).Should().BeEmpty();
     }
 
     // ── The new widgets ──────────────────────────────────────────────────────
@@ -368,6 +369,7 @@ public class DashboardWidgetDataIntegrationTests : DashboardWidgetTestBase, ICla
     public async Task A_linked_private_workspace_the_viewer_cannot_see_contributes_nothing()
     {
         var w = await BuildWorldAsync();
+        await GrantViewAsync(w.Admin, PermissionCatalogSeeder.AreaManagementDashboard, "ManagementDashboard");   // the D-5 staff widgets too
         var (withP, _) = await DashboardForAsync(w.Admin.UserId, AllKeys, links: [w.A, w.P]);
         var (onlyA, _) = await DashboardForAsync(w.Admin.UserId, AllKeys, links: [w.A]);
         var (onlyP, _) = await DashboardForAsync(w.Admin.UserId, AllKeys, links: [w.P]);
@@ -385,6 +387,7 @@ public class DashboardWidgetDataIntegrationTests : DashboardWidgetTestBase, ICla
         Int(DataOf(p, "projects.stats"), "total").Should().Be(0);
         Int(DataOf(p, "projects.portfolio"), "totalWorkspaces").Should().Be(0);
         Int(DataOf(p, "risks.top-open"), "total").Should().Be(0);
+        DataOf(p, "staff.scorecard")!["people"]!.AsArray().Should().BeEmpty();
         DataOf(p, "actions.by-tag")!["tags"]!.AsArray().Should().BeEmpty();
         DataOf(p, "strategy.projects")!["projectRows"]!.AsArray().Should().BeEmpty();
         Same(DataOf(p, "strategy.plans"), DataOf(all, "strategy.plans"), "plans are not narrowed");

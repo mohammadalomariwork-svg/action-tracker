@@ -15,7 +15,9 @@ public sealed record SystemDashboardDefinition(
 /// <summary>
 /// The four standard dashboards (WO-2026-11 D-3): the pages <c>/dashboard</c>, <c>/dashboard/actions</c>,
 /// <c>/dashboard/projects</c> and <c>/dashboard/strategy</c> as dashboard records — the same widgets in the
-/// same order and widths, assigned to everyone, each widget behind its own permission.
+/// same order and widths, assigned to everyone, each widget behind its own permission — and, since
+/// WO-2026-11 D-5, "Staff performance": the three staff-performance widgets, assigned to everyone; their
+/// permission (<c>ManagementDashboard.View</c>) decides who has the tab.
 /// <para>
 /// Widths: 1 = a third, 3 = the whole row; two 2-wide widgets next to each other share the row half and
 /// half, and a row always fills its width (the client's <c>dashboard-rows.util.ts</c> lays them out).
@@ -31,6 +33,7 @@ public static class SystemDashboards
     public const string Actions  = "actions";
     public const string Projects = "projects";
     public const string Strategy = "strategy";
+    public const string Staff    = "staff";      // WO-2026-11 D-5
 
     /// <summary>In tab order; a dashboard's sort order is its position, from 1.</summary>
     public static IReadOnlyList<SystemDashboardDefinition> All { get; } =
@@ -62,6 +65,11 @@ public static class SystemDashboards
             new("strategy.kpi-health", 2), new("strategy.objectives-ranked", 2),
             new("strategy.kpis-weakest", 2), new("strategy.projects", 2),
             new("strategy.plans", 3),
+        ]),
+        new(Staff, "Staff performance", "On-time completion, overdue items and workload per person, over the items you can see",
+        [
+            new("staff.on-time-ranking", 2), new("staff.overdue-by-person", 2),
+            new("staff.scorecard", 3),
         ]),
     ];
 }

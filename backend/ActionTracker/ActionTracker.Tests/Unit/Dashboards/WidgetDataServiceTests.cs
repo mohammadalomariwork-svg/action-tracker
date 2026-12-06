@@ -55,9 +55,11 @@ public class WidgetDataServiceTests
             .ToList();
         var db = Mock.Of<IAppDbContext>();
         var factory = new WidgetSourceFactory(db, _analytics.Object, Mock.Of<IWorkspaceAccessResolver>(),
-            Mock.Of<IWorkspaceService>(), Mock.Of<IActionItemService>(), Mock.Of<ITagSchemaState>());
+            Mock.Of<IWorkspaceService>(), Mock.Of<IActionItemService>(), Mock.Of<ITagSchemaState>(),
+            Microsoft.Extensions.Options.Options.Create(new StaffPerformanceOptions()));
         return new WidgetDataService(_viewer.Object, providers, factory, Mock.Of<IActionItemService>(),
-            Mock.Of<IWorkspaceAccessResolver>(), db, NullLogger<WidgetDataService>.Instance);
+            Mock.Of<IWorkspaceAccessResolver>(), db, NullLogger<WidgetDataService>.Instance,
+            Microsoft.Extensions.Options.Options.Create(new StaffPerformanceOptions()));
     }
 
     [Fact]
@@ -99,15 +101,35 @@ public class WidgetDataServiceTests
         _analytics.VerifyNoOtherCalls();
     }
 
+    /// <summary>WO-2026-11 D-5: every catalogue key has a provider; staff widgets of one period share one computation.</summary>
     [Fact]
-    public async Task A_widget_without_a_provider_gets_the_note_and_no_computation()
+    public async Task The_staff_widgets_share_one_computation_per_period_and_the_overdue_widget_reads_the_default_one()
     {
-        var service = Service(W("staff.on-time-ranking"), W("staff.overdue-by-person"), W("staff.scorecard"));
+        _analytics.Setup(a => a.GetStaffPerformanceAsync(It.IsAny<DashboardNarrowing?>(), It.IsAny<int>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((DashboardNarrowing? _, int days, DateTime? since, CancellationToken _) =>
+                new StaffPerformanceDto { PeriodDays = days, ActualDatesReliableFrom = since });
+        var service = Service(
+            W("staff.on-time-ranking"), W("staff.overdue-by-person"), W("staff.scorecard"),
+            W("staff.scorecard", config: "{\"periodDays\":30}"));
 
         var data = await service.GetDashboardDataAsync(DashboardId, null);
 
-        data.Widgets.Should().HaveCount(3).And.OnlyContain(w => w.Data == null && w.Note == WidgetDataService.NoDataYet);
+        data.Widgets.Should().HaveCount(4).And.OnlyContain(w => w.Data != null && w.Note == null && !w.Failed);
+        ((StaffPerformanceDto)data.Widgets[3].Data!).PeriodDays.Should().Be(30);
+        var since = StaffPerformanceOptions.DefaultActualDatesReliableFrom;
+        _analytics.Verify(a => a.GetStaffPerformanceAsync(null, 90, since, It.IsAny<CancellationToken>()), Times.Once);
+        _analytics.Verify(a => a.GetStaffPerformanceAsync(null, 30, since, It.IsAny<CancellationToken>()), Times.Once);
         _analytics.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public void Every_catalogue_key_has_exactly_one_provider()
+    {
+        var keys = typeof(IWidgetDataProvider).Assembly.GetTypes()
+            .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(IWidgetDataProvider).IsAssignableFrom(t))
+            .Select(t => ((IWidgetDataProvider)Activator.CreateInstance(t)!).Key)
+            .ToList();
+        keys.Should().OnlyHaveUniqueItems().And.BeEquivalentTo(WidgetCatalog.All.Select(d => d.Key));
     }
 
     /// <summary>WO-2026-11 D-3: one failing source marks its own widgets and nothing else, and is asked once.</summary>

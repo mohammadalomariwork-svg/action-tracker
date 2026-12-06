@@ -48,7 +48,8 @@ public class WidgetSourcesTests : DashboardTestBase
 
     private IWidgetSources Sources(DashboardNarrowing? narrowing = null, bool tagsAvailable = true) =>
         new WidgetSourceFactory(Db, Analytics(), Access(), Mock.Of<IWorkspaceService>(), Mock.Of<IActionItemService>(),
-            new FixedTagSchemaState(tagsAvailable)).Create(narrowing, null);
+            new FixedTagSchemaState(tagsAvailable),
+            Microsoft.Extensions.Options.Options.Create(new StaffPerformanceOptions())).Create(narrowing, null);
 
     private static DashboardNarrowing Narrow(params Guid[] workspaces) => new(workspaces, Array.Empty<Guid>());
 

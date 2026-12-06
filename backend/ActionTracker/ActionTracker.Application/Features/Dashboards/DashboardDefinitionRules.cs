@@ -230,3 +230,12 @@ public sealed class DashboardConflictException : Exception
     public static DashboardConflictException SystemLocked(string name, string what) =>
         new($"\"{name}\" is a system dashboard: {what}. Only its assignments can change; clone it to make a version you can edit.");
 }
+
+/// <summary>
+/// WO-2026-11 D-5: a drill-down request that does not fit the widget (400) — a measure the widget
+/// has no period for, an unknown measure, a level the widget does not open. The message says which.
+/// </summary>
+public sealed class DashboardDrillRequestException : ArgumentException
+{
+    public DashboardDrillRequestException(string message) : base(message) { }
+}

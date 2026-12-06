@@ -25,6 +25,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using System.Linq.Expressions;
 
 namespace ActionTracker.Application.Features.ActionItems.Services;
 
@@ -67,7 +68,32 @@ public class ActionItemService : IActionItemService
 
     public Task<PagedResult<ActionItemResponseDto>> GetAllAsync(
         ActionItemFilterDto filter, CancellationToken ct)
-        => QueryAsync(filter, subItemOnlyAssigneeId: null, ct);
+        => QueryAsync(filter, subItemOnlyAssigneeId: null, also: null, ct);
+
+    /// <inheritdoc />
+    public Task<PagedResult<ActionItemResponseDto>> GetAllAsync(
+        ActionItemFilterDto filter, Expression<Func<ActionItem, bool>>? also, CancellationToken ct)
+        => QueryAsync(filter, subItemOnlyAssigneeId: null, also, ct);
+
+    /// <inheritdoc />
+    public async Task<Dictionary<ActionStatus, int>> CountByStatusAsync(
+        ActionItemFilterDto filter, Expression<Func<ActionItem, bool>>? also, CancellationToken ct)
+    {
+        var query = await FilterAsync(_dbContext.ActionItems.AsNoTracking(), filter, subItemOnlyAssigneeId: null, also, ct);
+        return (await query.GroupBy(a => a.Status).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct))
+            .ToDictionary(g => g.Key, g => g.Count);
+    }
+
+    /// <inheritdoc />
+    public async Task<Dictionary<Guid, int>> CountByMilestoneAsync(ActionItemFilterDto filter, CancellationToken ct)
+    {
+        var query = await FilterAsync(_dbContext.ActionItems.AsNoTracking(), filter, subItemOnlyAssigneeId: null, also: null, ct);
+        return (await query.Where(a => a.MilestoneId != null)
+                .GroupBy(a => a.MilestoneId!.Value)
+                .Select(g => new { g.Key, Count = g.Count() })
+                .ToListAsync(ct))
+            .ToDictionary(g => g.Key, g => g.Count);
+    }
 
     /// <inheritdoc />
     public Task<PagedResult<ActionItemResponseDto>> GetAssignedViaSubItemsAsync(
@@ -81,26 +107,77 @@ public class ActionItemService : IActionItemService
         filter.IncludeDeleted      = false;
         filter.VisibleOrgUnitIds   = null;
         filter.VisibleWorkspaceIds = null;
-        return QueryAsync(filter, subItemOnlyAssigneeId: userId, ct);
+        return QueryAsync(filter, subItemOnlyAssigneeId: userId, also: null, ct);
     }
 
     /// <summary>
     /// The action-item list query. <paramref name="subItemOnlyAssigneeId"/>
     /// (WO-2026-11 A-2, set only by <see cref="GetAssignedViaSubItemsAsync"/>)
     /// keeps the items where that user is assigned to a live sub-item and is
-    /// not an assignee of the item itself.
+    /// not an assignee of the item itself. <paramref name="also"/> (WO-2026-11 D-5)
+    /// is a server-built condition on top — never one from a request.
     /// </summary>
     private async Task<PagedResult<ActionItemResponseDto>> QueryAsync(
-        ActionItemFilterDto filter, string? subItemOnlyAssigneeId, CancellationToken ct)
+        ActionItemFilterDto filter, string? subItemOnlyAssigneeId,
+        Expression<Func<ActionItem, bool>>? also, CancellationToken ct)
     {
-        var query = _dbContext.ActionItems
+        var query = await FilterAsync(_dbContext.ActionItems
             .Include(a => a.Workspace)
             .Include(a => a.Project)
             .Include(a => a.Milestone)
             .Include(a => a.Assignees).ThenInclude(aa => aa.User)
             .Include(a => a.Escalations).ThenInclude(e => e.EscalatedByUser)
-            .AsQueryable();
+            .AsQueryable(), filter, subItemOnlyAssigneeId, also, ct);
 
+        // Dynamic sorting
+        query = (filter.SortBy.Trim().ToLower(), filter.SortDescending) switch
+        {
+            ("title",     false) => query.OrderBy(a => a.Title),
+            ("title",     true)  => query.OrderByDescending(a => a.Title),
+            ("priority",  false) => query.OrderBy(a => a.Priority),
+            ("priority",  true)  => query.OrderByDescending(a => a.Priority),
+            ("status",    false) => query.OrderBy(a => a.Status),
+            ("status",    true)  => query.OrderByDescending(a => a.Status),
+            // WO-2026-11 D-5: grouped by status, stable across pages (the drill-down's "by status" lists).
+            ("statusdue", false) => query.OrderBy(a => a.Status).ThenBy(a => a.DueDate).ThenBy(a => a.Id),
+            ("statusdue", true)  => query.OrderByDescending(a => a.Status).ThenBy(a => a.DueDate).ThenBy(a => a.Id),
+            ("createdat", false) => query.OrderBy(a => a.CreatedAt),
+            ("createdat", true)  => query.OrderByDescending(a => a.CreatedAt),
+            ("progress",  false) => query.OrderBy(a => a.Progress),
+            ("progress",  true)  => query.OrderByDescending(a => a.Progress),
+            (_,           false) => query.OrderBy(a => a.DueDate),      // default
+            (_,           true)  => query.OrderByDescending(a => a.DueDate),
+        };
+
+        // Paginate at the entity level, then map to DTOs in memory
+        var paged = await PagedResult<ActionItem>.CreateAsync(query, filter.PageNumber, filter.PageSize, ct);
+
+        _logger.LogInformation(
+            "GetAllAsync returned {Count}/{Total} action items (page {Page})",
+            paged.Items.Count, paged.TotalCount, paged.PageNumber);
+
+        var items = paged.Items.Select(ActionItemMapper.ToDto).ToList();
+        await FillSubItemCountsAsync(items, subItemOnlyAssigneeId, ct);
+        await _tags.FillTagsAsync(items, ct);
+        await FillMyAccessAsync(items);
+
+        return new PagedResult<ActionItemResponseDto>
+        {
+            Items      = items,
+            TotalCount = paged.TotalCount,
+            PageNumber = paged.PageNumber,
+            PageSize   = paged.PageSize,
+        };
+    }
+
+    /// <summary>
+    /// Every filter of the action-item list — shared by the list and its counts
+    /// (WO-2026-11 D-5), so a count always equals the rows of the same list.
+    /// </summary>
+    private async Task<IQueryable<ActionItem>> FilterAsync(
+        IQueryable<ActionItem> query, ActionItemFilterDto filter, string? subItemOnlyAssigneeId,
+        Expression<Func<ActionItem, bool>>? also, CancellationToken ct)
+    {
         if (filter.IncludeDeleted)
             query = query.IgnoreQueryFilters()
                 .WhereWorkspaceVisibleTo(_dbContext);
@@ -195,42 +272,10 @@ public class ActionItemService : IActionItemService
                     aa.User.Email!.ToLower().Contains(term)));
         }
 
-        // Dynamic sorting
-        query = (filter.SortBy.Trim().ToLower(), filter.SortDescending) switch
-        {
-            ("title",     false) => query.OrderBy(a => a.Title),
-            ("title",     true)  => query.OrderByDescending(a => a.Title),
-            ("priority",  false) => query.OrderBy(a => a.Priority),
-            ("priority",  true)  => query.OrderByDescending(a => a.Priority),
-            ("status",    false) => query.OrderBy(a => a.Status),
-            ("status",    true)  => query.OrderByDescending(a => a.Status),
-            ("createdat", false) => query.OrderBy(a => a.CreatedAt),
-            ("createdat", true)  => query.OrderByDescending(a => a.CreatedAt),
-            ("progress",  false) => query.OrderBy(a => a.Progress),
-            ("progress",  true)  => query.OrderByDescending(a => a.Progress),
-            (_,           false) => query.OrderBy(a => a.DueDate),      // default
-            (_,           true)  => query.OrderByDescending(a => a.DueDate),
-        };
+        if (also is not null)
+            query = query.Where(also);
 
-        // Paginate at the entity level, then map to DTOs in memory
-        var paged = await PagedResult<ActionItem>.CreateAsync(query, filter.PageNumber, filter.PageSize, ct);
-
-        _logger.LogInformation(
-            "GetAllAsync returned {Count}/{Total} action items (page {Page})",
-            paged.Items.Count, paged.TotalCount, paged.PageNumber);
-
-        var items = paged.Items.Select(ActionItemMapper.ToDto).ToList();
-        await FillSubItemCountsAsync(items, subItemOnlyAssigneeId, ct);
-        await _tags.FillTagsAsync(items, ct);
-        await FillMyAccessAsync(items);
-
-        return new PagedResult<ActionItemResponseDto>
-        {
-            Items      = items,
-            TotalCount = paged.TotalCount,
-            PageNumber = paged.PageNumber,
-            PageSize   = paged.PageSize,
-        };
+        return query;
     }
 
     public async Task<ActionItemResponseDto?> GetByIdAsync(Guid id, CancellationToken ct)

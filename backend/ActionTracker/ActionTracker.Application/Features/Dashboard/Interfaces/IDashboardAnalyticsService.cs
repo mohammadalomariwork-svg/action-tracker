@@ -35,4 +35,21 @@ public interface IDashboardAnalyticsService
 
     /// <summary>Plans, objectives and KPIs keep their org-unit scope; only the project parts narrow.</summary>
     Task<StrategyDashboardDto> GetStrategyAsync(int? year, DashboardNarrowing? narrowing, CancellationToken ct);
+
+    // ── WO-2026-11 D-5 ───────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Per-person staff measures (<see cref="StaffPerformanceRules"/>) over the last
+    /// <paramref name="periodDays"/> days, counted over the action items the caller sees today,
+    /// narrowed like every other action figure. Actual ends before
+    /// <paramref name="actualDatesReliableFrom"/> are completed but not judged.
+    /// </summary>
+    Task<StaffPerformanceDto> GetStaffPerformanceAsync(
+        DashboardNarrowing? narrowing, int periodDays, DateTime? actualDatesReliableFrom, CancellationToken ct);
+
+    /// <summary>
+    /// The targets and actuals of one KPI row of <see cref="GetStrategyAsync(int?, CancellationToken)"/>
+    /// (<see cref="KpiCountRules"/>): null when the KPI is not among the caller's strategy figures.
+    /// </summary>
+    Task<StrategyKpiMeasuresDto?> GetKpiMeasuresAsync(Guid kpiId, int? year, CancellationToken ct);
 }

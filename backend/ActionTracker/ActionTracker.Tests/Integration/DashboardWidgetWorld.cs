@@ -31,12 +31,12 @@ public abstract class DashboardWidgetTestBase : DashboardsIntegrationTestBase
         public string SiblingTitle = "";              // an item of the private workspace P
     }
 
-    /// <summary>Every key with a data provider (the catalogue minus the three D-5 staff widgets).</summary>
+    /// <summary>Every key with a data provider — the whole catalogue since WO-2026-11 D-5.</summary>
     protected static readonly string[] ProviderKeys =
     [
         "actions.stats", "actions.summary", "actions.status", "actions.created-vs-completed", "actions.by-priority",
         "actions.by-due", "actions.by-age", "actions.by-workspace", "actions.my-actions", "actions.recent", "actions.by-tag",
-        "staff.team-activity", "staff.workload",
+        "staff.team-activity", "staff.workload", "staff.on-time-ranking", "staff.overdue-by-person", "staff.scorecard",
         "projects.stats", "projects.health", "projects.status", "projects.type-split", "projects.progress-bands",
         "projects.health-by-workspace", "projects.attention", "projects.milestones", "projects.by-classification",
         "projects.portfolio", "projects.behind-baseline",

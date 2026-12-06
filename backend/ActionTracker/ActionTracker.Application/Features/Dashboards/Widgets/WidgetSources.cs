@@ -11,6 +11,7 @@ using ActionTracker.Application.Features.Workspaces.Interfaces;
 using ActionTracker.Application.Helpers;
 using ActionTracker.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace ActionTracker.Application.Features.Dashboards.Widgets;
 
@@ -42,6 +43,12 @@ public interface IWidgetSources
     Task<List<TagActionsDto>> ActionsByTagAsync(CancellationToken ct);
     Task<List<ClassificationProjectsDto>> ProjectsByClassificationAsync(CancellationToken ct);
     Task<BehindBaselineData> BehindBaselineAsync(CancellationToken ct);
+
+    /// <summary>
+    /// WO-2026-11 D-5: per-person staff measures over the last <paramref name="periodDays"/> days
+    /// (<see cref="StaffPerformanceRules"/>), judged from <see cref="StaffPerformanceOptions.ActualDatesReliableFrom"/>.
+    /// </summary>
+    Task<StaffPerformanceDto> StaffPerformanceAsync(int periodDays, CancellationToken ct);
 }
 
 /// <summary>Creates the <see cref="IWidgetSources"/> of one (narrowing, year).</summary>
@@ -58,16 +65,19 @@ public sealed class WidgetSourceFactory : IWidgetSourceFactory
     private readonly IWorkspaceService _workspaces;
     private readonly IActionItemService _actions;
     private readonly ITagSchemaState _tagSchema;
+    private readonly StaffPerformanceOptions _staff;
 
     public WidgetSourceFactory(
         IAppDbContext db, IDashboardAnalyticsService analytics, IWorkspaceAccessResolver access,
-        IWorkspaceService workspaces, IActionItemService actions, ITagSchemaState tagSchema)
+        IWorkspaceService workspaces, IActionItemService actions, ITagSchemaState tagSchema,
+        IOptions<StaffPerformanceOptions> staff)
     {
         _db = db; _analytics = analytics; _access = access; _workspaces = workspaces; _actions = actions; _tagSchema = tagSchema;
+        _staff = staff.Value;
     }
 
     public IWidgetSources Create(DashboardNarrowing? narrowing, int? year) =>
-        new WidgetSources(_db, _analytics, _access, _workspaces, _actions, _tagSchema, narrowing, year);
+        new WidgetSources(_db, _analytics, _access, _workspaces, _actions, _tagSchema, narrowing, year, _staff);
 }
 
 internal sealed class WidgetSources : IWidgetSources
@@ -78,6 +88,7 @@ internal sealed class WidgetSources : IWidgetSources
     private readonly IWorkspaceService _workspaces;
     private readonly IActionItemService _actions;
     private readonly ITagSchemaState _tagSchema;
+    private readonly StaffPerformanceOptions _staff;
 
     /// <summary>Computed sources by key — sequential use only (one DbContext).</summary>
     private readonly Dictionary<string, object> _cache = new();
@@ -85,9 +96,10 @@ internal sealed class WidgetSources : IWidgetSources
     public WidgetSources(
         IAppDbContext db, IDashboardAnalyticsService analytics, IWorkspaceAccessResolver access,
         IWorkspaceService workspaces, IActionItemService actions, ITagSchemaState tagSchema,
-        DashboardNarrowing? narrowing, int? year)
+        DashboardNarrowing? narrowing, int? year, StaffPerformanceOptions staff)
     {
         _db = db; _analytics = analytics; _access = access; _workspaces = workspaces; _actions = actions; _tagSchema = tagSchema;
+        _staff = staff;
         Narrowing = narrowing;
         Year = year;
     }
@@ -134,6 +146,10 @@ internal sealed class WidgetSources : IWidgetSources
 
     public Task<StrategyDashboardDto> StrategyAsync(CancellationToken ct) =>
         Once("strategy", () => _analytics.GetStrategyAsync(Year, Narrowing, ct));
+
+    public Task<StaffPerformanceDto> StaffPerformanceAsync(int periodDays, CancellationToken ct) =>
+        Once($"staff:{periodDays}", () =>
+            _analytics.GetStaffPerformanceAsync(Narrowing, periodDays, _staff.ActualDatesReliableFrom, ct));
 
     /// <summary>
     /// <c>GET /api/workspaces/summary</c> without its <c>workspaceId</c> parameter: the caller's

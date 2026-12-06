@@ -31,12 +31,15 @@ public class DashboardsController : ControllerBase
 {
     private readonly IDashboardViewerService _viewer;
     private readonly IWidgetDataService _data;
+    private readonly IWidgetDrillService _drill;
     private readonly IAuthorizationService _authorization;
 
-    public DashboardsController(IDashboardViewerService viewer, IWidgetDataService data, IAuthorizationService authorization)
+    public DashboardsController(
+        IDashboardViewerService viewer, IWidgetDataService data, IWidgetDrillService drill, IAuthorizationService authorization)
     {
         _viewer        = viewer;
         _data          = data;
+        _drill         = drill;
         _authorization = authorization;
     }
 
@@ -117,28 +120,29 @@ public class DashboardsController : ControllerBase
     /// The action items behind a widget's figure (its drill-down): the filters of
     /// <c>GET /api/action-items</c> (<c>mine=true</c>: of <c>/my-actions</c>) under the widget's
     /// scope. A filter can only narrow; the tag filter needs <c>ActionItems.View</c>.
+    /// WO-2026-11 D-5: <c>measure</c> (<c>assigned</c>, <c>completed</c>, <c>onTime</c>, <c>late</c>,
+    /// <c>notJudged</c>, <c>noActualEnd</c>) lists the items behind a staff figure over the period stored on
+    /// the widget — 400 for a widget without a period; <c>sortBy=statusDue</c> groups the rows by status.
     /// </summary>
     [HttpGet("{id:guid}/widgets/{widgetId:guid}/items")]
     [Authorize(Policy = PermissionPolicies.DashboardView)]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<ActionItemResponseDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> GetWidgetItems(
-        Guid id, Guid widgetId, [FromQuery] ActionItemFilterDto filter, [FromQuery] bool mine, CancellationToken ct)
+        Guid id, Guid widgetId, [FromQuery] ActionItemFilterDto filter, [FromQuery] bool mine,
+        [FromQuery] string? measure, CancellationToken ct)
     {
-        // The same rule as the action-item list (WO-2026-11 A-5).
-        if (filter.TagIds is { Count: > 0 }
-            && !(await _authorization.AuthorizeAsync(User, PermissionPolicies.ActionItemsView)).Succeeded)
-            return StatusCode(StatusCodes.Status403Forbidden,
-                ApiResponse<string>.Fail("You need the ActionItems.View permission to filter by tag."));
+        if (await TagFilterRefusedAsync(filter) is { } refused) return refused;
 
         return await Run(async () =>
         {
             try
             {
                 return Ok(ApiResponse<PagedResult<ActionItemResponseDto>>.Ok(
-                    await _data.GetDrilldownItemsAsync(id, widgetId, filter, mine, ct)));
+                    await _data.GetDrilldownItemsAsync(id, widgetId, filter, mine, measure, ct)));
             }
             catch (TagsUnavailableException ex)
             {
@@ -146,6 +150,91 @@ public class DashboardsController : ControllerBase
             }
         });
     }
+
+    /// <summary>
+    /// WO-2026-11 D-5: the rows of <c>/items</c> for the same query counted per status, in status order
+    /// (statuses with none left out) — the group headers of a "by status" drill-down. Same rules as <c>/items</c>.
+    /// </summary>
+    [HttpGet("{id:guid}/widgets/{widgetId:guid}/items/status-counts")]
+    [Authorize(Policy = PermissionPolicies.DashboardView)]
+    [ProducesResponseType(typeof(ApiResponse<List<ActionItemStatusCountDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> GetWidgetItemStatusCounts(
+        Guid id, Guid widgetId, [FromQuery] ActionItemFilterDto filter, [FromQuery] bool mine,
+        [FromQuery] string? measure, CancellationToken ct)
+    {
+        if (await TagFilterRefusedAsync(filter) is { } refused) return refused;
+
+        return await Run(async () =>
+        {
+            try
+            {
+                return Ok(ApiResponse<List<ActionItemStatusCountDto>>.Ok(
+                    await _data.GetDrilldownStatusCountsAsync(id, widgetId, filter, mine, measure, ct)));
+            }
+            catch (TagsUnavailableException ex)
+            {
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, ApiResponse<string>.Fail(ex.Message));
+            }
+        });
+    }
+
+    /// <summary>
+    /// WO-2026-11 D-5: a project row's milestones (live, not Cancelled — its <c>milestonesTotal</c>), each with
+    /// <c>actionCount</c> = the rows of <c>/items?projectId=&amp;milestoneId=</c> (same <c>workspaceId</c>).
+    /// Needs <c>Milestones.View</c> (403 with the reason); 404 unless the project is in the widget's scope.
+    /// </summary>
+    [HttpGet("{id:guid}/widgets/{widgetId:guid}/projects/{projectId:guid}/milestones")]
+    [Authorize(Policy = PermissionPolicies.DashboardView)]
+    [ProducesResponseType(typeof(ApiResponse<DrillProjectMilestonesDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetProjectMilestones(
+        Guid id, Guid widgetId, Guid projectId, [FromQuery] Guid? workspaceId, CancellationToken ct)
+    {
+        if (!(await _authorization.AuthorizeAsync(User, PermissionPolicies.MilestonesView)).Succeeded)
+            return StatusCode(StatusCodes.Status403Forbidden,
+                ApiResponse<string>.Fail("You need the Milestones.View permission to see a project's milestones."));
+
+        return await Run(async () => Ok(ApiResponse<DrillProjectMilestonesDto>.Ok(
+            await _drill.GetProjectMilestonesAsync(id, widgetId, projectId, workspaceId, ct))));
+    }
+
+    /// <summary>
+    /// WO-2026-11 D-5: the targets and actuals a KPI row counted for <c>year</c> (default: the current year).
+    /// Targets need <c>KPIs.View</c>, actuals <c>KpiActuals.View</c> — a list the caller may not open is null
+    /// with the reason, neither is 403. 404 unless the KPI is among the caller's strategy figures.
+    /// </summary>
+    [HttpGet("{id:guid}/widgets/{widgetId:guid}/kpis/{kpiId:guid}/measures")]
+    [Authorize(Policy = PermissionPolicies.DashboardView)]
+    [ProducesResponseType(typeof(ApiResponse<DrillKpiMeasuresDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetKpiMeasures(
+        Guid id, Guid widgetId, Guid kpiId, [FromQuery] int? year, CancellationToken ct)
+    {
+        var targets = (await _authorization.AuthorizeAsync(User, PermissionPolicies.KPIsView)).Succeeded;
+        var actuals = (await _authorization.AuthorizeAsync(User, PermissionPolicies.KpiActualsView)).Succeeded;
+        if (!targets && !actuals)
+            return StatusCode(StatusCodes.Status403Forbidden,
+                ApiResponse<string>.Fail("You need the KPIs.View or KpiActuals.View permission to see a KPI's targets and actuals."));
+
+        return await Run(async () => Ok(ApiResponse<DrillKpiMeasuresDto>.Ok(
+            await _drill.GetKpiMeasuresAsync(id, widgetId, kpiId, year, targets, actuals, ct))));
+    }
+
+    /// <summary>The same rule as the action-item list (WO-2026-11 A-5): the tag filter needs ActionItems.View.</summary>
+    private async Task<IActionResult?> TagFilterRefusedAsync(ActionItemFilterDto filter) =>
+        filter.TagIds is { Count: > 0 }
+        && !(await _authorization.AuthorizeAsync(User, PermissionPolicies.ActionItemsView)).Succeeded
+            ? StatusCode(StatusCodes.Status403Forbidden,
+                ApiResponse<string>.Fail("You need the ActionItems.View permission to filter by tag."))
+            : null;
 
     /// <summary>404 for what is not shown to the caller, 403 with the reason for a missing widget permission.</summary>
     private static async Task<IActionResult> Run(Func<Task<IActionResult>> action)
@@ -161,6 +250,10 @@ public class DashboardsController : ControllerBase
         catch (DashboardWidgetForbiddenException ex)
         {
             return new ObjectResult(ApiResponse<string>.Fail(ex.Message)) { StatusCode = StatusCodes.Status403Forbidden };
+        }
+        catch (DashboardDrillRequestException ex)   // WO-2026-11 D-5
+        {
+            return new BadRequestObjectResult(ApiResponse<string>.Fail(ex.Message));
         }
     }
 }

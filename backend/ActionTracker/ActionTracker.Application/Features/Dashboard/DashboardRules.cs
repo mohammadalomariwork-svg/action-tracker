@@ -302,3 +302,137 @@ public static class BaselineRules
     public static bool IsBehind(DateTime plannedEnd, DateTime? baselineEnd) =>
         SlipDays(plannedEnd, baselineEnd) is > 0;
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+// WO-2026-11 D-5 — staff performance and the drill-down levels. New classes only:
+// the rules above are unchanged.
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// <summary>
+/// The KPI figures of the strategy dashboard named as rules, so the drill-down level
+/// "KPI → targets and actuals" lists exactly the rows a KPI row counted
+/// (<c>StrategyKpiRowDto.TargetCount</c> / <c>ActualCount</c>). Same behaviour as before D-5.
+/// </summary>
+public static class KpiCountRules
+{
+    /// <summary>A target of the year counts when it has a value.</summary>
+    public static bool CountsAsTarget(decimal? target) => target.HasValue;
+
+    /// <summary>An actual of the year counts when it is approved and its achievement can be worked out.</summary>
+    public static bool CountsAsActual(KpiActualStatus status, decimal? achievement) =>
+        status == KpiActualStatus.Approved && achievement.HasValue;
+}
+
+/// <summary>
+/// Per-person measures of the staff-performance widgets (<c>staff.on-time-ranking</c>,
+/// <c>staff.overdue-by-person</c>, <c>staff.scorecard</c>). A person's figures count the action
+/// items they are assigned to (<c>ActionItemAssignees</c>) inside the widget's scope — an item
+/// with several assignees counts in full for each, sub-item assignments are not counted.
+/// Days are UTC calendar days, as everywhere on the dashboards; actual dates are calendar days.
+/// <list type="bullet">
+/// <item><b>Period</b>: the last N days ending today, from today − (N − 1).</item>
+/// <item><b>Assigned</b>: planned end inside the period; Deferred and Cancelled are left out.</item>
+/// <item><b>Completed</b>: Done with an actual end on or after the period's first day (an actual end is
+/// never after today in the workspace's time zone, so there is no upper bound). Done without an
+/// actual end is not completed in any period — counted on its own (<see cref="NoActualEnd"/>).</item>
+/// <item><b>Judged</b>: completed with an actual end on or after <c>ActualDatesReliableFrom</c>
+/// (<c>Dashboards:StaffPerformance</c>). Earlier actual ends were written by the A-1 migration from
+/// the last-edited day, so they count as completed but not as on time or late (<see cref="NotJudged"/>).</item>
+/// <item><b>On time</b> / <b>late</b>: judged, actual end not after / after the planned end, by date.</item>
+/// <item><b>On-time %</b>: on time ÷ judged. <b>Average days late</b>: over the late ones.</item>
+/// <item><b>Overdue now</b> and <b>open workload</b>: <see cref="ActionItemRules.IsOverdue"/> and
+/// <see cref="ActionItemRules.IsOpen"/>, today — no period.</item>
+/// </list>
+/// Each rule exists as a function and as a predicate; the drill-down lists use the predicates
+/// (<see cref="MeasurePredicate"/>), so every figure equals the rows of its list.
+/// </summary>
+public static class StaffPerformanceRules
+{
+    public const int DefaultPeriodDays = 90;
+
+    // ── Measures a drill-down list can be asked for ──────────────────────────
+    public const string Assigned    = "assigned";
+    public const string Completed   = "completed";
+    public const string OnTime      = "onTime";
+    public const string Late        = "late";
+    public const string NotJudged   = "notJudged";
+    public const string NoActualEnd = "noActualEnd";
+
+    public static readonly IReadOnlyList<string> Measures = [Assigned, Completed, OnTime, Late, NotJudged, NoActualEnd];
+
+    /// <summary>The period's first day: today − (days − 1).</summary>
+    public static DateTime PeriodStart(int days, DateTime today) => today.Date.AddDays(-(Math.Max(days, 1) - 1));
+
+    public static bool IsAssigned(ActionStatus status, DateTime dueDate, DateTime from, DateTime today) =>
+        status != ActionStatus.Deferred && status != ActionStatus.Cancelled
+        && dueDate >= from && dueDate < today.Date.AddDays(1);
+
+    public static bool IsCompleted(ActionStatus status, DateTime? actualEnd, DateTime from) =>
+        status == ActionStatus.Done && actualEnd is { } end && end >= from;
+
+    /// <summary>The actual end can be judged: on or after the reliable-from day (none set = every one).</summary>
+    public static bool IsReliable(DateTime actualEnd, DateTime? reliableFrom) =>
+        reliableFrom is not { } since || actualEnd >= since.Date;
+
+    public static bool IsOnTime(DateTime actualEnd, DateTime dueDate) => actualEnd.Date <= dueDate.Date;
+
+    /// <summary>Calendar days the actual end lies after the planned end (0 or less = on time).</summary>
+    public static int DaysLate(DateTime actualEnd, DateTime dueDate) => (actualEnd.Date - dueDate.Date).Days;
+
+    public static bool IsDoneWithoutActualEnd(ActionStatus status, DateTime? actualEnd) =>
+        status == ActionStatus.Done && actualEnd is null;
+
+    /// <summary>Calendar days an overdue item is past its planned end (never below 0).</summary>
+    public static int DaysOverdue(DateTime dueDate, DateTime today) => Math.Max(0, (today.Date - dueDate.Date).Days);
+
+    /// <summary>On time ÷ judged as a percentage (1 decimal); null when nothing was judged.</summary>
+    public static decimal? OnTimeRate(int onTime, int late) =>
+        onTime + late > 0 ? Math.Round((decimal)onTime / (onTime + late) * 100m, 1) : null;
+
+    /// <summary>Mean days late (1 decimal); null when nothing was late.</summary>
+    public static decimal? AverageDaysLate(IReadOnlyCollection<int> daysLate) =>
+        daysLate.Count > 0 ? Math.Round((decimal)daysLate.Sum() / daysLate.Count, 1) : null;
+
+    /// <summary>
+    /// A measure as a database predicate (items with at least one assignee); null for an unknown
+    /// key. <paramref name="from"/> is <see cref="PeriodStart"/> of the widget's period.
+    /// </summary>
+    public static Expression<Func<ActionItem, bool>>? MeasurePredicate(
+        string? measure, DateTime from, DateTime today, DateTime? reliableFrom)
+    {
+        var tomorrow = today.Date.AddDays(1);
+        var since    = reliableFrom?.Date;
+
+        return measure switch
+        {
+            Assigned => a => a.Assignees.Any()
+                && a.Status != ActionStatus.Deferred && a.Status != ActionStatus.Cancelled
+                && a.DueDate >= from && a.DueDate < tomorrow,
+            Completed => a => a.Assignees.Any()
+                && a.Status == ActionStatus.Done && a.ActualEndDate != null && a.ActualEndDate >= from,
+            OnTime => since == null
+                ? a => a.Assignees.Any()
+                    && a.Status == ActionStatus.Done && a.ActualEndDate != null && a.ActualEndDate >= from
+                    && a.ActualEndDate.Value.Date <= a.DueDate.Date
+                : a => a.Assignees.Any()
+                    && a.Status == ActionStatus.Done && a.ActualEndDate != null && a.ActualEndDate >= from
+                    && a.ActualEndDate >= since
+                    && a.ActualEndDate.Value.Date <= a.DueDate.Date,
+            Late => since == null
+                ? a => a.Assignees.Any()
+                    && a.Status == ActionStatus.Done && a.ActualEndDate != null && a.ActualEndDate >= from
+                    && a.ActualEndDate.Value.Date > a.DueDate.Date
+                : a => a.Assignees.Any()
+                    && a.Status == ActionStatus.Done && a.ActualEndDate != null && a.ActualEndDate >= from
+                    && a.ActualEndDate >= since
+                    && a.ActualEndDate.Value.Date > a.DueDate.Date,
+            NotJudged => since == null
+                ? a => false
+                : a => a.Assignees.Any()
+                    && a.Status == ActionStatus.Done && a.ActualEndDate != null && a.ActualEndDate >= from
+                    && a.ActualEndDate < since,
+            NoActualEnd => a => a.Assignees.Any() && a.Status == ActionStatus.Done && a.ActualEndDate == null,
+            _ => null,
+        };
+    }
+}

@@ -134,7 +134,27 @@ public class SystemDashboardEquivalenceTests : DashboardTestBase
         User("u-team", "Team Member");
         var mine = await As("u-team", () => Viewer().GetMineAsync());
         mine.Single(d => d.SystemKey == "strategy").Widgets.Should().BeEmpty();
-        mine.Where(d => d.SystemKey != "strategy").Should().OnlyContain(d => d.Widgets.Count > 0);
+        mine.Single(d => d.SystemKey == "staff").Widgets.Should().BeEmpty();   // WO-2026-11 D-5: ManagementDashboard.View
+        mine.Where(d => d.SystemKey is not ("strategy" or "staff")).Should().OnlyContain(d => d.Widgets.Count > 0);
+    }
+
+    /// <summary>
+    /// WO-2026-11 D-5: "Staff performance" is assigned to everyone, but its three widgets need
+    /// ManagementDashboard.View, which no role holds in production — so nobody has the tab until it is granted.
+    /// </summary>
+    [Fact]
+    public async Task Staff_performance_is_a_tab_only_for_holders_of_ManagementDashboard_View()
+    {
+        User("u-lead", "Project Manager");
+        (await TabsAsync("u-lead")).Select(t => t.Page).Should().Equal("Overview", "Action Items", "Projects");
+
+        Grant("Project Manager", "ManagementDashboard");
+        var tabs = await TabsAsync("u-lead");
+        tabs.Select(t => t.Page).Should().Equal("Overview", "Action Items", "Projects", "Staff performance");
+        tabs.Last().Blocks.Should().Equal("staff.on-time-ranking", "staff.overdue-by-person", "staff.scorecard");
+
+        Revoke("u-lead", "ManagementDashboard");               // a user override takes it away again
+        (await TabsAsync("u-lead")).Select(t => t.Page).Should().Equal("Overview", "Action Items", "Projects");
     }
 
     /// <summary>Decision 2: "everyone" ranks with a role, so Overview stays the first tab next to a role's own dashboard.</summary>

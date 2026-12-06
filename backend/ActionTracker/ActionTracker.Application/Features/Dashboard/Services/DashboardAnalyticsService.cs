@@ -642,20 +642,20 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
             .Where(a => targetById.ContainsKey(a.KpiTargetId))
             .ToList();
 
-        // Achievement per KPI = mean over its approved actuals that have a usable target.
+        // Achievement per KPI = mean over its approved actuals that have a usable target
+        // (KpiCountRules — the KPI drill level lists the same rows, WO-2026-11 D-5).
         var achievementByKpi = actuals
-            .Where(a => a.Status == KpiActualStatus.Approved)
             .Select(a =>
             {
                 var t = targetById[a.KpiTargetId];
-                return new { t.KpiId, Value = KpiAchievement.Compute(a.ActualValue, t.Target, t.Direction) };
+                return new { t.KpiId, a.Status, Value = KpiAchievement.Compute(a.ActualValue, t.Target, t.Direction) };
             })
-            .Where(x => x.Value.HasValue)
+            .Where(x => KpiCountRules.CountsAsActual(x.Status, x.Value))
             .GroupBy(x => x.KpiId)
             .ToDictionary(g => g.Key, g => (Value: Math.Round(g.Average(x => x.Value!.Value), 1), Count: g.Count()));
 
         var targetCountByKpi = targets
-            .Where(t => t.Target.HasValue)
+            .Where(t => KpiCountRules.CountsAsTarget(t.Target))
             .GroupBy(t => t.KpiId)
             .ToDictionary(g => g.Key, g => g.Count());
 
@@ -779,6 +779,180 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
         _logger.LogInformation(
             "Strategy dashboard for {Year}: {Plans} plans, {Objectives} objectives, {Kpis} KPIs",
             targetYear, plans.Count, objectives.Count, kpiRows.Count);
+        return dto;
+    }
+
+    /// <inheritdoc />
+    public async Task<StrategyKpiMeasuresDto?> GetKpiMeasuresAsync(Guid kpiId, int? year, CancellationToken ct)
+    {
+        var targetYear = year ?? UtcNow.Year;
+        var userId = _currentUser.UserId;
+        if (string.IsNullOrEmpty(userId)) return null;
+
+        var orgUnitIds = await _strategicScope.GetVisibleOrgUnitIdsAsync(userId, ct);
+        if (orgUnitIds is { Count: 0 }) return null;
+
+        // The chain GetStrategyAsync lists: a KPI of an objective of a plan in scope that is not archived.
+        var kpi = await _db.Kpis.AsNoTracking()
+            .Where(k => k.Id == kpiId)
+            .Select(k => new { k.Id, k.KpiNumber, k.Name, k.Unit, k.StrategicObjectiveId })
+            .SingleOrDefaultAsync(ct);
+        if (kpi is null) return null;
+
+        var objective = await _db.StrategicObjectives.AsNoTracking()
+            .Where(o => o.Id == kpi.StrategicObjectiveId && o.StrategicPlanId != null)
+            .Select(o => new { o.Id, o.ObjectiveCode, PlanId = o.StrategicPlanId!.Value })
+            .SingleOrDefaultAsync(ct);
+        if (objective is null) return null;
+
+        var planQuery = _db.StrategicPlans.AsNoTracking()
+            .Where(p => p.Id == objective.PlanId && p.Status != StrategicPlanStatus.Archived);
+        if (orgUnitIds != null) planQuery = planQuery.Where(p => orgUnitIds.Contains(p.OrgUnitId));
+        if (!await planQuery.AnyAsync(ct)) return null;
+
+        var targets = await _db.KpiTargets.AsNoTracking()
+            .Where(t => t.Year == targetYear && t.KpiId == kpi.Id)
+            .Select(t => new { t.Id, t.Year, t.Month, t.Target, t.Direction })
+            .ToListAsync(ct);
+        var targetById = targets.ToDictionary(t => t.Id);
+        var targetIds  = targets.Select(t => t.Id).ToList();
+
+        var actuals = targetIds.Count == 0
+            ? []
+            : await _db.KpiActuals.AsNoTracking()
+                .Where(a => a.Year == targetYear && targetIds.Contains(a.KpiTargetId))
+                .Select(a => new { a.Id, a.KpiTargetId, a.PeriodType, a.PeriodIndex, a.Year, a.ActualValue, a.Status })
+                .ToListAsync(ct);
+
+        return new StrategyKpiMeasuresDto
+        {
+            KpiId = kpi.Id, KpiNumber = kpi.KpiNumber, Name = kpi.Name, Unit = kpi.Unit,
+            ObjectiveId = objective.Id, ObjectiveCode = objective.ObjectiveCode, Year = targetYear,
+            Targets = targets
+                .Where(t => KpiCountRules.CountsAsTarget(t.Target))
+                .OrderBy(t => t.Month).ThenBy(t => t.Id)
+                .Select(t => new StrategyKpiTargetRowDto
+                {
+                    Id = t.Id, Year = t.Year, Month = t.Month, Target = t.Target!.Value, Direction = t.Direction,
+                })
+                .ToList(),
+            Actuals = actuals
+                .Select(a =>
+                {
+                    var t = targetById[a.KpiTargetId];
+                    return (Actual: a, Target: t, Value: KpiAchievement.Compute(a.ActualValue, t.Target, t.Direction));
+                })
+                .Where(x => KpiCountRules.CountsAsActual(x.Actual.Status, x.Value))
+                .OrderBy(x => x.Actual.PeriodType).ThenBy(x => x.Actual.PeriodIndex).ThenBy(x => x.Actual.Id)
+                .Select(x =>
+                {
+                    var health = KpiAchievement.Health(x.Value);
+                    return new StrategyKpiActualRowDto
+                    {
+                        Id = x.Actual.Id, KpiTargetId = x.Actual.KpiTargetId, PeriodType = x.Actual.PeriodType,
+                        PeriodIndex = x.Actual.PeriodIndex, Year = x.Actual.Year, ActualValue = x.Actual.ActualValue,
+                        Target = x.Target.Target!.Value, Achievement = x.Value!.Value,
+                        Health = health, HealthLabel = KpiAchievement.HealthLabel(health),
+                    };
+                })
+                .ToList(),
+        };
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Staff performance (WO-2026-11 D-5)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    private sealed class StaffRow
+    {
+        public Guid         Id            { get; init; }
+        public ActionStatus Status        { get; init; }
+        public DateTime     DueDate       { get; init; }
+        public DateTime?    ActualEndDate { get; init; }
+    }
+
+    /// <inheritdoc />
+    public async Task<StaffPerformanceDto> GetStaffPerformanceAsync(
+        DashboardNarrowing? narrowing, int periodDays, DateTime? actualDatesReliableFrom, CancellationToken ct)
+    {
+        var today = UtcNow.Date;
+        var from  = StaffPerformanceRules.PeriodStart(periodDays, today);
+        var since = actualDatesReliableFrom?.Date;
+        var dto = new StaffPerformanceDto
+        {
+            PeriodDays = periodDays, PeriodStart = from, PeriodEnd = today, ActualDatesReliableFrom = since,
+        };
+
+        // The scope of every action figure (LoadVisibleActionRowsAsync), with the columns these rules read.
+        var wsIds   = await VisibleWorkspaceIdsAsync();
+        var roleIds = await RoleProjectIdsAsync();
+        if (wsIds is { Count: 0 } && roleIds.Count == 0) return dto;
+
+        var rows = (await _db.ActionItems.AsNoTracking()
+                .InDashboardScope(wsIds, roleIds)
+                .NarrowedTo(narrowing)
+                .Select(a => new StaffRow { Id = a.Id, Status = a.Status, DueDate = a.DueDate, ActualEndDate = a.ActualEndDate })
+                .ToListAsync(ct))
+            .ToDictionary(r => r.Id);
+        if (rows.Count == 0) return dto;
+
+        // As BuildTeamAsync: the junction rows matched to the scoped items in memory.
+        var assignments = (await _db.ActionItemAssignees.AsNoTracking()
+                .Select(aa => new { aa.UserId, aa.ActionItemId })
+                .ToListAsync(ct))
+            .Where(a => rows.ContainsKey(a.ActionItemId))
+            .ToList();
+
+        bool Judged(StaffRow r) => StaffPerformanceRules.IsReliable(r.ActualEndDate!.Value, since);
+
+        var people = assignments
+            .GroupBy(a => a.UserId)
+            .Select(g =>
+            {
+                var items     = g.Select(a => rows[a.ActionItemId]).DistinctBy(r => r.Id).ToList();
+                var completed = items.Where(r => StaffPerformanceRules.IsCompleted(r.Status, r.ActualEndDate, from)).ToList();
+                var judged    = completed.Where(Judged).ToList();
+                var onTime    = judged.Count(r => StaffPerformanceRules.IsOnTime(r.ActualEndDate!.Value, r.DueDate));
+                var lateDays  = judged.Where(r => !StaffPerformanceRules.IsOnTime(r.ActualEndDate!.Value, r.DueDate))
+                    .Select(r => StaffPerformanceRules.DaysLate(r.ActualEndDate!.Value, r.DueDate)).ToList();
+                var overdue   = items.Where(r => ActionItemRules.IsOverdue(r.Status, r.DueDate, today)).ToList();
+                return new StaffMemberPerformanceDto
+                {
+                    UserId         = g.Key,
+                    Assigned       = items.Count(r => StaffPerformanceRules.IsAssigned(r.Status, r.DueDate, from, today)),
+                    Completed      = completed.Count,
+                    OnTime         = onTime,
+                    Late           = lateDays.Count,
+                    NotJudged      = completed.Count - judged.Count,
+                    OnTimeRate     = StaffPerformanceRules.OnTimeRate(onTime, lateDays.Count),
+                    AvgDaysLate    = StaffPerformanceRules.AverageDaysLate(lateDays),
+                    Overdue        = overdue.Count,
+                    MaxDaysOverdue = overdue.Count > 0 ? overdue.Max(r => StaffPerformanceRules.DaysOverdue(r.DueDate, today)) : null,
+                    Open           = items.Count(r => ActionItemRules.IsOpen(r.Status)),
+                };
+            })
+            // Someone whose items are all outside every figure (Deferred, Cancelled, done long ago) is not listed.
+            .Where(p => p.Assigned > 0 || p.Completed > 0 || p.Overdue > 0 || p.Open > 0)
+            .ToList();
+
+        var assignedItems = assignments.Select(a => rows[a.ActionItemId]).DistinctBy(r => r.Id).ToList();
+        dto.NotJudgedItems = assignedItems.Count(r =>
+            StaffPerformanceRules.IsCompleted(r.Status, r.ActualEndDate, from) && !Judged(r));
+        dto.NoActualEndItems = assignedItems.Count(r => StaffPerformanceRules.IsDoneWithoutActualEnd(r.Status, r.ActualEndDate));
+
+        var userIds = people.Select(p => p.UserId).ToList();
+        var names = (await _db.Users.AsNoTracking()
+                .Where(u => userIds.Contains(u.Id))
+                .Select(u => new { u.Id, u.FirstName, u.LastName })
+                .ToListAsync(ct))
+            .ToDictionary(u => u.Id, u => $"{u.FirstName} {u.LastName}".Trim());
+        foreach (var person in people)
+        {
+            var name = names.GetValueOrDefault(person.UserId);
+            person.UserName = string.IsNullOrWhiteSpace(name) ? "Unknown" : name;
+        }
+
+        dto.People = people.OrderBy(p => p.UserName, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.UserId, StringComparer.Ordinal).ToList();
         return dto;
     }
 

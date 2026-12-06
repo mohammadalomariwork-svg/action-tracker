@@ -5,7 +5,12 @@ using ActionTracker.Application.Features.Dashboard;
 using ActionTracker.Application.Features.Dashboards.DTOs;
 using ActionTracker.Application.Features.Dashboards.Interfaces;
 using ActionTracker.Application.Helpers;
+using ActionTracker.Domain.Entities;
+using ActionTracker.Domain.Enums;
+using ActionTracker.Application.Common.Extensions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using System.Linq.Expressions;
 
 namespace ActionTracker.Application.Features.Dashboards.Widgets;
 
@@ -37,8 +42,20 @@ public interface IWidgetDataService
     /// filter's workspace narrows the scope itself, as it does the figures (WO-2026-11 D-3), so a
     /// list still equals the figure it was opened from.
     /// </summary>
+    /// <param name="measure">
+    /// WO-2026-11 D-5: one of <see cref="StaffPerformanceRules.Measures"/> — the items behind a staff
+    /// figure, over the period stored on the widget (never one from the request). Only for a widget with
+    /// a period (<c>periodDays</c>); anything else is 400 (<see cref="DashboardDrillRequestException"/>).
+    /// </param>
     Task<PagedResult<ActionItemResponseDto>> GetDrilldownItemsAsync(
-        Guid dashboardId, Guid widgetId, ActionItemFilterDto filter, bool mine, CancellationToken ct = default);
+        Guid dashboardId, Guid widgetId, ActionItemFilterDto filter, bool mine, string? measure = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// WO-2026-11 D-5: the rows of <see cref="GetDrilldownItemsAsync"/> for the same request counted per
+    /// status, in status order — the group headers of a "by status" list. Paging and sorting do not apply.
+    /// </summary>
+    Task<List<ActionItemStatusCountDto>> GetDrilldownStatusCountsAsync(
+        Guid dashboardId, Guid widgetId, ActionItemFilterDto filter, bool mine, string? measure = null, CancellationToken ct = default);
 
     /// <summary>
     /// WO-2026-11 D-4 (the builder's preview): the data of widgets whose scope the server already worked out for
@@ -51,7 +68,7 @@ public interface IWidgetDataService
 
 public sealed class WidgetDataService : IWidgetDataService
 {
-    /// <summary>Shown for a widget without a data provider (the three WO-2026-11 D-5 staff widgets).</summary>
+    /// <summary>Shown for a widget without a data provider (none since WO-2026-11 D-5).</summary>
     public const string NoDataYet = "This widget has no data yet.";
 
     private readonly IDashboardViewerService _viewer;
@@ -61,11 +78,14 @@ public sealed class WidgetDataService : IWidgetDataService
     private readonly IWorkspaceAccessResolver _access;
     private readonly IAppDbContext _db;
     private readonly ILogger<WidgetDataService> _logger;
+    private readonly StaffPerformanceOptions _staff;
 
     public WidgetDataService(
         IDashboardViewerService viewer, IEnumerable<IWidgetDataProvider> providers, IWidgetSourceFactory sources,
-        IActionItemService actions, IWorkspaceAccessResolver access, IAppDbContext db, ILogger<WidgetDataService> logger)
+        IActionItemService actions, IWorkspaceAccessResolver access, IAppDbContext db, ILogger<WidgetDataService> logger,
+        IOptions<StaffPerformanceOptions> staff)
     {
+        _staff     = staff.Value;
         _viewer    = viewer;
         _providers = providers.ToDictionary(p => p.Key, StringComparer.Ordinal);
         _sources   = sources;
@@ -153,10 +173,46 @@ public sealed class WidgetDataService : IWidgetDataService
     }
 
     public async Task<PagedResult<ActionItemResponseDto>> GetDrilldownItemsAsync(
-        Guid dashboardId, Guid widgetId, ActionItemFilterDto filter, bool mine, CancellationToken ct = default)
+        Guid dashboardId, Guid widgetId, ActionItemFilterDto filter, bool mine, string? measure = null, CancellationToken ct = default)
     {
         var widget = (await _viewer.GetShownWidgetsAsync(dashboardId, widgetId, filter.WorkspaceId, ct)).Single();
+        var also = MeasureOf(widget, measure);
         await WidgetScopeFilters.ApplyListScopeAsync(filter, _db.CurrentUserId, mine, NarrowingOf(widget.Scope), _access);
-        return await _actions.GetAllAsync(filter, ct);
+        return also is null ? await _actions.GetAllAsync(filter, ct) : await _actions.GetAllAsync(filter, also, ct);
+    }
+
+    public async Task<List<ActionItemStatusCountDto>> GetDrilldownStatusCountsAsync(
+        Guid dashboardId, Guid widgetId, ActionItemFilterDto filter, bool mine, string? measure = null, CancellationToken ct = default)
+    {
+        var widget = (await _viewer.GetShownWidgetsAsync(dashboardId, widgetId, filter.WorkspaceId, ct)).Single();
+        var also = MeasureOf(widget, measure);
+        await WidgetScopeFilters.ApplyListScopeAsync(filter, _db.CurrentUserId, mine, NarrowingOf(widget.Scope), _access);
+        var counts = await _actions.CountByStatusAsync(filter, also, ct);
+        return counts
+            .Where(c => c.Value > 0)
+            .OrderBy(c => c.Key)
+            .Select(c => new ActionItemStatusCountDto { Status = c.Key, Label = c.Key.GetDescription(), Count = c.Value })
+            .ToList();
+    }
+
+    /// <summary>
+    /// The condition of a staff measure over the widget's stored period (WO-2026-11 D-5); null without a
+    /// measure. The same rule the figure was counted by (<see cref="StaffPerformanceRules"/>).
+    /// </summary>
+    private Expression<Func<ActionItem, bool>>? MeasureOf(ShownWidget widget, string? measure)
+    {
+        if (string.IsNullOrWhiteSpace(measure)) return null;
+
+        var definition = WidgetCatalog.Find(widget.WidgetKey)!;
+        if (definition.Settings.All(s => s.Name != WidgetCatalog.PeriodDays.Name))
+            throw new DashboardDrillRequestException($"Widget \"{widget.WidgetKey}\" has no period, so it lists no measure.");
+        if (!StaffPerformanceRules.Measures.Contains(measure, StringComparer.Ordinal))
+            throw new DashboardDrillRequestException(
+                $"\"{measure}\" is not a measure. Measures: {string.Join(", ", StaffPerformanceRules.Measures)}.");
+
+        var days  = new WidgetSettingValues(definition, widget.ConfigJson).Int(WidgetCatalog.PeriodDays.Name);
+        var today = DateTime.UtcNow.Date;
+        return StaffPerformanceRules.MeasurePredicate(
+            measure, StaffPerformanceRules.PeriodStart(days, today), today, _staff.ActualDatesReliableFrom);
     }
 }

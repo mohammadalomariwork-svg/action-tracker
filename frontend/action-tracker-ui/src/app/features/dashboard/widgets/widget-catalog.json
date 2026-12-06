@@ -29,9 +29,9 @@
   {"key": "actions.by-tag", "defaultColSpan": 1, "settings": [{"name": "topN", "label": "Rows shown", "min": 1, "max": 50, "default": 8}]},
   {"key": "staff.team-activity", "defaultColSpan": 1, "settings": [{"name": "topN", "label": "Rows shown", "min": 1, "max": 50, "default": 10}]},
   {"key": "staff.workload", "defaultColSpan": 1, "settings": [{"name": "topN", "label": "Rows shown", "min": 1, "max": 50, "default": 8}]},
-  {"key": "staff.on-time-ranking", "defaultColSpan": 1, "settings": [{"name": "topN", "label": "Rows shown", "min": 1, "max": 50, "default": 10}]},
+  {"key": "staff.on-time-ranking", "defaultColSpan": 1, "settings": [{"name": "topN", "label": "Rows shown", "min": 1, "max": 50, "default": 10}, {"name": "periodDays", "label": "Period (days)", "min": 7, "max": 730, "default": 90}]},
   {"key": "staff.overdue-by-person", "defaultColSpan": 1, "settings": [{"name": "topN", "label": "Rows shown", "min": 1, "max": 50, "default": 10}]},
-  {"key": "staff.scorecard", "defaultColSpan": 2, "settings": []},
+  {"key": "staff.scorecard", "defaultColSpan": 2, "settings": [{"name": "topN", "label": "Rows shown", "min": 1, "max": 50, "default": 10}, {"name": "periodDays", "label": "Period (days)", "min": 7, "max": 730, "default": 90}]},
   {"key": "risks.by-rating", "defaultColSpan": 1, "settings": []},
   {"key": "risks.top-open", "defaultColSpan": 2, "settings": [{"name": "topN", "label": "Rows shown", "min": 1, "max": 50, "default": 8}]}
 ]

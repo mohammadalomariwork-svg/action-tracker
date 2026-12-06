@@ -6,7 +6,7 @@ namespace ActionTracker.Application.Features.Dashboards.Widgets;
 /// The data of one catalogue key (WO-2026-11 D-2). Providers only slice the shared
 /// <see cref="IWidgetSources"/>: the counting rules stay in <c>DashboardRules.cs</c> and the
 /// scope comes from the server (<see cref="IWidgetSources.Narrowing"/>), never from a request.
-/// Exactly one provider per catalogue key, except the three D-5 staff widgets.
+/// Exactly one provider per catalogue key (the three D-5 staff widgets since WO-2026-11 D-5).
 /// </summary>
 public interface IWidgetDataProvider
 {

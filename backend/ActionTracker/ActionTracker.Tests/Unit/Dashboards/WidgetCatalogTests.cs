@@ -10,7 +10,7 @@ namespace ActionTracker.Tests.Unit.Dashboards;
 /// WO-2026-11 D-1 / D-2 — the widget catalogue holds exactly the keys of Appendix A plus the
 /// three D-2 keys (actions.summary, projects.portfolio, projects.behind-baseline) with the
 /// agreed required permissions, and widget settings are validated against each key's
-/// schema (topN and weeks only for now — decision 6).
+/// schema (topN and weeks — decision 6; periodDays since WO-2026-11 D-5).
 /// </summary>
 public class WidgetCatalogTests
 {
@@ -85,9 +85,13 @@ public class WidgetCatalogTests
     }
 
     [Fact]
-    public void Settings_are_topN_or_weeks_only_with_defaults_inside_their_range_and_widths_one_to_three()
+    public void Settings_are_topN_weeks_or_periodDays_only_with_defaults_inside_their_range_and_widths_one_to_three()
     {
-        WidgetCatalog.All.SelectMany(w => w.Settings).Select(s => s.Name).Distinct().Should().BeSubsetOf(["topN", "weeks"]);
+        WidgetCatalog.All.SelectMany(w => w.Settings).Select(s => s.Name).Distinct().Should().BeSubsetOf(["topN", "weeks", "periodDays"]);
+        // WO-2026-11 D-5: the staff measures' period, on the two widgets that have one.
+        WidgetCatalog.All.Where(w => w.Settings.Any(s => s.Name == "periodDays")).Select(w => w.Key).Should()
+            .Equal("staff.on-time-ranking", "staff.scorecard");
+        WidgetCatalog.PeriodDays.Should().Be(new WidgetSettingDefinition("periodDays", "Period (days)", WidgetSettingType.Integer, 7, 730, 90));
         WidgetCatalog.All.SelectMany(w => w.Settings).Should().OnlyContain(s => s.Default >= s.Min && s.Default <= s.Max);
         WidgetCatalog.All.Should().OnlyContain(w => w.DefaultColSpan >= 1 && w.DefaultColSpan <= 3);
         WidgetCatalog.Find("actions.created-vs-completed")!.Settings.Should().ContainSingle(s => s.Name == "weeks" && s.Default == 8);

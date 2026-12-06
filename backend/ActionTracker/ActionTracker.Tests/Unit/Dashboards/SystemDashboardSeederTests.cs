@@ -51,18 +51,19 @@ public class SystemDashboardSeederTests : DashboardTestBase
         await Db.Dashboards.IgnoreQueryFilters().AsNoTracking().SingleAsync(d => d.SystemKey == key);
 
     [Fact]
-    public async Task The_first_run_inserts_the_four_dashboards_with_their_widgets_and_one_assignment_to_everyone()
+    public async Task The_first_run_inserts_the_five_dashboards_with_their_widgets_and_one_assignment_to_everyone()
     {
         await SeedAsync();
 
         var dashboards = await Db.Dashboards.AsNoTracking().OrderBy(d => d.SortOrder).ToListAsync();
         dashboards.Select(d => (d.SystemKey, d.Name, d.SortOrder, d.IsSystem, d.IsActive)).Should().Equal(
             ("overview", "Overview", 1, true, true), ("actions", "Action Items", 2, true, true),
-            ("projects", "Projects", 3, true, true), ("strategy", "Strategy", 4, true, true));
+            ("projects", "Projects", 3, true, true), ("strategy", "Strategy", 4, true, true),
+            ("staff", "Staff performance", 5, true, true));   // WO-2026-11 D-5
 
-        // The rows the production start inserts (named in the D-3 plan).
-        (await Db.DashboardWidgets.CountAsync()).Should().Be(27);
-        (await Db.DashboardAssignments.CountAsync()).Should().Be(4);
+        // The rows a new database's first start inserts (D-3's 27 widgets + D-5's 3).
+        (await Db.DashboardWidgets.CountAsync()).Should().Be(30);
+        (await Db.DashboardAssignments.CountAsync()).Should().Be(5);
         (await Db.DashboardWidgetAudiences.CountAsync()).Should().Be(1);
         (await Db.DashboardWorkspaces.CountAsync()).Should().Be(0);
 
@@ -137,8 +138,50 @@ public class SystemDashboardSeederTests : DashboardTestBase
         (await BySystemKeyAsync("actions")).SortOrder.Should().Be(2);
         (await Db.Dashboards.AsNoTracking().Where(d => d.SystemKey != "actions").OrderBy(d => d.SortOrder).Select(d => d.Id).ToListAsync())
             .Should().Equal(others);
-        (await Db.DashboardWidgets.CountAsync()).Should().Be(27);
-        (await Db.DashboardAssignments.CountAsync()).Should().Be(4);
+        (await Db.DashboardWidgets.CountAsync()).Should().Be(30);
+        (await Db.DashboardAssignments.CountAsync()).Should().Be(5);
+    }
+
+    /// <summary>
+    /// WO-2026-11 D-5 — production today: the four D-3 dashboards (seeded 2026-12-03) and an administrator's
+    /// own at sort order 5. The next start inserts exactly "Staff performance" — 1 dashboard, 3 widgets with
+    /// <c>{}</c>, 1 assignment to everyone, no audience, no link — and changes nothing else.
+    /// </summary>
+    [Fact]
+    public async Task On_productions_four_the_next_start_inserts_exactly_Staff_performance_and_changes_nothing_else()
+    {
+        await SeedAsync();
+        var staff = await Db.Dashboards.Include(d => d.Widgets).Include(d => d.Assignments).SingleAsync(d => d.SystemKey == "staff");
+        Db.Dashboards.Remove(staff);
+        await Db.SaveChangesAsync();
+        Dashboard("test", sortOrder: 5);
+        Db.ChangeTracker.Clear();
+        var before = await SnapshotAsync();
+        var rowsBefore = (Dashboards: await Db.Dashboards.CountAsync(), Widgets: await Db.DashboardWidgets.CountAsync(),
+            Assignments: await Db.DashboardAssignments.CountAsync(), Audiences: await Db.DashboardWidgetAudiences.CountAsync(),
+            Links: await Db.DashboardWorkspaces.CountAsync());
+
+        await SeedAsync();
+
+        var inserted = await Db.Dashboards.AsNoTracking().SingleAsync(d => d.SystemKey == "staff");
+        (inserted.Name, inserted.SortOrder, inserted.IsSystem, inserted.IsActive, inserted.Description).Should()
+            .Be(("Staff performance", 5, true, true, "On-time completion, overdue items and workload per person, over the items you can see"));
+        (await Db.DashboardWidgets.AsNoTracking().Where(w => w.DashboardId == inserted.Id).OrderBy(w => w.SortOrder)
+                .Select(w => new { w.WidgetKey, w.ColSpan, w.SortOrder, w.ConfigJson, w.IsVisible, w.Title }).ToListAsync())
+            .Should().Equal(
+                new { WidgetKey = "staff.on-time-ranking", ColSpan = 2, SortOrder = 1, ConfigJson = "{}", IsVisible = true, Title = (string?)null },
+                new { WidgetKey = "staff.overdue-by-person", ColSpan = 2, SortOrder = 2, ConfigJson = "{}", IsVisible = true, Title = (string?)null },
+                new { WidgetKey = "staff.scorecard", ColSpan = 3, SortOrder = 3, ConfigJson = "{}", IsVisible = true, Title = (string?)null });
+        (await Db.DashboardAssignments.AsNoTracking().Where(a => a.DashboardId == inserted.Id).Select(a => new { a.TargetType, a.TargetId }).ToListAsync())
+            .Should().Equal(new { TargetType = DashboardTargetType.Everyone, TargetId = "*" });
+        (await Db.Dashboards.CountAsync(), await Db.DashboardWidgets.CountAsync(), await Db.DashboardAssignments.CountAsync(),
+                await Db.DashboardWidgetAudiences.CountAsync(), await Db.DashboardWorkspaces.CountAsync())
+            .Should().Be((rowsBefore.Dashboards + 1, rowsBefore.Widgets + 3, rowsBefore.Assignments + 1, rowsBefore.Audiences, rowsBefore.Links));
+
+        // Everything that was there is as it was.
+        Db.Dashboards.Remove(await Db.Dashboards.Include(d => d.Widgets).Include(d => d.Assignments).SingleAsync(d => d.SystemKey == "staff"));
+        await Db.SaveChangesAsync();
+        (await SnapshotAsync()).Should().Be(before);
     }
 
     [Fact]
@@ -163,7 +206,7 @@ public class SystemDashboardSeederTests : DashboardTestBase
 
         await SeedAsync();
         (await Db.Dashboards.AsNoTracking().OrderBy(d => d.SortOrder).Select(d => d.SystemKey).ToListAsync())
-            .Should().Equal("actions", "projects", "strategy");
+            .Should().Equal("actions", "projects", "strategy", "staff");
 
         Role(AppRoles.Admin);
         await SeedAsync();

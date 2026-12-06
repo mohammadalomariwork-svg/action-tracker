@@ -252,3 +252,91 @@ public class StrategyKpiRowDto
     public string   Health        { get; set; } = string.Empty;
     public string   HealthLabel   { get; set; } = string.Empty;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// WO-2026-11 D-5 — staff performance (StaffPerformanceRules) and the KPI drill level
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// <summary>
+/// Per-person measures over a period, counted over the action items in the widget's scope only.
+/// </summary>
+public class StaffPerformanceDto
+{
+    public int       PeriodDays  { get; set; }
+    /// <summary>First day of the period (UTC calendar day).</summary>
+    public DateTime  PeriodStart { get; set; }
+    /// <summary>Last day of the period: today (UTC).</summary>
+    public DateTime  PeriodEnd   { get; set; }
+
+    /// <summary>
+    /// Actual ends before this day are counted as completed but not judged on time or late
+    /// (<c>Dashboards:StaffPerformance:ActualDatesReliableFrom</c>); null = every actual end is judged.
+    /// </summary>
+    public DateTime? ActualDatesReliableFrom { get; set; }
+
+    /// <summary>Items completed in the period with an actual end before <see cref="ActualDatesReliableFrom"/> (each item once).</summary>
+    public int NotJudgedItems   { get; set; }
+
+    /// <summary>Done items with no actual end date (each item once) — in no period's figures.</summary>
+    public int NoActualEndItems { get; set; }
+
+    public List<StaffMemberPerformanceDto> People { get; set; } = new();
+}
+
+public class StaffMemberPerformanceDto
+{
+    public string   UserId         { get; set; } = string.Empty;
+    public string   UserName       { get; set; } = string.Empty;
+    public int      Assigned       { get; set; }
+    public int      Completed      { get; set; }
+    public int      OnTime         { get; set; }
+    public int      Late           { get; set; }
+    /// <summary>Completed in the period, actual end before the reliable-from day.</summary>
+    public int      NotJudged      { get; set; }
+    /// <summary>On time ÷ (on time + late), %; null when nothing was judged.</summary>
+    public decimal? OnTimeRate     { get; set; }
+    /// <summary>Mean calendar days late over the late completions; null when none.</summary>
+    public decimal? AvgDaysLate    { get; set; }
+    public int      Overdue        { get; set; }
+    /// <summary>Days the most overdue item is past its planned end; null when nothing is overdue.</summary>
+    public int?     MaxDaysOverdue { get; set; }
+    public int      Open           { get; set; }
+}
+
+/// <summary>The targets and actuals one KPI row of the strategy dashboard counted (<c>KpiCountRules</c>).</summary>
+public class StrategyKpiMeasuresDto
+{
+    public Guid    KpiId         { get; set; }
+    public int     KpiNumber     { get; set; }
+    public string  Name          { get; set; } = string.Empty;
+    public string? Unit          { get; set; }
+    public Guid    ObjectiveId   { get; set; }
+    public string  ObjectiveCode { get; set; } = string.Empty;
+    public int     Year          { get; set; }
+    public List<StrategyKpiTargetRowDto> Targets { get; set; } = new();
+    public List<StrategyKpiActualRowDto> Actuals { get; set; } = new();
+}
+
+public class StrategyKpiTargetRowDto
+{
+    public Guid                          Id        { get; set; }
+    public int                           Year      { get; set; }
+    public int                           Month     { get; set; }
+    public decimal                       Target    { get; set; }
+    public ActionTracker.Domain.Enums.KpiDirection Direction { get; set; }
+}
+
+public class StrategyKpiActualRowDto
+{
+    public Guid     Id          { get; set; }
+    public Guid     KpiTargetId { get; set; }
+    public ActionTracker.Domain.Enums.KpiActualPeriodType PeriodType { get; set; }
+    public int      PeriodIndex { get; set; }
+    public int      Year        { get; set; }
+    public decimal  ActualValue { get; set; }
+    public decimal  Target      { get; set; }
+    public decimal  Achievement { get; set; }
+    /// <summary>One of <c>KpiAchievement.Health*</c>.</summary>
+    public string   Health      { get; set; } = string.Empty;
+    public string   HealthLabel { get; set; } = string.Empty;
+}

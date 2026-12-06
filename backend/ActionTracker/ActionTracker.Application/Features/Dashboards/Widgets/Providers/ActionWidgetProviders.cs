@@ -129,7 +129,7 @@ public sealed class ActionsByTagProvider : WidgetDataProvider<ActionsByTagData>
         new() { Tags = await c.Sources.ActionsByTagAsync(ct) };
 }
 
-// ── Staff (the two that exist today; the D-5 ones have no provider yet) ──────
+// ── Staff (the two that existed before D-5; the D-5 ones are in StaffWidgetProviders) ──
 
 /// <summary>The Overview's Team Activity: the <c>team</c> rows of the action-items source.</summary>
 public sealed class StaffTeamActivityProvider : WidgetDataProvider<TeamData>

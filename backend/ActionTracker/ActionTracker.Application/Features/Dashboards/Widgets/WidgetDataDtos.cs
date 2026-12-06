@@ -18,7 +18,7 @@ public class WidgetDataDto
     /// <summary>The stored settings (missing ones take their catalogue default).</summary>
     public JsonElement Settings { get; set; }
 
-    /// <summary>The widget's data; null when the widget has no data provider yet (the three D-5 staff widgets).</summary>
+    /// <summary>The widget's data; null when the widget has no data provider (every catalogue key has one since D-5).</summary>
     public object? Data { get; set; }
 
     /// <summary>Why <see cref="Data"/> is null, if it is.</summary>
@@ -46,6 +46,60 @@ public class DashboardDataDto
     /// request chose; empty when nothing shown follows a workspace. More than one = a selector is offered.
     /// </summary>
     public List<DashboardWorkspaceOptionDto> Workspaces { get; set; } = new();
+}
+
+// ── Drill-down levels (WO-2026-11 D-5) ──────────────────────────────────────
+
+/// <summary>The rows of a widget's action-item list counted per status (statuses with none left out).</summary>
+public class ActionItemStatusCountDto
+{
+    public ActionTracker.Domain.Enums.ActionStatus Status { get; set; }
+    public string Label { get; set; } = string.Empty;
+    public int    Count { get; set; }
+}
+
+/// <summary>A project's milestones as its dashboard row counts them (<c>milestonesTotal</c>: live, not Cancelled).</summary>
+public class DrillProjectMilestonesDto
+{
+    public Guid   ProjectId   { get; set; }
+    public string ProjectCode { get; set; } = string.Empty;
+    public string ProjectName { get; set; } = string.Empty;
+    public List<DrillMilestoneRowDto> Milestones { get; set; } = new();
+}
+
+public class DrillMilestoneRowDto
+{
+    public Guid     Id             { get; set; }
+    public string   Code           { get; set; } = string.Empty;
+    public string   Name           { get; set; } = string.Empty;
+    public Guid     ProjectId      { get; set; }
+    public bool     IsGeneral      { get; set; }
+    public ActionTracker.Domain.Enums.MilestoneStatus Status { get; set; }
+    public string   StatusLabel    { get; set; } = string.Empty;
+    public DateTime PlannedDueDate { get; set; }
+    public decimal  Completion     { get; set; }
+    public bool     IsLate         { get; set; }
+    /// <summary>The rows of the widget's action-item list for this milestone (<c>/items?projectId=&amp;milestoneId=</c>).</summary>
+    public int      ActionCount    { get; set; }
+}
+
+/// <summary>
+/// A KPI's targets and actuals as its strategy row counts them (<c>targetCount</c> / <c>actualCount</c>).
+/// A list the caller may not open (KPIs.View / KpiActuals.View) is null, with the reason in its note.
+/// </summary>
+public class DrillKpiMeasuresDto
+{
+    public Guid    KpiId         { get; set; }
+    public int     KpiNumber     { get; set; }
+    public string  Name          { get; set; } = string.Empty;
+    public string? Unit          { get; set; }
+    public Guid    ObjectiveId   { get; set; }
+    public string  ObjectiveCode { get; set; } = string.Empty;
+    public int     Year          { get; set; }
+    public List<StrategyKpiTargetRowDto>? Targets { get; set; }
+    public string? TargetsNote   { get; set; }
+    public List<StrategyKpiActualRowDto>? Actuals { get; set; }
+    public string? ActualsNote   { get; set; }
 }
 
 // ── Action items ─────────────────────────────────────────────────────────────
@@ -96,6 +150,12 @@ public class ActionsByWorkspaceData
 public class TeamData
 {
     public List<TeamMemberActivityDto> Team { get; set; } = new();
+}
+
+/// <summary><c>staff.overdue-by-person</c> (WO-2026-11 D-5): people with overdue items, most first.</summary>
+public class StaffOverdueData
+{
+    public List<StaffMemberPerformanceDto> People { get; set; } = new();
 }
 
 /// <summary><c>actions.by-tag</c>: one row per tag (by id — tags belong to one workspace).</summary>

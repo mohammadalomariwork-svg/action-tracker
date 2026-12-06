@@ -62,7 +62,7 @@ public static class WidgetPermissions
 /// category, required permission, default width and settings schema — the keys of
 /// WO-2026-11 Appendix A (D-1) plus <c>actions.summary</c>, <c>projects.portfolio</c> and
 /// <c>projects.behind-baseline</c> (D-2). Each key's data comes from its provider in
-/// <c>Widgets/Providers</c> (D-2); the three new staff widgets get theirs in D-5.
+/// <c>Widgets/Providers</c> (D-2; the three new staff widgets since D-5).
 /// <list type="bullet">
 /// <item>Strategy widgets need <c>StrategicPlans.View</c> — the policy of <c>/api/dashboard/strategy</c>.</item>
 /// <item>Project, task and the two existing staff widgets need <c>Dashboard.View</c> — the policy of today's endpoints.</item>
@@ -72,7 +72,8 @@ public static class WidgetPermissions
 /// </list>
 /// For ranked lists and tables <c>topN</c> is the number of rows shown before "Show all" /
 /// "View all" (the data keeps today's caps); for <c>actions.recent</c> it is the number of
-/// items loaded; <c>weeks</c> is the length of the created-vs-completed trend.
+/// items loaded; <c>weeks</c> is the length of the created-vs-completed trend; <c>periodDays</c> is the
+/// staff measures' period (WO-2026-11 D-5).
 /// </summary>
 public static class WidgetCatalog
 {
@@ -86,6 +87,10 @@ public static class WidgetCatalog
     /// <summary>"Weeks" — the length of a weekly trend.</summary>
     public static readonly WidgetSettingDefinition Weeks =
         new("weeks", "Weeks", WidgetSettingType.Integer, 4, 26, 8);
+
+    /// <summary>"Period (days)" — the staff measures' period: the last N days ending today (WO-2026-11 D-5).</summary>
+    public static readonly WidgetSettingDefinition PeriodDays =
+        new("periodDays", "Period (days)", WidgetSettingType.Integer, 7, 730, 90);
 
     private static readonly WidgetSettingDefinition[] None = [];
 
@@ -175,12 +180,13 @@ public static class WidgetCatalog
           "Action items per person, busiest first.", Dash, 1, TopN(10)),
         W("staff.workload",          Staff, "Team workload",
           "Open and overdue action items per person.", Dash, 1, TopN(8)),
+        // WO-2026-11 D-5: StaffPerformanceRules, over the items in the widget's scope only.
         W("staff.on-time-ranking",   Staff, "On-time completion by person",
-          "People ranked by the share of items completed on time.", Mgmt, 1, TopN(10)),
+          "People ranked by the share of items completed on time in the period.", Mgmt, 1, TopN(10), PeriodDays),
         W("staff.overdue-by-person", Staff, "Overdue by person",
-          "Overdue action items per person.", Mgmt, 1, TopN(10)),
+          "Overdue action items per person, most first.", Mgmt, 1, TopN(10)),
         W("staff.scorecard",         Staff, "Person scorecard",
-          "Assigned, completed, completed on time, overdue, average days late and open workload per person.", Mgmt, 2),
+          "Assigned, completed, completed on time, on-time %, average days late, overdue and open workload per person.", Mgmt, 2, TopN(10), PeriodDays),
 
         // ── Risks (ProjectRiskService stats) ─────────────────────────────────
         // "Active" = every status but Closed. Not "open": the project page's Risks tab uses

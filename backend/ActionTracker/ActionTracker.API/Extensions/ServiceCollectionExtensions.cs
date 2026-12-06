@@ -141,6 +141,8 @@ public static class ServiceCollectionExtensions
         // Widget data (WO-2026-11 D-2): every IWidgetDataProvider of the Application assembly, one per catalogue key
         services.AddScoped<ActionTracker.Application.Features.Dashboards.Widgets.IWidgetSourceFactory, ActionTracker.Application.Features.Dashboards.Widgets.WidgetSourceFactory>();
         services.AddScoped<ActionTracker.Application.Features.Dashboards.Widgets.IWidgetDataService,   ActionTracker.Application.Features.Dashboards.Widgets.WidgetDataService>();
+        // WO-2026-11 D-5: the deeper drill-down levels (a project's milestones, a KPI's targets and actuals)
+        services.AddScoped<ActionTracker.Application.Features.Dashboards.Widgets.IWidgetDrillService,  ActionTracker.Application.Features.Dashboards.Widgets.WidgetDrillService>();
         foreach (var provider in typeof(ActionTracker.Application.Features.Dashboards.Widgets.IWidgetDataProvider).Assembly.GetTypes()
                      .Where(t => t is { IsClass: true, IsAbstract: false }
                          && typeof(ActionTracker.Application.Features.Dashboards.Widgets.IWidgetDataProvider).IsAssignableFrom(t)))
@@ -341,6 +343,9 @@ public static class ServiceCollectionExtensions
     {
         services.Configure<SmtpSettings>(configuration.GetSection("Smtp"));
         services.Configure<AppSettings>(configuration.GetSection("App"));
+        // WO-2026-11 D-5: the first day whose actual end dates the staff widgets judge (default 2026-11-24)
+        services.Configure<ActionTracker.Application.Features.Dashboards.Widgets.StaffPerformanceOptions>(
+            configuration.GetSection(ActionTracker.Application.Features.Dashboards.Widgets.StaffPerformanceOptions.Section));
         services.AddSingleton<ISecretProtector, ActionTracker.Infrastructure.Security.DataProtectionSecretProtector>();
         services.AddScoped<IMailServerConfigService, MailServerConfigService>();
         services.AddScoped<IEmailTemplateService, EmailTemplateService>();
