@@ -383,7 +383,8 @@ public class ActionItemsController : ControllerBase
     // -------------------------------------------------------------------------
 
     /// <summary>
-    /// Scans all non-completed items past their due date and marks them Overdue.
+    /// Marks Overdue the open items (To Do / In Progress / In Review) whose planned end is
+    /// before today — the dashboards' rule; Done, Deferred and Cancelled items are left alone.
     /// Restricted to Admin role.
     /// </summary>
     [HttpPost("process-overdue")]

@@ -10,3 +10,10 @@
 .modal.show {
   overflow-y: auto;
 }
+
+// Shown instead of Submit until the period ends (the server refuses before then).
+.kpi-submit-note {
+  font-size: 0.8rem;
+  color: var(--t2);
+  white-space: nowrap;
+}

@@ -50,24 +50,26 @@
             <td class="fw-semibold">{{ row.periodLabel }}</td>
             <td>{{ row.targetValue ?? '—' }}</td>
             <td>
-              @if (isEditable(row)) {
+              @if (canSave(row)) {
                 <input
                   type="number"
                   class="form-control form-control-sm"
                   [(ngModel)]="row.draftActual"
                   step="0.01"
+                  [attr.aria-label]="'Actual for ' + row.periodLabel"
                 />
               } @else {
                 {{ row.current?.actualValue ?? '—' }}
               }
             </td>
             <td>
-              @if (isEditable(row)) {
+              @if (canSave(row)) {
                 <input
                   type="text"
                   class="form-control form-control-sm"
                   [(ngModel)]="row.draftNotes"
                   maxlength="2000"
+                  [attr.aria-label]="'Notes for ' + row.periodLabel"
                 />
               } @else {
                 {{ row.current?.notes || '—' }}
@@ -104,40 +106,44 @@
               }
             </td>
             <td class="text-end">
-              @if (isEditable(row)) {
+              @if (canSave(row)) {
                 <button
                   type="button"
                   class="btn btn-sm btn-primary me-1"
-                  *hasPermission="'KpiActuals.Edit'"
                   (click)="saveDraft(row)"
                   [disabled]="row.saving"
                 >
-                  <i class="bi bi-save"></i> Save Draft
+                  <i class="bi bi-save" aria-hidden="true"></i> Save Draft
                 </button>
-                @if (row.current) {
+              }
+              @if (canSubmit(row)) {
+                @if (row.periodHasEnded) {
                   <button
                     type="button"
                     class="btn btn-sm btn-success me-1"
-                    *hasPermission="'KpiActuals.Create'"
                     (click)="submitForApproval(row)"
-                    [disabled]="row.submitting || !row.periodHasEnded"
-                    [title]="row.periodHasEnded
-                              ? 'Submit for approval'
-                              : 'Available after ' + row.periodLabel + ' ends on ' + formatDate(row.periodEndUtc)"
+                    [disabled]="row.submitting"
+                    title="Submit for approval"
                   >
-                    <i class="bi bi-send-check"></i> Submit
+                    <i class="bi bi-send-check" aria-hidden="true"></i> Submit
                   </button>
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-outline-danger me-1"
-                    *hasPermission="'KpiActuals.Edit'"
-                    (click)="deleteDraft(row)"
-                  >
-                    <i class="bi bi-trash"></i>
-                  </button>
+                } @else {
+                  <span class="kpi-submit-note me-1">Submit after {{ formatDate(row.periodEndUtc) }}</span>
                 }
               }
-              <button type="button" class="btn btn-sm btn-link" (click)="openHistory(row)">
+              @if (canDelete(row)) {
+                <button
+                  #deleteButton
+                  type="button"
+                  class="btn btn-sm btn-outline-danger me-1"
+                  (click)="askDelete(row, deleteButton)"
+                  title="Delete draft"
+                  [attr.aria-label]="'Delete the ' + row.periodLabel + ' draft'"
+                >
+                  <i class="bi bi-trash" aria-hidden="true"></i>
+                </button>
+              }
+              <button type="button" class="btn btn-sm btn-link" [id]="historyButtonId(row)" (click)="openHistory(row)">
                 History
               </button>
             </td>
@@ -147,6 +153,12 @@
     </table>
   </div>
 }
+
+<app-confirm-dialog #deleteDialog
+                    title="Delete draft"
+                    [message]="deleteMessage()"
+                    confirmLabel="Delete" [danger]="true"
+                    (confirmed)="onDeleteConfirmed($event)" />
 
 <!-- Evidence modal -->
 @if (evidenceModalOpen()) {

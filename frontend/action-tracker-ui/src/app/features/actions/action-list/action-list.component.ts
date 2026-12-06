@@ -38,11 +38,13 @@ import {
   actualDatesPatch, actualDatesProblem, actualEndEditableFor, todayInTimeZone, toDateInput,
 } from '../../../shared/utils/actual-dates.util';
 import { ActionStatusOption, withCurrentStatus } from '../../../shared/utils/action-enum.util';
+import { actionDueDateClass } from '../../../shared/utils/action-due.util';
 import { toActionItemUpdate } from '../../../shared/utils/action-item-payload.util';
 import { TagChipsComponent } from '../../../shared/components/tag-chips/tag-chips.component';
 import { TagInputComponent } from '../../../shared/components/tag-input/tag-input.component';
 import { TagFilterComponent } from '../../../shared/components/tag-filter/tag-filter.component';
 import { cleanTags, tagsCell, tagsPatch, tagsProblem } from '../../../shared/utils/tag-rules.util';
+import { html } from '../../../shared/utils/html-escape.util';
 import { ActionItemTagService } from '../../../services/action-item-tag.service';
 import { TagFilterOption } from '../../../models/action-item-tag.model';
 
@@ -789,10 +791,9 @@ export class ActionListComponent implements OnInit, OnDestroy {
   }
 
   // ── Due-date helpers ──────────────────────────────────
+  /** Done items are never marked (shared/utils/action-due.util.ts). */
   dueDateClass(item: ActionItem): string {
-    if (item.isOverdue || item.statusCode === ActionStatus.Overdue) return 'text-danger fw-semibold';
-    if (item.daysUntilDue <= 3) return 'text-warning fw-semibold';
-    return '';
+    return actionDueDateClass(item);
   }
 
   assigneeNames(item: ActionItem): string {
@@ -891,30 +892,34 @@ export class ActionListComponent implements OnInit, OnDestroy {
         const stats = this.myStats();
         const now   = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 
-        const priorityBadge = (i: ActionItem): string => {
+        // Every value goes through `html`, which HTML-encodes it: the print window
+        // is same-origin, so markup in a title or a name must stay text.
+        const priorityBadge = (i: ActionItem) => {
           const map: Record<number, string> = { 4: '#dc3545', 3: '#fd7e14', 2: '#0dcaf0', 1: '#6c757d' };
-          return `<span style="background:${map[i.priorityCode]??'#6c757d'};color:#fff;padding:2px 8px;border-radius:4px;font-size:11px;">${i.priorityLabel}</span>`;
+          return html`<span style="background:${map[i.priorityCode] ?? '#6c757d'};color:#fff;padding:2px 8px;border-radius:4px;font-size:11px;">${i.priorityLabel}</span>`;
         };
-        const statusBadge = (i: ActionItem): string => {
+        const statusBadge = (i: ActionItem) => {
           const map: Record<number, string> = { 1: '#6c757d', 2: '#0d6efd', 3: '#ffc107', 4: '#198754', 5: '#dc3545' };
           const fg = i.statusCode === ActionStatus.InReview ? '#000' : '#fff';
-          return `<span style="background:${map[i.statusCode]??'#6c757d'};color:${fg};padding:2px 8px;border-radius:4px;font-size:11px;">${i.statusLabel}</span>`;
+          return html`<span style="background:${map[i.statusCode] ?? '#6c757d'};color:${fg};padding:2px 8px;border-radius:4px;font-size:11px;">${i.statusLabel}</span>`;
         };
+        const description = (text: string) =>
+          html`<br><small style="color:#666">${text.slice(0, 80)}${text.length > 80 ? '…' : ''}</small>`;
 
-        const rows = items.map(i => `
+        const rows = items.map(i => html`
           <tr>
             <td>${i.actionId}</td>
-            <td><strong>${i.title}</strong>${i.description ? `<br><small style="color:#666">${i.description.slice(0,80)}${i.description.length>80?'…':''}</small>` : ''}</td>
+            <td><strong>${i.title}</strong>${i.description ? description(i.description) : ''}</td>
             <td>${i.workspaceTitle ?? ''}</td>
             <td>${(i.assignees ?? []).map(a => a.fullName).join(', ')}</td>
             <td>${priorityBadge(i)}</td>
             <td>${statusBadge(i)}</td>
             <td style="text-align:center">${i.progress}%</td>
-            <td>${i.dueDate.slice(0,10)}</td>
+            <td>${String(i.dueDate ?? '').slice(0, 10)}</td>
             <td style="text-align:center">${i.isEscalated ? '🚨' : ''}</td>
-          </tr>`).join('');
+          </tr>`);
 
-        const html = `<!DOCTYPE html><html lang="en"><head>
+        const page = html`<!DOCTYPE html><html lang="en"><head>
           <meta charset="UTF-8"/>
           <title>My Action Items – ${now}</title>
           <style>
@@ -958,7 +963,7 @@ export class ActionListComponent implements OnInit, OnDestroy {
 
         const win = window.open('', '_blank', 'width=1200,height=800');
         if (win) {
-          win.document.write(html);
+          win.document.write(page.value);
           win.document.close();
         }
         this.printingPdf.set(false);

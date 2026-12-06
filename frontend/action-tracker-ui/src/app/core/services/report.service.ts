@@ -15,6 +15,7 @@ export class ReportService {
         params = params.set(key, filter[key]);
       }
     }
-    return this.http.get(`${this.apiUrl}/export/csv`, { params, responseType: 'blob' });
+    // GET /api/reports/export-csv (ReportsController.ExportCsv, Reports.Export).
+    return this.http.get(`${this.apiUrl}/export-csv`, { params, responseType: 'blob' });
   }
 }

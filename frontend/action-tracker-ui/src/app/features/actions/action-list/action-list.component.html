@@ -266,7 +266,7 @@
             }
 
             @for (item of items(); track trackById($index, item)) {
-              <tr [class.table-danger]="item.isOverdue || item.statusCode === ActionStatus.Overdue"
+              <tr [class.table-danger]="item.isOverdue"
                   [class.wa-deleted-row]="item.isDeleted">
 
                 <!-- ID -->
@@ -400,7 +400,7 @@
       @for (item of items(); track trackById($index, item)) {
         <div class="wa-action-card"
              [class.wa-action-card--deleted]="item.isDeleted"
-             [class.border-danger]="item.isOverdue || item.statusCode === ActionStatus.Overdue">
+             [class.border-danger]="item.isOverdue">
 
           <!-- Card header: ID + badges -->
           <div class="wa-action-card__header">
@@ -553,7 +553,7 @@
               }
             } @else {
               @for (item of viaItems(); track trackById($index, item)) {
-                <tr [class.table-danger]="item.isOverdue || item.statusCode === ActionStatus.Overdue">
+                <tr [class.table-danger]="item.isOverdue">
                   <td>
                     <a class="wa-action-id" [routerLink]="['/actions', item.id, 'view']">{{ item.actionId }}</a>
                   </td>
@@ -597,7 +597,7 @@
       <div class="d-block d-md-none">
         @for (item of viaItems(); track trackById($index, item)) {
           <div class="wa-action-card"
-               [class.border-danger]="item.isOverdue || item.statusCode === ActionStatus.Overdue">
+               [class.border-danger]="item.isOverdue">
             <div class="wa-action-card__header">
               <div class="d-flex align-items-center gap-2 flex-wrap">
                 <a class="wa-action-id" [routerLink]="['/actions', item.id, 'view']">{{ item.actionId }}</a>
@@ -699,7 +699,7 @@
               </tr>
             }
             @for (item of createdByItems(); track trackById($index, item)) {
-              <tr [class.table-danger]="item.isOverdue || item.statusCode === ActionStatus.Overdue"
+              <tr [class.table-danger]="item.isOverdue"
                   [class.wa-deleted-row]="item.isDeleted">
                 <td>
                   <a class="wa-action-id" [routerLink]="['/actions', item.id, 'view']">{{ item.actionId }}</a>
@@ -798,7 +798,7 @@
       }
       @for (item of createdByItems(); track trackById($index, item)) {
         <div class="wa-action-card"
-             [class.border-danger]="item.isOverdue || item.statusCode === ActionStatus.Overdue">
+             [class.border-danger]="item.isOverdue">
           <div class="wa-action-card__header">
             <div class="d-flex align-items-center gap-2 flex-wrap">
               <a class="wa-action-id" [routerLink]="['/actions', item.id, 'view']">{{ item.actionId }}</a>

@@ -21,4 +21,24 @@ describe('RecentActionsWidgetComponent — badges read the JSON the API sends', 
     const c = TestBed.createComponent(RecentActionsWidgetComponent).componentInstance;
     expect(API_ACTION_ITEMS.map(i => c.dueDateClass(i as unknown as ActionItem))).toEqual(['', '', '', '', 'due--overdue', '', '']);
   });
+
+  it('gives a Done, Deferred or Cancelled item past or near its planned end no colour and no note', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const f = TestBed.createComponent(RecentActionsWidgetComponent);
+    const [toDo, inProgress, , done, overdue, deferred, cancelled] = API_ACTION_ITEMS as unknown as ActionItem[];
+    // As the API sends them: isOverdue only for an open item past its planned end or flagged Overdue.
+    const items = [
+      { ...done, daysUntilDue: -5 }, { ...done, daysUntilDue: 1 },
+      { ...deferred, daysUntilDue: -5 }, { ...cancelled, daysUntilDue: 1 },
+      { ...toDo, daysUntilDue: -5, isOverdue: true }, { ...overdue, daysUntilDue: 3, isOverdue: true },
+      { ...inProgress, daysUntilDue: 1 },
+    ];
+    f.componentRef.setInput('state', { data: { items }, loading: false, failed: false });
+    f.detectChanges();
+    const cells = [...(f.nativeElement as HTMLElement).querySelectorAll('.due-cell')];
+    expect(cells.map(c => c.className.replace('due-cell', '').trim()))
+      .toEqual(['', '', '', '', 'due--overdue', 'due--overdue', 'due--warning']);
+    expect(cells.map(c => c.querySelector('.due-badge')?.textContent!.trim() ?? null))
+      .toEqual([null, null, null, null, '5d overdue', 'Overdue', 'Tomorrow']);
+  });
 });

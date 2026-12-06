@@ -10,12 +10,13 @@ import { BaseChartDirective, provideCharts, withDefaultRegisterables } from 'ng2
 
 import { DashboardService } from '../../core/services/dashboard.service';
 import { ReportService }    from '../../core/services/report.service';
-import { UserService }      from '../../core/services/user.service';
+import { WorkspaceService } from '../workspaces/services/workspace.service';
+import { PermissionStateService } from '../permissions/services/permission-state.service';
 import { ToastService }     from '../../core/services/toast.service';
 import { ThemeService }     from '../../services/theme.service';
 
 import { DashboardKpi, StatusBreakdown } from '../../core/models/dashboard.model';
-import { TeamMember }       from '../../core/models/user.model';
+import { UserDropdownItem } from '../workspaces/models/workspace.model';
 import { ActionStatus, ActionPriority } from '../../core/models/action-item.model';
 
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
@@ -65,7 +66,8 @@ const PRIORITY_OPTIONS: { value: string; label: string }[] = [
 export class ReportsComponent implements OnInit {
   private readonly dashSvc   = inject(DashboardService);
   private readonly reportSvc = inject(ReportService);
-  private readonly userSvc   = inject(UserService);
+  private readonly workspaceSvc = inject(WorkspaceService);
+  private readonly permState = inject(PermissionStateService);
   private readonly toastSvc  = inject(ToastService);
   private readonly themeSvc  = inject(ThemeService);
   private readonly cdr       = inject(ChangeDetectorRef);
@@ -78,7 +80,13 @@ export class ReportsComponent implements OnInit {
   // ── KPI data ──────────────────────────────────────────
   readonly kpis            = signal<DashboardKpi | null>(null);
   readonly statusBreakdown = signal<StatusBreakdown[]>([]);
-  readonly teamMembers     = signal<TeamMember[]>([]);
+  /**
+   * Who the Assignee filter offers: every active user, from GET /api/workspaces/active-users
+   * (`Workspaces.View`). The export (`assigneeId`) matches any assignee of the items it covers,
+   * and the API has no narrower list. Without `Workspaces.View` the filter is not shown.
+   */
+  readonly assignees       = signal<UserDropdownItem[]>([]);
+  readonly canPickAssignee = signal(false);
 
   // ── Export filter state ───────────────────────────────
   readonly filterStatus   = signal('');
@@ -205,7 +213,7 @@ export class ReportsComponent implements OnInit {
         this.cdr.markForCheck();
       });
 
-    // Load KPIs, status breakdown, team members in parallel
+    // Load KPIs, status breakdown and the assignee list in parallel
     this.dashSvc.getKpis().subscribe({
       next: r => {
         this.kpis.set(r.data);
@@ -224,10 +232,13 @@ export class ReportsComponent implements OnInit {
       error: () => {},
     });
 
-    this.userSvc.getTeamMembers().subscribe({
-      next: r => this.teamMembers.set(r.data ?? []),
-      error: () => {},
-    });
+    if (this.permState.hasPermission('Workspaces', 'View')) {
+      this.canPickAssignee.set(true);
+      this.workspaceSvc.getActiveUsersForDropdown().subscribe({
+        next: r => this.assignees.set(r.data ?? []),
+        error: () => this.canPickAssignee.set(false),
+      });
+    }
   }
 
   // ── Chart builders ────────────────────────────────────

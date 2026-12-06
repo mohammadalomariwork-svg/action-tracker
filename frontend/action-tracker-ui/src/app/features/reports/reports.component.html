@@ -47,17 +47,19 @@
           </select>
         </div>
 
-        <!-- Assignee -->
-        <div class="filter-field">
-          <label class="filter-label">Assignee</label>
-          <select class="filter-select" [ngModel]="filterAssignee()"
-            (ngModelChange)="filterAssignee.set($event)">
-            <option value="">All Assignees</option>
-            @for (m of teamMembers(); track m.id) {
-              <option [value]="m.id">{{ m.fullName }}</option>
-            }
-          </select>
-        </div>
+        <!-- Assignee (every active user; needs Workspaces.View) -->
+        @if (canPickAssignee()) {
+          <div class="filter-field">
+            <label class="filter-label">Assignee</label>
+            <select class="filter-select" [ngModel]="filterAssignee()"
+              (ngModelChange)="filterAssignee.set($event)">
+              <option value="">All Assignees</option>
+              @for (m of assignees(); track m.id) {
+                <option [value]="m.id">{{ m.displayName }}</option>
+              }
+            </select>
+          </div>
+        }
 
         <!-- Date From -->
         <div class="filter-field">

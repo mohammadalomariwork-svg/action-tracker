@@ -1,4 +1,5 @@
 using ActionTracker.Application.Common.Extensions;
+using ActionTracker.Application.Features.Dashboard;
 using ActionTracker.Application.Features.Tags.DTOs;
 using ActionTracker.Domain.Enums;
 
@@ -149,9 +150,18 @@ public class ActionItemResponseDto
     public string StatusLabel   => Status.GetDescription();
     public string PriorityLabel => Priority.GetDescription();
 
-    // Deadline helpers
+    // Deadline helpers. Open and overdue are the dashboards' rules (ActionItemRules in
+    // Features/Dashboard/DashboardRules.cs), so a red row, a count and a drill-down agree.
     public int DaysUntilDue => (int)(DueDate.Date - DateTime.UtcNow.Date).TotalDays;
-    public bool IsOverdue   => DaysUntilDue < 0 && Status != ActionStatus.Done;
+
+    /// <summary>Still needs work: To Do, In Progress, In Review or Overdue — never Done, Deferred or Cancelled.</summary>
+    public bool IsOpen      => ActionItemRules.IsOpen(Status);
+
+    /// <summary>
+    /// Open and either flagged Overdue or past its planned end, by date (not on its due day).
+    /// A Done, Deferred or Cancelled item is never overdue.
+    /// </summary>
+    public bool IsOverdue   => ActionItemRules.IsOverdue(Status, DueDate, DateTime.UtcNow.Date);
 }
 
 public class EscalationDto

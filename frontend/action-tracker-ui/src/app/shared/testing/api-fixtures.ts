@@ -56,6 +56,7 @@ export const API_ACTION_ITEMS: ReadonlyArray<Record<string, unknown>> = [
     statusLabel: 'To Do',
     priorityLabel: 'Low',
     daysUntilDue: 7,
+    isOpen: true,
     isOverdue: false
   },
   {
@@ -103,6 +104,7 @@ export const API_ACTION_ITEMS: ReadonlyArray<Record<string, unknown>> = [
     statusLabel: 'In Progress',
     priorityLabel: 'Medium',
     daysUntilDue: 7,
+    isOpen: true,
     isOverdue: false
   },
   {
@@ -151,6 +153,7 @@ export const API_ACTION_ITEMS: ReadonlyArray<Record<string, unknown>> = [
     statusLabel: 'In Review',
     priorityLabel: 'High',
     daysUntilDue: 7,
+    isOpen: true,
     isOverdue: false
   },
   {
@@ -200,6 +203,7 @@ export const API_ACTION_ITEMS: ReadonlyArray<Record<string, unknown>> = [
     statusLabel: 'Done',
     priorityLabel: 'Critical',
     daysUntilDue: 7,
+    isOpen: false,
     isOverdue: false
   },
   {
@@ -248,7 +252,8 @@ export const API_ACTION_ITEMS: ReadonlyArray<Record<string, unknown>> = [
     statusLabel: 'Overdue',
     priorityLabel: 'Low',
     daysUntilDue: 7,
-    isOverdue: false
+    isOpen: true,
+    isOverdue: true
   },
   {
     id: '00000006-1111-4222-8333-444444444444',
@@ -294,6 +299,7 @@ export const API_ACTION_ITEMS: ReadonlyArray<Record<string, unknown>> = [
     statusLabel: 'Deferred',
     priorityLabel: 'Medium',
     daysUntilDue: 7,
+    isOpen: false,
     isOverdue: false
   },
   {
@@ -342,6 +348,7 @@ export const API_ACTION_ITEMS: ReadonlyArray<Record<string, unknown>> = [
     statusLabel: 'Cancelled',
     priorityLabel: 'High',
     daysUntilDue: 7,
+    isOpen: false,
     isOverdue: false
   }
 ];
@@ -575,6 +582,7 @@ export const API_MANAGEMENT_DASHBOARD: Record<string, unknown> = {
       statusLabel: 'In Review',
       priorityLabel: 'High',
       daysUntilDue: 7,
+      isOpen: true,
       isOverdue: false
     },
     {
@@ -623,6 +631,7 @@ export const API_MANAGEMENT_DASHBOARD: Record<string, unknown> = {
       statusLabel: 'Cancelled',
       priorityLabel: 'High',
       daysUntilDue: 7,
+      isOpen: false,
       isOverdue: false
     }
   ]

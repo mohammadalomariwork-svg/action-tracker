@@ -33,6 +33,11 @@ const PLACEHOLDER_MAP: Record<string, string[]> = {
   'Project':     ['ProjectCode', 'ProjectName', 'Status', 'ProjectManagerName', 'ItemUrl'],
 };
 
+const PREVIEW_HEAD =
+  '<!DOCTYPE html><html><head><meta charset="utf-8">' +
+  '<style>body { margin: 12px; font-family: Arial, Helvetica, sans-serif; font-size: 14px; color: #212529; background: #fff; }</style>' +
+  '</head><body>';
+
 @Component({
   selector: 'app-email-template-edit',
   standalone: true,
@@ -67,8 +72,20 @@ export class EmailTemplateEditComponent implements AfterViewInit, OnDestroy {
     isActive: this.fb.nonNullable.control(true),
   });
 
-  get previewHtml(): SafeHtml {
-    return this.sanitizer.bypassSecurityTrustHtml(this.form.controls.htmlBody.value);
+  private preview: { body: string; doc: SafeHtml } | null = null;
+
+  /**
+   * The body as the document of a sandboxed frame (`sandbox=""`: no scripts, no forms,
+   * no navigation of the app, an origin of its own). A template body is HTML an
+   * administrator wrote; shown in the app itself, an `onerror` in it would run with
+   * the viewer's session. Kept while the body is unchanged, so the frame does not reload.
+   */
+  get previewDoc(): SafeHtml {
+    const body = this.form.controls.htmlBody.value;
+    if (this.preview?.body !== body) {
+      this.preview = { body, doc: this.sanitizer.bypassSecurityTrustHtml(PREVIEW_HEAD + body + '</body></html>') };
+    }
+    return this.preview.doc;
   }
 
   get placeholders(): string[] {

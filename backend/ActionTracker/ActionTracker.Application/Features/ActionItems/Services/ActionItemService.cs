@@ -1068,8 +1068,10 @@ public class ActionItemService : IActionItemService
         {
             item.Progress = 100;
         }
-        // If the caller marks it anything other than Done but it's already past due, force Overdue
-        else if (item.DueDate < DateTime.UtcNow)
+        // An open status asked for on an item past its planned end is stored as Overdue — the
+        // dashboards' rule (ActionItemRules.IsOverdue): by date, so not on the due day, and
+        // never for Deferred or Cancelled, which are kept as asked.
+        else if (ActionItemRules.IsOverdue(newStatus, item.DueDate, DateTime.UtcNow.Date))
         {
             item.Status = ActionStatus.Overdue;
         }
@@ -1180,13 +1182,16 @@ public class ActionItemService : IActionItemService
         });
     }
 
+    /// <summary>
+    /// Flags Overdue the items the dashboards count as overdue (ActionItemRules.OverduePredicate)
+    /// that are not flagged yet: To Do, In Progress and In Review items whose planned end is
+    /// before today. Done, Deferred and Cancelled items, and items on their due day, are left alone.
+    /// </summary>
     public async Task<int> ProcessOverdueItemsAsync(CancellationToken ct)
     {
         var overdueItems = await _dbContext.ActionItems
-            .Where(a =>
-                a.Status != ActionStatus.Done &&
-                a.Status != ActionStatus.Overdue &&
-                a.DueDate < DateTime.UtcNow)
+            .Where(ActionItemRules.OverduePredicate(DateTime.UtcNow.Date))
+            .Where(a => a.Status != ActionStatus.Overdue)
             .ToListAsync(ct);
 
         foreach (var item in overdueItems)
@@ -1358,7 +1363,8 @@ public class ActionItemService : IActionItemService
         var critical   = await baseQuery.CountAsync(a => a.Priority == ActionPriority.Critical, ct);
         var inProgress = await baseQuery.CountAsync(a => a.Status == ActionStatus.InProgress, ct);
         var completed  = await baseQuery.CountAsync(a => a.Status == ActionStatus.Done, ct);
-        var overdue    = await baseQuery.CountAsync(a => a.Status == ActionStatus.Overdue, ct);
+        // The dashboards' rule, as on the red rows (isOverdue): open and flagged Overdue or past its planned end.
+        var overdue    = await baseQuery.CountAsync(ActionItemRules.OverduePredicate(DateTime.UtcNow.Date), ct);
 
         decimal completionRate = total > 0
             ? Math.Round((decimal)completed / total * 100, 1) : 0;

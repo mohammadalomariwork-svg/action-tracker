@@ -10,6 +10,16 @@ namespace ActionTracker.Application.Helpers;
 public class CsvExportHelper
 {
     /// <summary>
+    /// A cell starting with =, +, -, @, a tab or a carriage return (also inside a leading quote)
+    /// would run as a formula when the file is opened in a spreadsheet. CsvHelper's Escape
+    /// option writes such a cell as text: a leading apostrophe, the whole cell quoted.
+    /// </summary>
+    private static readonly CsvConfiguration Configuration = new(CultureInfo.InvariantCulture)
+    {
+        InjectionOptions = InjectionOptions.Escape,
+    };
+
+    /// <summary>
     /// Serialises <paramref name="items"/> to a UTF-8 CSV byte array (with BOM)
     /// so the file opens correctly in Excel without an import wizard.
     /// </summary>
@@ -41,9 +51,7 @@ public class CsvExportHelper
             new UTF8Encoding(encoderShouldEmitUTF8Identifier: true),
             leaveOpen: true);
 
-        await using var csv = new CsvWriter(
-            writer,
-            new CsvConfiguration(CultureInfo.InvariantCulture));
+        await using var csv = new CsvWriter(writer, Configuration);
 
         // WriteRecords is synchronous but all data is already in memory
         csv.WriteRecords(records);

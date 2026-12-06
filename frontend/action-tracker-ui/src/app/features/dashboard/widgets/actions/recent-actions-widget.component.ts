@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
-import { ActionItem, ActionStatus } from '../../../../core/models/action-item.model';
+import { ActionItem } from '../../../../core/models/action-item.model';
 import { ActionsRecentData, WidgetKey } from '../../../../models/dashboard-widget.model';
+import { actionDueNote, actionDueTone } from '../../../../shared/utils/action-due.util';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { PriorityBadgeComponent } from '../../../../shared/components/priority-badge/priority-badge.component';
 import { DashPanelComponent } from '../../shared/dash-panel.component';
@@ -80,7 +81,9 @@ import { WidgetStatusComponent } from '../widget-status.component';
                     <td>
                       <div class="due-cell" [class]="dueDateClass(item)">
                         <span class="due-date">{{ item.dueDate | date:'MMM d, y' }}</span>
-                        <span class="due-badge">{{ dueDateLabel(item) }}</span>
+                        @if (dueDateLabel(item); as label) {
+                          <span class="due-badge">{{ label }}</span>
+                        }
                       </div>
                     </td>
                   </tr>
@@ -103,16 +106,17 @@ export class RecentActionsWidgetComponent extends DashboardWidget<ActionsRecentD
     return this.data()?.items ?? [];
   }
 
+  /** Only open items are marked — never Done, Deferred or Cancelled (shared/utils/action-due.util.ts). */
   dueDateClass(item: ActionItem): string {
-    if (item.isOverdue || item.statusCode === ActionStatus.Overdue) return 'due--overdue';
-    if (item.daysUntilDue <= 3) return 'due--warning';
-    return '';
+    switch (actionDueTone(item)) {
+      case 'late': return 'due--overdue';
+      case 'soon': return 'due--warning';
+      default:     return '';
+    }
   }
 
+  /** How far the planned end is; nothing for an item that is not open. */
   dueDateLabel(item: ActionItem): string {
-    if (item.isOverdue) return `${Math.abs(item.daysUntilDue)}d overdue`;
-    if (item.daysUntilDue === 0) return 'Today';
-    if (item.daysUntilDue === 1) return 'Tomorrow';
-    return `${item.daysUntilDue}d`;
+    return actionDueNote(item, days => days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `${days}d`);
   }
 }

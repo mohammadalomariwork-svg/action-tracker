@@ -2,23 +2,27 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 
 import { KpiActualsService } from '../../../services/kpi-actuals.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { WorkflowStateService } from '../../../services/workflow-state.service';
+import { PermissionStateService } from '../../permissions/services/permission-state.service';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { DocumentsSectionComponent } from '../../../shared/components/documents-section/documents-section.component';
-import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import {
   KPI_ACTUAL_PERIOD_TYPE,
   KPI_ACTUAL_STATUS_CONFIG,
@@ -50,7 +54,7 @@ interface EditableRow extends KpiActualGridRow {
     BreadcrumbComponent,
     PageHeaderComponent,
     DocumentsSectionComponent,
-    HasPermissionDirective,
+    ConfirmDialogComponent,
   ],
   templateUrl: './kpi-actuals-grid.component.html',
   styleUrl: './kpi-actuals-grid.component.scss',
@@ -62,8 +66,18 @@ export class KpiActualsGridComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly workflowState = inject(WorkflowStateService);
+  private readonly permState = inject(PermissionStateService);
+  private readonly injector = inject(Injector);
+  private readonly deleteDialog = viewChild<ConfirmDialogComponent>('deleteDialog');
 
   readonly STATUS_CONFIG = KPI_ACTUAL_STATUS_CONFIG;
+
+  // What the API checks (KpiActualsController / KpiActualsWorkflowController):
+  // POST a new draft and submit → KpiActuals.Create; PUT and DELETE a draft → KpiActuals.Edit.
+  // The org-unit scope for writes is the scope that let the grid load (IStrategicScopeService).
+  private readonly permissions = toSignal(this.permState.permissions$, { initialValue: [] });
+  readonly canCreate = computed(() => { this.permissions(); return this.permState.hasPermission('KpiActuals', 'Create'); });
+  readonly canEdit   = computed(() => { this.permissions(); return this.permState.hasPermission('KpiActuals', 'Edit'); });
 
   readonly kpiId = signal<string>('');
   readonly targetId = signal<string>('');
@@ -89,13 +103,22 @@ export class KpiActualsGridComponent implements OnInit {
 
   readonly hasRows = computed(() => this.rows().length > 0);
 
+  /** The draft the Delete dialog asks about, and the button to give focus back to. */
+  readonly pendingDelete = signal<EditableRow | null>(null);
+  readonly deleteMessage = computed(() => {
+    const row = this.pendingDelete();
+    return row ? `Delete the ${row.periodLabel} ${row.year} draft? This cannot be undone.` : '';
+  });
+  private returnFocusTo: HTMLElement | null = null;
+
   ngOnInit(): void {
     this.kpiId.set(this.route.snapshot.paramMap.get('kpiId') ?? '');
     this.targetId.set(this.route.snapshot.paramMap.get('targetId') ?? '');
     this.load();
   }
 
-  load(): void {
+  /** Loads the grid; `focusId` names an element to focus once the rows are drawn again. */
+  load(focusId?: string): void {
     if (!this.targetId()) return;
     this.loading.set(true);
     this.svc.getGrid(this.targetId(), this.year())
@@ -107,6 +130,7 @@ export class KpiActualsGridComponent implements OnInit {
             this.rows.set(r.data.rows.map(row => this.toEditable(row)));
           }
           this.loading.set(false);
+          if (focusId) afterNextRender(() => document.getElementById(focusId)?.focus(), { injector: this.injector });
         },
         error: () => {
           this.loading.set(false);
@@ -140,9 +164,25 @@ export class KpiActualsGridComponent implements OnInit {
     return 'text-danger fw-semibold';
   }
 
+  /** Only a draft (or a period with no actual yet) takes a value; the server refuses the rest. */
   isEditable(row: EditableRow): boolean {
     if (!row.current) return true;
     return row.current.status === 'draft';
+  }
+
+  /** Save Draft and the value fields: a new draft needs Create, changing a draft needs Edit. */
+  canSave(row: EditableRow): boolean {
+    return this.isEditable(row) && (row.current ? this.canEdit() : this.canCreate());
+  }
+
+  /** Submit: a saved draft and Create; the period must have ended (shown as a note until then). */
+  canSubmit(row: EditableRow): boolean {
+    return row.current?.status === 'draft' && this.canCreate();
+  }
+
+  /** Delete: a saved draft and Edit. */
+  canDelete(row: EditableRow): boolean {
+    return row.current?.status === 'draft' && this.canEdit();
   }
 
   // ── Save / Create ───────────────────────────────────────────────────────
@@ -224,13 +264,32 @@ export class KpiActualsGridComponent implements OnInit {
     });
   }
 
-  deleteDraft(row: EditableRow): void {
+  /** Delete asks first in the shared confirm dialog. */
+  askDelete(row: EditableRow, trigger: HTMLElement): void {
     if (!row.current) return;
-    if (!confirm('Delete this draft? This cannot be undone.')) return;
+    this.pendingDelete.set(row);
+    this.returnFocusTo = trigger;
+    this.deleteDialog()?.open();
+  }
+
+  onDeleteConfirmed(confirmed: boolean): void {
+    const row = this.pendingDelete();
+    const trigger = this.returnFocusTo;
+    this.pendingDelete.set(null);
+    this.returnFocusTo = null;
+    // The dialog does not give focus back: back to Delete when nothing changed, to the
+    // period's History button once the grid has been reloaded without the draft.
+    const backToTrigger = () => afterNextRender(() => trigger?.focus(), { injector: this.injector });
+    if (!confirmed || !row?.current) { backToTrigger(); return; }
+
     this.svc.delete(row.current.id).subscribe({
-      next: () => { this.toast.success('Draft deleted.'); this.load(); },
-      error: err => this.toast.error(err?.error?.message ?? 'Failed to delete draft.'),
+      next: () => { this.toast.success('Draft deleted.'); this.load(this.historyButtonId(row)); },
+      error: err => { this.toast.error(err?.error?.message ?? 'Failed to delete draft.'); backToTrigger(); },
     });
+  }
+
+  historyButtonId(row: KpiActualGridRow): string {
+    return `kpi-history-${row.periodIndex}`;
   }
 
   // ── Evidence modal ──────────────────────────────────────────────────────

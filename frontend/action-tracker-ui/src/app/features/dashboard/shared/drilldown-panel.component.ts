@@ -9,6 +9,7 @@ import { DashboardWidgetService } from '../../../services/dashboard-widget.servi
 import { ActionItem, ActionItemFilter, ActionStatus } from '../../../core/models/action-item.model';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
 import { PriorityBadgeComponent } from '../../../shared/components/priority-badge/priority-badge.component';
+import { actionDueNote, actionDueTone } from '../../../shared/utils/action-due.util';
 import { DrilldownRequest } from './drilldown.model';
 
 const PAGE_SIZE = 20;
@@ -114,16 +115,13 @@ export class DrilldownPanelComponent {
     return list.length === 1 ? list[0].fullName : `${list[0].fullName} +${list.length - 1}`;
   }
 
+  /** Only an open item gets a note (shared/utils/action-due.util.ts). */
   dueNote(item: ActionItem): string {
-    if (item.statusCode === ActionStatus.Done) return '';
-    if (item.isOverdue || item.daysUntilDue < 0) return `${Math.abs(item.daysUntilDue)}d overdue`;
-    if (item.daysUntilDue === 0) return 'Due today';
-    if (item.daysUntilDue === 1) return 'Due tomorrow';
-    return `in ${item.daysUntilDue}d`;
+    return actionDueNote(item, days => days === 0 ? 'Due today' : days === 1 ? 'Due tomorrow' : `in ${days}d`);
   }
 
   isLate(item: ActionItem): boolean {
-    return item.statusCode !== ActionStatus.Done && (item.isOverdue || item.daysUntilDue < 0);
+    return actionDueTone(item) === 'late';
   }
 
   close(): void {

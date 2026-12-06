@@ -47,6 +47,7 @@ import { DateChangeRequestDialogComponent } from '../../../shared/components/dat
 import { plannedDatesChanged, scheduleReasonProblem, scheduleReasonValue } from '../../../shared/utils/schedule-baseline.util';
 import { TagInputComponent } from '../../../shared/components/tag-input/tag-input.component';
 import { ActionStatusOption, actionStatusLabel, withCurrentStatus } from '../../../shared/utils/action-enum.util';
+import { actionDueDateClass } from '../../../shared/utils/action-due.util';
 import { tagsPatch, tagsProblem } from '../../../shared/utils/tag-rules.util';
 
 interface EditFormData {
@@ -680,9 +681,8 @@ export class ActionDetailComponent implements OnInit {
     }
   }
 
+  /** Done items are never marked (shared/utils/action-due.util.ts). */
   dueDateClass(item: ActionItem): string {
-    if (item.isOverdue || item.statusCode === ActionStatus.Overdue) return 'text-danger fw-semibold';
-    if (item.daysUntilDue <= 3) return 'text-warning fw-semibold';
-    return '';
+    return actionDueDateClass(item);
   }
 }

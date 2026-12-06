@@ -146,6 +146,13 @@ export interface ActionItem {
   createdAt: string;
   updatedAt: string;
   daysUntilDue: number;
+  /**
+   * The dashboards' rules (ActionItemRules, DashboardRules.cs), set by the API — read these, never
+   * work them out from the status. `isOpen`: To Do, In Progress, In Review or Overdue (not Done,
+   * Deferred or Cancelled). `isOverdue`: open and flagged Overdue or past its planned end (not on
+   * its due day).
+   */
+  isOpen: boolean;
   isOverdue: boolean;
   isDeleted: boolean;
 }

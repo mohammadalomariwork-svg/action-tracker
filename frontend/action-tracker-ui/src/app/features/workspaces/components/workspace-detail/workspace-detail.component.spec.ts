@@ -16,10 +16,20 @@ for (const [name, page] of [['WorkspaceDetailComponent', WorkspaceDetailComponen
       return TestBed.createComponent<WorkspaceDetailComponent | MilestoneDetailComponent>(page).componentInstance;
     }
 
-    it('shows the planned end of an item flagged Overdue as late', () => {
+    it('shows the planned end of an item flagged Overdue as late (the API flags it before its planned end)', () => {
       const c = create();
-      expect(ITEMS[4].isOverdue).toBeFalse();
+      expect(ITEMS[4].isOverdue).toBeTrue();
       expect(ITEMS.map(i => c.dueDateClass(i) === 'text-danger fw-semibold')).toEqual([false, false, false, false, true, false, false]);
+    });
+
+    it('colours the planned end of open items only — never Done, Deferred or Cancelled', () => {
+      const c = create();
+      const soon = ITEMS.map(i => ({ ...i, daysUntilDue: 1 }));
+      expect(soon.map(i => c.dueDateClass(i))).toEqual(
+        ['text-warning fw-semibold', 'text-warning fw-semibold', 'text-warning fw-semibold', '', 'text-danger fw-semibold', '', '']);
+      const late = ITEMS.map(i => ({ ...i, daysUntilDue: -3, isOverdue: i.isOpen }));   // as the API sends them
+      expect(late.map(i => c.dueDateClass(i))).toEqual(
+        ['text-danger fw-semibold', 'text-danger fw-semibold', 'text-danger fw-semibold', '', 'text-danger fw-semibold', '', '']);
     });
 
     it('keeps each item in its own status and priority when it is edited', () => {

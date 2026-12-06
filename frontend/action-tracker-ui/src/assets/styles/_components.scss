@@ -265,6 +265,10 @@
 // Bootstrap's solid badges become soft tinted chips — the same
 // treatment as the app's own status / priority badges — so a table
 // full of them stays calm and the status colour reads as meaning.
+// The text uses the on-tint tones of the shared status badge (grey and red:
+// the --badge-* tones, which also pass on a hovered table row): the plain
+// tones fall below 4.5:1 on their own tint (dark: red 3.4, blue 3.8;
+// light: blue 3.8, green 3.9).
 .badge {
   font-size: 10.5px;
   font-weight: 700;
@@ -275,29 +279,29 @@
   &.bg-primary,
   &.bg-info {
     background: rgba(var(--ar), 0.15) !important;
-    color: var(--accent) !important;
+    color: var(--drawer-accent-on-tint) !important;
   }
 
   &.bg-success {
     background: rgba(var(--okr), 0.15) !important;
-    color: var(--ok) !important;
+    color: var(--drawer-ok-on-tint) !important;
   }
 
   &.bg-danger {
     background: rgba(var(--errr), 0.15) !important;
-    color: var(--err) !important;
+    color: var(--badge-err-on-tint) !important;
   }
 
   &.bg-warning {
     background: rgba(var(--warnr), 0.17) !important;
-    color: var(--warn) !important;
+    color: var(--drawer-warn-on-tint) !important;
   }
 
   &.bg-secondary,
   &.bg-light,
   &.bg-dark {
     background: var(--sfh) !important;
-    color: var(--t2) !important;
+    color: var(--badge-muted-on-tint) !important;
     box-shadow: inset 0 0 0 1px var(--bd);
   }
 }

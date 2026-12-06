@@ -100,8 +100,8 @@
                 {{ showPreview() ? 'Hide' : 'Show' }} Preview
               </button>
               @if (showPreview()) {
-                <div class="mt-2 border rounded p-3 bg-white preview-container">
-                  <div [innerHTML]="previewHtml"></div>
+                <div class="mt-2 border rounded preview-container">
+                  <iframe class="preview-frame" sandbox="" [srcdoc]="previewDoc" title="E-mail body preview"></iframe>
                 </div>
               }
             </div>

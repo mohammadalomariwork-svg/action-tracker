@@ -213,6 +213,7 @@
 }
 
 // ── Status badge ──────────────────────────────────────────────────────────────
+// Text in the on-tint tones of the shared status badge (4.5:1 in both themes).
 .ms-status-badge {
   display: inline-flex;
   align-items: center;
@@ -230,22 +231,22 @@
 
   &--in-progress {
     background: rgba(var(--ar), 0.12);
-    color: var(--accent);
+    color: var(--drawer-accent-on-tint);
   }
 
   &--completed {
     background: rgba(var(--okr), 0.12);
-    color: var(--ok);
+    color: var(--drawer-ok-on-tint);
   }
 
   &--delayed {
     background: rgba(var(--warnr), 0.12);
-    color: var(--warn);
+    color: var(--drawer-warn-on-tint);
   }
 
   &--cancelled {
     background: rgba(var(--errr), 0.12);
-    color: var(--err);
+    color: var(--badge-err-on-tint);
   }
 }
 

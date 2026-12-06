@@ -48,6 +48,7 @@ public class DashboardService : IDashboardService
             })
             .ToListAsync(ct);
 
+        var today      = DateTime.UtcNow.Date;
         int total      = items.Count;
         int done       = items.Count(a => a.Status == ActionStatus.Done);
         int doneOnTime = items.Count(a =>
@@ -66,7 +67,8 @@ public class DashboardService : IDashboardService
                 (a.Priority == ActionPriority.Critical || a.Priority == ActionPriority.High)
                 && a.Status != ActionStatus.Done),
             InProgressCount = items.Count(a => a.Status == ActionStatus.InProgress),
-            OverdueCount    = items.Count(a => a.Status == ActionStatus.Overdue),
+            // The dashboards' rule (open, flagged Overdue or past its planned end), not the stored status.
+            OverdueCount    = items.Count(a => ActionItemRules.IsOverdue(a.Status, a.DueDate, today)),
         };
     }
 
@@ -115,11 +117,19 @@ public class DashboardService : IDashboardService
                 UserId         = g.Key,
                 AssignedCount  = g.Count(),
                 CompletedCount = g.Count(aa => aa.ActionItem.Status == ActionStatus.Done),
-                OverdueCount   = g.Count(aa => aa.ActionItem.Status == ActionStatus.Overdue),
             })
             .ToListAsync(ct);
 
-        // Query 2: user names for the assignee IDs found above
+        // Query 2: overdue items per assignee — the dashboards' rule (open, flagged Overdue or
+        // past its planned end), not the stored status.
+        var overdueByUser = await _dbContext.ActionItems
+            .Where(ActionItemRules.OverduePredicate(DateTime.UtcNow.Date))
+            .SelectMany(a => a.Assignees)
+            .GroupBy(aa => aa.UserId)
+            .Select(g => new { UserId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.UserId, x => x.Count, ct);
+
+        // Query 3: user names for the assignee IDs found above
         var userIds = stats.Select(s => s.UserId).ToList();
         var users = await _dbContext.Users
             .Where(u => userIds.Contains(u.Id))
@@ -136,7 +146,7 @@ public class DashboardService : IDashboardService
                 UserName             = userMap.GetValueOrDefault(s.UserId, "Unknown"),
                 AssignedCount        = s.AssignedCount,
                 CompletedCount       = s.CompletedCount,
-                OverdueCount         = s.OverdueCount,
+                OverdueCount         = overdueByUser.GetValueOrDefault(s.UserId),
                 CompletionPercentage = s.AssignedCount > 0
                     ? Math.Round((decimal)s.CompletedCount / s.AssignedCount * 100, 1)
                     : 0,
@@ -160,12 +170,12 @@ public class DashboardService : IDashboardService
 
         var now = DateTime.UtcNow;
 
-        // At-risk: Overdue or due within 3 days, ordered by urgency, max 5
+        // At-risk: open (the dashboards' rule — never Done, Deferred or Cancelled) and
+        // Overdue or due within 3 days, ordered by urgency, max 5
         var atRiskEntities = await _dbContext.ActionItems
             .Include(a => a.Assignees).ThenInclude(aa => aa.User)
-            .Where(a =>
-                a.Status != ActionStatus.Done &&
-                (a.Status == ActionStatus.Overdue || a.DueDate <= now.AddDays(3)))
+            .Where(ActionItemRules.OpenPredicate())
+            .Where(a => a.Status == ActionStatus.Overdue || a.DueDate <= now.AddDays(3))
             .OrderBy(a => a.DueDate)
             .Take(5)
             .ToListAsync(ct);

@@ -64,7 +64,7 @@ export function actionItem(i: number): ActionItem {
   return {
     id: `A${i}`, actionId: `ACT-${i}`, title: `Item ${i}`, description: '', workspaceId: 'W1', workspaceTitle: 'Workspace 1',
     assignees: [{ userId: 'U1', fullName: 'Person One', email: 'p@ku' }], priority: 2, status: 1, dueDate: '2026-12-20T00:00:00',
-    isOverdue: false, daysUntilDue: 5, isEscalated: false, progress: 0,
+    isOpen: true, isOverdue: false, daysUntilDue: 5, isEscalated: false, progress: 0,
   } as unknown as ActionItem;
 }
 

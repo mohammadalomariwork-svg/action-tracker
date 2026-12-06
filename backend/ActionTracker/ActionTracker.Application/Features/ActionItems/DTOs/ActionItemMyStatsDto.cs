@@ -17,7 +17,10 @@ public class ActionItemMyStatsDto
     /// <summary>Action items with <c>Done</c> status.</summary>
     public int CompletedCount { get; set; }
 
-    /// <summary>Action items with <c>Overdue</c> status.</summary>
+    /// <summary>
+    /// Open action items flagged Overdue or past their planned end — the dashboards' rule
+    /// (<c>ActionItemRules.OverduePredicate</c>), the same as each item's <c>isOverdue</c>.
+    /// </summary>
     public int OverdueCount { get; set; }
 
     /// <summary>Percentage of all assigned items that are Done (0–100, 1 decimal place).</summary>

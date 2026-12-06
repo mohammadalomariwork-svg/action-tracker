@@ -66,18 +66,26 @@ describe('DrilldownPanelComponent — badges read the JSON the API sends', () =>
     http.verify();
   });
 
-  it('an item past its planned end is late, unless it is Done', () => {
+  it('only an open item is late or gets a note — never a Done, Deferred or Cancelled one', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     const http = TestBed.inject(HttpTestingController);
     const f = TestBed.createComponent(DrilldownPanelComponent);
     f.componentRef.setInput('request', { kind: 'actions', scope: 'all', title: 'x', filter: {} } as DrilldownRequest);
     f.detectChanges();
-    const [, inProgress, , done] = API_ACTION_ITEMS.map(i => ({ ...i, daysUntilDue: -5, isOverdue: i['status'] !== 'done' }));
-    http.expectOne(r => r.url.endsWith('/action-items')).flush({ success: true, data: { ...page, items: [inProgress, done], totalCount: 2 } });
+    // As the API sends them: isOverdue only for an open item past its planned end or flagged Overdue.
+    const [, inProgress, , done, overdue, deferred, cancelled] = API_ACTION_ITEMS;
+    const items = [
+      { ...inProgress, daysUntilDue: -5, isOverdue: true },
+      { ...done, daysUntilDue: -5, isOverdue: false },
+      { ...deferred, daysUntilDue: -5, isOverdue: false },
+      { ...cancelled, daysUntilDue: 1, isOverdue: false },
+      { ...overdue, daysUntilDue: 3, isOverdue: true },
+    ];
+    http.expectOne(r => r.url.endsWith('/action-items')).flush({ success: true, data: { ...page, items, totalCount: items.length } });
     f.detectChanges();
     const sides = [...(f.nativeElement as HTMLElement).querySelectorAll('.dd-row__side')];
-    expect(sides.map(s => s.querySelector('.dd-row__note')?.textContent)).toEqual(['5d overdue', undefined]);
-    expect(sides.map(s => s.querySelectorAll('.dd-row__meta--bad, .dd-row__note--bad').length)).withContext('in red').toEqual([2, 0]);
+    expect(sides.map(s => s.querySelector('.dd-row__note')?.textContent)).toEqual(['5d overdue', undefined, undefined, undefined, 'Overdue']);
+    expect(sides.map(s => s.querySelectorAll('.dd-row__meta--bad, .dd-row__note--bad').length)).withContext('in red').toEqual([2, 0, 0, 0, 2]);
     http.verify();
   });
 });

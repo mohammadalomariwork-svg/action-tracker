@@ -43,6 +43,7 @@ import {
   actualDatesPatch, actualDatesProblem, actualEndEditableFor, todayInTimeZone, toDateInput,
 } from '../../../../shared/utils/actual-dates.util';
 import { ActionStatusOption, withCurrentStatus } from '../../../../shared/utils/action-enum.util';
+import { actionDueDateClass } from '../../../../shared/utils/action-due.util';
 import { toActionItemUpdate } from '../../../../shared/utils/action-item-payload.util';
 import { SubItemCountComponent } from '../../../../shared/components/sub-item-count/sub-item-count.component';
 import { TagChipsComponent } from '../../../../shared/components/tag-chips/tag-chips.component';
@@ -777,10 +778,9 @@ export class MilestoneDetailComponent implements OnInit {
     }
   }
 
+  /** Done items are never marked (shared/utils/action-due.util.ts). */
   dueDateClass(item: ActionItem): string {
-    if (item.isOverdue || item.statusCode === ActionStatus.Overdue) return 'text-danger fw-semibold';
-    if (item.daysUntilDue <= 3) return 'text-warning fw-semibold';
-    return '';
+    return actionDueDateClass(item);
   }
 }
 
