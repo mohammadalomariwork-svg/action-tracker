@@ -55,6 +55,65 @@ public interface IDashboardViewerService
 
     /// <summary>The widget catalogue for the builder.</summary>
     List<WidgetCatalogEntryDto> GetCatalog();
+
+    // ── WO-2026-11 D-4: the builder's preview ────────────────────────────────
+
+    /// <summary>A user as a viewer (roles, live groups); null for an unknown or inactive user — they see no dashboard.</summary>
+    Task<DashboardViewer?> LoadViewerAsync(string userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The stored dashboards <paramref name="viewer"/> gets, in tab order, each with the widgets shown to them
+    /// given the permissions <paramref name="granted"/> ("Area.Action") — what <see cref="GetMineAsync"/> answers
+    /// that person. Layout only; no data.
+    /// </summary>
+    Task<List<DashboardViewDto>> GetDashboardsForAsync(DashboardViewer viewer, IReadOnlySet<string> granted, CancellationToken ct = default);
+
+    /// <summary>
+    /// The <b>request user's</b> own data scope for widgets of a dashboard that is not (yet) theirs: the given
+    /// dashboard links narrowed by each widget's links (and <paramref name="workspaceId"/>), intersected with
+    /// what the request user sees — the rule of <see cref="GetShownWidgetsAsync"/>. One entry per widget, in order.
+    /// </summary>
+    Task<IReadOnlyList<(DashboardDataScope Scope, DashboardDataScope Covered)>> GetCallerScopesAsync(
+        IReadOnlyCollection<Guid> dashboardLinks, IReadOnlyList<IReadOnlyCollection<Guid>> widgetLinks, Guid? workspaceId,
+        CancellationToken ct = default);
+}
+
+/// <summary>
+/// The builder's preview (WO-2026-11 D-4): a draft drawn with the <b>caller's own</b> figures. With a role or a
+/// user, the layout is theirs — which tabs, which widgets and why not — but every figure is still the caller's;
+/// nothing is ever computed for the person previewed.
+/// </summary>
+public interface IDashboardPreviewService
+{
+    Task<DashboardPreviewDto> PreviewAsync(DashboardPreviewRequestDto request, int? year, Guid? workspaceId, CancellationToken ct = default);
+}
+
+/// <summary>How claiming a dashboard for a save ended (WO-2026-11 D-4).</summary>
+public enum DashboardClaimResult
+{
+    Claimed  = 1,
+    NotFound = 2,
+    /// <summary>The stored version is no longer the one the save was built on.</summary>
+    Stale    = 3,
+}
+
+/// <summary>
+/// The version check of a builder save (WO-2026-11 D-4), inside the save's own transaction: a conditional
+/// update stamps the dashboard row only while its stored version is still the expected one, so of two saves
+/// built on the same version exactly one succeeds (the other waits on the row and then finds it changed).
+/// Implemented in Infrastructure (it needs the relational provider); on the InMemory provider of the tests
+/// it compares the versions without a transaction.
+/// </summary>
+public interface IDashboardVersionLock
+{
+    Task<IDashboardSaveClaim> ClaimAsync(Guid dashboardId, DateTime expectedVersion, string userId, CancellationToken ct = default);
+}
+
+/// <summary>A claimed save. Disposing it without <see cref="CommitAsync"/> rolls everything back, the stamp included.</summary>
+public interface IDashboardSaveClaim : IAsyncDisposable
+{
+    DashboardClaimResult Result { get; }
+    Task CommitAsync(CancellationToken ct = default);
 }
 
 /// <summary>
@@ -84,6 +143,16 @@ public interface IDashboardAdminService
 
     Task<DashboardDetailDto> SetAssignmentsAsync(Guid dashboardId, DashboardTargetsDto dto, string userId, CancellationToken ct = default);
     Task<DashboardDetailDto> SetWorkspacesAsync(Guid dashboardId, DashboardWorkspacesDto dto, string userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// WO-2026-11 D-4: the whole builder in one transaction — details, active flag, workspaces, assignments and the
+    /// widgets in order — with exactly the rules of the routes above. What changed decides the permission it needs:
+    /// details, active flag, layout, settings and links need Edit; assignments and widget audiences need Assign
+    /// (<see cref="DashboardManagementForbiddenException"/>, 403); a system dashboard accepts only assignments (409).
+    /// <paramref name="dto"/>.Version must still be the stored one, checked by a conditional update inside the
+    /// transaction (409 otherwise). Everything is checked before anything is written; a refusal changes nothing.
+    /// </summary>
+    Task<DashboardDetailDto> SaveDefinitionAsync(Guid dashboardId, SaveDashboardDefinitionDto dto, string userId, CancellationToken ct = default);
 }
 
 /// <summary>

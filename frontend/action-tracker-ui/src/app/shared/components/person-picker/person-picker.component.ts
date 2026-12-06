@@ -52,6 +52,16 @@ export class PersonPickerComponent {
   /** At most this many people (0 = no limit). */
   readonly max         = input(0);
 
+  // Wording, for lists that are not people (WO-2026-11 D-4: roles, groups, workspaces). Null = the people wording.
+  /** Placeholder of a local list that has options. */
+  readonly choosePlaceholder = input<string | null>(null);
+  /** Shown read-only when nothing is chosen. */
+  readonly noneText          = input<string | null>(null);
+  /** Under the box when every option of a local list is chosen already. */
+  readonly noneLeftText      = input<string | null>(null);
+  /** Under the box when a local list has no options at all. */
+  readonly noOptionsText     = input<string | null>(null);
+
   readonly text    = signal('');
   readonly open    = signal(false);
   readonly active  = signal(-1);
@@ -85,7 +95,9 @@ export class PersonPickerComponent {
   /** "Type 2 characters" / "No one found" under the box while it is focused. */
   readonly emptyNote = computed(() => {
     if (!this.open() || this.atMax() || this.choices().length) return null;
-    if (this.isLocal()) return (this.options() ?? []).length ? 'No one else to add.' : 'No one to choose from.';
+    if (this.isLocal()) return (this.options() ?? []).length
+      ? (this.noneLeftText() ?? 'No one else to add.')
+      : (this.noOptionsText() ?? 'No one to choose from.');
     const term = this.text().trim();
     if (term.length < PERSON_SEARCH_MIN) return `Type at least ${PERSON_SEARCH_MIN} characters to search.`;
     if (this.loading() || this.searched() !== term) return 'Searching…';
@@ -95,6 +107,8 @@ export class PersonPickerComponent {
   readonly listOpen = computed(() => this.open() && !this.disabled() && !this.atMax() && this.choices().length > 0);
   readonly activeId = computed(() =>
     this.listOpen() && this.active() >= 0 ? this.optionId(this.active()) : null);
+  readonly placeholder = computed(() => !this.isLocal() ? 'Type a name or e-mail'
+    : (this.options()?.length ? (this.choosePlaceholder() ?? 'Choose a person') : (this.noOptionsText() ?? 'No one to add')));
   readonly describedBy = computed(() =>
     [this.hintId(), this.missing() ? this.errorId() : null].filter(Boolean).join(' '));
 

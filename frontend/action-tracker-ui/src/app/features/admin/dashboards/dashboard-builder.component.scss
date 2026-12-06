@@ -1,0 +1,217 @@
+:host {
+  display: block;
+}
+
+.db-page {
+  padding: 0.5rem 1.5rem 2.5rem;
+
+  @media (max-width: 768px) {
+    padding: 0.5rem 0.75rem 2rem;
+  }
+}
+
+.db-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+// The save bar stays in reach on a long page
+.db-bar {
+  position: sticky;
+  top: calc(var(--hdr-h) + 0.5rem);
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0.75rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-lg);
+  background: var(--el);
+  box-shadow: var(--sh-drop);
+}
+
+.db-dirty {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--t1);
+
+  .bi { font-size: 8px; color: var(--drawer-warn-on-tint); vertical-align: middle; }
+}
+
+.db-saved {
+  font-size: 13px;
+  color: var(--t2);
+}
+
+.db-system,
+.db-locked {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 0 0.9rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-md);
+  background: var(--sfh);
+  font-size: 13px;
+  color: var(--t1);
+}
+
+.db-locked {
+  margin-bottom: 0.6rem;
+  font-size: 12px;
+}
+
+.db-alert,
+.db-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 0 0 0.9rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--r-md);
+  font-size: 13px;
+  color: var(--t1);
+
+  &:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+
+.db-alert {
+  border: 1px solid rgba(var(--errr), 0.45);
+  background: rgba(var(--errr), 0.1);
+
+  > .bi { color: var(--err-on-tint); font-size: 1.1rem; }
+}
+
+.db-notice {
+  border: 1px solid rgba(var(--ar), 0.35);
+  background: rgba(var(--ar), 0.08);
+
+  > .bi { color: var(--drawer-accent-on-tint); font-size: 1.1rem; }
+}
+
+// ── Build | Preview ─────────────────────────────────────────
+.db-switch {
+  display: inline-flex;
+  margin: 0 0 1rem;
+  padding: 3px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-full);
+  background: var(--sf);
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.9rem;
+    border: 1px solid transparent;
+    border-radius: var(--r-full);
+    background: transparent;
+    color: var(--t1);
+    font-size: 13px;
+    font-weight: 600;
+
+    &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  }
+
+  .db-switch--on {
+    border-color: var(--accent);
+    background: rgba(var(--ar), 0.14);
+    color: var(--th);
+  }
+}
+
+// ── Sections ────────────────────────────────────────────────
+.db-card {
+  margin-bottom: 1.1rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-lg);
+  background: var(--sf);
+
+  @media (max-width: 576px) {
+    padding: 0.8rem 0.75rem;
+  }
+}
+
+.db-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.db-card__title {
+  margin: 0 0 0.6rem;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--th);
+}
+
+.db-lead {
+  margin: 0 0 0.75rem;
+  font-size: 13px;
+  color: var(--t2);
+}
+
+.db-details {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 0.7fr) minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+
+  .form-label { margin-bottom: 0.2rem; font-size: 13px; color: var(--t1); }
+  .form-check-label { color: var(--t1); }
+
+  @media (max-width: 768px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.db-field--desc {
+  grid-column: 1 / -1;
+}
+
+.db-hint {
+  margin: 0.25rem 0 0;
+  font-size: 12px;
+  color: var(--t2);
+}
+
+.db-error {
+  margin: 0.25rem 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--err-on-tint);
+
+  &:empty { display: none; }
+}
+
+.db-hidden {
+  margin: 0.6rem 0 0;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-md);
+  background: var(--sfh);
+  font-size: 12px;
+  color: var(--t1);
+}
+
+.db-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 3rem 1rem;
+  border: 1px dashed var(--bdh);
+  border-radius: var(--r-lg);
+  text-align: center;
+  color: var(--t2);
+
+  .bi { font-size: 2rem; color: var(--accent); }
+  p { margin: 0; }
+}

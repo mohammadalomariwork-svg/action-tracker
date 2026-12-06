@@ -230,6 +230,11 @@ public class DashboardSummaryDto
 
 public class DashboardDetailDto : DashboardSummaryDto
 {
+    /// <summary>
+    /// The stored definition's version (WO-2026-11 D-4): every write to the dashboard changes it. The
+    /// builder sends it back with <c>PUT /{id}/definition</c>; a save against an older version is 409.
+    /// </summary>
+    public string Version { get; set; } = string.Empty;
     public string? CreatedByUserId { get; set; }
     public string? UpdatedByUserId { get; set; }
     public List<DashboardTargetViewDto> Assignments { get; set; } = new();
@@ -275,6 +280,151 @@ public class DashboardWidgetAdminDto
     public List<DashboardTargetViewDto> Audience { get; set; } = new();
     public List<DashboardWorkspaceViewDto> Workspaces { get; set; } = new();
     public int HiddenWorkspaceCount { get; set; }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// The builder (WO-2026-11 D-4): one save, one preview
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// <summary>
+/// A whole dashboard as the builder holds it: details, workspaces, assignments and the widgets in
+/// their order. Lists are complete — a stored widget left out is removed — except that workspace
+/// links the caller cannot see are kept (they are never sent and never named).
+/// </summary>
+public class DashboardDraftDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public int SortOrder { get; set; }
+    public bool IsActive { get; set; } = true;
+
+    /// <summary>The workspaces (of those the caller can see) the dashboard is limited to; empty = each viewer's own.</summary>
+    public List<Guid> WorkspaceIds { get; set; } = new();
+
+    /// <summary>Who gets the dashboard: roles, users, groups or everyone.</summary>
+    public List<DashboardTargetInputDto> Assignments { get; set; } = new();
+
+    /// <summary>The widgets in display order.</summary>
+    public List<DashboardDefinitionWidgetDto> Widgets { get; set; } = new();
+}
+
+/// <summary>One widget of a <see cref="DashboardDraftDto"/>.</summary>
+public class DashboardDefinitionWidgetDto
+{
+    /// <summary>A stored widget of this dashboard; null = a new one.</summary>
+    public Guid? Id { get; set; }
+    public string WidgetKey { get; set; } = string.Empty;
+
+    /// <summary>Null or empty = the catalogue's title.</summary>
+    public string? Title { get; set; }
+    public int ColSpan { get; set; }
+    public JsonElement? Settings { get; set; }
+    public bool IsVisible { get; set; } = true;
+
+    /// <summary>Narrows the widget to some of the dashboard's workspaces (of those the caller can see).</summary>
+    public List<Guid> WorkspaceIds { get; set; } = new();
+
+    /// <summary>Who the widget is shown to; empty = everyone who sees the dashboard.</summary>
+    public List<DashboardTargetInputDto> Audience { get; set; } = new();
+}
+
+/// <summary>
+/// <c>PUT /api/admin/dashboards/{id}/definition</c>: the draft and the <see cref="DashboardDetailDto.Version"/>
+/// it was built on. Saved in one transaction — all of it or nothing.
+/// </summary>
+public class SaveDashboardDefinitionDto : DashboardDraftDto
+{
+    public string Version { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// <c>POST /api/admin/dashboards/preview</c>: the draft, the stored dashboard it replaces (so its
+/// links the caller cannot see still narrow, and so "preview as" shows it in place of the stored one)
+/// and optionally the role or user to preview it as. Figures are always the caller's own.
+/// </summary>
+public class DashboardPreviewRequestDto : DashboardDraftDto
+{
+    public Guid? DashboardId { get; set; }
+
+    /// <summary>A role (<c>AspNetRoles.Id</c>) or a user; null = every switched-on widget.</summary>
+    public DashboardTargetInputDto? As { get; set; }
+}
+
+/// <summary>Why a widget of the draft is not drawn in the preview.</summary>
+public enum DashboardPreviewHiddenReason
+{
+    /// <summary>Switched off: drawn for nobody.</summary>
+    SwitchedOff  = 1,
+    /// <summary>The key is no longer in the catalogue.</summary>
+    NotInCatalog = 2,
+    /// <summary>Its audience does not name the person previewed.</summary>
+    Audience     = 3,
+    /// <summary>The person previewed lacks its required permission.</summary>
+    Permission   = 4,
+    /// <summary>Not shown to the person previewed; the caller may not see why (their permissions).</summary>
+    NotShown     = 5,
+}
+
+public class DashboardPreviewDto
+{
+    public int Year { get; set; }
+
+    /// <summary>Who the layout is for; null = every switched-on widget.</summary>
+    public DashboardTargetViewDto? As { get; set; }
+
+    /// <summary>With <see cref="As"/>: whether the dashboard is one of their tabs; <see cref="NotShownReason"/> says why not.</summary>
+    public bool? GetsThisDashboard { get; set; }
+    public string? NotShownReason { get; set; }
+
+    /// <summary>With <see cref="As"/>: the tabs they would get, in order — this draft in place of the stored dashboard.</summary>
+    public List<DashboardPreviewTabDto> Tabs { get; set; } = new();
+
+    /// <summary>One entry per widget of the draft, in its order.</summary>
+    public List<DashboardPreviewWidgetDto> Widgets { get; set; } = new();
+
+    /// <summary>The workspaces the caller can narrow the preview to (their own).</summary>
+    public List<DashboardWorkspaceOptionDto> Workspaces { get; set; } = new();
+}
+
+public class DashboardPreviewTabDto
+{
+    /// <summary>Null for the draft of a dashboard that is not saved.</summary>
+    public Guid? DashboardId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public bool IsSystem { get; set; }
+    public string? SystemKey { get; set; }
+
+    /// <summary>The draft being previewed.</summary>
+    public bool IsThis { get; set; }
+    public DashboardTargetType AssignedVia { get; set; }
+    public int WidgetCount { get; set; }
+}
+
+public class DashboardPreviewWidgetDto
+{
+    /// <summary>Position in the draft (0-based).</summary>
+    public int Index { get; set; }
+    public Guid? WidgetId { get; set; }
+    public string WidgetKey { get; set; } = string.Empty;
+    public WidgetCategory? Category { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? CustomTitle { get; set; }
+    public bool TakesYear { get; set; }
+    public int ColSpan { get; set; }
+    public JsonElement Settings { get; set; }
+
+    /// <summary>Drawn in this preview: for the person previewed, or — without one — switched on and in the catalogue.</summary>
+    public bool Shown { get; set; }
+    public DashboardPreviewHiddenReason? HiddenReason { get; set; }
+
+    /// <summary>With <see cref="DashboardPreviewHiddenReason.Permission"/>: the permission they lack.</summary>
+    public string? RequiredPermission { get; set; }
+
+    /// <summary>The caller's own figures are included (shown, and the caller holds the widget's permission).</summary>
+    public bool DataShown { get; set; }
+    public object? Data { get; set; }
+    public string? Note { get; set; }
+    public bool Failed { get; set; }
 }
 
 // ═════════════════════════════════════════════════════════════════════════════

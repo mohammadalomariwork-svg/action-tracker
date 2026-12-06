@@ -19,7 +19,7 @@
         }
       </ul>
     } @else {
-      <p class="ppk__empty">No one.</p>
+      <p class="ppk__empty">{{ noneText() ?? 'No one.' }}</p>
     }
     @if (lockedNote()) {
       <p class="ppk__note"><i class="bi bi-lock" aria-hidden="true"></i> {{ lockedNote() }}</p>
@@ -47,7 +47,7 @@
                [attr.aria-activedescendant]="activeId()" aria-autocomplete="list"
                [attr.aria-describedby]="describedBy()" [attr.aria-invalid]="missing() ? true : null"
                [attr.aria-required]="required() ? true : null"
-               [placeholder]="!isLocal() ? 'Type a name or e-mail' : (options()?.length ? 'Choose a person' : 'No one to add')"
+               [placeholder]="placeholder()"
                (input)="onInput($any($event.target).value)" (keydown)="onKeydown($event)"
                (focus)="onFocus()" (blur)="onBlur()" />
       }

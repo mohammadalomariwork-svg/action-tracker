@@ -96,24 +96,8 @@
           <button type="button" class="btn btn-sm btn-outline-primary" (click)="load()">Try again</button>
         </div>
       } @else {
-        @for (row of rows(); track row.id) {
-          <div [class]="row.cssClass">
-            @for (block of row.blocks; track block.id) {
-              @if (block.widget; as widget) {
-                <app-widget-host [widget]="widget" [dashboardId]="dashboard()!.id" [state]="stateOf(widget)" [note]="noteOf(widget)"
-                                 (drill)="openDrill($event)" (retry)="retry(widget)" />
-              } @else if (block.message; as message) {
-                <div class="dash-state">
-                  <i [class]="message.icon" aria-hidden="true"></i>
-                  <p>{{ message.text }}</p>
-                  @if (message.link; as link) {
-                    <a class="btn btn-sm btn-outline-primary" [routerLink]="link.route">{{ link.label }}</a>
-                  }
-                </div>
-              }
-            }
-          </div>
-        }
+        <app-dashboard-body [widgets]="dashboard()!.widgets" [dashboardId]="dashboard()!.id" [states]="states()" [notes]="notes()"
+                            (drill)="openDrill($event)" (retry)="retry($event)" />
       }
     }
   }

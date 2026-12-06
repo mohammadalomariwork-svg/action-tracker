@@ -60,7 +60,9 @@ public abstract class DashboardTestBase : IDisposable
     protected DashboardViewerService Viewer() =>
         new(Db, Access(), new EffectivePermissionService(Db, UserManager, NullLogger<EffectivePermissionService>.Instance));
 
-    protected DashboardAdminService Admin() => new(Db, Access());
+    protected EffectivePermissionService Permissions() => new(Db, UserManager, NullLogger<EffectivePermissionService>.Instance);
+
+    protected DashboardAdminService Admin() => new(Db, Access(), Permissions(), new ActionTracker.Infrastructure.Services.DashboardVersionLock(Db));
 
     protected UserGroupService Groups() => new(Db);
 
@@ -153,6 +155,9 @@ public abstract class DashboardTestBase : IDisposable
         "Workspaces"          => PermissionCatalogSeeder.AreaWorkspaces,
         "ManagementDashboard" => PermissionCatalogSeeder.AreaManagementDashboard,
         "DashboardManagement" => PermissionCatalogSeeder.AreaDashboardManagement,
+        "Roles"               => PermissionCatalogSeeder.AreaRoles,
+        "UserManagement"      => PermissionCatalogSeeder.AreaUserManagement,
+        "PermissionsManagement" => PermissionCatalogSeeder.AreaPermissionsManagement,
         _ => throw new ArgumentOutOfRangeException(nameof(area), area, null),
     };
 

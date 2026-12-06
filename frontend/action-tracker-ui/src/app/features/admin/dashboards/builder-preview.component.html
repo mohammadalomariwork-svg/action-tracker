@@ -1,0 +1,121 @@
+<div class="bp">
+  <div class="bp-controls">
+    <fieldset class="bp-who">
+      <legend class="bp-label">Preview for</legend>
+      <div class="bp-modes" role="radiogroup" aria-label="Preview for">
+        <label class="bp-mode"><input type="radio" name="bp-mode" value="all" [checked]="mode() === 'all'" (change)="setMode('all')" />
+          Everyone who sees every widget</label>
+        <label class="bp-mode"><input type="radio" name="bp-mode" value="role" [checked]="mode() === 'role'" (change)="setMode('role')"
+               [disabled]="lookups.roles() === null" [attr.aria-describedby]="rolesNote() ? 'bp-roles-note' : null" />
+          A role</label>
+        <label class="bp-mode"><input type="radio" name="bp-mode" value="user" [checked]="mode() === 'user'" (change)="setMode('user')"
+               [disabled]="!lookups.searchUsers" [attr.aria-describedby]="!lookups.searchUsers ? 'bp-users-note' : null" />
+          A user</label>
+      </div>
+      @if (rolesNote(); as n) { <p class="bp-note" id="bp-roles-note">Preview as a role: {{ n }}</p> }
+      @if (!lookups.searchUsers) { <p class="bp-note" id="bp-users-note">Preview as a user: {{ usersNote }}</p> }
+
+      @if (mode() === 'role') {
+        <label class="bp-label" for="bp-role">Role</label>
+        <select id="bp-role" class="form-select form-select-sm bp-select" [ngModel]="roleId()" (ngModelChange)="roleId.set($event)">
+          <option value="">Choose a role</option>
+          @for (r of lookups.roles() ?? []; track r.userId) {
+            <option [value]="r.userId">{{ r.fullName }}</option>
+          }
+        </select>
+      } @else if (mode() === 'user') {
+        <app-person-picker label="User" inputId="bp-user" [search]="lookups.searchUsers" [(selected)]="person" [max]="1"
+                           noneText="No one chosen." />
+      }
+    </fieldset>
+
+    <div class="bp-picks">
+      @if (takesYear()) {
+        <label class="bp-pick"><span>Year</span>
+          <select class="form-select form-select-sm" [ngModel]="year()" (ngModelChange)="year.set($event)" aria-label="Year to measure KPI achievement for">
+            @for (y of years; track y) { <option [ngValue]="y">{{ y }}</option> }
+          </select>
+        </label>
+      }
+      @if ((result()?.workspaces?.length ?? 0) > 1) {
+        <label class="bp-pick"><span>Workspace</span>
+          <select class="form-select form-select-sm" [ngModel]="workspaceId()" (ngModelChange)="workspaceId.set($event)"
+                  aria-label="Workspace to show the preview for">
+            <option value="">All your workspaces</option>
+            @for (w of result()!.workspaces; track w.id) { <option [value]="w.id">{{ w.title }}</option> }
+          </select>
+        </label>
+      }
+    </div>
+  </div>
+
+  <!-- What the figures are: always the administrator's own -->
+  <div class="bp-banner" role="note">
+    <i class="bi bi-person-badge" aria-hidden="true"></i>
+    <div>
+      @if (result()?.as; as who) {
+        <strong>Layout for {{ who.name }}{{ who.targetType === 'role' ? ' (role)' : '' }} — figures are yours ({{ me() }}), not theirs.</strong>
+        The preview never reads their data: it shows which tabs and widgets they would get, with what you may see.
+      } @else {
+        <strong>Figures are yours ({{ me() }}).</strong> Each viewer sees only what they may already read.
+      }
+      <span class="bp-banner__look">Look only: clicking a figure does nothing here; lists open on the dashboard itself.</span>
+    </div>
+  </div>
+  @if (lookOnly()) {
+    <p class="bp-look" role="status">This is a preview — lists behind figures open on the dashboard itself, not here.</p>
+  }
+
+  @if (waitingForWho()) {
+    <p class="bp-state">Choose {{ mode() === 'role' ? 'a role' : 'a user' }} to see their layout.</p>
+  } @else if (error(); as e) {
+    <div class="bp-state bp-state--bad" role="alert">
+      <p>The preview could not be loaded. {{ e }}</p>
+      <button type="button" class="btn btn-sm btn-outline-primary" (click)="retry()">Try again</button>
+    </div>
+  } @else if (!result()) {
+    <div class="bp-state" role="status">Loading the preview…</div>
+  } @else {
+    @let r = result()!;
+    @if (r.as) {
+      <section class="bp-as" aria-label="What they get">
+        @if (r.getsThisDashboard) {
+          <p class="bp-as__yes"><i class="bi bi-check-circle" aria-hidden="true"></i> {{ r.as.name }} gets this dashboard as a tab.</p>
+        } @else {
+          <p class="bp-as__no"><i class="bi bi-x-circle" aria-hidden="true"></i> {{ r.notShownReason }}</p>
+        }
+        @if (r.tabs.length) {
+          <p class="bp-label" id="bp-tabs-label">Their tabs, in order</p>
+          <ol class="bp-tabs" aria-labelledby="bp-tabs-label">
+            @for (t of r.tabs; track (t.dashboardId ?? 'this') + t.name) {
+              <li class="bp-tab" [class.bp-tab--this]="t.isThis">{{ t.name }}@if (t.isThis) { <span class="visually-hidden"> (this dashboard)</span> }</li>
+            }
+          </ol>
+        } @else if (r.as.isAvailable) {
+          <p class="bp-note">They get no dashboard at all.</p>
+        }
+      </section>
+    }
+    @if (hidden().length) {
+      <details class="bp-hidden">
+        <summary>{{ hidden().length }} widget{{ hidden().length === 1 ? '' : 's' }} not drawn {{ r.as ? 'for them' : '' }}</summary>
+        <ul>
+          @for (h of hidden(); track h.index) {
+            <li><strong>{{ h.index + 1 }}. {{ h.title }}</strong> — {{ reasonLabel[h.hiddenReason ?? 'notShown'] }}@if (h.requiredPermission) { ({{ h.requiredPermission }})}</li>
+          }
+        </ul>
+      </details>
+    }
+    @if (loading()) { <p class="bp-refresh" role="status">Updating…</p> }
+  }
+
+  <div class="bp-dash" #body [class.bp-dash--stale]="loading()" [attr.aria-busy]="loading()">
+    @if (result() && !waitingForWho() && !error()) {
+      @if (widgets().length === 0) {
+        <p class="bp-state">Nothing on this dashboard is drawn{{ result()!.as ? ' for them' : '' }}.</p>
+      } @else {
+        <app-dashboard-body [widgets]="widgets()" [dashboardId]="dashboardId()" [states]="states()" [notes]="notes()" />
+      }
+    }
+  </div>
+</div>

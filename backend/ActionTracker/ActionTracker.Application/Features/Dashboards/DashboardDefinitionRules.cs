@@ -183,6 +183,41 @@ public sealed class DashboardWidgetForbiddenException : Exception
 }
 
 /// <summary>
+/// WO-2026-11 D-4: a builder save that changes something the caller's DashboardManagement
+/// permissions do not cover (403). The message names the permission and what needs it.
+/// </summary>
+public sealed class DashboardManagementForbiddenException : Exception
+{
+    public DashboardManagementForbiddenException(string message) : base(message) { }
+}
+
+/// <summary>
+/// The version of a stored dashboard definition (WO-2026-11 D-4): the time of its last write
+/// (<c>UpdatedAt</c>, or <c>CreatedAt</c> before the first one) in ticks. Every write to a
+/// dashboard, its widgets, links or assignments stamps <c>UpdatedAt</c>, so the version changes
+/// with each of them.
+/// </summary>
+public static class DashboardVersion
+{
+    public const string Conflict =
+        "This dashboard was changed by someone else after you opened it. Nothing was saved. Reload it to see their changes.";
+
+    public const string Missing = "The dashboard version is missing or not valid. Reload the dashboard and save again.";
+
+    public static DateTime Stamp(DateTime createdAt, DateTime? updatedAt) => updatedAt ?? createdAt;
+
+    public static string Of(DateTime createdAt, DateTime? updatedAt) =>
+        Stamp(createdAt, updatedAt).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>The stamp a version stands for; null when it is not one.</summary>
+    public static DateTime? Parse(string? version) =>
+        long.TryParse(version, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var ticks)
+        && ticks > 0 && ticks <= DateTime.MaxValue.Ticks
+            ? new DateTime(ticks, DateTimeKind.Utc)
+            : null;
+}
+
+/// <summary>
 /// A dashboard or group change the current state forbids (409): a duplicate name,
 /// a restore onto a taken name, any change to a system dashboard other than its
 /// assignments. The message says why.

@@ -56,23 +56,40 @@ public class DashboardManagementRouteAccessTests : DashboardsIntegrationTestBase
             .OfType<string>()
             .ToList();
 
+    /// <summary>
+    /// WO-2026-11 D-4: the builder's preview is a read sent as a POST (it carries the draft), so it needs View like
+    /// the other reads. The builder's save needs View at the route and decides Edit / Assign per change in the
+    /// service; <see cref="ActionTracker.API.Filters.DashboardSaveAccessAttribute"/> refuses a holder of neither
+    /// before model validation (the HTTP test below checks the 403).
+    /// </summary>
+    private static bool IsRead(Route route) =>
+        route.Method == "GET"
+        || (route.Method == "POST" && route.Template.Equals("api/admin/dashboards/preview", StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsBuilderSave(Route route) =>
+        route.Method == "PUT" && route.Template.Equals("api/admin/dashboards/{id:guid}/definition", StringComparison.OrdinalIgnoreCase);
+
     [Fact]
     public void Every_management_route_carries_a_DashboardManagement_policy()
     {
         var routes = ManagementRoutes();
-        routes.Count.Should().BeGreaterThanOrEqualTo(25, "16 dashboard routes, 8 group routes and the catalogue");
+        routes.Count.Should().BeGreaterThanOrEqualTo(27, "18 dashboard routes, 8 group routes and the catalogue");
+        routes.Should().Contain(r => IsBuilderSave(r), "the builder's save (WO-2026-11 D-4) is a management route");
 
         var wrong = new List<string>();
         foreach (var route in routes)
         {
             var policies = Policies(route.Action);
-            var expectView = route.Method == "GET";
+            var expectView = IsRead(route) || IsBuilderSave(route);
             var ok = policies.Count == 1
                 && policies[0].StartsWith("DashboardManagement.", StringComparison.Ordinal)
                 && (policies[0] == "DashboardManagement.View") == expectView;
+            if (IsBuilderSave(route)
+                && route.Action.MethodInfo.GetCustomAttribute<ActionTracker.API.Filters.DashboardSaveAccessAttribute>() is null)
+                ok = false;
             if (!ok) wrong.Add($"{route.Method} {route.Template}: [{string.Join(", ", policies)}]");
         }
-        wrong.Should().BeEmpty("reads need DashboardManagement.View and writes another DashboardManagement action");
+        wrong.Should().BeEmpty("reads need DashboardManagement.View and writes another DashboardManagement action (the builder's save: View + Edit or Assign in its filter)");
     }
 
     private static string Fill(string template)
@@ -121,7 +138,7 @@ public class DashboardManagementRouteAccessTests : DashboardsIntegrationTestBase
             _out.WriteLine($"{route.Method,-6} {route.Template,-70} team {(int)asTeam} reader {(int)asReader} admin {(int)asAdmin}");
 
             if (asTeam != HttpStatusCode.Forbidden) wrong.Add($"{route.Method} {route.Template}: Team Member got {(int)asTeam}");
-            var readerExpected403 = route.Method != "GET";
+            var readerExpected403 = !IsRead(route);
             if ((asReader == HttpStatusCode.Forbidden) != readerExpected403)
                 wrong.Add($"{route.Method} {route.Template}: View-only holder got {(int)asReader}");
             if (asAdmin is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)

@@ -1,0 +1,108 @@
+<div class="wsd-backdrop" (click)="close()" aria-hidden="true"></div>
+<aside class="wsd" #panel role="dialog" aria-modal="true" aria-labelledby="wsd-title">
+  <header class="wsd__head">
+    <div class="min-w-0">
+      <p class="wsd__kicker">Widget {{ position() }}@if (categoryLabel()) { · {{ categoryLabel() }} }</p>
+      <h2 class="wsd__title" id="wsd-title" tabindex="-1" #heading>{{ title().trim() || catalogTitle() }}</h2>
+      @if (entry(); as e) {
+        <p class="wsd__desc">{{ e.description }}</p>
+        <p class="wsd__perm">Shown only to people who hold <strong>{{ e.requiredPermission }}</strong>.</p>
+      }
+    </div>
+    <button type="button" class="btn-close" aria-label="Close without applying" (click)="close()"></button>
+  </header>
+
+  <div class="wsd__body">
+    @if (!widget().inCatalog) {
+      <p class="wsd__alert" role="note">This widget's kind is no longer in the catalogue. It is drawn for nobody and can only be removed.</p>
+    }
+    @if (comingSoon()) {
+      <p class="wsd__alert" role="note">Coming soon: until its figures are built, this widget says "This widget has no data yet."</p>
+    }
+    @if (!canEdit() || !canAssign()) {
+      @if (lockedNote()) {
+        <p class="wsd__locked"><i class="bi bi-lock" aria-hidden="true"></i> {{ lockedNote() }}</p>
+      }
+    }
+
+    <!-- Title and visibility -->
+    <fieldset class="wsd__part">
+      <legend>Title and visibility</legend>
+      <label class="form-label" for="wsd-title-input">Title</label>
+      <input id="wsd-title-input" class="form-control form-control-sm" type="text" [value]="title()" [placeholder]="catalogTitle()"
+             [disabled]="!editFields()" maxlength="120" (input)="title.set($any($event.target).value)"
+             aria-describedby="wsd-title-hint" [attr.aria-invalid]="titleError() ? 'true' : null" />
+      <p class="wsd__hint" id="wsd-title-hint">
+        @if (titleError(); as e) { <span class="wsd__error">{{ e }}</span> } @else { Empty uses the catalogue's title, "{{ catalogTitle() }}". }
+      </p>
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="wsd-visible" [checked]="isVisible()" [disabled]="!editFields()"
+               (change)="isVisible.set($any($event.target).checked)" aria-describedby="wsd-visible-hint" />
+        <label class="form-check-label" for="wsd-visible">Shown</label>
+      </div>
+      <p class="wsd__hint" id="wsd-visible-hint">Switched off, the widget stays in the layout but is drawn for nobody. Width: {{ spanLabel(widget().colSpan).toLowerCase() }} (set in the list).</p>
+    </fieldset>
+
+    <!-- The widget's own settings -->
+    <fieldset class="wsd__part">
+      <legend>Settings</legend>
+      @if (editFields()) {
+        <app-widget-settings-form [key]="key()" [value]="settings()" (valueChange)="settings.set($event)" (validChange)="settingsValid.set($event)" />
+      } @else {
+        <p class="wsd__static">{{ settingsText() }}</p>
+      }
+    </fieldset>
+
+    <!-- Workspace narrowing -->
+    <fieldset class="wsd__part">
+      <legend>Workspaces</legend>
+      <app-person-picker label="Narrow to these workspaces" inputId="wsd-workspaces"
+                         [options]="workspaceOptions() ?? []" [(selected)]="narrowing"
+                         [disabled]="!editFields() || workspaceOptions() === null"
+                         [lockedNote]="!editFields() ? lockedNote() : (workspaceOptions() === null ? 'The workspaces could not be loaded.' : null)"
+                         choosePlaceholder="Choose a workspace" noneText="None — all of the dashboard's workspaces."
+                         noneLeftText="Every workspace is chosen." noOptionsText="No workspaces to choose from." />
+      <p class="wsd__hint">
+        None chosen: the widget covers {{ dashboardLinked() ? "the dashboard's workspaces" : "every workspace each viewer may see" }}.
+        @if (dashboardLinked()) { It can only narrow to workspaces the dashboard is limited to. }
+        A link never lets anyone see more than they already may.
+      </p>
+      @if (widget().hiddenWorkspaceCount) {
+        <p class="wsd__hidden"><i class="bi bi-eye-slash" aria-hidden="true"></i>
+          Also narrowed to {{ widget().hiddenWorkspaceCount }} workspace{{ widget().hiddenWorkspaceCount === 1 ? '' : 's' }} you cannot see — kept as they are.</p>
+      }
+    </fieldset>
+
+    <!-- Audience -->
+    <fieldset class="wsd__part">
+      <legend>Shown to</legend>
+      <div class="form-check">
+        <input class="form-check-input" type="radio" name="wsd-audience" id="wsd-aud-all" [checked]="everyone()" [disabled]="!canAssign()"
+               (change)="setEveryone(true)" />
+        <label class="form-check-label" for="wsd-aud-all">Everyone who sees this dashboard</label>
+      </div>
+      <div class="form-check">
+        <input class="form-check-input" type="radio" name="wsd-audience" id="wsd-aud-some" [checked]="!everyone()" [disabled]="!canAssign()"
+               (change)="setEveryone(false)" />
+        <label class="form-check-label" for="wsd-aud-some">Only these roles, users and groups</label>
+      </div>
+      @if (!everyone()) {
+        <app-target-picker [(targets)]="audience" [disabled]="!canAssign()" [lockedNote]="lockedNote()" idPrefix="wsd-aud"
+                           emptyMeaning="Nobody chosen yet." />
+      }
+      <p class="wsd__hint">Hiding a widget from someone only hides it; what they may read stays as it is.</p>
+      @if (tried() && audienceProblem(); as p) { <p class="wsd__error" role="alert">{{ p }}</p> }
+    </fieldset>
+  </div>
+
+  <footer class="wsd__foot">
+    @if (tried() && problem(); as p) { <p class="wsd__error wsd__foot-error" role="alert">{{ p }}</p> }
+    @if (canEdit() || canAssign()) {
+      <button type="button" class="btn btn-primary btn-sm" (click)="apply()">Apply</button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="close()">Cancel</button>
+      <span class="wsd__foot-note">Applied changes are saved with the dashboard.</span>
+    } @else {
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="close()">Close</button>
+    }
+  </footer>
+</aside>

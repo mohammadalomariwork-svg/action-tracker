@@ -39,6 +39,14 @@ public interface IWidgetDataService
     /// </summary>
     Task<PagedResult<ActionItemResponseDto>> GetDrilldownItemsAsync(
         Guid dashboardId, Guid widgetId, ActionItemFilterDto filter, bool mine, CancellationToken ct = default);
+
+    /// <summary>
+    /// WO-2026-11 D-4 (the builder's preview): the data of widgets whose scope the server already worked out for
+    /// the <b>request user</b> (<see cref="IDashboardViewerService.GetCallerScopesAsync"/>) — in their order, each
+    /// source computed once per scope, a widget that fails marked <see cref="WidgetDataDto.Failed"/>. Never pass a
+    /// scope built for anyone else or taken from a client.
+    /// </summary>
+    Task<List<WidgetDataDto>> GetDataAsync(IReadOnlyList<ShownWidget> widgets, int? year, CancellationToken ct = default);
 }
 
 public sealed class WidgetDataService : IWidgetDataService
@@ -88,17 +96,29 @@ public sealed class WidgetDataService : IWidgetDataService
             DashboardId = dashboardId, Year = year ?? DateTime.UtcNow.Year,
             Workspaces = await _viewer.GetWorkspaceOptionsAsync(widgets, ct),
         };
+        result.Widgets = await DataOfAllAsync(widgets, year, pool, dashboardId, ct);
+        return result;
+    }
+
+    public Task<List<WidgetDataDto>> GetDataAsync(IReadOnlyList<ShownWidget> widgets, int? year, CancellationToken ct = default) =>
+        DataOfAllAsync(widgets, year, new Dictionary<string, IWidgetSources>(), null, ct);
+
+    /// <summary>Every widget's data in order; one that fails is marked and logged, the others are unaffected.</summary>
+    private async Task<List<WidgetDataDto>> DataOfAllAsync(
+        IReadOnlyCollection<ShownWidget> widgets, int? year, Dictionary<string, IWidgetSources> pool, Guid? dashboardId, CancellationToken ct)
+    {
+        var result = new List<WidgetDataDto>();
         foreach (var widget in widgets)
         {
             try
             {
-                result.Widgets.Add(await DataOfAsync(widget, year, pool, ct));
+                result.Add(await DataOfAsync(widget, year, pool, ct));
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 _logger.LogError(ex, "Dashboard {DashboardId}: the data of widget {WidgetId} ({WidgetKey}) could not be loaded.",
-                    dashboardId, widget.Id, widget.WidgetKey);
-                result.Widgets.Add(new WidgetDataDto
+                    dashboardId?.ToString() ?? "(preview)", widget.Id, widget.WidgetKey);
+                result.Add(new WidgetDataDto
                 {
                     WidgetId = widget.Id, WidgetKey = widget.WidgetKey,
                     Settings = WidgetSettings.ToElement(widget.ConfigJson), Failed = true,

@@ -1,0 +1,83 @@
+// Right-hand drawers of Dashboards Management (widget settings, user groups) — the surface, shadow and
+// layering of the Calendars editor drawer. Theme tokens only.
+
+@mixin drawer($prefix, $width: 640px) {
+  :host { display: contents; }
+
+  .#{$prefix}-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1045;
+    background: var(--ov);
+    backdrop-filter: blur(4px);
+    animation: dm-fade 200ms var(--ease);
+  }
+
+  .#{$prefix} {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1050;
+    width: min(#{$width}, 100vw);
+    display: flex;
+    flex-direction: column;
+    background: var(--el);
+    border-left: 1px solid var(--bd);
+    box-shadow: var(--sh-panel);
+    color: var(--t1);
+    animation: dm-slide 300ms var(--ease);
+  }
+
+  .#{$prefix}__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--bd);
+  }
+
+  .#{$prefix}__kicker {
+    margin: 0 0 0.15rem;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--t2);
+  }
+
+  .#{$prefix}__title {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--th);
+    overflow-wrap: anywhere;
+    outline: none;
+  }
+
+  .#{$prefix}__body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 24px;
+  }
+
+  .#{$prefix}__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 14px 24px;
+    border-top: 1px solid var(--bd);
+  }
+
+  @media (max-width: 576px) {
+    .#{$prefix}__head, .#{$prefix}__body, .#{$prefix}__foot { padding-left: 16px; padding-right: 16px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .#{$prefix}, .#{$prefix}-backdrop { animation: none; }
+  }
+}
+
+@keyframes dm-slide { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes dm-fade  { from { opacity: 0; } to { opacity: 1; } }

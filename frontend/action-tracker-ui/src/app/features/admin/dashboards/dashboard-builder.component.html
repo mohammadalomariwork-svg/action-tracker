@@ -1,0 +1,179 @@
+<div class="db-page">
+  <app-admin-breadcrumb class="mb-3 d-block"
+    [items]="[{ label: 'Admin Panel', route: '/admin' }, { label: 'Dashboards Management', route: '/admin/dashboards' }, { label: detail()?.name ?? 'Dashboard' }]" />
+
+  @if (loadError(); as e) {
+    <div class="db-state" role="alert">
+      <i class="bi bi-cloud-slash" aria-hidden="true"></i>
+      <p>The dashboard could not be loaded. {{ e }}</p>
+      <div class="d-flex gap-2 justify-content-center">
+        <button type="button" class="btn btn-outline-primary btn-sm" (click)="load()">Try again</button>
+        <a class="btn btn-outline-secondary btn-sm" routerLink="/admin/dashboards">Back to the list</a>
+      </div>
+    </div>
+  } @else if (!draft()) {
+    <div class="text-center py-5"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading the dashboard…</span></div></div>
+  } @else {
+    @let d = draft()!;
+
+    <!-- ── Header and the save bar ───────────────────────────── -->
+    <div class="db-head">
+      <app-page-header [title]="d.name || 'Untitled dashboard'" [subtitle]="isSystem() ? 'System dashboard' : 'Dashboard'" icon="bi bi-grid-1x2" />
+      <div class="db-bar" role="toolbar" aria-label="Dashboard actions">
+        @if (dirty()) {
+          <span class="db-dirty"><i class="bi bi-circle-fill" aria-hidden="true"></i> Unsaved changes</span>
+        } @else {
+          <span class="db-saved">All changes saved</span>
+        }
+        @if (canSaveAnything()) {
+          <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="!dirty() || saving()" (click)="askDiscard()">Discard changes</button>
+          <button type="button" id="db-save" class="btn btn-primary btn-sm" [disabled]="!dirty() || saving()" (click)="save()">
+            @if (saving()) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> }
+            Save
+          </button>
+        }
+        @if (can().create) {
+          <button type="button" class="btn btn-outline-primary btn-sm" [disabled]="dirty() || saving()" (click)="clone()"
+                  [attr.aria-describedby]="dirty() ? 'db-clone-hint' : null">
+            <i class="bi bi-copy" aria-hidden="true"></i> Clone
+          </button>
+          @if (dirty()) { <span class="visually-hidden" id="db-clone-hint">Save or discard your changes before cloning: a clone copies the saved dashboard.</span> }
+        }
+      </div>
+    </div>
+
+    @if (isSystem()) {
+      <p class="db-system" role="note"><i class="bi bi-shield-lock" aria-hidden="true"></i> {{ shapeNote() }}</p>
+    } @else if (!canSaveAnything()) {
+      <p class="db-system" role="note"><i class="bi bi-eye" aria-hidden="true"></i> You can look at this dashboard; changing it needs the DashboardManagement.Edit or DashboardManagement.Assign permission.</p>
+    }
+
+    @if (saveError(); as e) {
+      <div class="db-alert" role="alert" tabindex="-1">
+        <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
+        <div class="flex-grow-1">
+          <p class="m-0">{{ e.text }}</p>
+          @if (e.reload || e.check) {
+            <div class="d-flex gap-2 mt-2">
+              @if (e.reload) { <button type="button" class="btn btn-sm btn-outline-primary" (click)="reloadSaved()">Reload the saved dashboard</button> }
+              @if (e.check) { <button type="button" class="btn btn-sm btn-outline-primary" (click)="checkSaved()">Check again</button> }
+            </div>
+          }
+        </div>
+        <button type="button" class="btn-close" aria-label="Dismiss" (click)="saveError.set(null)"></button>
+      </div>
+    }
+    @if (notice(); as n) {
+      <div class="db-notice" role="status" tabindex="-1">
+        <i class="bi bi-info-circle" aria-hidden="true"></i><span class="flex-grow-1">{{ n }}</span>
+        <button type="button" class="btn-close" aria-label="Dismiss" (click)="notice.set(null)"></button>
+      </div>
+    }
+
+    <div class="db-switch" role="group" aria-label="Builder view">
+      <button type="button" id="db-view-build" [attr.aria-pressed]="view() === 'build'" [class.db-switch--on]="view() === 'build'" (click)="view.set('build')">
+        <i class="bi bi-tools" aria-hidden="true"></i> Build
+      </button>
+      <button type="button" id="db-view-preview" [attr.aria-pressed]="view() === 'preview'" [class.db-switch--on]="view() === 'preview'" (click)="view.set('preview')">
+        <i class="bi bi-eye" aria-hidden="true"></i> Preview
+      </button>
+    </div>
+
+    @if (view() === 'build') {
+      <!-- ── Details ─────────────────────────────────────────── -->
+      <section class="db-card" aria-labelledby="db-details-title">
+        <h2 class="db-card__title" id="db-details-title">Details</h2>
+        @if (shapeNote(); as n) { <p class="db-locked"><i class="bi bi-lock" aria-hidden="true"></i> {{ n }}</p> }
+        <div class="db-details">
+          <div class="db-field db-field--name">
+            <label class="form-label" for="db-name">Name <span class="text-danger" aria-hidden="true">*</span></label>
+            <input id="db-name" class="form-control form-control-sm" type="text" [value]="d.name" [disabled]="!canShape()"
+                   [attr.maxlength]="maxName + 20" (input)="patch({ name: $any($event.target).value })" aria-required="true"
+                   [attr.aria-invalid]="nameError() ? 'true' : null" aria-describedby="db-name-error" />
+            <p class="db-error" id="db-name-error">@if (nameError(); as e) { {{ e }} }</p>
+          </div>
+          <div class="db-field db-field--sort">
+            <label class="form-label" for="db-sort">Sort order</label>
+            <input id="db-sort" class="form-control form-control-sm" type="number" step="1" [value]="d.sortOrder" [disabled]="!canShape()"
+                   (input)="patch({ sortOrder: +$any($event.target).value })" aria-describedby="db-sort-hint" />
+            <p class="db-hint" id="db-sort-hint">Orders it among dashboards that reach a person the same way.</p>
+          </div>
+          <div class="db-field db-field--active">
+            <div class="form-check form-switch mt-4">
+              <input class="form-check-input" type="checkbox" role="switch" id="db-active" [checked]="d.isActive" [disabled]="!canShape()"
+                     (change)="patch({ isActive: $any($event.target).checked })" aria-describedby="db-active-hint" />
+              <label class="form-check-label" for="db-active">Active</label>
+            </div>
+            <p class="db-hint" id="db-active-hint">Switched off, it is shown to nobody, whatever it is assigned to.</p>
+          </div>
+          <div class="db-field db-field--desc">
+            <label class="form-label" for="db-desc">Description</label>
+            <textarea id="db-desc" class="form-control form-control-sm" rows="2" [value]="d.description" [disabled]="!canShape()"
+                      (input)="patch({ description: $any($event.target).value })" [attr.aria-invalid]="descriptionError() ? 'true' : null"
+                      aria-describedby="db-desc-error"></textarea>
+            <p class="db-error" id="db-desc-error">@if (descriptionError(); as e) { {{ e }} }</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Audience ────────────────────────────────────────── -->
+      <section class="db-card" aria-labelledby="db-audience-title">
+        <div class="db-card__head">
+          <h2 class="db-card__title" id="db-audience-title">Audience</h2>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openGroups($event.currentTarget)">
+            <i class="bi bi-people" aria-hidden="true"></i> Manage groups
+          </button>
+        </div>
+        <p class="db-lead">Who gets this dashboard as a tab. An assignment decides what is shown, never what anyone may read.</p>
+        @if (audienceNote() && !isSystem()) { <p class="db-locked"><i class="bi bi-lock" aria-hidden="true"></i> {{ audienceNote() }}</p> }
+        <app-target-picker idPrefix="db-assign" [allowEveryone]="true" [targets]="d.assignments" (targetsChange)="setAssignments($event)"
+                           [disabled]="!can().assign" [lockedNote]="can().assign ? null : audienceNote()" />
+      </section>
+
+      <!-- ── Workspaces ──────────────────────────────────────── -->
+      <section class="db-card" aria-labelledby="db-ws-title">
+        <h2 class="db-card__title" id="db-ws-title">Workspaces</h2>
+        <p class="db-lead">Limits the figures to these workspaces. None chosen: each viewer's own workspaces. A link never lets anyone see more than they already may.</p>
+        <app-person-picker label="Limited to" inputId="db-workspaces" [options]="lookups.workspaces() ?? []"
+                           [selected]="linkedPeople()" (selectedChange)="setLinks($event)"
+                           [disabled]="!canShape() || lookups.workspaces() === null"
+                           [lockedNote]="!canShape() ? shapeNote() : (lookups.workspaces() === null ? 'The workspaces could not be loaded.' : null)"
+                           choosePlaceholder="Choose a workspace" noneText="None — all of each viewer's workspaces."
+                           noneLeftText="Every workspace is chosen." noOptionsText="No workspaces to choose from." />
+        @if (d.hiddenWorkspaceCount) {
+          <p class="db-hidden"><i class="bi bi-eye-slash" aria-hidden="true"></i>
+            Also limited to {{ d.hiddenWorkspaceCount }} workspace{{ d.hiddenWorkspaceCount === 1 ? '' : 's' }} you cannot see. They are kept when you save; their names are not shown to you.</p>
+        }
+      </section>
+
+      <!-- ── Layout ──────────────────────────────────────────── -->
+      <section class="db-card" aria-labelledby="db-layout-title">
+        <h2 class="db-card__title" id="db-layout-title">Layout</h2>
+        @if (lookups.catalogFailed(); as e) { <p class="db-error" role="alert">The widget catalogue could not be loaded. {{ e }}</p> }
+        <app-layout-editor [draft]="d" (draftChange)="draft.set($event)" [catalog]="lookups.catalog()" [editable]="canShape()"
+                           [lockedNote]="shapeNote()" [workspaceNames]="workspaceNames()" (openSettings)="openSettings($event)" />
+      </section>
+    } @else {
+      <section class="db-card" aria-labelledby="db-preview-title">
+        <h2 class="db-card__title" id="db-preview-title">Preview{{ dirty() ? ' — with your unsaved changes' : '' }}</h2>
+        <app-builder-preview [draft]="d" [dashboardId]="detail()!.id" />
+      </section>
+    }
+  }
+
+  <span class="visually-hidden" aria-live="polite">{{ status() }}</span>
+</div>
+
+@if (settingsWidget(); as s) {
+  <app-widget-settings-drawer [widget]="s.widget" [position]="s.position" [entry]="catalogEntry(s.widget.widgetKey)"
+                              [canEdit]="canShape()" [canAssign]="canAudience()"
+                              [lockedNote]="isSystem() ? shapeNote() : (!can().edit ? shapeNote() : (!can().assign ? audienceNote() : null))"
+                              [workspaceOptions]="widgetWorkspaceOptions()" [dashboardLinked]="(draft()?.workspaceIds?.length ?? 0) > 0"
+                              [workspaceNames]="workspaceNames()" (applied)="applySettings($event)" (closed)="closeSettings()" />
+}
+@if (groupsOpen()) {
+  <app-user-groups-drawer (changed)="lookups.reloadGroups()" (closed)="closeGroups()" />
+}
+
+<app-confirm-dialog #confirmDialog [title]="confirmTitle()" [message]="confirmMessage()" [confirmLabel]="confirmLabel()" cancelLabel="Keep editing"
+                    [danger]="true" (confirmed)="confirmed($event)" />

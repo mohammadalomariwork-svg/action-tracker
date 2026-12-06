@@ -1,0 +1,142 @@
+<div class="ugd-backdrop" (click)="close()" aria-hidden="true"></div>
+<aside class="ugd" #panel role="dialog" aria-modal="true" aria-labelledby="ugd-title">
+  <header class="ugd__head">
+    <div>
+      <h2 class="ugd__title" id="ugd-title" tabindex="-1" #heading>User groups</h2>
+      <p class="ugd__lead">Named lists of users. <strong>Each change here is saved at once</strong> and applies to every dashboard and widget that names the group.</p>
+    </div>
+    <button type="button" class="btn-close" aria-label="Close" (click)="close()"></button>
+  </header>
+
+  <div class="ugd__body">
+    @if (error(); as e) {
+      <div class="ugd__alert" role="alert"><i class="bi bi-exclamation-octagon" aria-hidden="true"></i> {{ e }}</div>
+    }
+
+    @if (can().create) {
+      <form class="ugd__new" (submit)="$event.preventDefault(); create()" aria-labelledby="ugd-new-title">
+        <h3 class="ugd__h" id="ugd-new-title">New group</h3>
+        <label class="form-label" for="ugd-new-name">Name</label>
+        <input id="ugd-new-name" class="form-control form-control-sm" type="text" [value]="newName()" [attr.maxlength]="maxName + 20"
+               (input)="newName.set($any($event.target).value)" [attr.aria-invalid]="newTried() && newNameProblem() ? 'true' : null"
+               aria-describedby="ugd-new-name-error" />
+        <p class="ugd__error" id="ugd-new-name-error">@if (newTried() && newNameProblem(); as p) { {{ p }} }</p>
+        <label class="form-label" for="ugd-new-desc">Description <span class="ugd__opt">(optional)</span></label>
+        <input id="ugd-new-desc" class="form-control form-control-sm" type="text" [value]="newDescription()" [attr.maxlength]="maxDescription"
+               (input)="newDescription.set($any($event.target).value)" />
+        <button type="submit" class="btn btn-primary btn-sm mt-2" [disabled]="busy()">Create group</button>
+      </form>
+    }
+
+    <div class="ugd__list-head">
+      <h3 class="ugd__h" id="ugd-list-title">Groups</h3>
+      <div class="form-check form-switch m-0">
+        <input class="form-check-input" type="checkbox" role="switch" id="ugd-deleted" [checked]="showDeleted()"
+               (change)="toggleDeleted($any($event.target).checked)" />
+        <label class="form-check-label" for="ugd-deleted">Show deleted</label>
+      </div>
+    </div>
+
+    @if (groups() === null) {
+      <p class="ugd__muted">Loading…</p>
+    } @else if (groups()!.length === 0) {
+      <p class="ugd__muted">No groups yet.</p>
+    } @else {
+      <ul class="ugd__list" aria-labelledby="ugd-list-title">
+        @for (g of groups(); track g.id) {
+          <li class="ugd__group" [class.ugd__group--deleted]="g.isDeleted">
+            @if (renaming()?.id === g.id) {
+              <form class="ugd__rename" (submit)="$event.preventDefault(); saveRename()">
+                <label class="form-label" for="ugd-rename-name">Name</label>
+                <input id="ugd-rename-name" class="form-control form-control-sm" type="text" [value]="renaming()!.name"
+                       (input)="renaming.set({ id: g.id, name: $any($event.target).value, description: renaming()!.description })"
+                       (keydown.escape)="$event.preventDefault(); $event.stopPropagation(); renaming.set(null)" />
+                <label class="form-label" for="ugd-rename-desc">Description</label>
+                <input id="ugd-rename-desc" class="form-control form-control-sm" type="text" [value]="renaming()!.description"
+                       [attr.maxlength]="maxDescription"
+                       (input)="renaming.set({ id: g.id, name: renaming()!.name, description: $any($event.target).value })" />
+                <div class="d-flex gap-2 mt-2">
+                  <button type="submit" class="btn btn-primary btn-sm" [disabled]="busy()">Save name</button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm" (click)="renaming.set(null)">Cancel</button>
+                </div>
+              </form>
+            } @else {
+              <div class="ugd__row">
+                <div class="ugd__info">
+                  <span class="ugd__name">{{ g.name }}</span>
+                  @if (g.isDeleted) { <span class="ugd__badge">Deleted</span> }
+                  <span class="ugd__meta">
+                    {{ g.activeMemberCount }} active of {{ g.memberCount }} member{{ g.memberCount === 1 ? '' : 's' }}
+                    · named by {{ g.dashboardCount }} dashboard{{ g.dashboardCount === 1 ? '' : 's' }}
+                  </span>
+                  @if (g.description) { <span class="ugd__desc">{{ g.description }}</span> }
+                </div>
+                <div class="ugd__tools">
+                  @if (!g.isDeleted) {
+                    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openMembers(g)"
+                            [attr.aria-expanded]="open()?.id === g.id" [attr.aria-controls]="'ugd-members-' + g.id">
+                      <i class="bi bi-people" aria-hidden="true"></i> Members
+                    </button>
+                    @if (can().edit) {
+                      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="startRename(g)"
+                              [attr.aria-label]="'Rename ' + g.name">Rename</button>
+                    }
+                    @if (can().delete) {
+                      <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="busy()" (click)="askDelete(g, $event.currentTarget)"
+                              [attr.aria-label]="'Delete ' + g.name">Delete</button>
+                    }
+                  } @else if (can().edit) {
+                    <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="busy()" (click)="restore(g)"
+                            [attr.aria-label]="'Restore ' + g.name">Restore</button>
+                  }
+                </div>
+              </div>
+            }
+
+            @if (open()?.id === g.id) {
+              <div class="ugd__members" [id]="'ugd-members-' + g.id">
+                @if (open()!.members.length === 0) {
+                  <p class="ugd__muted">No members yet.</p>
+                } @else {
+                  <ul class="ugd__member-list" [attr.aria-label]="'Members of ' + g.name">
+                    @for (m of open()!.members; track m.userId) {
+                      <li>
+                        <span class="ugd__member-name">{{ m.fullName }}</span>
+                        @if (m.email) { <span class="ugd__meta">{{ m.email }}</span> }
+                        @if (!m.isActive) { <span class="ugd__badge">Inactive</span> }
+                        @if (can().edit) {
+                          <button type="button" class="btn btn-link btn-sm ugd__remove" [disabled]="busy()" (click)="removeMember(m.userId, m.fullName)"
+                                  [attr.aria-label]="'Remove ' + m.fullName + ' from ' + g.name">Remove</button>
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
+                @if (can().edit) {
+                  <div class="ugd__add">
+                    <app-person-picker label="Add members" [inputId]="'ugd-add-' + g.id" [search]="lookups.searchUsers"
+                                       [(selected)]="toAdd" [exclude]="openMemberIds()"
+                                       [disabled]="!lookups.searchUsers" [lockedNote]="lookups.searchUsers ? null : usersNote"
+                                       noneText="No one chosen." />
+                    <button type="button" class="btn btn-primary btn-sm" [disabled]="busy() || !toAdd().length" (click)="addMembers()">
+                      Add {{ toAdd().length || '' }} to {{ g.name }}
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </div>
+
+  <footer class="ugd__foot">
+    <button type="button" class="btn btn-outline-secondary btn-sm" (click)="close()">Close</button>
+  </footer>
+  <span class="visually-hidden" aria-live="polite">{{ status() }}</span>
+</aside>
+
+<app-confirm-dialog #confirmDialog title="Delete group" confirmLabel="Delete group" [danger]="true"
+                    [message]="'Delete the group ' + (pendingDelete()?.name ?? '') + '? Dashboards and widgets that name it will match nobody until it is restored. Its members stay.'"
+                    (confirmed)="confirmed($event)" />

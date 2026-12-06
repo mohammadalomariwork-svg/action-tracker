@@ -135,6 +135,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ActionTracker.Application.Features.Dashboards.Interfaces.IDashboardViewerService, ActionTracker.Application.Features.Dashboards.Services.DashboardViewerService>();
         services.AddScoped<ActionTracker.Application.Features.Dashboards.Interfaces.IDashboardAdminService,  ActionTracker.Application.Features.Dashboards.Services.DashboardAdminService>();
         services.AddScoped<ActionTracker.Application.Features.Dashboards.Interfaces.IUserGroupService,       ActionTracker.Application.Features.Dashboards.Services.UserGroupService>();
+        // The builder (WO-2026-11 D-4): the save's version check (a conditional update in the save's transaction) and the preview
+        services.AddScoped<ActionTracker.Application.Features.Dashboards.Interfaces.IDashboardVersionLock,   ActionTracker.Infrastructure.Services.DashboardVersionLock>();
+        services.AddScoped<ActionTracker.Application.Features.Dashboards.Interfaces.IDashboardPreviewService, ActionTracker.Application.Features.Dashboards.Services.DashboardPreviewService>();
         // Widget data (WO-2026-11 D-2): every IWidgetDataProvider of the Application assembly, one per catalogue key
         services.AddScoped<ActionTracker.Application.Features.Dashboards.Widgets.IWidgetSourceFactory, ActionTracker.Application.Features.Dashboards.Widgets.WidgetSourceFactory>();
         services.AddScoped<ActionTracker.Application.Features.Dashboards.Widgets.IWidgetDataService,   ActionTracker.Application.Features.Dashboards.Widgets.WidgetDataService>();

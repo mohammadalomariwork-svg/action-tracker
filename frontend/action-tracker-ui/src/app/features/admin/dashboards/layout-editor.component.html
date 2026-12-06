@@ -1,0 +1,134 @@
+<div class="le" [class.le--locked]="!editable()">
+
+  <!-- ── Palette ─────────────────────────────────────────────── -->
+  <section class="le-palette" aria-labelledby="le-palette-title">
+    <h3 class="le-h" id="le-palette-title">Widgets to add</h3>
+    @if (!editable()) {
+      <p class="le-note"><i class="bi bi-lock" aria-hidden="true"></i> {{ lockedNote() }}</p>
+    } @else if (catalog() === null) {
+      <p class="le-note">Loading the widget catalogue…</p>
+    } @else {
+      <p class="le-hint">Drag a widget into the list, or use its Add button.@if (full()) { <strong> The dashboard holds the most widgets it can ({{ maxWidgets }}).</strong> }</p>
+      @for (group of groups(); track group.category) {
+        <div class="le-group">
+          <h4 class="le-group__title" [id]="'le-cat-' + group.category">{{ group.label }}</h4>
+          <ul class="le-palette__list" cdkDropList [cdkDropListConnectedTo]="['le-list']" [cdkDropListSortingDisabled]="true"
+              [cdkDropListEnterPredicate]="noEnter" [attr.aria-labelledby]="'le-cat-' + group.category">
+            @for (item of group.items; track item.key) {
+              @let soon = isComingSoon(item.key);
+              <li class="le-palette__item" cdkDrag [cdkDragData]="item" [cdkDragDisabled]="soon || full()"
+                  [class.le-palette__item--soon]="soon" [title]="item.description">
+                <i class="bi bi-grip-vertical le-grip" aria-hidden="true"></i>
+                <span class="le-palette__text">
+                  <span class="le-palette__name">{{ item.title }}</span>
+                  @if (soon) {
+                    <span class="le-badge le-badge--soon">Coming soon</span>
+                  }
+                </span>
+                <button type="button" class="btn btn-sm btn-outline-primary le-palette__add" [disabled]="soon || full()"
+                        (click)="add(item)" [attr.aria-label]="soon ? item.title + ': coming soon, cannot be added yet' : 'Add ' + item.title">
+                  <i class="bi bi-plus-lg" aria-hidden="true"></i><span class="le-palette__add-text"> Add</span>
+                </button>
+                <div *cdkDragPlaceholder class="le-drag-placeholder"></div>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    }
+  </section>
+
+  <!-- ── The widgets in order ────────────────────────────────── -->
+  <section class="le-order" aria-labelledby="le-order-title">
+    <h3 class="le-h" id="le-order-title">Widgets in order <span class="le-count">{{ draft().widgets.length }}</span></h3>
+    <ol class="le-list" id="le-list" cdkDropList [cdkDropListDisabled]="!editable()" (cdkDropListDropped)="dropped($event)"
+        aria-labelledby="le-order-title">
+      @for (w of draft().widgets; track w.uid; let i = $index, first = $first, last = $last) {
+        <li class="le-item" cdkDrag [cdkDragDisabled]="!editable()" [attr.data-uid]="w.uid"
+            [class.le-item--off]="!w.isVisible" [class.le-item--gone]="!w.inCatalog">
+          <div class="le-item__head">
+            @if (editable()) {
+              <span class="le-item__handle" cdkDragHandle aria-hidden="true" title="Drag to reorder"><i class="bi bi-grip-vertical"></i></span>
+            }
+            <span class="le-item__pos" aria-hidden="true">{{ i + 1 }}</span>
+            <h4 class="le-item__title" tabindex="-1">{{ titleOf(w) }}</h4>
+          </div>
+          <div class="le-item__chips">
+            @if (categoryOf(w)) { <span class="le-badge">{{ categoryOf(w) }}</span> }
+            <span class="le-badge">{{ spanLabel(w.colSpan) }}</span>
+            @if (!w.isVisible) { <span class="le-badge le-badge--off"><i class="bi bi-eye-slash" aria-hidden="true"></i> Switched off</span> }
+            @if (!w.inCatalog) { <span class="le-badge le-badge--bad">No longer in the catalogue — remove it</span> }
+            @if (isComingSoon(w.widgetKey)) { <span class="le-badge le-badge--soon">Coming soon — shows "no data yet"</span> }
+            @if (audienceSummary(w); as a) { <span class="le-badge le-badge--who"><i class="bi bi-people" aria-hidden="true"></i> {{ a }}</span> }
+            @if (narrowingSummary(w, workspaceNames()); as n) { <span class="le-badge le-badge--who"><i class="bi bi-funnel" aria-hidden="true"></i> {{ n }}</span> }
+            @if (w.title.trim()) { <span class="le-badge">Own title</span> }
+            @if (permissionOf(w); as p) { <span class="le-badge le-badge--perm" [title]="'Shown only to people who hold ' + p">Needs {{ p }}</span> }
+          </div>
+          <div class="le-item__tools">
+            @if (editable()) {
+              <button type="button" class="btn btn-sm btn-icon le-btn" data-move="-1" [disabled]="first" (click)="move(i, -1)"
+                      [attr.aria-label]="'Move ' + titleOf(w) + ' earlier'"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+              <button type="button" class="btn btn-sm btn-icon le-btn" data-move="1" [disabled]="last" (click)="move(i, 1)"
+                      [attr.aria-label]="'Move ' + titleOf(w) + ' later'"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
+              <label class="visually-hidden" [for]="'le-span-' + w.uid">Width of {{ titleOf(w) }}</label>
+              <select class="form-select form-select-sm le-span" [id]="'le-span-' + w.uid" [value]="'' + w.colSpan"
+                      [disabled]="!w.inCatalog" (change)="setSpan(i, +$any($event.target).value)">
+                @for (s of spans; track s) {
+                  <option [value]="'' + s" [selected]="s === w.colSpan">{{ spanLabel(s) }}</option>
+                }
+              </select>
+            }
+            <button type="button" class="btn btn-sm btn-outline-secondary le-btn" (click)="settings(w, $event.currentTarget)"
+                    [attr.aria-label]="(editable() ? 'Settings of ' : 'Details of ') + titleOf(w)">
+              <i class="bi bi-sliders" aria-hidden="true"></i><span class="le-btn-text"> {{ editable() ? 'Settings' : 'Details' }}</span>
+            </button>
+            @if (editable()) {
+              <button type="button" class="btn btn-sm btn-outline-danger le-btn" (click)="remove(i)"
+                      [attr.aria-label]="'Remove ' + titleOf(w)">
+                <i class="bi bi-trash" aria-hidden="true"></i><span class="le-btn-text"> Remove</span>
+              </button>
+            }
+          </div>
+          <div *cdkDragPlaceholder class="le-drag-placeholder"></div>
+        </li>
+      } @empty {
+        <li class="le-empty" tabindex="-1">No widgets yet.@if (editable()) { Drag one here from the left, or use its Add button. }</li>
+      }
+    </ol>
+  </section>
+
+  <!-- ── As drawn ───────────────────────────────────────────── -->
+  <section class="le-rows" aria-labelledby="le-rows-title">
+    <h3 class="le-h" id="le-rows-title">As drawn</h3>
+    <p class="le-hint">The rows someone who sees every widget gets. A widget alone in a row fills it; two 2-wide widgets share one.</p>
+    @if (rows().length === 0) {
+      <p class="le-note">Nothing is drawn yet.</p>
+    } @else {
+      <ol class="le-grid" aria-label="Rows as drawn">
+        @for (row of rows(); track row.id; let r = $index) {
+          <li class="le-row">
+            <span class="visually-hidden">Row {{ r + 1 }}:</span>
+            @for (b of row.items; track b.widget.uid) {
+              <span class="le-block" [style.flex-basis.%]="b.width * 100"
+                    [class.le-block--who]="b.widget.audience.length > 0">
+                <span class="le-block__title">{{ titleOf(b.widget) }}</span>
+                <span class="le-block__width">{{ b.width === 1 ? 'whole row' : b.width > 0.6 ? 'two thirds' : b.width === 0.5 ? 'half' : 'a third' }}</span>
+              </span>
+            }
+          </li>
+        }
+      </ol>
+    }
+    <ul class="le-notes">
+      @if (offCount()) {
+        <li>{{ offCount() }} switched off or out of the catalogue: drawn for nobody, not in the rows.</li>
+      }
+      @if (hasAudience()) {
+        <li><span class="le-key le-key--who" aria-hidden="true"></span> Widgets with their own audience: for people they are not shown to, the widgets after them move up. Preview as a role or user shows their rows.</li>
+      }
+      <li>Below 1280 px wide, a row of three shows two across; below 900 px, one widget per row.</li>
+    </ul>
+  </section>
+
+  <span class="visually-hidden" aria-live="polite">{{ status() }}</span>
+</div>

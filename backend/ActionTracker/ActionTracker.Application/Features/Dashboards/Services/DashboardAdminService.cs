@@ -3,6 +3,7 @@ using ActionTracker.Application.Features.Dashboards.DTOs;
 using ActionTracker.Application.Features.Dashboards.Interfaces;
 using ActionTracker.Application.Features.Dashboards.Widgets;
 using ActionTracker.Application.Helpers;
+using ActionTracker.Application.Permissions.Services;
 using ActionTracker.Domain.Entities;
 using ActionTracker.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -22,11 +23,16 @@ public sealed class DashboardAdminService : IDashboardAdminService
 
     private readonly IAppDbContext _db;
     private readonly IWorkspaceAccessResolver _access;
+    private readonly IEffectivePermissionService _permissions;
+    private readonly IDashboardVersionLock _versionLock;
 
-    public DashboardAdminService(IAppDbContext db, IWorkspaceAccessResolver access)
+    public DashboardAdminService(
+        IAppDbContext db, IWorkspaceAccessResolver access, IEffectivePermissionService permissions, IDashboardVersionLock versionLock)
     {
-        _db     = db;
-        _access = access;
+        _db          = db;
+        _access      = access;
+        _permissions = permissions;
+        _versionLock = versionLock;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -114,6 +120,7 @@ public sealed class DashboardAdminService : IDashboardAdminService
 
         var dto = new DashboardDetailDto
         {
+            Version         = DashboardVersion.Of(d.CreatedAt, d.UpdatedAt),
             CreatedByUserId = d.CreatedByUserId,
             UpdatedByUserId = d.UpdatedByUserId,
             Assignments = assignments
@@ -524,6 +531,279 @@ public sealed class DashboardAdminService : IDashboardAdminService
         Touch(dashboard, userId);
         await _db.SaveChangesAsync(ct);
         return await DetailAsync(dashboardId, userId, ct);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // The builder: the whole definition in one transaction (WO-2026-11 D-4)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /// <summary>One widget of a definition save, checked and ready to apply.</summary>
+    private sealed class WidgetPlan
+    {
+        public DashboardWidget? Stored { get; init; }
+        public string WidgetKey { get; init; } = string.Empty;
+        public string? Title { get; init; }
+        public int ColSpan { get; init; }
+        public string ConfigJson { get; init; } = WidgetSettings.Empty;
+        public bool IsVisible { get; init; }
+        public List<Guid> AddLinks { get; init; } = new();
+        public HashSet<Guid> RemoveLinks { get; init; } = new();
+        public List<DashboardWidgetWorkspace> StoredLinks { get; init; } = new();
+        public HashSet<(DashboardTargetType Type, string TargetId)> Audience { get; init; } = new();
+        public List<DashboardWidgetAudience> StoredAudience { get; init; } = new();
+
+        /// <summary>Title, width, settings or the visible flag differ from the stored widget (always true for a new one).</summary>
+        public bool FieldsChanged { get; init; }
+        public bool LinksChanged => AddLinks.Count > 0 || RemoveLinks.Count > 0;
+        public bool AudienceChanged { get; init; }
+    }
+
+    public async Task<DashboardDetailDto> SaveDefinitionAsync(
+        Guid dashboardId, SaveDashboardDefinitionDto dto, string userId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+
+        // The same check the policies make (IEffectivePermissionService); a holder of neither action can save nothing.
+        var canEdit   = await _permissions.HasPermissionAsync(userId, "DashboardManagement", "Edit");
+        var canAssign = await _permissions.HasPermissionAsync(userId, "DashboardManagement", "Assign");
+        if (!canEdit && !canAssign)
+            throw new DashboardManagementForbiddenException(
+                "Saving a dashboard needs the DashboardManagement.Edit or DashboardManagement.Assign permission.");
+
+        var expected = DashboardVersion.Parse(dto.Version) ?? throw new ArgumentException(DashboardVersion.Missing);
+
+        await using (var claim = await _versionLock.ClaimAsync(dashboardId, expected, userId, ct))
+        {
+            if (claim.Result == DashboardClaimResult.NotFound) throw new KeyNotFoundException(NotFound);
+            if (claim.Result == DashboardClaimResult.Stale) throw new DashboardConflictException(DashboardVersion.Conflict);
+
+            var dashboard = await LoadAsync(dashboardId, ct);
+
+            // ── 1. Check everything; nothing is changed until every rule has passed ──────────
+            var name = DashboardNameRules.CleanNameOrThrow(dto.Name, "dashboard");
+            var description = DashboardNameRules.CleanDescriptionOrThrow(dto.Description, DashboardNameRules.MaxDashboardDescription, "dashboard");
+            var nameChanged = !string.Equals(name, dashboard.Name, StringComparison.Ordinal);
+            var detailsChanged = nameChanged
+                || !string.Equals(description, dashboard.Description, StringComparison.Ordinal)
+                || dto.SortOrder != dashboard.SortOrder;
+            var activeChanged = dto.IsActive != dashboard.IsActive;
+            if (nameChanged) await EnsureNameFreeAsync(name, dashboardId, ct);
+
+            // Dashboard links: those the caller can see become the requested ones; hidden ones stay.
+            var storedLinks = await _db.DashboardWorkspaces.Where(x => x.DashboardId == dashboardId).ToListAsync(ct);
+            var (addLinks, removeLinks) = await PlanLinksAsync(
+                storedLinks.Select(x => x.WorkspaceId).ToList(), dto.WorkspaceIds, userId, null, ct);
+            var finalLinks = storedLinks.Select(x => x.WorkspaceId).Where(id => !removeLinks.Contains(id)).Concat(addLinks).ToHashSet();
+            var linksChanged = addLinks.Count > 0 || removeLinks.Count > 0;
+
+            // Assignments.
+            var storedAssignments = await _db.DashboardAssignments.Where(a => a.DashboardId == dashboardId).ToListAsync(ct);
+            var storedAssignmentKeys = storedAssignments.Select(a => (a.TargetType, a.TargetId)).ToList();
+            var assignments = await ValidateTargetsAsync(dto.Assignments, storedAssignmentKeys, ct);
+            var assignmentsChanged = !assignments.SetEquals(storedAssignmentKeys);
+
+            // Widgets, in the requested order.
+            var storedWidgets = await _db.DashboardWidgets.Where(w => w.DashboardId == dashboardId)
+                .OrderBy(w => w.SortOrder).ThenBy(w => w.Id).ToListAsync(ct);
+            var storedIds = storedWidgets.Select(w => w.Id).ToList();
+            var storedAudience = (await _db.DashboardWidgetAudiences.Where(a => storedIds.Contains(a.DashboardWidgetId)).ToListAsync(ct))
+                .ToLookup(a => a.DashboardWidgetId);
+            var storedWidgetLinks = (await _db.DashboardWidgetWorkspaces.Where(x => storedIds.Contains(x.DashboardWidgetId)).ToListAsync(ct))
+                .ToLookup(x => x.DashboardWidgetId);
+
+            var requested = dto.Widgets ?? new List<DashboardDefinitionWidgetDto>();
+            if (requested.Count > MaxWidgets)
+                throw new ArgumentException($"A dashboard can hold at most {MaxWidgets} widgets.");
+
+            var byId = storedWidgets.ToDictionary(w => w.Id);
+            var kept = new HashSet<Guid>();
+            var plans = new List<WidgetPlan>();
+            for (var i = 0; i < requested.Count; i++)
+            {
+                var w = requested[i] ?? throw new ArgumentException($"Widget {i + 1} is empty.");
+                DashboardWidget? stored = null;
+                if (w.Id is { } id)
+                {
+                    if (!byId.TryGetValue(id, out stored))
+                        throw new ArgumentException($"Widget {i + 1} is not on this dashboard (any more). Reload the dashboard.");
+                    if (!kept.Add(id))
+                        throw new ArgumentException($"Widget {i + 1} appears more than once.");
+                }
+                var key = stored?.WidgetKey ?? w.WidgetKey?.Trim() ?? string.Empty;
+                var definition = WidgetCatalog.Find(key);
+                try
+                {
+                    plans.Add(await PlanWidgetAsync(w, stored, definition, key, finalLinks,
+                        stored is null ? new List<DashboardWidgetAudience>() : storedAudience[stored.Id].ToList(),
+                        stored is null ? new List<DashboardWidgetWorkspace>() : storedWidgetLinks[stored.Id].ToList(),
+                        userId, ct));
+                }
+                catch (ArgumentException ex)
+                {
+                    throw new ArgumentException($"Widget {i + 1} (\"{definition?.Title ?? key}\"): {ex.Message}");
+                }
+            }
+            var removed = storedWidgets.Where(w => !kept.Contains(w.Id)).ToList();
+            var keptOrder = plans.Where(p => p.Stored is not null).Select(p => p.Stored!.Id).ToList();
+            var layoutChanged = removed.Count > 0
+                || plans.Any(p => p.Stored is null || p.FieldsChanged || p.LinksChanged)
+                || !keptOrder.SequenceEqual(storedWidgets.Where(w => kept.Contains(w.Id)).Select(w => w.Id));
+            var audienceChanged = plans.Any(p => p.AudienceChanged);
+
+            // ── 2. What the changes need ───────────────────────────────────────────────
+            var needsEdit   = detailsChanged || activeChanged || linksChanged || layoutChanged;
+            var needsAssign = assignmentsChanged || audienceChanged;
+            // Nothing changed: the claim is disposed without a commit, so nothing is written, not even the stamp.
+            if (needsEdit || needsAssign)
+            {
+                if (needsEdit && !canEdit)
+                    throw new DashboardManagementForbiddenException(
+                        "Changing a dashboard's details, layout, widget settings or workspaces needs the DashboardManagement.Edit permission.");
+                if (needsAssign && !canAssign)
+                    throw new DashboardManagementForbiddenException(
+                        "Changing who a dashboard or a widget is shown to needs the DashboardManagement.Assign permission.");
+                if (dashboard.IsSystem && (needsEdit || audienceChanged))
+                    throw DashboardConflictException.SystemLocked(dashboard.Name, "its details, widgets and workspaces cannot be changed");
+
+                // ── 3. Apply and save, in the claim's transaction ──────────────────────────
+                var now = DateTime.UtcNow;
+                dashboard.Name = name;
+                dashboard.NormalizedName = DashboardNameRules.Normalize(name);
+                dashboard.Description = description;
+                dashboard.SortOrder = dto.SortOrder;
+                dashboard.IsActive = dto.IsActive;
+
+                _db.DashboardWorkspaces.RemoveRange(storedLinks.Where(x => removeLinks.Contains(x.WorkspaceId)));
+                foreach (var workspaceId in addLinks)
+                    _db.DashboardWorkspaces.Add(new DashboardWorkspace { DashboardId = dashboardId, WorkspaceId = workspaceId, AddedAt = now, AddedByUserId = userId });
+
+                _db.DashboardAssignments.RemoveRange(storedAssignments.Where(a => !assignments.Contains((a.TargetType, a.TargetId))));
+                foreach (var (type, id) in assignments.Where(t => !storedAssignmentKeys.Contains(t)))
+                    _db.DashboardAssignments.Add(new DashboardAssignment
+                    {
+                        Id = Guid.NewGuid(), DashboardId = dashboardId, TargetType = type, TargetId = id, CreatedAt = now, CreatedByUserId = userId,
+                    });
+
+                foreach (var widget in removed)
+                {
+                    _db.DashboardWidgetAudiences.RemoveRange(storedAudience[widget.Id]);
+                    _db.DashboardWidgetWorkspaces.RemoveRange(storedWidgetLinks[widget.Id]);
+                    _db.DashboardWidgets.Remove(widget);
+                }
+
+                for (var i = 0; i < plans.Count; i++)
+                {
+                    var plan = plans[i];
+                    var widget = plan.Stored;
+                    if (widget is null)
+                    {
+                        widget = new DashboardWidget
+                        {
+                            Id = Guid.NewGuid(), DashboardId = dashboardId, WidgetKey = plan.WidgetKey, CreatedAt = now, CreatedByUserId = userId,
+                        };
+                        _db.DashboardWidgets.Add(widget);
+                    }
+                    else if (plan.FieldsChanged || plan.LinksChanged || plan.AudienceChanged)
+                    {
+                        widget.UpdatedAt = now;
+                        widget.UpdatedByUserId = userId;
+                    }
+                    widget.Title = plan.Title;
+                    widget.ColSpan = plan.ColSpan;
+                    widget.ConfigJson = plan.ConfigJson;
+                    widget.IsVisible = plan.IsVisible;
+                    widget.SortOrder = i + 1;
+
+                    _db.DashboardWidgetWorkspaces.RemoveRange(plan.StoredLinks.Where(x => plan.RemoveLinks.Contains(x.WorkspaceId)));
+                    foreach (var workspaceId in plan.AddLinks)
+                        _db.DashboardWidgetWorkspaces.Add(new DashboardWidgetWorkspace
+                        {
+                            DashboardWidgetId = widget.Id, WorkspaceId = workspaceId, AddedAt = now, AddedByUserId = userId,
+                        });
+
+                    var storedKeys = plan.StoredAudience.Select(a => (a.TargetType, a.TargetId)).ToList();
+                    _db.DashboardWidgetAudiences.RemoveRange(plan.StoredAudience.Where(a => !plan.Audience.Contains((a.TargetType, a.TargetId))));
+                    foreach (var (type, id) in plan.Audience.Where(t => !storedKeys.Contains(t)))
+                        _db.DashboardWidgetAudiences.Add(new DashboardWidgetAudience
+                        {
+                            Id = Guid.NewGuid(), DashboardWidgetId = widget.Id, TargetType = type, TargetId = id, CreatedAt = now, CreatedByUserId = userId,
+                        });
+                }
+
+                Touch(dashboard, userId);
+                await SaveAsync(dashboard, ct);
+                await claim.CommitAsync(ct);
+            }
+        }
+        return await DetailAsync(dashboardId, userId, ct);
+    }
+
+    /// <summary>
+    /// One widget of a definition save, checked with the rules of the widget routes: a catalogue key, a span of
+    /// 1–3, settings valid for the key, a title of at most 100 characters, links within the dashboard's (new ones
+    /// only, as <c>PUT …/widgets/{id}/workspaces</c>), an audience of existing roles, active users and live groups
+    /// (never "everyone"). A widget whose key left the catalogue can only stay as it is or be removed.
+    /// </summary>
+    private async Task<WidgetPlan> PlanWidgetAsync(
+        DashboardDefinitionWidgetDto w, DashboardWidget? stored, WidgetDefinition? definition, string key, HashSet<Guid> finalDashboardLinks,
+        List<DashboardWidgetAudience> currentAudience, List<DashboardWidgetWorkspace> currentLinks, string userId, CancellationToken ct)
+    {
+        if (stored is not null && !string.Equals(w.WidgetKey?.Trim(), stored.WidgetKey, StringComparison.Ordinal))
+            throw new ArgumentException("a widget's kind cannot change; remove it and add another.");
+
+        string? title;
+        int colSpan;
+        string config;
+        if (definition is null)
+        {
+            if (stored is null)
+                throw new ArgumentException($"\"{key}\" is not a widget of the catalogue.");
+            title = DashboardNameRules.CleanTitleOrThrow(w.Title);
+            if (!string.Equals(title, stored.Title, StringComparison.Ordinal) || w.ColSpan != stored.ColSpan || w.IsVisible != stored.IsVisible)
+                throw new ArgumentException("it is no longer in the widget catalogue; it can only be removed.");
+            colSpan = stored.ColSpan;
+            config = stored.ConfigJson;
+        }
+        else
+        {
+            EnsureColSpan(w.ColSpan);
+            title = DashboardNameRules.CleanTitleOrThrow(w.Title);
+            colSpan = w.ColSpan;
+            config = WidgetSettings.Normalize(definition, w.Settings);
+        }
+
+        var (addLinks, removeLinks) = await PlanLinksAsync(
+            currentLinks.Select(x => x.WorkspaceId).ToList(), w.WorkspaceIds, userId,
+            finalDashboardLinks.Count > 0 ? finalDashboardLinks : null, ct);
+
+        if (w.Audience?.Any(t => t.TargetType == DashboardTargetType.Everyone) == true)
+            throw new ArgumentException("leave the audience empty to show a widget to everyone who sees the dashboard.");
+        var currentKeys = currentAudience.Select(a => (a.TargetType, a.TargetId)).ToList();
+        var audience = await ValidateTargetsAsync(w.Audience, currentKeys, ct);
+
+        var fieldsChanged = stored is null
+            || !string.Equals(title, stored.Title, StringComparison.Ordinal)
+            || colSpan != stored.ColSpan
+            || w.IsVisible != stored.IsVisible
+            || !string.Equals(config, StoredConfig(definition, stored.ConfigJson), StringComparison.Ordinal);
+
+        return new WidgetPlan
+        {
+            Stored = stored, WidgetKey = definition?.Key ?? key, Title = title, ColSpan = colSpan, ConfigJson = config,
+            IsVisible = definition is null ? stored!.IsVisible : w.IsVisible,
+            AddLinks = addLinks, RemoveLinks = removeLinks, StoredLinks = currentLinks,
+            Audience = audience, StoredAudience = currentAudience,
+            FieldsChanged = fieldsChanged,
+            AudienceChanged = !audience.SetEquals(currentKeys),
+        };
+    }
+
+    /// <summary>A stored widget's settings in the form <see cref="WidgetSettings.Normalize"/> writes (so an unchanged widget compares equal).</summary>
+    private static string StoredConfig(WidgetDefinition? definition, string stored)
+    {
+        if (definition is null) return stored;
+        try { return WidgetSettings.Normalize(definition, WidgetSettings.ToElement(stored)); }
+        catch (ArgumentException) { return stored; }
     }
 
     /// <summary>

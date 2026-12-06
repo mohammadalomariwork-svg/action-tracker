@@ -1,0 +1,11 @@
+@use '../shared/dash-page';
+
+// The rows are items of the page's column (the host takes no box of its own)
+:host {
+  display: contents;
+}
+
+// A block that has the row to itself is laid out by the page, not by a grid
+.dash-full {
+  display: contents;
+}

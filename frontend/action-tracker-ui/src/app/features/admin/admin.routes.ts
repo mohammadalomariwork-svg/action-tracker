@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { adminGuard } from '../../core/guards/admin.guard';
 import { permissionGuard } from '../../core/guards/permission-data.guard';
+import { unsavedChangesGuard } from './dashboards/unsaved-changes.guard';
 
 import { AdminPanelComponent }      from './components/admin-panel/admin-panel.component';
 import { OrgChartListComponent }    from './components/org-chart/org-chart-list.component';
@@ -76,6 +77,24 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./calendars/calendars.component')
         .then(m => m.CalendarsComponent),
+  },
+  {
+    // Dashboards Management (WO-2026-11 D-4)
+    path: 'dashboards',
+    canActivate: [permissionGuard],
+    data: { requiredArea: 'DashboardManagement', requiredAction: 'View' },
+    loadComponent: () =>
+      import('./dashboards/dashboards-list.component')
+        .then(m => m.DashboardsListComponent),
+  },
+  {
+    path: 'dashboards/:id',
+    canActivate: [permissionGuard],
+    canDeactivate: [unsavedChangesGuard],
+    data: { requiredArea: 'DashboardManagement', requiredAction: 'View' },
+    loadComponent: () =>
+      import('./dashboards/dashboard-builder.component')
+        .then(m => m.DashboardBuilderComponent),
   },
   {
     path: 'permissions/roles',

@@ -31,9 +31,12 @@ public sealed class DashboardViewerService : IDashboardViewerService
     // ─────────────────────────────────────────────────────────────────────────
 
     /// <summary>The request user as a viewer; null for no user, an unknown user or an inactive one (they see no dashboard).</summary>
-    private async Task<DashboardViewer?> LoadViewerAsync(CancellationToken ct)
+    private Task<DashboardViewer?> LoadRequestViewerAsync(CancellationToken ct) =>
+        string.IsNullOrEmpty(_db.CurrentUserId) ? Task.FromResult<DashboardViewer?>(null) : LoadViewerAsync(_db.CurrentUserId, ct);
+
+    /// <inheritdoc />
+    public async Task<DashboardViewer?> LoadViewerAsync(string userId, CancellationToken ct = default)
     {
-        var userId = _db.CurrentUserId;
         if (string.IsNullOrEmpty(userId)) return null;
 
         var isActive = await _db.Users.AsNoTracking()
@@ -94,13 +97,19 @@ public sealed class DashboardViewerService : IDashboardViewerService
 
     public async Task<List<DashboardViewDto>> GetMineAsync(CancellationToken ct = default)
     {
-        var viewer = await LoadViewerAsync(ct);
+        var viewer = await LoadRequestViewerAsync(ct);
         if (viewer is null) return new List<DashboardViewDto>();
+        return await GetDashboardsForAsync(viewer, await GrantedAsync(viewer.UserId), ct);
+    }
 
+    /// <inheritdoc />
+    public async Task<List<DashboardViewDto>> GetDashboardsForAsync(
+        DashboardViewer viewer, IReadOnlySet<string> granted, CancellationToken ct = default)
+    {
         // Each dashboard once, however many assignments reach the viewer.
         var assigned = BestRanked(await MatchingAssignmentsAsync(viewer, null, ct));
 
-        return (await ResolveManyAsync(viewer, assigned, ct))
+        return (await ResolveManyAsync(viewer, assigned, granted, ct))
             .Select(r => r.Dashboard)
             .OrderBy(d => DashboardAudience.Rank(d.AssignedVia))
             .ThenBy(d => d.SortOrder)
@@ -123,15 +132,23 @@ public sealed class DashboardViewerService : IDashboardViewerService
     /// <summary>The dashboard and the widgets shown to the caller; 404 when it is not one of theirs.</summary>
     private async Task<Resolved> ResolveAsync(Guid dashboardId, CancellationToken ct)
     {
-        var viewer = await LoadViewerAsync(ct) ?? throw new KeyNotFoundException(NotFound);
+        var viewer = await LoadRequestViewerAsync(ct) ?? throw new KeyNotFoundException(NotFound);
 
         var assigned = BestRanked(await MatchingAssignmentsAsync(viewer, dashboardId, ct));
-        return (await ResolveManyAsync(viewer, assigned, ct)).SingleOrDefault() ?? throw new KeyNotFoundException(NotFound);
+        return (await ResolveManyAsync(viewer, assigned, await GrantedAsync(viewer.UserId), ct)).SingleOrDefault()
+               ?? throw new KeyNotFoundException(NotFound);
     }
+
+    /// <summary>The same effective permissions the policy handler reads (role grants + overrides), as "Area.Action".</summary>
+    private async Task<IReadOnlySet<string>> GrantedAsync(string userId) =>
+        (await _permissions.GetEffectivePermissionsAsync(userId))
+            .Where(p => p.IsAllowed)
+            .Select(p => $"{p.AreaName}.{p.ActionName}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The active, live dashboards among <paramref name="assigned"/>, each with the widgets shown to the viewer.</summary>
     private async Task<List<Resolved>> ResolveManyAsync(
-        DashboardViewer viewer, IReadOnlyDictionary<Guid, DashboardTargetType> assigned, CancellationToken ct)
+        DashboardViewer viewer, IReadOnlyDictionary<Guid, DashboardTargetType> assigned, IReadOnlySet<string> granted, CancellationToken ct)
     {
         var ids = assigned.Keys.ToList();
         var dashboards = ids.Count == 0 ? new() : await _db.Dashboards.AsNoTracking()   // query filter: not deleted
@@ -151,12 +168,6 @@ public sealed class DashboardViewerService : IDashboardViewerService
                 .Select(a => new { a.DashboardWidgetId, a.TargetType, a.TargetId })
                 .ToListAsync(ct))
             .ToLookup(a => a.DashboardWidgetId, a => (a.TargetType, a.TargetId));
-
-        // The same effective permissions the policy handler reads (role grants + overrides).
-        var granted = (await _permissions.GetEffectivePermissionsAsync(viewer.UserId))
-            .Where(p => p.IsAllowed)
-            .Select(p => $"{p.AreaName}.{p.ActionName}")
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var candidates = widgets
             .Where(w => w.IsVisible)
@@ -267,6 +278,38 @@ public sealed class DashboardViewerService : IDashboardViewerService
                 .Select(x => (WidgetId: x.DashboardWidgetId, WorkspaceId: x.WorkspaceId))
                 .ToList();
 
+        var distinct = widgetIds.Distinct().ToList();
+        var scopes = await ScopesForLinksAsync(
+            userId, dashboardLinks,
+            distinct.Select(w => (IReadOnlyCollection<Guid>)(w is { } id
+                ? widgetLinks.Where(l => l.WidgetId == id).Select(l => l.WorkspaceId).ToList()
+                : new List<Guid>())).ToList(),
+            workspaceId, ct);
+
+        var result = new Dictionary<Guid, (DashboardDataScope, DashboardDataScope)>();
+        for (var i = 0; i < distinct.Count; i++) result[distinct[i] ?? Guid.Empty] = scopes[i];
+        return result;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<(DashboardDataScope Scope, DashboardDataScope Covered)>> GetCallerScopesAsync(
+        IReadOnlyCollection<Guid> dashboardLinks, IReadOnlyList<IReadOnlyCollection<Guid>> widgetLinks, Guid? workspaceId,
+        CancellationToken ct = default)
+    {
+        var userId = _db.CurrentUserId;
+        if (string.IsNullOrEmpty(userId)) throw new KeyNotFoundException(NotFound);
+        return await ScopesForLinksAsync(userId, dashboardLinks, widgetLinks, workspaceId, ct);
+    }
+
+    /// <summary>
+    /// The scope of each widget (in order) for <paramref name="userId"/> under the given links — as it stands
+    /// (<c>Covered</c>) and narrowed to the chosen workspace (<c>Scope</c>; the same when none) — with the
+    /// user's access read once. The one place the scope rule is applied (WO-2026-11 D-1 … D-4).
+    /// </summary>
+    private async Task<List<(DashboardDataScope Scope, DashboardDataScope Covered)>> ScopesForLinksAsync(
+        string userId, IReadOnlyCollection<Guid> dashboardLinks, IReadOnlyList<IReadOnlyCollection<Guid>> widgetLinks,
+        Guid? workspaceId, CancellationToken ct)
+    {
         // The caller's own access — the existing resolver, nothing new.
         var own = await _access.GetVisibleWorkspaceIdsAsync(userId);
         var roleProjectIds = await _access.GetProjectRoleProjectIdsAsync(userId);
@@ -313,17 +356,14 @@ public sealed class DashboardViewerService : IDashboardViewerService
             };
         }
 
-        var result = new Dictionary<Guid, (DashboardDataScope, DashboardDataScope)>();
-        foreach (var widgetId in widgetIds.Distinct())
+        var result = new List<(DashboardDataScope, DashboardDataScope)>();
+        foreach (var ownLinks in widgetLinks)
         {
-            var ownLinks = widgetId is { } w
-                ? widgetLinks.Where(l => l.WidgetId == w).Select(l => l.WorkspaceId).ToList()
-                : new List<Guid>();
             var covered = await ScopeOfAsync(DashboardScopeRules.Links(dashboardLinks, ownLinks));
             var scope = workspaceId is null
                 ? covered
                 : await ScopeOfAsync(DashboardScopeRules.Links(dashboardLinks, ownLinks, workspaceId));
-            result[widgetId ?? Guid.Empty] = (scope, covered);
+            result.Add((scope, covered));
         }
         return result;
     }

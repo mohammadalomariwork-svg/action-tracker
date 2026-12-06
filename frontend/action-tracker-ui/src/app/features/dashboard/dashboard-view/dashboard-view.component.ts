@@ -22,26 +22,11 @@ import { NewActionDrawerComponent } from '../new-action/new-action-drawer.compon
 import { NewActionLauncher } from '../new-action/new-action-launcher';
 import { DashTabsComponent } from '../shared/dash-tabs.component';
 import { dashboardIcon } from '../shared/dashboard-icon';
-import { dashboardRows } from '../shared/dashboard-rows.util';
 import { DrilldownPanelComponent } from '../shared/drilldown-panel.component';
 import { DrilldownRequest } from '../shared/drilldown.model';
-import { EMPTY_GROUPS, EmptyGroupMessage, emptyGroups } from '../widgets/widget-empty';
-import { WidgetHostComponent } from './widget-host.component';
-
-/** What is laid out: a widget, or the one message its whole group gives way to. */
-interface Block {
-  id: string;
-  colSpan: number;
-  widget?: DashboardViewWidget;
-  message?: EmptyGroupMessage;
-}
+import { DashboardBodyComponent } from './dashboard-body.component';
 
 const LOADING: WidgetState<unknown> = { data: null, loading: true, failed: false };
-
-const ROW_CLASS = {
-  full: 'dash-full', halves: 'dash-grid dash-grid--2', thirds: 'dash-grid dash-grid--3',
-  'one-two': 'dash-grid dash-grid--1-2', 'two-one': 'dash-grid dash-grid--2-1',
-} as const;
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -67,7 +52,7 @@ function greeting(): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DatePipe, FormsModule, NgTemplateOutlet, RouterLink, BreadcrumbComponent, PageHeaderComponent, DashTabsComponent, DrilldownPanelComponent,
-    NewActionButtonComponent, NewActionDrawerComponent, WidgetHostComponent,
+    NewActionButtonComponent, NewActionDrawerComponent, DashboardBodyComponent,
   ],
   providers: [NewActionLauncher],
   templateUrl: './dashboard-view.component.html',
@@ -152,7 +137,7 @@ export class DashboardViewComponent {
       : null;
   });
 
-  private readonly states = computed<ReadonlyMap<string, WidgetState<unknown>>>(() => {
+  readonly states = computed<ReadonlyMap<string, WidgetState<unknown>>>(() => {
     const loaded = new Map((this.data()?.widgets ?? []).map(w => [w.widgetId, w]));
     return new Map((this.dashboard()?.widgets ?? []).map(({ id }) => {
       const widget = loaded.get(id);
@@ -167,21 +152,9 @@ export class DashboardViewComponent {
     return reason !== null || [...this.states().values()].every(s => s.failed) ? { reason: reason ?? '' } : null;
   });
 
-  readonly rows = computed(() => {
-    const widgets  = this.dashboard()?.widgets ?? [];
-    const replaced = emptyGroups(widgets, id => this.states().get(id)?.data);
-    const said     = new Set<string>();
-    const blocks: Block[] = [];
-    for (const widget of widgets) {
-      const group = replaced.get(widget.id);
-      if (!group) blocks.push({ id: widget.id, colSpan: widget.colSpan, widget });
-      else if (!said.has(group)) {
-        said.add(group);
-        blocks.push({ id: group, colSpan: 3, message: EMPTY_GROUPS[group] });
-      }
-    }
-    return dashboardRows(blocks).map(row => ({ id: row.items.map(b => b.id).join(), cssClass: ROW_CLASS[row.layout], blocks: row.items }));
-  });
+  /** Why a widget has no data (WidgetData.note), by id. */
+  readonly notes = computed<ReadonlyMap<string, string | null | undefined>>(() =>
+    new Map((this.data()?.widgets ?? []).map(w => [w.widgetId, w.note])));
 
   /** A tab was just chosen (the effect below returns the focus to it). */
   tabPicked = false;
@@ -271,14 +244,6 @@ export class DashboardViewComponent {
         },
         error: err => { showErrorHere(err); done(); },
       });
-  }
-
-  stateOf(widget: DashboardViewWidget): WidgetState<unknown> {
-    return this.states().get(widget.id) ?? LOADING;
-  }
-
-  noteOf(widget: DashboardViewWidget): string | null {
-    return this.data()?.widgets.find(w => w.widgetId === widget.id)?.note ?? null;
   }
 
   // ── Drill-down ────────────────────────────────────────

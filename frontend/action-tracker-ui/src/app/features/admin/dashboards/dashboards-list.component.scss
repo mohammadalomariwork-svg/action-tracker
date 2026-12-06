@@ -1,0 +1,242 @@
+:host {
+  display: block;
+}
+
+.dl-page {
+  padding: 0.5rem 1.5rem 2.5rem;
+
+  @media (max-width: 768px) {
+    padding: 0.5rem 0.75rem 2rem;
+  }
+
+  .form-check-label { color: var(--t1); font-size: 13px; }
+}
+
+.dl-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 0 0 0.9rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid rgba(var(--errr), 0.45);
+  border-radius: var(--r-md);
+  background: rgba(var(--errr), 0.1);
+  font-size: 13px;
+  color: var(--t1);
+
+  > .bi { color: var(--err-on-tint); }
+  &:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+
+.dl-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 3rem 1rem;
+  border: 1px dashed var(--bdh);
+  border-radius: var(--r-lg);
+  text-align: center;
+  color: var(--t2);
+
+  .bi { font-size: 2rem; color: var(--accent); }
+  p { margin: 0; }
+}
+
+// ── Table (stacked cards on a phone) ─────────────────────────
+.dl-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-lg);
+  background: var(--sf);
+  overflow: hidden;
+
+  th {
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--bd);
+    background: var(--sfh);
+    font-size: 12px;
+    font-weight: 700;
+    text-align: left;
+    color: var(--t3-on-tint);
+  }
+
+  td {
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid var(--bd);
+    font-size: 13px;
+    vertical-align: middle;
+    color: var(--t1);
+  }
+
+  tbody tr:last-child td { border-bottom: 0; }
+}
+
+.dl-num {
+  text-align: right;
+}
+
+.dl-row--off .dl-name {
+  color: var(--t2);
+}
+
+.dl-name {
+  font-weight: 700;
+  color: var(--th);
+  text-decoration: none;
+
+  &:hover, &:focus-visible { text-decoration: underline; color: var(--accent); }
+}
+
+.dl-desc {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 12px;
+  color: var(--t2);
+}
+
+.dl-badge {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0 0.45rem;
+  border-radius: var(--r-full);
+  font-size: 11px;
+  font-weight: 700;
+  vertical-align: 1px;
+}
+
+.dl-badge--system {
+  border: 1px solid rgba(var(--ar), 0.4);
+  background: rgba(var(--ar), 0.12);
+  color: var(--drawer-accent-on-tint);
+}
+
+.dl-static {
+  font-size: 13px;
+  color: var(--t2);
+}
+
+.dl-actions {
+  white-space: nowrap;
+  text-align: right;
+
+  .btn { margin-left: 0.3rem; font-size: 12px; }
+}
+
+.dl-empty {
+  padding: 2rem;
+  text-align: center;
+  color: var(--t2);
+}
+
+@media (max-width: 768px) {
+  .dl-table, .dl-table tbody, .dl-table tr, .dl-table td { display: block; width: 100%; }
+  .dl-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .dl-table { border: 0; background: transparent; }
+  .dl-table tr {
+    margin-bottom: 0.75rem;
+    padding: 0.5rem 0.25rem;
+    border: 1px solid var(--bd);
+    border-radius: var(--r-lg);
+    background: var(--sf);
+  }
+  .dl-table td {
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.3rem 0.6rem;
+    border: 0;
+    text-align: left;
+
+    &[data-label]::before {
+      content: attr(data-label);
+      flex: 0 0 6.5rem;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--t2);
+    }
+  }
+  .dl-num { text-align: left; }
+  .dl-actions { flex-wrap: wrap; white-space: normal; .btn { margin: 0.2rem 0.3rem 0 0; } }
+}
+
+.dl-h2 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--th);
+}
+
+.dl-muted {
+  margin: 0;
+  font-size: 12px;
+  color: var(--t2);
+}
+
+.dl-deleted {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.8rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px dashed var(--bdh);
+    border-radius: var(--r-md);
+  }
+}
+
+.dl-deleted__name {
+  font-weight: 700;
+  color: var(--t1);
+}
+
+// ── New dashboard dialog ─────────────────────────────────────
+.dl-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1045;
+  background: var(--ov);
+  backdrop-filter: blur(4px);
+}
+
+.dl-dialog {
+  position: fixed;
+  top: 12vh;
+  left: 50%;
+  z-index: 1050;
+  width: min(520px, calc(100vw - 1.5rem));
+  transform: translateX(-50%);
+  padding: 1.25rem 1.4rem;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-lg);
+  background: var(--el);
+  box-shadow: var(--sh-modal);
+  color: var(--t1);
+
+  .form-label { margin: 0.6rem 0 0.2rem; font-size: 13px; color: var(--t1); }
+}
+
+.dl-dialog__title {
+  margin: 0 0 0.25rem;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--th);
+}
+
+.dl-dialog__error,
+.dl-field-error {
+  margin: 0.3rem 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--err-on-tint);
+
+  &:empty { display: none; }
+}

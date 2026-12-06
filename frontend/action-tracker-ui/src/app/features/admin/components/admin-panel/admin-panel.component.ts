@@ -101,6 +101,15 @@ export class AdminPanelComponent {
       color:           'primary',
       permissionArea:  'Calendars',
     },
+    {
+      id:              'dashboards',
+      title:           'Dashboards Management',
+      description:     'Build dashboards from the widget catalogue, choose who gets them and preview them as a role or a user.',
+      icon:            'bi-grid-1x2',
+      route:           '/admin/dashboards',
+      color:           'primary',
+      permissionArea:  'DashboardManagement',
+    },
     // Permissions Management card hidden per business request
     // {
     //   id:              'permissions',

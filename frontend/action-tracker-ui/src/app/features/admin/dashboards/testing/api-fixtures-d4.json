@@ -1,0 +1,934 @@
+{
+  "catalog": [
+    {
+      "key": "strategy.stats",
+      "category": "strategy",
+      "title": "Strategy at a glance",
+      "description": "Plans, objectives, KPIs, average achievement, KPIs reporting, strategic projects and actuals awaiting approval.",
+      "requiredPermission": "StrategicPlans.View",
+      "defaultColSpan": 3,
+      "settings": []
+    },
+    {
+      "key": "strategy.kpi-health",
+      "category": "strategy",
+      "title": "KPI health",
+      "description": "KPIs by achievement band: on track, at risk, off track, no data.",
+      "requiredPermission": "StrategicPlans.View",
+      "defaultColSpan": 1,
+      "settings": []
+    },
+    {
+      "key": "strategy.objectives-ranked",
+      "category": "strategy",
+      "title": "Objectives by KPI health",
+      "description": "Strategic objectives ranked by the health of their KPIs.",
+      "requiredPermission": "StrategicPlans.View",
+      "defaultColSpan": 1,
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 6
+        }
+      ]
+    },
+    {
+      "key": "strategy.kpis-weakest",
+      "category": "strategy",
+      "title": "Weakest KPIs",
+      "description": "KPIs with the lowest achievement first.",
+      "requiredPermission": "StrategicPlans.View",
+      "defaultColSpan": 2,
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 8
+        }
+      ]
+    },
+    {
+      "key": "strategy.projects",
+      "category": "strategy",
+      "title": "Strategic project delivery",
+      "description": "Projects linked to strategic objectives, with progress and health.",
+      "requiredPermission": "StrategicPlans.View",
+      "defaultColSpan": 2,
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 8
+        }
+      ]
+    },
+    {
+      "key": "strategy.plans",
+      "category": "strategy",
+      "title": "Strategic plans",
+      "description": "Plans in scope with their cycle, status and KPI achievement.",
+      "requiredPermission": "StrategicPlans.View",
+      "defaultColSpan": 3,
+      "settings": []
+    },
+    {
+      "key": "projects.stats",
+      "category": "projects",
+      "title": "Portfolio at a glance",
+      "description": "Total, active, completed, on track, at risk and delayed projects, and average progress.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 3,
+      "settings": []
+    },
+    {
+      "key": "projects.health",
+      "category": "projects",
+      "title": "Project health",
+      "description": "Projects by health: on track, at risk, delayed.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 1,
+      "settings": []
+    },
+    {
+      "key": "projects.status",
+      "category": "projects",
+      "title": "Projects by status",
+      "description": "Projects by status.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 1,
+      "settings": []
+    },
+    {
+      "key": "projects.type-split",
+      "category": "projects",
+      "title": "Strategic vs operational",
+      "description": "Projects by global classification.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 1,
+      "settings": []
+    },
+    {
+      "key": "projects.progress-bands",
+      "category": "projects",
+      "title": "Progress of projects under way",
+      "description": "Active projects by progress band.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 1,
+      "settings": []
+    },
+    {
+      "key": "projects.health-by-workspace",
+      "category": "projects",
+      "title": "Project health by workspace",
+      "description": "Each workspace\u0027s projects by health.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 1,
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 8
+        }
+      ]
+    },
+    {
+      "key": "projects.attention",
+      "category": "projects",
+      "title": "Projects needing attention",
+      "description": "Delayed and at-risk projects first.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 2,
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 8
+        }
+      ]
+    },
+    {
+      "key": "projects.milestones",
+      "category": "projects",
+      "title": "Late and upcoming milestones",
+      "description": "Milestones past their planned date or due soon.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 2,
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 8
+        }
+      ]
+    },
+    {
+      "key": "projects.by-classification",
+      "category": "projects",
+      "title": "Projects by internal classification",
+      "description": "Projects by their workspace\u0027s internal classification.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 1,
+      "settings": []
+    },
+    {
+      "key": "projects.portfolio",
+      "category": "projects",
+      "title": "Portfolio",
+      "description": "Workspaces and projects in scope: strategic and operational projects, completion and on-time delivery.",
+      "requiredPermission": "Workspaces.View",
+      "defaultColSpan": 3,
+      "settings": []
+    },
+    {
+      "key": "projects.behind-baseline",
+      "category": "projects",
+      "title": "Behind baseline",
+      "description": "Active and on-hold projects, and their open milestones, whose planned end is later than the baseline.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 2,
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 8
+        }
+      ]
+    },
+    {
+      "key": "actions.stats",
+      "category": "tasks",
+      "title": "Action items at a glance",
+      "description": "Total, open, completed, overdue and escalated items, completion and on-time rates.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 3,
+      "settings": []
+    },
+    {
+      "key": "actions.summary",
+      "category": "tasks",
+      "title": "Action items summary",
+      "description": "Total actions, completion rate, on-time delivery, escalations and overdue items.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 3,
+      "settings": []
+    },
+    {
+      "key": "actions.status",
+      "category": "tasks",
+      "title": "Action items by status",
+      "description": "Action items by status.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 1,
+      "settings": []
+    },
+    {
+      "key": "actions.created-vs-completed",
+      "category": "tasks",
+      "title": "Created vs completed",
+      "description": "Items created and completed per week.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 2,
+      "settings": [
+        {
+          "name": "weeks",
+          "label": "Weeks",
+          "type": "integer",
+          "min": 4,
+          "max": 26,
+          "default": 8
+        }
+      ]
+    },
+    {
+      "key": "actions.by-priority",
+      "category": "tasks",
+      "title": "Open items by priority",
+      "description": "Open action items by priority.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 1,
+      "settings": []
+    },
+    {
+      "key": "actions.by-due",
+      "category": "tasks",
+      "title": "Open items by due date",
+      "description": "Open action items by due window: overdue, next 7 days, next 30 days, later.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 1,
+      "settings": []
+    },
+    {
+      "key": "actions.by-age",
+      "category": "tasks",
+      "title": "Open items by age",
+      "description": "Open action items by age.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 1,
+      "settings": []
+    },
+    {
+      "key": "actions.by-workspace",
+      "category": "tasks",
+      "title": "Action items by workspace",
+      "description": "Each workspace\u0027s action items by state.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 1,
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 8
+        }
+      ]
+    },
+    {
+      "key": "actions.my-actions",
+      "category": "tasks",
+      "title": "My actions",
+      "description": "The viewer\u0027s own assignments by status, priority and due date.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 2,
+      "settings": []
+    },
+    {
+      "key": "actions.recent",
+      "category": "tasks",
+      "title": "Recent action items",
+      "description": "The most recently created action items.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 2,
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 5
+        }
+      ]
+    },
+    {
+      "key": "actions.by-tag",
+      "category": "tasks",
+      "title": "Action items by tag",
+      "description": "Action items by custom tag.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 1,
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 8
+        }
+      ]
+    },
+    {
+      "key": "staff.team-activity",
+      "category": "staffPerformance",
+      "title": "Team activity",
+      "description": "Action items per person, busiest first.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 1,
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 10
+        }
+      ]
+    },
+    {
+      "key": "staff.workload",
+      "category": "staffPerformance",
+      "title": "Team workload",
+      "description": "Open and overdue action items per person.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 1,
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 8
+        }
+      ]
+    },
+    {
+      "key": "staff.on-time-ranking",
+      "category": "staffPerformance",
+      "title": "On-time completion by person",
+      "description": "People ranked by the share of items completed on time.",
+      "requiredPermission": "ManagementDashboard.View",
+      "defaultColSpan": 1,
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 10
+        }
+      ]
+    },
+    {
+      "key": "staff.overdue-by-person",
+      "category": "staffPerformance",
+      "title": "Overdue by person",
+      "description": "Overdue action items per person.",
+      "requiredPermission": "ManagementDashboard.View",
+      "defaultColSpan": 1,
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 10
+        }
+      ]
+    },
+    {
+      "key": "staff.scorecard",
+      "category": "staffPerformance",
+      "title": "Person scorecard",
+      "description": "Assigned, completed, completed on time, overdue, average days late and open workload per person.",
+      "requiredPermission": "ManagementDashboard.View",
+      "defaultColSpan": 2,
+      "settings": []
+    },
+    {
+      "key": "risks.by-rating",
+      "category": "risks",
+      "title": "Active risks",
+      "description": "Active risks (every status but Closed) by rating.",
+      "requiredPermission": "Projects.View",
+      "defaultColSpan": 1,
+      "settings": []
+    },
+    {
+      "key": "risks.top-open",
+      "category": "risks",
+      "title": "Top active risks",
+      "description": "The highest-scored active risks (every status but Closed).",
+      "requiredPermission": "Projects.View",
+      "defaultColSpan": 2,
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 8
+        }
+      ]
+    }
+  ],
+  "summaries": [
+    {
+      "id": "5a5a5a5a-1111-4222-8333-444444444444",
+      "name": "Overview",
+      "description": "Your day at a glance",
+      "isSystem": true,
+      "systemKey": "overview",
+      "isActive": true,
+      "isDeleted": false,
+      "sortOrder": 1,
+      "widgetCount": 2,
+      "roleCount": 0,
+      "userCount": 0,
+      "groupCount": 0,
+      "isForEveryone": true,
+      "workspaceCount": 0,
+      "hiddenWorkspaceCount": 0,
+      "createdAt": "2026-12-02T07:30:12.345Z"
+    },
+    {
+      "id": "d4d4d4d4-1111-4222-8333-444444444444",
+      "name": "Unit performance",
+      "description": "For the unit leads",
+      "isSystem": false,
+      "isActive": true,
+      "isDeleted": false,
+      "sortOrder": 5,
+      "widgetCount": 5,
+      "roleCount": 2,
+      "userCount": 1,
+      "groupCount": 1,
+      "isForEveryone": false,
+      "workspaceCount": 2,
+      "hiddenWorkspaceCount": 1,
+      "createdAt": "2026-12-02T07:30:12.345Z",
+      "updatedAt": "2026-12-05T11:04:09.871Z"
+    },
+    {
+      "id": "d0ff0000-1111-4222-8333-444444444444",
+      "name": "Draft board",
+      "isSystem": false,
+      "isActive": false,
+      "isDeleted": false,
+      "sortOrder": 9,
+      "widgetCount": 0,
+      "roleCount": 0,
+      "userCount": 0,
+      "groupCount": 0,
+      "isForEveryone": false,
+      "workspaceCount": 0,
+      "hiddenWorkspaceCount": 0,
+      "createdAt": "2026-12-02T07:30:12.345Z"
+    }
+  ],
+  "deletedSummary": {
+    "id": "dead0000-1111-4222-8333-444444444444",
+    "name": "Old board",
+    "isSystem": false,
+    "isActive": true,
+    "isDeleted": true,
+    "sortOrder": 3,
+    "widgetCount": 2,
+    "roleCount": 0,
+    "userCount": 0,
+    "groupCount": 0,
+    "isForEveryone": false,
+    "workspaceCount": 0,
+    "hiddenWorkspaceCount": 0,
+    "createdAt": "2026-12-02T07:30:12.345Z",
+    "updatedAt": "2026-12-05T11:04:09.871Z"
+  },
+  "detail": {
+    "version": "639320654498710000",
+    "createdByUserId": "u-admin",
+    "updatedByUserId": "u-admin",
+    "assignments": [
+      {
+        "targetType": "role",
+        "targetId": "role-team-member",
+        "name": "Team Member",
+        "isAvailable": true
+      },
+      {
+        "targetType": "role",
+        "targetId": "role-gone",
+        "name": "role-gone",
+        "isAvailable": false,
+        "note": "This role no longer exists."
+      },
+      {
+        "targetType": "user",
+        "targetId": "u-17",
+        "name": "Hessa Al Mansoori",
+        "email": "hessa@example.org",
+        "isAvailable": true
+      },
+      {
+        "targetType": "group",
+        "targetId": "9b1d7f2a-1111-4222-8333-444444444444",
+        "name": "Unit leads",
+        "isAvailable": true
+      }
+    ],
+    "workspaces": [
+      {
+        "workspaceId": "aaaaaaaa-1111-4222-8333-444444444444",
+        "title": "Digital Services",
+        "isActive": true
+      },
+      {
+        "workspaceId": "aaaaaaab-1111-4222-8333-444444444444",
+        "title": "Facilities",
+        "isActive": true
+      }
+    ],
+    "widgets": [
+      {
+        "id": "e1000001-1111-4222-8333-444444444444",
+        "widgetKey": "actions.stats",
+        "inCatalog": true,
+        "category": "tasks",
+        "catalogTitle": "Action items at a glance",
+        "requiredPermission": "Dashboard.View",
+        "colSpan": 3,
+        "sortOrder": 1,
+        "isVisible": true,
+        "settings": {},
+        "audience": [],
+        "workspaces": [],
+        "hiddenWorkspaceCount": 0
+      },
+      {
+        "id": "e1000002-1111-4222-8333-444444444444",
+        "widgetKey": "actions.by-priority",
+        "inCatalog": true,
+        "category": "tasks",
+        "catalogTitle": "Open items by priority",
+        "requiredPermission": "Dashboard.View",
+        "colSpan": 1,
+        "sortOrder": 2,
+        "isVisible": true,
+        "settings": {},
+        "audience": [
+          {
+            "targetType": "user",
+            "targetId": "u-17",
+            "name": "Hessa Al Mansoori",
+            "email": "hessa@example.org",
+            "isAvailable": true
+          }
+        ],
+        "workspaces": [],
+        "hiddenWorkspaceCount": 0
+      },
+      {
+        "id": "e1000003-1111-4222-8333-444444444444",
+        "widgetKey": "actions.recent",
+        "inCatalog": true,
+        "category": "tasks",
+        "catalogTitle": "Recent action items",
+        "requiredPermission": "Dashboard.View",
+        "title": "Latest items",
+        "colSpan": 2,
+        "sortOrder": 3,
+        "isVisible": true,
+        "settings": {
+          "topN": 9
+        },
+        "audience": [],
+        "workspaces": [
+          {
+            "workspaceId": "aaaaaaaa-1111-4222-8333-444444444444",
+            "title": "Digital Services",
+            "isActive": true
+          }
+        ],
+        "hiddenWorkspaceCount": 1
+      },
+      {
+        "id": "e1000004-1111-4222-8333-444444444444",
+        "widgetKey": "strategy.stats",
+        "inCatalog": true,
+        "category": "strategy",
+        "catalogTitle": "Strategy at a glance",
+        "requiredPermission": "StrategicPlans.View",
+        "colSpan": 3,
+        "sortOrder": 4,
+        "isVisible": false,
+        "settings": {},
+        "audience": [],
+        "workspaces": [],
+        "hiddenWorkspaceCount": 0
+      },
+      {
+        "id": "e1000005-1111-4222-8333-444444444444",
+        "widgetKey": "staff.scorecard",
+        "inCatalog": true,
+        "category": "staffPerformance",
+        "catalogTitle": "Person scorecard",
+        "requiredPermission": "ManagementDashboard.View",
+        "colSpan": 1,
+        "sortOrder": 5,
+        "isVisible": true,
+        "settings": {},
+        "audience": [],
+        "workspaces": [],
+        "hiddenWorkspaceCount": 0
+      }
+    ],
+    "id": "d4d4d4d4-1111-4222-8333-444444444444",
+    "name": "Unit performance",
+    "description": "For the unit leads",
+    "isSystem": false,
+    "isActive": true,
+    "isDeleted": false,
+    "sortOrder": 5,
+    "widgetCount": 5,
+    "roleCount": 2,
+    "userCount": 1,
+    "groupCount": 1,
+    "isForEveryone": false,
+    "workspaceCount": 2,
+    "hiddenWorkspaceCount": 1,
+    "createdAt": "2026-12-02T07:30:12.345Z",
+    "updatedAt": "2026-12-05T11:04:09.871Z"
+  },
+  "systemDetail": {
+    "version": "639317934123450000",
+    "assignments": [
+      {
+        "targetType": "everyone",
+        "targetId": "*",
+        "name": "Everyone",
+        "isAvailable": true
+      }
+    ],
+    "workspaces": [],
+    "widgets": [
+      {
+        "id": "e2000001-1111-4222-8333-444444444444",
+        "widgetKey": "projects.portfolio",
+        "inCatalog": true,
+        "category": "projects",
+        "catalogTitle": "Portfolio",
+        "requiredPermission": "Workspaces.View",
+        "colSpan": 3,
+        "sortOrder": 1,
+        "isVisible": true,
+        "settings": {},
+        "audience": [
+          {
+            "targetType": "role",
+            "targetId": "role-admin",
+            "name": "Admin",
+            "isAvailable": true
+          }
+        ],
+        "workspaces": [],
+        "hiddenWorkspaceCount": 0
+      },
+      {
+        "id": "e2000002-1111-4222-8333-444444444444",
+        "widgetKey": "actions.summary",
+        "inCatalog": true,
+        "category": "tasks",
+        "catalogTitle": "Action items summary",
+        "requiredPermission": "Dashboard.View",
+        "colSpan": 3,
+        "sortOrder": 2,
+        "isVisible": true,
+        "settings": {},
+        "audience": [],
+        "workspaces": [],
+        "hiddenWorkspaceCount": 0
+      }
+    ],
+    "id": "5a5a5a5a-1111-4222-8333-444444444444",
+    "name": "Overview",
+    "description": "Your day at a glance",
+    "isSystem": true,
+    "systemKey": "overview",
+    "isActive": true,
+    "isDeleted": false,
+    "sortOrder": 1,
+    "widgetCount": 2,
+    "roleCount": 0,
+    "userCount": 0,
+    "groupCount": 0,
+    "isForEveryone": true,
+    "workspaceCount": 0,
+    "hiddenWorkspaceCount": 0,
+    "createdAt": "2026-12-02T07:30:12.345Z"
+  },
+  "preview": {
+    "year": 2026,
+    "as": {
+      "targetType": "user",
+      "targetId": "u-17",
+      "name": "Hessa Al Mansoori",
+      "email": "hessa@example.org",
+      "isAvailable": true
+    },
+    "getsThisDashboard": true,
+    "tabs": [
+      {
+        "dashboardId": "d4d4d4d4-1111-4222-8333-444444444444",
+        "name": "Unit performance",
+        "isSystem": false,
+        "isThis": true,
+        "assignedVia": "user",
+        "widgetCount": 3
+      },
+      {
+        "dashboardId": "5a5a5a5a-1111-4222-8333-444444444444",
+        "name": "Overview",
+        "isSystem": true,
+        "systemKey": "overview",
+        "isThis": false,
+        "assignedVia": "everyone",
+        "widgetCount": 1
+      }
+    ],
+    "widgets": [
+      {
+        "index": 0,
+        "widgetId": "e1000001-1111-4222-8333-444444444444",
+        "widgetKey": "actions.stats",
+        "category": "tasks",
+        "title": "Action items at a glance",
+        "takesYear": false,
+        "colSpan": 3,
+        "settings": {},
+        "shown": true,
+        "dataShown": true,
+        "data": {
+          "total": 12,
+          "open": 7,
+          "completed": 5,
+          "overdue": 2,
+          "escalated": 1,
+          "completionRate": 41.67,
+          "onTimeRate": 80
+        },
+        "failed": false
+      },
+      {
+        "index": 1,
+        "widgetId": "e1000002-1111-4222-8333-444444444444",
+        "widgetKey": "actions.by-priority",
+        "category": "tasks",
+        "title": "Open items by priority",
+        "takesYear": false,
+        "colSpan": 1,
+        "settings": {},
+        "shown": true,
+        "dataShown": false,
+        "note": "You don\u0027t hold the Dashboard.View permission, so this preview cannot show its figures.",
+        "failed": false
+      },
+      {
+        "index": 2,
+        "widgetId": "e1000003-1111-4222-8333-444444444444",
+        "widgetKey": "actions.recent",
+        "category": "tasks",
+        "title": "Latest items",
+        "customTitle": "Latest items",
+        "takesYear": false,
+        "colSpan": 2,
+        "settings": {
+          "topN": 9
+        },
+        "shown": false,
+        "hiddenReason": "audience",
+        "dataShown": false,
+        "failed": false
+      },
+      {
+        "index": 3,
+        "widgetId": "e1000004-1111-4222-8333-444444444444",
+        "widgetKey": "strategy.stats",
+        "category": "strategy",
+        "title": "Strategy at a glance",
+        "takesYear": true,
+        "colSpan": 3,
+        "settings": {},
+        "shown": false,
+        "hiddenReason": "switchedOff",
+        "dataShown": false,
+        "failed": false
+      },
+      {
+        "index": 4,
+        "widgetId": "e1000005-1111-4222-8333-444444444444",
+        "widgetKey": "staff.scorecard",
+        "category": "staffPerformance",
+        "title": "Person scorecard",
+        "takesYear": false,
+        "colSpan": 1,
+        "settings": {},
+        "shown": false,
+        "hiddenReason": "permission",
+        "requiredPermission": "ManagementDashboard.View",
+        "dataShown": false,
+        "failed": false
+      }
+    ],
+    "workspaces": [
+      {
+        "id": "aaaaaaaa-1111-4222-8333-444444444444",
+        "title": "Digital Services"
+      },
+      {
+        "id": "aaaaaaab-1111-4222-8333-444444444444",
+        "title": "Facilities"
+      }
+    ]
+  },
+  "groups": [
+    {
+      "id": "9b1d7f2a-1111-4222-8333-444444444444",
+      "name": "Unit leads",
+      "description": "Heads of unit",
+      "memberCount": 3,
+      "activeMemberCount": 2,
+      "dashboardCount": 1,
+      "isDeleted": false,
+      "createdAt": "2026-12-02T07:30:12.345Z"
+    },
+    {
+      "id": "9b1d7f2b-1111-4222-8333-444444444444",
+      "name": "Auditors",
+      "memberCount": 0,
+      "activeMemberCount": 0,
+      "dashboardCount": 0,
+      "isDeleted": false,
+      "createdAt": "2026-12-02T07:30:12.345Z",
+      "updatedAt": "2026-12-05T11:04:09.871Z"
+    }
+  ],
+  "groupDetail": {
+    "members": [
+      {
+        "userId": "u-17",
+        "fullName": "Hessa Al Mansoori",
+        "email": "hessa@example.org",
+        "isActive": true,
+        "addedAt": "2026-12-02T07:30:12.345Z"
+      },
+      {
+        "userId": "u-21",
+        "fullName": "Omar Haddad",
+        "email": "omar@example.org",
+        "isActive": true,
+        "addedAt": "2026-12-02T07:30:12.345Z"
+      },
+      {
+        "userId": "u-30",
+        "fullName": "Former Member",
+        "isActive": false,
+        "addedAt": "2026-12-02T07:30:12.345Z"
+      }
+    ],
+    "id": "9b1d7f2a-1111-4222-8333-444444444444",
+    "name": "Unit leads",
+    "description": "Heads of unit",
+    "memberCount": 3,
+    "activeMemberCount": 2,
+    "dashboardCount": 1,
+    "isDeleted": false,
+    "createdAt": "2026-12-02T07:30:12.345Z"
+  }
+}

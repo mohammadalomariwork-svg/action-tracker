@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using ActionTracker.API.Filters;
 using ActionTracker.API.Models;
 using ActionTracker.Application.Features.Dashboards;
 using ActionTracker.Application.Features.Dashboards.DTOs;
@@ -23,8 +24,13 @@ namespace ActionTracker.API.Controllers;
 public class AdminDashboardsController : ControllerBase
 {
     private readonly IDashboardAdminService _service;
+    private readonly IDashboardPreviewService _preview;
 
-    public AdminDashboardsController(IDashboardAdminService service) => _service = service;
+    public AdminDashboardsController(IDashboardAdminService service, IDashboardPreviewService preview)
+    {
+        _service = service;
+        _preview = preview;
+    }
 
     private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
 
@@ -224,6 +230,44 @@ public class AdminDashboardsController : ControllerBase
     public Task<IActionResult> SetWorkspaces(Guid id, [FromBody] DashboardWorkspacesDto dto, CancellationToken ct) =>
         Run(async () => Ok(ApiResponse<DashboardDetailDto>.Ok(await _service.SetWorkspacesAsync(id, dto, CurrentUserId, ct))));
 
+    // ── The builder (WO-2026-11 D-4) ─────────────────────────────────────────
+
+    /// <summary>
+    /// Saves the whole builder in one transaction — details, active flag, workspaces, assignments and the widgets
+    /// in order (a stored widget left out is removed) — with the rules of the routes above, all or nothing.
+    /// <c>version</c> must still be the stored one: checked by a conditional update inside the transaction, so of
+    /// two saves built on the same version only one succeeds (409 for the other). The route needs
+    /// DashboardManagement.View; what the save changes decides the rest — details, active flag, layout, settings
+    /// and workspaces need Edit, assignments and widget audiences need Assign (403 with the reason; a holder of
+    /// neither always gets 403). A system dashboard accepts only assignment changes (409).
+    /// </summary>
+    [HttpPut("{id:guid}/definition")]
+    [Authorize(Policy = PermissionPolicies.DashboardManagementView)]
+    [DashboardSaveAccess]
+    [ProducesResponseType(typeof(ApiResponse<DashboardDetailDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status409Conflict)]
+    public Task<IActionResult> SaveDefinition(Guid id, [FromBody] SaveDashboardDefinitionDto dto, CancellationToken ct) =>
+        Run(async () => Ok(ApiResponse<DashboardDetailDto>.Ok(await _service.SaveDefinitionAsync(id, dto, CurrentUserId, ct))));
+
+    /// <summary>
+    /// Draws a draft — saved or not — with the caller's own figures (the caller's access narrowed by the draft's
+    /// links and by the stored links the caller cannot see). With <c>as</c> (a role: needs Roles.View; a user:
+    /// needs UserManagement.View) the layout is theirs — their tabs and which widgets they would get, and why
+    /// not — but every figure is still the caller's; nothing is computed for the person previewed. A read: it
+    /// changes nothing.
+    /// </summary>
+    [HttpPost("preview")]
+    [Authorize(Policy = PermissionPolicies.DashboardManagementView)]
+    [ProducesResponseType(typeof(ApiResponse<DashboardPreviewDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
+    public Task<IActionResult> Preview([FromBody] DashboardPreviewRequestDto dto, [FromQuery] int? year, [FromQuery] Guid? workspaceId, CancellationToken ct) =>
+        Run(async () => Ok(ApiResponse<DashboardPreviewDto>.Ok(await _preview.PreviewAsync(dto, year, workspaceId, ct))));
+
     /// <summary>Maps the service's exceptions; the reason always comes back as <c>ApiResponse.message</c>.</summary>
     private async Task<IActionResult> Run(Func<Task<IActionResult>> action)
     {
@@ -238,6 +282,10 @@ public class AdminDashboardsController : ControllerBase
         catch (DashboardConflictException ex)
         {
             return Conflict(ApiResponse<string>.Fail(ex.Message));
+        }
+        catch (DashboardManagementForbiddenException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, ApiResponse<string>.Fail(ex.Message));
         }
         catch (ArgumentException ex)
         {

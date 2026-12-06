@@ -1,0 +1,377 @@
+import {
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild,
+} from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+
+import { showErrorHere } from '../../../core/http/server-reason';
+import { ToastService } from '../../../core/services/toast.service';
+import { DashboardDetail, WidgetCatalogItem } from '../../../models/dashboard-admin.model';
+import { PersonOption } from '../../../models/project-people.model';
+import { DashboardAdminService } from '../../../services/dashboard-admin.service';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { PersonPickerComponent } from '../../../shared/components/person-picker/person-picker.component';
+import { PermissionStateService } from '../../permissions/services/permission-state.service';
+import { AdminBreadcrumbComponent } from '../components/shared/admin-breadcrumb/admin-breadcrumb.component';
+import { BuilderLookups } from './builder-lookups';
+import { BuilderPreviewComponent } from './builder-preview.component';
+import {
+  DashboardDraft, DraftTarget, DraftWidget, MAX_DESCRIPTION, MAX_NAME, VERSION_CONFLICT, changedParts, descriptionProblem, draftFrom,
+  draftProblem, isDirty, nameProblem, saveBody, withDashboardLinks,
+} from './dashboard-draft';
+import { LayoutEditorComponent } from './layout-editor.component';
+import { TargetPickerComponent } from './target-picker.component';
+import { LeaveGuarded } from './unsaved-changes.guard';
+import { UserGroupsDrawerComponent } from './user-groups-drawer.component';
+import { WidgetSettingsDrawerComponent } from './widget-settings-drawer.component';
+
+/** Why a part is read-only (shown where it applies). */
+export const LOCKED = {
+  system: 'This is a system dashboard: its details, widgets and workspaces cannot change — only who it is assigned to. Clone it to make a version you can edit.',
+  edit: 'Changing the details, layout, widget settings and workspaces needs the DashboardManagement.Edit permission.',
+  assign: 'Changing who sees the dashboard or a widget needs the DashboardManagement.Assign permission.',
+  view: 'You can look at this dashboard; changing it needs the DashboardManagement.Edit or Assign permission.',
+} as const;
+
+type Pending = 'leave' | 'discard';
+
+/**
+ * Dashboards Management → the builder (`/admin/dashboards/:id`, WO-2026-11 D-4). Everything — details, audience,
+ * workspaces, layout, each widget's settings, narrowing, audience and visibility — is a local draft until **Save**,
+ * which sends it in one request (`PUT /api/admin/dashboards/{id}/definition`): the server saves all of it or
+ * nothing, and refuses a save built on an older version. Controls follow what the server would accept for this
+ * administrator: Edit for details / layout / workspaces, Assign for audiences, and a system dashboard takes only its
+ * assignments. Leaving with unsaved changes asks first. "Manage groups" saves at once (groups are shared).
+ */
+@Component({
+  selector: 'app-dashboard-builder',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    RouterLink, AdminBreadcrumbComponent, PageHeaderComponent, ConfirmDialogComponent, PersonPickerComponent, TargetPickerComponent,
+    LayoutEditorComponent, WidgetSettingsDrawerComponent, UserGroupsDrawerComponent, BuilderPreviewComponent,
+  ],
+  providers: [BuilderLookups],
+  templateUrl: './dashboard-builder.component.html',
+  styleUrl: './dashboard-builder.component.scss',
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
+})
+export class DashboardBuilderComponent implements LeaveGuarded {
+  private readonly api = inject(DashboardAdminService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly permissionState = inject(PermissionStateService);
+  readonly lookups = inject(BuilderLookups);
+
+  private readonly confirm = viewChild.required<ConfirmDialogComponent>('confirmDialog');
+
+  // ── Rights ──────────────────────────────────────────────
+  private readonly perms = toSignal(this.permissionState.permissions$, { initialValue: [] });
+  readonly can = computed(() => {
+    this.perms();
+    const has = (a: string) => this.permissionState.hasPermission('DashboardManagement', a);
+    return { edit: has('Edit'), assign: has('Assign'), create: has('Create') };
+  });
+
+  // ── The dashboard and the draft ─────────────────────────
+  readonly id = signal('');
+  readonly detail = signal<DashboardDetail | null>(null);
+  readonly loadError = signal<string | null>(null);
+  private readonly original = signal<DashboardDraft | null>(null);
+  readonly draft = signal<DashboardDraft | null>(null);
+
+  readonly isSystem = computed(() => this.detail()?.isSystem ?? false);
+  /** Details, layout and workspaces (Edit; never on a system dashboard). */
+  readonly canShape = computed(() => this.can().edit && !this.isSystem());
+  /** Widget audiences (Assign; never on a system dashboard). */
+  readonly canAudience = computed(() => this.can().assign && !this.isSystem());
+  readonly canSaveAnything = computed(() => this.can().edit || this.can().assign);
+  readonly shapeNote = computed(() => this.isSystem() ? LOCKED.system : this.can().edit ? null : LOCKED.edit);
+  readonly audienceNote = computed(() => this.can().assign ? (this.isSystem() ? LOCKED.system : null) : LOCKED.assign);
+
+  readonly dirty = computed(() => {
+    const original = this.original();
+    const draft = this.draft();
+    return !!original && !!draft && isDirty(original, draft);
+  });
+  readonly changes = computed(() => {
+    const original = this.original();
+    const draft = this.draft();
+    return original && draft ? changedParts(original, draft) : { edit: false, assign: false };
+  });
+
+  readonly nameError = computed(() => this.draft() ? nameProblem(this.draft()!.name) : null);
+  readonly descriptionError = computed(() => this.draft() ? descriptionProblem(this.draft()!.description) : null);
+  readonly maxName = MAX_NAME;
+  readonly maxDescription = MAX_DESCRIPTION;
+
+  // ── View ────────────────────────────────────────────────
+  readonly view = signal<'build' | 'preview'>('build');
+
+  // ── Saving ──────────────────────────────────────────────
+  readonly saving = signal(false);
+  readonly saveError = signal<{ text: string; reload: boolean; check: boolean } | null>(null);
+  readonly notice = signal<string | null>(null);
+  readonly status = signal('');
+
+  // ── Drawers ─────────────────────────────────────────────
+  readonly settingsOf = signal<string | null>(null);
+  private settingsTrigger: HTMLElement | null = null;
+  readonly groupsOpen = signal(false);
+  private groupsTrigger: HTMLElement | null = null;
+
+  private pending: Pending | null = null;
+  private leaveAnswer: ((leave: boolean) => void) | null = null;
+  readonly confirmTitle = signal('Leave without saving?');
+  readonly confirmMessage = signal('');
+  readonly confirmLabel = signal('Leave');
+
+  // ── Workspaces ──────────────────────────────────────────
+  /** Titles by id (lower case): the dashboard's, its widgets' and every workspace this administrator can see. */
+  readonly workspaceNames = computed<ReadonlyMap<string, string>>(() => {
+    const names = new Map<string, string>();
+    for (const w of this.lookups.workspaces() ?? []) names.set(w.userId.toLowerCase(), w.fullName);
+    const d = this.detail();
+    for (const w of [...(d?.workspaces ?? []), ...(d?.widgets ?? []).flatMap(x => x.workspaces)])
+      names.set(w.workspaceId.toLowerCase(), w.isActive ? w.title : `${w.title} (archived)`);
+    return names;
+  });
+
+  readonly linkedPeople = computed<PersonOption[]>(() =>
+    (this.draft()?.workspaceIds ?? []).map(id => ({ userId: id, fullName: this.workspaceNames().get(id.toLowerCase()) ?? 'Workspace' })));
+
+  /** What a widget can be narrowed to: the dashboard's workspaces, or every workspace when it has none. */
+  readonly widgetWorkspaceOptions = computed<PersonOption[] | null>(() => {
+    const links = this.draft()?.workspaceIds ?? [];
+    return links.length ? this.linkedPeople() : this.lookups.workspaces();
+  });
+
+  readonly catalogByKey = computed(() => new Map((this.lookups.catalog() ?? []).map(i => [i.key as string, i])));
+
+  readonly settingsWidget = computed(() => {
+    const uid = this.settingsOf();
+    const draft = this.draft();
+    if (!uid || !draft) return null;
+    const index = draft.widgets.findIndex(w => w.uid === uid);
+    return index < 0 ? null : { widget: draft.widgets[index], position: index + 1 };
+  });
+
+  constructor() {
+    this.lookups.load();
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const id = params.get('id') ?? '';
+      this.id.set(id);
+      this.load();
+    });
+  }
+
+  // ── Loading ─────────────────────────────────────────────
+  load(): void {
+    this.loadError.set(null);
+    this.api.get(this.id()).subscribe({
+      next: detail => this.adopt(detail),
+      error: err => this.loadError.set(showErrorHere(err) ?? 'The dashboard could not be loaded.'),
+    });
+  }
+
+  /** The server's version becomes both what was loaded and what is edited. */
+  private adopt(detail: DashboardDetail): void {
+    this.detail.set(detail);
+    const draft = draftFrom(detail);
+    this.original.set(draft);
+    this.draft.set(draft);
+  }
+
+  // ── Editing ─────────────────────────────────────────────
+  patch(change: Partial<DashboardDraft>): void {
+    const draft = this.draft();
+    if (draft) this.draft.set({ ...draft, ...change });
+  }
+
+  setAssignments(targets: DraftTarget[]): void {
+    this.patch({ assignments: targets });
+  }
+
+  setLinks(people: PersonOption[]): void {
+    const draft = this.draft();
+    if (!draft) return;
+    const { draft: next, narrowed } = withDashboardLinks(draft, people.map(p => p.userId));
+    this.draft.set(next);
+    this.notice.set(narrowed.length
+      ? `${narrowed.length} widget${narrowed.length === 1 ? '' : 's'} lost a narrowing to a workspace the dashboard is no longer limited to.`
+      : null);
+  }
+
+  openSettings(event: { uid: string; trigger: HTMLElement | null }): void {
+    this.settingsTrigger = event.trigger;
+    this.settingsOf.set(event.uid);
+  }
+
+  applySettings(widget: DraftWidget): void {
+    const draft = this.draft();
+    if (draft) this.draft.set({ ...draft, widgets: draft.widgets.map(w => w.uid === widget.uid ? widget : w) });
+    this.closeSettings();
+    this.status.set('Widget settings applied. Save to keep them.');
+  }
+
+  closeSettings(): void {
+    this.settingsOf.set(null);
+    const trigger = this.settingsTrigger;
+    afterNextRender(() => trigger?.isConnected && trigger.focus(), { injector: this.injector });
+  }
+
+  openGroups(trigger: EventTarget | null): void {
+    this.groupsTrigger = trigger as HTMLElement | null;
+    this.groupsOpen.set(true);
+  }
+
+  closeGroups(): void {
+    this.groupsOpen.set(false);
+    const trigger = this.groupsTrigger;
+    afterNextRender(() => trigger?.focus(), { injector: this.injector });
+  }
+
+  // ── Saving ──────────────────────────────────────────────
+  save(): void {
+    const draft = this.draft();
+    const detail = this.detail();
+    if (!draft || !detail || this.saving() || !this.dirty()) return;
+    this.notice.set(null);
+    const problem = draftProblem(draft);
+    if (problem) {
+      this.saveError.set({ text: `Not saved yet: ${problem}`, reload: false, check: false });
+      this.focusAlert();
+      return;
+    }
+    this.saving.set(true);
+    this.saveError.set(null);
+    this.api.saveDefinition(detail.id, saveBody(draft, detail.version)).subscribe({
+      next: saved => {
+        this.saving.set(false);
+        this.adopt(saved);
+        this.status.set('Saved.');
+        this.toast.success('Dashboard saved.');
+      },
+      error: (err: HttpErrorResponse) => {
+        this.saving.set(false);
+        if (err.status === 0 || err.status >= 500) {
+          showErrorHere(err);
+          this.checkSaved(draft, detail.version);
+          return;
+        }
+        const reason = showErrorHere(err) ?? 'The dashboard could not be saved.';
+        this.saveError.set({ text: `Nothing was saved. ${reason}`, reload: err.status === 409 && reason.startsWith(VERSION_CONFLICT), check: false });
+        this.focusAlert();
+      },
+    });
+  }
+
+  /**
+   * The answer did not arrive (connection lost, server error): the save may or may not have been applied — it is
+   * all or nothing either way. Read the dashboard again and say which.
+   */
+  checkSaved(draft = this.draft(), version = this.detail()?.version): void {
+    if (!draft || !version) return;
+    this.saving.set(true);
+    this.api.get(this.id()).subscribe({
+      next: fresh => {
+        this.saving.set(false);
+        if (fresh.version === version) {
+          this.saveError.set({ text: 'Nothing was saved: the request failed before the server could save it. Your changes are still here — save again.', reload: false, check: false });
+        } else if (!isDirty(draftFrom(fresh), draft)) {
+          this.adopt(fresh);
+          this.saveError.set(null);
+          this.notice.set('Saved. The answer was lost on the way, so the dashboard was read again: it holds your changes.');
+          this.focusAlert('.db-notice');
+          return;
+        } else {
+          this.saveError.set({ text: 'The dashboard was changed by someone else meanwhile, and not to your changes. Your changes are still on this page but not saved; reload to see the saved version.', reload: true, check: false });
+        }
+        this.focusAlert();
+      },
+      error: err => {
+        this.saving.set(false);
+        showErrorHere(err);
+        this.saveError.set({ text: 'Could not tell whether the save went through: the server cannot be reached. Your changes are still here.', reload: false, check: true });
+        this.focusAlert();
+      },
+    });
+  }
+
+  reloadSaved(): void {
+    this.saveError.set(null);
+    this.load();
+  }
+
+  clone(): void {
+    const detail = this.detail();
+    if (!detail || this.dirty()) return;
+    this.api.clone(detail.id).subscribe({
+      next: copy => {
+        this.toast.success(`Copied as "${copy.name}". It is assigned to nobody yet.`);
+        this.router.navigate(['/admin/dashboards', copy.id]);
+      },
+      error: err => {
+        this.saveError.set({ text: `The dashboard could not be cloned. ${showErrorHere(err) ?? ''}`.trim(), reload: false, check: false });
+        this.focusAlert();
+      },
+    });
+  }
+
+  // ── Discard / leave ─────────────────────────────────────
+  askDiscard(): void {
+    this.pending = 'discard';
+    this.confirmTitle.set('Discard changes?');
+    this.confirmMessage.set('Your changes to this dashboard since it was last saved will be lost.');
+    this.confirmLabel.set('Discard changes');
+    this.confirm().open();
+  }
+
+  /** The route guard asks before leaving with unsaved changes. */
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.dirty()) return true;
+    this.pending = 'leave';
+    this.confirmTitle.set('Leave without saving?');
+    this.confirmMessage.set('Your changes to this dashboard are not saved and will be lost.');
+    this.confirmLabel.set('Leave without saving');
+    this.confirm().open();
+    return new Promise<boolean>(resolve => this.leaveAnswer = resolve);
+  }
+
+  confirmed(yes: boolean): void {
+    const pending = this.pending;
+    this.pending = null;
+    if (pending === 'leave') {
+      this.leaveAnswer?.(yes);
+      this.leaveAnswer = null;
+      return;
+    }
+    if (pending === 'discard' && yes) {
+      this.draft.set(this.original());
+      this.saveError.set(null);
+      this.notice.set(null);
+      this.status.set('Changes discarded.');
+    }
+  }
+
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.dirty()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
+
+  private focusAlert(selector = '.db-alert'): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), { injector: this.injector });
+  }
+
+  catalogEntry(key: string): WidgetCatalogItem | null {
+    return this.catalogByKey().get(key) ?? null;
+  }
+}

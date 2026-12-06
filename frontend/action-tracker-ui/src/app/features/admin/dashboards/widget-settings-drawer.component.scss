@@ -1,0 +1,82 @@
+@use 'dm-drawer';
+
+@include dm-drawer.drawer('wsd', 680px);
+
+.min-w-0 { min-width: 0; }
+
+.wsd__desc {
+  margin: 0.3rem 0 0;
+  font-size: 13px;
+  color: var(--t2);
+}
+
+.wsd__perm {
+  margin: 0.2rem 0 0;
+  font-size: 12px;
+  color: var(--t2);
+
+  strong { color: var(--t1); }
+}
+
+.wsd__part {
+  margin: 0 0 1.1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-md);
+
+  legend {
+    float: none;
+    width: auto;
+    margin: 0;
+    padding: 0 0.35rem;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--th);
+  }
+
+  .form-label { font-size: 13px; color: var(--t1); }
+  .form-check-label { color: var(--t1); }
+}
+
+.wsd__hint {
+  margin: 0.3rem 0 0.5rem;
+  font-size: 12px;
+  color: var(--t2);
+}
+
+.wsd__static {
+  margin: 0;
+  font-size: 13px;
+  color: var(--t1);
+}
+
+.wsd__error {
+  margin: 0.3rem 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--err-on-tint);
+}
+
+.wsd__alert,
+.wsd__locked,
+.wsd__hidden {
+  margin: 0 0 0.8rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--r-md);
+  font-size: 13px;
+  color: var(--t1);
+}
+
+.wsd__alert  { background: rgba(var(--warnr), 0.1); border: 1px solid rgba(var(--warnr), 0.35); }
+.wsd__locked { background: var(--sfh); border: 1px solid var(--bd); }
+.wsd__hidden { margin: 0.5rem 0 0; background: var(--sfh); border: 1px solid var(--bd); font-size: 12px; }
+
+.wsd__foot-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.wsd__foot-note {
+  font-size: 12px;
+  color: var(--t2);
+}

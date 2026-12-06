@@ -1,0 +1,212 @@
+// Dashboards Management (WO-2026-11 D-1 API, D-4 screens): /api/admin/dashboards, /api/admin/user-groups and
+// /api/dashboards/widget-catalog. Enums arrive as camelCase strings and the API leaves null properties out,
+// so every value that can be null is optional here.
+
+import { DashboardWorkspaceOption, WidgetKey, WidgetSettingValues } from './dashboard-widget.model';
+
+/** `DashboardTargetType` as the API sends it. */
+export type DashboardTargetTypeName = 'role' | 'user' | 'group' | 'everyone';
+
+/** `WidgetCategory` as the API sends it — the palette groups. */
+export type WidgetCategoryName = 'strategy' | 'projects' | 'tasks' | 'staffPerformance' | 'risks';
+
+/** An assignment or audience row with the name of what it points at. */
+export interface DashboardTargetView {
+  targetType: DashboardTargetTypeName;
+  targetId: string;
+  name: string;
+  email?: string | null;
+  /** False = matches nobody now (role gone, user inactive, group deleted). */
+  isAvailable: boolean;
+  note?: string | null;
+}
+
+export interface DashboardWorkspaceView {
+  workspaceId: string;
+  title: string;
+  /** False = archived. */
+  isActive: boolean;
+}
+
+export interface DashboardWidgetAdmin {
+  id: string;
+  widgetKey: string;
+  /** False = the key left the catalogue: shown to nobody, can only be removed. */
+  inCatalog: boolean;
+  category?: WidgetCategoryName | null;
+  catalogTitle?: string | null;
+  requiredPermission?: string | null;
+  /** The administrator's title; missing = the catalogue's. */
+  title?: string | null;
+  colSpan: number;
+  sortOrder: number;
+  isVisible: boolean;
+  settings: WidgetSettingValues;
+  audience: DashboardTargetView[];
+  workspaces: DashboardWorkspaceView[];
+  /** Its links to workspaces the caller cannot see — counted, never named. */
+  hiddenWorkspaceCount: number;
+}
+
+export interface DashboardSummary {
+  id: string;
+  name: string;
+  description?: string | null;
+  isSystem: boolean;
+  systemKey?: string | null;
+  isActive: boolean;
+  isDeleted: boolean;
+  sortOrder: number;
+  widgetCount: number;
+  roleCount: number;
+  userCount: number;
+  groupCount: number;
+  isForEveryone: boolean;
+  workspaceCount: number;
+  hiddenWorkspaceCount: number;
+  createdAt: string;
+  updatedAt?: string | null;
+}
+
+export interface DashboardDetail extends DashboardSummary {
+  /** Sent back with the builder's save; a save on an older version is refused (409). */
+  version: string;
+  createdByUserId?: string | null;
+  updatedByUserId?: string | null;
+  assignments: DashboardTargetView[];
+  workspaces: DashboardWorkspaceView[];
+  widgets: DashboardWidgetAdmin[];
+}
+
+/** A target as the API takes it; `everyone` has no id. */
+export interface DashboardTargetInput {
+  targetType: DashboardTargetTypeName;
+  targetId?: string;
+}
+
+/** One widget of the builder's body: `id` null = new. */
+export interface DashboardDefinitionWidget {
+  id?: string | null;
+  widgetKey: string;
+  title?: string | null;
+  colSpan: number;
+  settings: WidgetSettingValues;
+  isVisible: boolean;
+  workspaceIds: string[];
+  audience: DashboardTargetInput[];
+}
+
+/** The whole dashboard as the builder holds it (`DashboardDraftDto`). */
+export interface DashboardDraftBody {
+  name: string;
+  description?: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  workspaceIds: string[];
+  assignments: DashboardTargetInput[];
+  widgets: DashboardDefinitionWidget[];
+}
+
+/** `PUT /api/admin/dashboards/{id}/definition` — all of it or nothing. */
+export interface SaveDashboardDefinition extends DashboardDraftBody {
+  version: string;
+}
+
+/** `POST /api/admin/dashboards/preview`. */
+export interface DashboardPreviewRequest extends DashboardDraftBody {
+  dashboardId?: string;
+  /** A role or a user; missing = every switched-on widget. */
+  as?: DashboardTargetInput;
+}
+
+export type DashboardPreviewHiddenReason = 'switchedOff' | 'notInCatalog' | 'audience' | 'permission' | 'notShown';
+
+export interface DashboardPreviewWidget {
+  index: number;
+  widgetId?: string | null;
+  widgetKey: WidgetKey | string;
+  category?: WidgetCategoryName | null;
+  title: string;
+  customTitle?: string | null;
+  takesYear: boolean;
+  colSpan: number;
+  settings: WidgetSettingValues;
+  /** Drawn for the person previewed (or, without one, switched on and in the catalogue). */
+  shown: boolean;
+  hiddenReason?: DashboardPreviewHiddenReason | null;
+  requiredPermission?: string | null;
+  /** The caller's own figures are included. */
+  dataShown: boolean;
+  data?: unknown;
+  note?: string | null;
+  failed: boolean;
+}
+
+export interface DashboardPreviewTab {
+  dashboardId?: string | null;
+  name: string;
+  isSystem: boolean;
+  systemKey?: string | null;
+  isThis: boolean;
+  assignedVia: DashboardTargetTypeName;
+  widgetCount: number;
+}
+
+export interface DashboardPreview {
+  year: number;
+  as?: DashboardTargetView | null;
+  getsThisDashboard?: boolean | null;
+  notShownReason?: string | null;
+  tabs: DashboardPreviewTab[];
+  widgets: DashboardPreviewWidget[];
+  /** The caller's own workspaces to narrow the preview to. */
+  workspaces: DashboardWorkspaceOption[];
+}
+
+// ── The widget catalogue (GET /api/dashboards/widget-catalog) ───────────────
+
+export interface WidgetCatalogSetting {
+  name: string;
+  label: string;
+  type: 'integer';
+  min: number;
+  max: number;
+  default: number;
+}
+
+export interface WidgetCatalogItem {
+  key: WidgetKey;
+  category: WidgetCategoryName;
+  title: string;
+  description: string;
+  requiredPermission: string;
+  defaultColSpan: number;
+  settings: WidgetCatalogSetting[];
+}
+
+// ── User groups (/api/admin/user-groups) ────────────────────────────────────
+
+export interface UserGroupSummary {
+  id: string;
+  name: string;
+  description?: string | null;
+  memberCount: number;
+  activeMemberCount: number;
+  /** Live dashboards whose assignments or widget audiences name the group. */
+  dashboardCount: number;
+  isDeleted: boolean;
+  createdAt: string;
+  updatedAt?: string | null;
+}
+
+export interface UserGroupMember {
+  userId: string;
+  fullName: string;
+  email?: string | null;
+  isActive: boolean;
+  addedAt: string;
+}
+
+export interface UserGroupDetail extends UserGroupSummary {
+  members: UserGroupMember[];
+}
