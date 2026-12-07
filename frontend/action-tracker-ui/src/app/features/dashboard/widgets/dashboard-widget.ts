@@ -63,9 +63,12 @@ export abstract class DashboardWidget<T> {
     this.zone.run(fn);
   }
 
-  /** Opens a drill-down; an action list of a stored widget goes through its scoped route. */
+  /**
+   * Opens a drill-down. A stored widget's levels go through its scoped routes: its action lists
+   * and (WO-2026-11 D-5) the deeper levels its rows open.
+   */
   protected open(request: DrilldownRequest): void {
     const ref = this.widgetRef();
-    this.drill.emit(ref && request.kind === 'actions' ? { ...request, widget: ref } : request);
+    this.drill.emit(ref ? { ...request, widget: ref } : request);
   }
 }

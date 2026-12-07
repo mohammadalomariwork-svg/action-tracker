@@ -1,0 +1,72 @@
+// Person scorecard (WO-2026-11 D-5): names and counts are buttons; rows are not.
+.sc-table {
+  tbody tr {
+    cursor: default;
+  }
+
+  th[scope='row'] {
+    padding: 0.6rem 0.75rem;
+    text-align: left;
+    border-bottom: 1px solid var(--bd);
+    background: transparent;
+    text-transform: none;
+    letter-spacing: normal;
+    font-size: 13px;
+  }
+
+  tbody tr:last-child th[scope='row'] {
+    border-bottom: none;
+  }
+}
+
+.sc-name {
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover { text-decoration: underline; }
+}
+
+.sc-count {
+  min-width: 2rem;
+  padding: 2px 8px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--t1);
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+
+  &:hover { border-color: var(--bdh); background: rgba(var(--ar), 0.08); }
+
+  &--good { color: var(--ok-on-tint); }
+  &--bad  { color: var(--err-on-tint); }
+}
+
+.sc-zero {
+  display: inline-block;
+  min-width: 2rem;
+  padding: 2px 8px;
+  color: var(--t2);
+}
+
+.sc-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}

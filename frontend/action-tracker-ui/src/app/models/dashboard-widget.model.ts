@@ -8,8 +8,10 @@ import {
   ProjectRow, ProjectsDashboard, StrategyDashboard, StrategyKpiRow, StrategyObjectiveRow, StrategyPlanRow,
   TeamMemberActivity, WorkspaceActions,
 } from '../core/models/dashboard-analytics.model';
-import { ActionItem } from '../core/models/action-item.model';
+import { ActionItem, ActionStatusName } from '../core/models/action-item.model';
 import { WorkspaceSummary } from '../features/workspaces/models/workspace.model';
+import { MilestoneStatusName } from '../features/projects/models/milestone.models';
+import { KpiActualPeriodType, KpiDirection } from './kpi-actual.model';
 
 /** Every key of the widget catalogue (WidgetCatalog.cs). */
 export type WidgetKey =
@@ -77,8 +79,8 @@ export interface DashboardViewWidget {
   settings: WidgetSettingValues;
 }
 
-/** The standard dashboards' keys (SystemDashboards.cs). */
-export type SystemDashboardKey = 'overview' | 'actions' | 'projects' | 'strategy';
+/** The standard dashboards' keys (SystemDashboards.cs; `staff` since WO-2026-11 D-5). */
+export type SystemDashboardKey = 'overview' | 'actions' | 'projects' | 'strategy' | 'staff';
 
 /**
  * A dashboard assigned to the caller, with the widgets shown to them. No widgets = nothing
@@ -103,7 +105,7 @@ export interface WidgetData {
   widgetKey: WidgetKey;
   /** As stored; missing settings take their default. */
   settings: WidgetSettingValues;
-  /** Missing when the widget has no data yet (the three D-5 staff widgets) or it failed to load. */
+  /** Missing when the widget has no data provider (none since D-5) or it failed to load. */
   data?: unknown;
   note?: string | null;
   /** This widget could not be loaded while the rest of the dashboard could; its own route tries again. */
@@ -245,3 +247,115 @@ export interface DashboardRiskRow {
 }
 export interface RisksByRatingData { total: number; byRating: ChartSlice[]; risks: DashboardRiskRow[] }
 export interface TopRisksData { total: number; risks: DashboardRiskRow[] }
+
+// ── Staff performance (WO-2026-11 D-5, StaffPerformanceRules in DashboardRules.cs) ──
+
+/**
+ * One person's figures, counted over the action items in the widget's scope only.
+ * The rates are missing (null left out) when there is nothing to rate.
+ */
+export interface StaffMember {
+  userId: string;
+  userName: string;
+  /** Planned end in the period; Deferred and Cancelled left out. */
+  assigned: number;
+  /** Done with an actual end in the period. */
+  completed: number;
+  /** Completed, actual end on or after the reliable day and not after the planned end (by date). */
+  onTime: number;
+  late: number;
+  /** Completed in the period with an actual end before the reliable day: neither on time nor late. */
+  notJudged: number;
+  /** On time ÷ (on time + late), %. */
+  onTimeRate?: number | null;
+  avgDaysLate?: number | null;
+  overdue: number;
+  maxDaysOverdue?: number | null;
+  open: number;
+}
+
+/** `staff.on-time-ranking`, `staff.scorecard`: the period, how many completions were not judged, the people. */
+export interface StaffPerformanceData {
+  periodDays: number;
+  periodStart: string;
+  periodEnd: string;
+  /** Actual ends before this day are completed but not judged; missing = every one is judged. */
+  actualDatesReliableFrom?: string | null;
+  notJudgedItems: number;
+  noActualEndItems: number;
+  people: StaffMember[];
+}
+
+/** `staff.overdue-by-person`: people with overdue items, most first. */
+export interface StaffOverdueData { people: StaffMember[] }
+
+/**
+ * A staff figure's list on GET …/widgets/{widgetId}/items?measure= (the period is the one stored
+ * on the widget). Overdue and open use the list's `overdueOnly` / `openOnly` filters instead.
+ */
+export type StaffMeasure = 'assigned' | 'completed' | 'onTime' | 'late' | 'notJudged' | 'noActualEnd';
+
+// ── Drill-down levels (WO-2026-11 D-5) ───────────────────────────────────────
+
+/** GET …/items/status-counts: the rows of a list per status, in status order (none left out). */
+export interface ActionItemStatusCount {
+  status: ActionStatusName;
+  label: string;
+  count: number;
+}
+
+/** GET …/projects/{projectId}/milestones: a project row's milestones (its `milestonesTotal`). */
+export interface DrillMilestoneRow {
+  id: string;
+  code: string;
+  name: string;
+  projectId: string;
+  isGeneral: boolean;
+  status: MilestoneStatusName;
+  statusLabel: string;
+  plannedDueDate: string;
+  completion: number;
+  isLate: boolean;
+  /** The rows of the widget's list for this milestone. */
+  actionCount: number;
+}
+export interface DrillProjectMilestones {
+  projectId: string;
+  projectCode: string;
+  projectName: string;
+  milestones: DrillMilestoneRow[];
+}
+
+export interface KpiTargetRow {
+  id: string;
+  year: number;
+  month: number;
+  target: number;
+  direction: KpiDirection;
+}
+export interface KpiActualRow {
+  id: string;
+  kpiTargetId: string;
+  periodType: KpiActualPeriodType;
+  periodIndex: number;
+  year: number;
+  actualValue: number;
+  target: number;
+  achievement: number;
+  health: string;
+  healthLabel: string;
+}
+/** GET …/kpis/{kpiId}/measures: what a KPI row counted. A list the caller may not open is missing, with its note. */
+export interface DrillKpiMeasures {
+  kpiId: string;
+  kpiNumber: number;
+  name: string;
+  unit?: string | null;
+  objectiveId: string;
+  objectiveCode: string;
+  year: number;
+  targets?: KpiTargetRow[] | null;
+  targetsNote?: string | null;
+  actuals?: KpiActualRow[] | null;
+  actualsNote?: string | null;
+}

@@ -1,8 +1,17 @@
 import { ActionItemFilter } from '../../../core/models/action-item.model';
-import { WidgetRef } from '../../../models/dashboard-widget.model';
+import { StaffMeasure, WidgetRef } from '../../../models/dashboard-widget.model';
 
 /** Colour role for a badge or bar in a drill-down row. */
 export type DrillTone = 'brand' | 'good' | 'warn' | 'bad' | 'neutral';
+
+/**
+ * A deeper level a row opens inside the drawer (WO-2026-11 D-5). `label` names what it lists
+ * with its number ("5 milestones"); the level it opens lists exactly that many rows.
+ */
+export interface DrillNext {
+  label: string;
+  request: DrilldownRequest;
+}
 
 /** A pre-built row (projects, KPIs, objectives, milestones …). */
 export interface DrillRow {
@@ -17,8 +26,10 @@ export interface DrillRow {
   metaTone?: DrillTone;
   /** 0–100; draws a progress bar under the title. */
   progress?: number | null;
-  /** Where the row leads — its details page. */
-  link: unknown[];
+  /** Where the row leads — its details page. Null: a row that only leads a level down (a person's figure). */
+  link: unknown[] | null;
+  /** WO-2026-11 D-5: a deeper level, opened inside the drawer. */
+  next?: DrillNext;
 }
 
 type ActionFilter = Partial<Omit<ActionItemFilter, 'pageNumber' | 'pageSize' | 'sortBy' | 'sortDescending'>>;
@@ -26,6 +37,15 @@ type ActionFilter = Partial<Omit<ActionItemFilter, 'pageNumber' | 'pageSize' | '
 interface DrillBase {
   title: string;
   subtitle?: string;
+  /** WO-2026-11 D-5: the record the level is about, linked from its header (e.g. "Open this objective"). */
+  headerLink?: { label: string; link: unknown[] };
+  /**
+   * Set by a widget of a stored dashboard (WO-2026-11 D-2): lists and deeper levels come from
+   * GET /api/dashboards/{dashboardId}/widgets/{widgetId}/…, whose scope the server sets to the
+   * widget's. A level opened from a row keeps its parent's. Unset: the caller's own lists
+   * (GET /api/action-items, /my-actions) and no level that needs the widget.
+   */
+  widget?: WidgetRef;
 }
 
 /**
@@ -38,12 +58,10 @@ export interface ActionDrill extends DrillBase {
   filter: ActionFilter;
   /** Optional link to a full page that shows the same list. */
   fullList?: { label: string; link: unknown[]; queryParams?: Record<string, string | number> };
-  /**
-   * Set by a widget of a stored dashboard (WO-2026-11 D-2): the list then comes from
-   * GET /api/dashboards/{dashboardId}/widgets/{widgetId}/items, whose scope the server
-   * sets to the widget's. Unset: the caller's own lists (GET /api/action-items, /my-actions).
-   */
-  widget?: WidgetRef;
+  /** WO-2026-11 D-5: grouped by status (status, then planned end), with each group's count from the server. */
+  groupByStatus?: boolean;
+  /** WO-2026-11 D-5: the items behind a staff figure (needs `widget`; the period is the one stored on it). */
+  measure?: StaffMeasure;
 }
 
 /** Everything else is small enough that the dashboard already holds the rows. */
@@ -53,4 +71,27 @@ export interface RowDrill extends DrillBase {
   emptyText?: string;
 }
 
-export type DrilldownRequest = ActionDrill | RowDrill;
+/** WO-2026-11 D-5: a project row's milestones, from the server under the widget's scope (needs `widget`). */
+export interface MilestonesDrill extends DrillBase {
+  kind: 'milestones';
+  projectId: string;
+}
+
+/** WO-2026-11 D-5: the targets and actuals a KPI row counted (needs `widget`). */
+export interface KpiDrill extends DrillBase {
+  kind: 'kpi';
+  kpiId: string;
+}
+
+/** WO-2026-11 D-5: an action item's sub-items (GET /api/action-items/{id}/sub-items). */
+export interface SubItemsDrill extends DrillBase {
+  kind: 'subitems';
+  actionItemId: string;
+}
+
+export type DrilldownRequest = ActionDrill | RowDrill | MilestonesDrill | KpiDrill | SubItemsDrill;
+
+/** The levels that ask the server through the widget's scoped routes. */
+export function needsWidget(request: DrilldownRequest): boolean {
+  return request.kind === 'milestones' || request.kind === 'kpi' || (request.kind === 'actions' && !!request.measure);
+}

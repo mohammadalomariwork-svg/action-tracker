@@ -24,10 +24,10 @@ export const overdueActions = (): ActionDrill =>
 export const escalatedActions = (): ActionDrill =>
   ({ kind: 'actions', scope: 'all', title: 'Escalated action items', filter: { isEscalated: true } });
 
-/** The items assigned to one person (a team row). */
+/** The items assigned to one person (a team row), grouped by status (WO-2026-11 D-5, decision 4). */
 export const memberActions = (item: RankedItem): ActionDrill =>
   ({ kind: 'actions', scope: 'all', title: item.label,
-     subtitle: `${item.total} action items assigned`, filter: { assigneeId: item.id } });
+     subtitle: `${item.total} action items assigned`, filter: { assigneeId: item.id }, groupByStatus: true });
 
 /** One workspace's items (a by-workspace row). */
 export const workspaceActions = (item: RankedItem): ActionDrill =>

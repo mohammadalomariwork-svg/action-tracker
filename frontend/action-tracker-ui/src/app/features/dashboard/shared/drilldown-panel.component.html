@@ -1,115 +1,141 @@
-@if (request(); as req) {
+@if (level(); as lv) {
+  @let req = lv.request;
   <div class="dd-overlay" (click)="close()"></div>
 
   <aside class="dd" role="dialog" aria-modal="true" [attr.aria-label]="req.title">
+    <!-- ── Levels above this one (WO-2026-11 D-5) ─────────────────── -->
+    @if (levels().length > 1) {
+      <nav class="dd-crumbs" aria-label="Drill-down levels">
+        <button type="button" class="dd-crumbs__back" (click)="back()"
+                [attr.aria-label]="'Back to ' + levels()[levels().length - 2].request.title">
+          <i class="bi bi-arrow-left" aria-hidden="true"></i>Back
+        </button>
+        <ol class="dd-crumbs__path">
+          @for (l of levels(); track $index; let i = $index, last = $last) {
+            <li>
+              @if (last) {
+                <span class="dd-crumbs__here" aria-current="location">{{ l.request.title }}</span>
+              } @else {
+                <button type="button" class="dd-crumbs__link" (click)="goTo(i)">{{ l.request.title }}</button>
+              }
+            </li>
+          }
+        </ol>
+      </nav>
+    }
+
     <header class="dd__head">
       <div class="dd__titles">
         <span class="dd__eyebrow">Drill-down</span>
-        <h2 class="dd__title">{{ req.title }}</h2>
+        <h2 class="dd__title" #heading tabindex="-1">{{ req.title }}</h2>
         @if (req.subtitle) {
           <p class="dd__sub">{{ req.subtitle }}</p>
         }
+        @if (req.headerLink; as hl) {
+          <a class="dd__link" [routerLink]="hl.link">{{ hl.label }} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        }
       </div>
-      <span class="dd__count" [attr.aria-label]="total() + ' items'">{{ total() }}</span>
+      <span class="dd__count" [attr.aria-label]="lv.total() + ' items'">{{ lv.total() }}</span>
       <button type="button" class="dd__close" (click)="close()" aria-label="Close">
         <i class="bi bi-x-lg" aria-hidden="true"></i>
       </button>
     </header>
 
-    <div class="dd__body">
+    <div class="dd__body" #body>
 
-      <!-- ── Action items (server-paged) ─────────────────────────── -->
-      @if (req.kind === 'actions') {
-        @for (item of actions(); track item.id) {
-          <a class="dd-row" [routerLink]="['/actions', item.id, 'view']">
-            <div class="dd-row__main">
-              <span class="dd-row__code">{{ item.actionId }}</span>
-              <span class="dd-row__title">{{ item.title }}</span>
-              <span class="dd-row__sub">
-                <i class="bi bi-person" aria-hidden="true"></i>{{ assignees(item) }}
-                @if (item.workspaceTitle) {
-                  <span class="dd-row__dot">·</span>{{ item.workspaceTitle }}
-                }
-              </span>
-              <span class="dd-row__badges">
-                <app-status-badge [status]="item.status" [code]="item.statusCode" />
-                <app-priority-badge [priority]="item.priority" [code]="item.priorityCode" />
-                @if (item.isEscalated) {
-                  <span class="dd-chip dd-chip--bad"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Escalated</span>
-                }
-              </span>
-            </div>
-            <div class="dd-row__side">
-              <span class="dd-row__meta" [class.dd-row__meta--bad]="isLate(item)">{{ item.dueDate | date:'MMM d, y' }}</span>
-              @if (dueNote(item)) {
-                <span class="dd-row__note" [class.dd-row__note--bad]="isLate(item)">{{ dueNote(item) }}</span>
-              }
-            </div>
-            <i class="bi bi-chevron-right dd-row__go" aria-hidden="true"></i>
-          </a>
-        }
+      @switch (req.kind) {
+        <!-- ── Action items (server-paged) ─────────────────────────── -->
+        @case ('actions') {
+          @for (item of lv.actions(); track item.id; let i = $index) {
+            @if (groupBefore(lv, i); as g) {
+              <h3 class="dd-group">{{ g.label }} <span class="dd-group__count">{{ g.count }}</span></h3>
+            }
+            @let sub = subItemsNext(item);
+            @if (canOpen(sub)) {
+              <div class="dd-item">
+                <ng-container *ngTemplateOutlet="actionRow; context: { $implicit: item }" />
+                <button type="button" class="dd-next" [attr.data-next]="'item-' + item.id"
+                        [attr.aria-label]="sub.label + ' of ' + item.title" (click)="openNext(sub, 'item-' + item.id)">
+                  {{ sub.label }}<i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </button>
+              </div>
+            } @else {
+              <ng-container *ngTemplateOutlet="actionRow; context: { $implicit: item }" />
+            }
+          }
 
-        @if (loading()) {
-          @for (i of [1, 2, 3, 4]; track i) {
-            <div class="dd-skel"><span></span><span></span></div>
+          @if (lv.loading()) {
+            @for (i of [1, 2, 3, 4]; track i) {
+              <div class="dd-skel"><span></span><span></span></div>
+            }
+          }
+
+          @if (lv.failed()) {
+            <div class="dd-state dd-state--bad">
+              <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+              <p>Could not load these items.</p>
+              <button type="button" class="btn btn-sm btn-outline-primary" (click)="retry(lv)">Try again</button>
+            </div>
+          }
+
+          @if (!lv.loading() && !lv.failed() && lv.actions().length === 0) {
+            <div class="dd-state">
+              <i class="bi bi-inbox" aria-hidden="true"></i>
+              <p>Nothing here — no action items match.</p>
+            </div>
+          }
+
+          @if (hasMore(lv) && !lv.loading() && !lv.failed()) {
+            <button type="button" class="btn btn-sm btn-outline-primary dd__more" (click)="loadMore(lv)">
+              Show more ({{ lv.total() - lv.actions().length }} left)
+            </button>
           }
         }
 
-        @if (failed()) {
-          <div class="dd-state dd-state--bad">
-            <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-            <p>Could not load these items.</p>
-            <button type="button" class="btn btn-sm btn-outline-primary" (click)="retry()">Try again</button>
-          </div>
+        <!-- ── A KPI's targets and actuals (WO-2026-11 D-5) ────────── -->
+        @case ('kpi') {
+          @if (lv.kpi(); as k) {
+            <h3 class="dd-group">Targets <span class="dd-group__count">{{ k.targets?.length ?? 0 }}</span></h3>
+            @if (k.targets; as targets) {
+              @for (t of targets; track t.id; let i = $index) {
+                <ng-container *ngTemplateOutlet="drillRow; context: { $implicit: targetRow(t, k.kpiId, k.unit), key: 't-' + i }" />
+              } @empty {
+                <p class="dd-note">No targets with a value for {{ k.year }}.</p>
+              }
+            } @else {
+              <p class="dd-note">{{ k.targetsNote }}</p>
+            }
+
+            <h3 class="dd-group">Actuals <span class="dd-group__count">{{ k.actuals?.length ?? 0 }}</span></h3>
+            @if (k.actuals; as actuals) {
+              @for (a of actuals; track a.id; let i = $index) {
+                <ng-container *ngTemplateOutlet="drillRow; context: { $implicit: actualRow(a, k.kpiId, k.unit), key: 'a-' + i }" />
+              } @empty {
+                <p class="dd-note">No approved actuals for {{ k.year }}.</p>
+              }
+            } @else {
+              <p class="dd-note">{{ k.actualsNote }}</p>
+            }
+          }
+          <ng-container *ngTemplateOutlet="levelState; context: { $implicit: lv, empty: '' }" />
         }
 
-        @if (!loading() && !failed() && actions().length === 0) {
-          <div class="dd-state">
-            <i class="bi bi-inbox" aria-hidden="true"></i>
-            <p>Nothing here — no action items match.</p>
-          </div>
-        }
-
-        @if (hasMore && !loading() && !failed()) {
-          <button type="button" class="btn btn-sm btn-outline-primary dd__more" (click)="loadMore()">
-            Show more ({{ total() - actions().length }} left)
-          </button>
-        }
-      }
-
-      <!-- ── Pre-built rows (projects, KPIs, objectives, milestones) ── -->
-      @if (req.kind === 'rows') {
-        @for (row of req.rows; track $index) {
-          <a class="dd-row" [routerLink]="row.link">
-            <div class="dd-row__main">
-              @if (row.code) {
-                <span class="dd-row__code">{{ row.code }}</span>
-              }
-              <span class="dd-row__title">{{ row.title }}</span>
-              @if (row.subtitle) {
-                <span class="dd-row__sub">{{ row.subtitle }}</span>
-              }
-              @if (row.progress != null) {
-                <span class="dd-bar" role="progressbar" [attr.aria-valuenow]="row.progress" aria-valuemin="0" aria-valuemax="100">
-                  <span class="dd-bar__fill" [class]="'dd-bar__fill--' + (row.badgeTone ?? 'brand')" [style.width.%]="row.progress"></span>
-                </span>
-              }
-            </div>
-            <div class="dd-row__side">
-              @if (row.badge) {
-                <span class="dd-chip" [class]="'dd-chip--' + (row.badgeTone ?? 'neutral')">{{ row.badge }}</span>
-              }
-              @if (row.meta) {
-                <span class="dd-row__note" [class]="'dd-row__note--' + (row.metaTone ?? 'neutral')">{{ row.meta }}</span>
-              }
-            </div>
-            <i class="bi bi-chevron-right dd-row__go" aria-hidden="true"></i>
-          </a>
-        } @empty {
-          <div class="dd-state">
-            <i class="bi bi-inbox" aria-hidden="true"></i>
-            <p>{{ req.emptyText ?? 'Nothing here.' }}</p>
-          </div>
+        <!-- ── Pre-built rows, a project's milestones, an item's sub-items ── -->
+        @default {
+          @for (row of lv.rows(); track $index; let i = $index) {
+            <ng-container *ngTemplateOutlet="drillRow; context: { $implicit: row, key: 'row-' + i }" />
+          } @empty {
+            @if (req.kind === 'rows') {
+              <div class="dd-state">
+                <i class="bi bi-inbox" aria-hidden="true"></i>
+                <p>{{ req.emptyText ?? 'Nothing here.' }}</p>
+              </div>
+            }
+          }
+          @if (req.kind !== 'rows') {
+            <ng-container *ngTemplateOutlet="levelState; context: {
+              $implicit: lv, empty: req.kind === 'milestones' ? 'This project has no milestones that count.' : 'This item has no sub-items.' }" />
+          }
         }
       }
     </div>
@@ -123,3 +149,109 @@
     }
   </aside>
 }
+
+<!-- An action item: its page, its status, priority and planned end -->
+<ng-template #actionRow let-item>
+  <a class="dd-row" [routerLink]="['/actions', item.id, 'view']">
+    <div class="dd-row__main">
+      <span class="dd-row__code">{{ item.actionId }}</span>
+      <span class="dd-row__title">{{ item.title }}</span>
+      <span class="dd-row__sub">
+        <i class="bi bi-person" aria-hidden="true"></i>{{ assignees(item) }}
+        @if (item.workspaceTitle) {
+          <span class="dd-row__dot">·</span>{{ item.workspaceTitle }}
+        }
+      </span>
+      <span class="dd-row__badges">
+        <app-status-badge [status]="item.status" [code]="item.statusCode" />
+        <app-priority-badge [priority]="item.priority" [code]="item.priorityCode" />
+        @if (item.isEscalated) {
+          <span class="dd-chip dd-chip--bad"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Escalated</span>
+        }
+      </span>
+    </div>
+    <div class="dd-row__side">
+      <span class="dd-row__meta" [class.dd-row__meta--bad]="isLate(item)">{{ item.dueDate | date:'MMM d, y' }}</span>
+      @if (dueNote(item)) {
+        <span class="dd-row__note" [class.dd-row__note--bad]="isLate(item)">{{ dueNote(item) }}</span>
+      }
+    </div>
+    <i class="bi bi-chevron-right dd-row__go" aria-hidden="true"></i>
+  </a>
+</ng-template>
+
+<!-- A pre-built row: its page, a deeper level, both, or neither -->
+<ng-template #drillRow let-row let-key="key">
+  @let next = canOpen(row.next) ? row.next : null;
+  @if (row.link && !next) {
+    <a class="dd-row" [routerLink]="row.link">
+      <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
+      <i class="bi bi-chevron-right dd-row__go" aria-hidden="true"></i>
+    </a>
+  } @else if (row.link && next) {
+    <div class="dd-item">
+      <a class="dd-row" [routerLink]="row.link">
+        <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
+        <i class="bi bi-chevron-right dd-row__go" aria-hidden="true"></i>
+      </a>
+      <button type="button" class="dd-next" [attr.data-next]="key"
+              [attr.aria-label]="next.label + ' of ' + row.title" (click)="openNext(next, key)">
+        {{ next.label }}<i class="bi bi-chevron-right" aria-hidden="true"></i>
+      </button>
+    </div>
+  } @else if (next) {
+    <button type="button" class="dd-row dd-row--btn" [attr.data-next]="key" (click)="openNext(next, key)">
+      <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
+      <i class="bi bi-chevron-right dd-row__go" aria-hidden="true"></i>
+    </button>
+  } @else {
+    <div class="dd-row dd-row--static">
+      <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
+    </div>
+  }
+</ng-template>
+
+<ng-template #rowBody let-row>
+  <div class="dd-row__main">
+    @if (row.code) {
+      <span class="dd-row__code">{{ row.code }}</span>
+    }
+    <span class="dd-row__title">{{ row.title }}</span>
+    @if (row.subtitle) {
+      <span class="dd-row__sub">{{ row.subtitle }}</span>
+    }
+    @if (row.progress != null) {
+      <span class="dd-bar" role="progressbar" [attr.aria-valuenow]="row.progress" aria-valuemin="0" aria-valuemax="100">
+        <span class="dd-bar__fill" [class]="'dd-bar__fill--' + (row.badgeTone ?? 'brand')" [style.width.%]="row.progress"></span>
+      </span>
+    }
+  </div>
+  <div class="dd-row__side">
+    @if (row.badge) {
+      <span class="dd-chip" [class]="'dd-chip--' + (row.badgeTone ?? 'neutral')">{{ row.badge }}</span>
+    }
+    @if (row.meta) {
+      <span class="dd-row__note" [class]="'dd-row__note--' + (row.metaTone ?? 'neutral')">{{ row.meta }}</span>
+    }
+  </div>
+</ng-template>
+
+<!-- A server-loaded level's loading, failure and empty states -->
+<ng-template #levelState let-lv let-empty="empty">
+  @if (lv.loading()) {
+    @for (i of [1, 2, 3]; track i) {
+      <div class="dd-skel"><span></span><span></span></div>
+    }
+  } @else if (lv.failed()) {
+    <div class="dd-state dd-state--bad">
+      <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+      <p>Could not load this level.</p>
+      <button type="button" class="btn btn-sm btn-outline-primary" (click)="retry(lv)">Try again</button>
+    </div>
+  } @else if (empty && lv.rows().length === 0) {
+    <div class="dd-state">
+      <i class="bi bi-inbox" aria-hidden="true"></i>
+      <p>{{ empty }}</p>
+    </div>
+  }
+</ng-template>

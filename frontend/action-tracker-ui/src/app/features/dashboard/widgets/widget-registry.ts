@@ -17,6 +17,9 @@ import { RecentActionsWidgetComponent } from './actions/recent-actions-widget.co
 import { ActionsByTagWidgetComponent } from './actions/actions-by-tag-widget.component';
 import { TeamActivityWidgetComponent } from './staff/team-activity-widget.component';
 import { TeamWorkloadWidgetComponent } from './staff/team-workload-widget.component';
+import { StaffOnTimeRankingWidgetComponent } from './staff/staff-on-time-ranking-widget.component';
+import { StaffOverdueWidgetComponent } from './staff/staff-overdue-widget.component';
+import { StaffScorecardWidgetComponent } from './staff/staff-scorecard-widget.component';
 import { ProjectsStatsWidgetComponent } from './projects/projects-stats-widget.component';
 import { ProjectsHealthWidgetComponent } from './projects/projects-health-widget.component';
 import { ProjectsStatusWidgetComponent } from './projects/projects-status-widget.component';
@@ -60,11 +63,8 @@ export interface WidgetRegistration {
 const STAT_ROWS: ReadonlySet<WidgetKey> = new Set<WidgetKey>(
   ['actions.stats', 'actions.summary', 'projects.stats', 'projects.portfolio', 'strategy.stats']);
 
-/**
- * The widget for each catalogue key (WO-2026-11 D-2). The three new staff-performance
- * widgets come with D-5; until then their keys have no component here.
- */
-const COMPONENTS: Partial<Record<WidgetKey, WidgetComponentType>> = {
+/** The widget for each catalogue key (WO-2026-11 D-2; the three staff-performance widgets since D-5). */
+const COMPONENTS: Record<WidgetKey, WidgetComponentType> = {
   'strategy.stats':               StrategyStatsWidgetComponent,
   'strategy.kpi-health':          StrategyKpiHealthWidgetComponent,
   'strategy.objectives-ranked':   StrategyObjectivesWidgetComponent,
@@ -95,26 +95,25 @@ const COMPONENTS: Partial<Record<WidgetKey, WidgetComponentType>> = {
   'actions.by-tag':               ActionsByTagWidgetComponent,
   'staff.team-activity':          TeamActivityWidgetComponent,
   'staff.workload':               TeamWorkloadWidgetComponent,
+  'staff.on-time-ranking':        StaffOnTimeRankingWidgetComponent,
+  'staff.overdue-by-person':      StaffOverdueWidgetComponent,
+  'staff.scorecard':              StaffScorecardWidgetComponent,
   'risks.by-rating':              RisksByRatingWidgetComponent,
   'risks.top-open':               RisksTopWidgetComponent,
 };
 
-/** Catalogue keys whose widget is built in WO-2026-11 D-5 (the server answers "no data yet"). */
-export const WIDGETS_BUILT_LATER: readonly WidgetKey[] = ['staff.on-time-ranking', 'staff.overdue-by-person', 'staff.scorecard'];
-
 /** Key → component, default column span and settings form, in catalogue (palette) order. */
 export const WIDGET_REGISTRY: ReadonlyMap<WidgetKey, WidgetRegistration> = new Map(
   WIDGET_CATALOG
-    .filter(entry => COMPONENTS[entry.key])
     .map(entry => [entry.key, {
       key: entry.key,
-      component: COMPONENTS[entry.key]!,
+      component: COMPONENTS[entry.key],
       defaultColSpan: entry.defaultColSpan,
       settings: entry.settings,
       statRow: STAT_ROWS.has(entry.key),
     }]));
 
-/** The registration of `key`, or null for a key without a widget (unknown, or built later). */
+/** The registration of `key`, or null for a key the client does not know. */
 export function widgetRegistration(key: string): WidgetRegistration | null {
   return WIDGET_REGISTRY.get(key as WidgetKey) ?? null;
 }

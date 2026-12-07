@@ -54,7 +54,7 @@ export class StrategyStatsWidgetComponent extends DashboardWidget<StrategyStatsD
 
   openObjectives(): void {
     this.open({ kind: 'rows', title: 'Strategic objectives', subtitle: `KPI achievement in ${this.year()}`,
-      rows: (this.data()?.objectiveRows ?? []).map(objectiveDrillRow), emptyText: 'No objectives yet.' });
+      rows: (this.data()?.objectiveRows ?? []).map(o => objectiveDrillRow(o, this.data()?.kpiRows ?? [])), emptyText: 'No objectives yet.' });
   }
 
   openKpis(): void {

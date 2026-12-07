@@ -8,7 +8,6 @@ import {
 } from '../../../models/dashboard-admin.model';
 import { WidgetSettingValues } from '../../../models/dashboard-widget.model';
 import { DashboardRow, dashboardRows } from '../../dashboard/shared/dashboard-rows.util';
-import { WIDGETS_BUILT_LATER } from '../../dashboard/widgets/widget-registry';
 
 /** How the server's 409 for a stale version begins (DashboardVersion.Conflict). */
 export const VERSION_CONFLICT = 'This dashboard was changed by someone else';
@@ -95,11 +94,6 @@ export function newWidget(entry: Pick<WidgetCatalogItem, 'key' | 'defaultColSpan
     uid: `new-${++nextUid}`, id: null, widgetKey: entry.key, title: '', colSpan: entry.defaultColSpan, settings: {},
     isVisible: true, workspaceIds: [], hiddenWorkspaceCount: 0, audience: [], inCatalog: true,
   };
-}
-
-/** The three D-5 staff widgets: shown in the palette as "coming soon", never added (owner decision 7). */
-export function isComingSoon(key: string): boolean {
-  return (WIDGETS_BUILT_LATER as readonly string[]).includes(key);
 }
 
 // ── Rules the server applies (DashboardNameRules) — change both together ────

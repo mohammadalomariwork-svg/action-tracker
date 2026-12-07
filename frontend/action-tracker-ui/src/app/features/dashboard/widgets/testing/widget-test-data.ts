@@ -5,6 +5,7 @@ import {
 } from '../../../../core/models/dashboard-analytics.model';
 import { ActionItem } from '../../../../core/models/action-item.model';
 import { WidgetKey } from '../../../../models/dashboard-widget.model';
+import D5 from './api-fixtures-d5.json';
 
 const slices = (pairs: [string, string, number][]) => pairs.map(([key, label, count]) => ({ key, label, count }));
 
@@ -118,6 +119,10 @@ export const WIDGET_DATA: Record<string, unknown> = {
     total: 12 - i, open: 6, completed: 4, overdue: 2 })) },
   'staff.team-activity': { team: ACTIONS.team },
   'staff.workload': { team: ACTIONS.team },
+  // WO-2026-11 D-5: generated from the DTOs with the API's JSON options (api-fixtures-d5.json)
+  'staff.on-time-ranking': D5.staffRanking,
+  'staff.scorecard': D5.staffPerformance,
+  'staff.overdue-by-person': D5.staffOverdue,
   'risks.by-rating': {
     total: 3, byRating: slices([['0', 'Critical', 1], ['1', 'High', 1], ['2', 'Medium', 1], ['3', 'Low', 0]]),
     risks: [

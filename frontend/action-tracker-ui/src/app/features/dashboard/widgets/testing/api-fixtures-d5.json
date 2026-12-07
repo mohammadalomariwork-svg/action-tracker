@@ -1,0 +1,480 @@
+{
+  "staffPerformance": {
+    "periodDays": 90,
+    "periodStart": "2026-09-08T00:00:00.000Z",
+    "periodEnd": "2026-12-06T00:00:00.000Z",
+    "actualDatesReliableFrom": "2026-11-24T00:00:00.000Z",
+    "notJudgedItems": 2,
+    "noActualEndItems": 1,
+    "people": [
+      {
+        "userId": "u-21",
+        "userName": "Omar Haddad",
+        "assigned": 4,
+        "completed": 2,
+        "onTime": 1,
+        "late": 1,
+        "notJudged": 0,
+        "onTimeRate": 50.0,
+        "avgDaysLate": 2.0,
+        "overdue": 3,
+        "maxDaysOverdue": 30,
+        "open": 5
+      },
+      {
+        "userId": "u-17",
+        "userName": "Hessa Al Mansoori",
+        "assigned": 6,
+        "completed": 5,
+        "onTime": 3,
+        "late": 1,
+        "notJudged": 1,
+        "onTimeRate": 75.0,
+        "avgDaysLate": 4.0,
+        "overdue": 2,
+        "maxDaysOverdue": 12,
+        "open": 4
+      },
+      {
+        "userId": "u-40",
+        "userName": "Ravi Menon",
+        "assigned": 0,
+        "completed": 0,
+        "onTime": 0,
+        "late": 0,
+        "notJudged": 0,
+        "overdue": 1,
+        "maxDaysOverdue": 3,
+        "open": 1
+      },
+      {
+        "userId": "u-33",
+        "userName": "Lina Saeed",
+        "assigned": 2,
+        "completed": 1,
+        "onTime": 0,
+        "late": 0,
+        "notJudged": 1,
+        "overdue": 0,
+        "open": 2
+      }
+    ]
+  },
+  "staffRanking": {
+    "periodDays": 90,
+    "periodStart": "2026-09-08T00:00:00.000Z",
+    "periodEnd": "2026-12-06T00:00:00.000Z",
+    "actualDatesReliableFrom": "2026-11-24T00:00:00.000Z",
+    "notJudgedItems": 2,
+    "noActualEndItems": 1,
+    "people": [
+      {
+        "userId": "u-17",
+        "userName": "Hessa Al Mansoori",
+        "assigned": 6,
+        "completed": 5,
+        "onTime": 3,
+        "late": 1,
+        "notJudged": 1,
+        "onTimeRate": 75.0,
+        "avgDaysLate": 4.0,
+        "overdue": 2,
+        "maxDaysOverdue": 12,
+        "open": 4
+      },
+      {
+        "userId": "u-21",
+        "userName": "Omar Haddad",
+        "assigned": 4,
+        "completed": 2,
+        "onTime": 1,
+        "late": 1,
+        "notJudged": 0,
+        "onTimeRate": 50.0,
+        "avgDaysLate": 2.0,
+        "overdue": 3,
+        "maxDaysOverdue": 30,
+        "open": 5
+      }
+    ]
+  },
+  "staffOverdue": {
+    "people": [
+      {
+        "userId": "u-21",
+        "userName": "Omar Haddad",
+        "assigned": 4,
+        "completed": 2,
+        "onTime": 1,
+        "late": 1,
+        "notJudged": 0,
+        "onTimeRate": 50.0,
+        "avgDaysLate": 2.0,
+        "overdue": 3,
+        "maxDaysOverdue": 30,
+        "open": 5
+      },
+      {
+        "userId": "u-17",
+        "userName": "Hessa Al Mansoori",
+        "assigned": 6,
+        "completed": 5,
+        "onTime": 3,
+        "late": 1,
+        "notJudged": 1,
+        "onTimeRate": 75.0,
+        "avgDaysLate": 4.0,
+        "overdue": 2,
+        "maxDaysOverdue": 12,
+        "open": 4
+      },
+      {
+        "userId": "u-40",
+        "userName": "Ravi Menon",
+        "assigned": 0,
+        "completed": 0,
+        "onTime": 0,
+        "late": 0,
+        "notJudged": 0,
+        "overdue": 1,
+        "maxDaysOverdue": 3,
+        "open": 1
+      }
+    ]
+  },
+  "statusCounts": [
+    {
+      "status": "toDo",
+      "label": "To Do",
+      "count": 2
+    },
+    {
+      "status": "inProgress",
+      "label": "In Progress",
+      "count": 1
+    },
+    {
+      "status": "done",
+      "label": "Done",
+      "count": 1
+    }
+  ],
+  "actionPage": {
+    "items": [
+      {
+        "id": "d5000001-1111-4222-8333-444444444444",
+        "actionId": "ACT-2001",
+        "title": "Item 1",
+        "description": "",
+        "workspaceId": "aaaaaaaa-1111-4222-8333-444444444444",
+        "workspaceTitle": "Digital Services",
+        "isStandalone": true,
+        "priority": "medium",
+        "status": "toDo",
+        "dueDate": "2026-12-11T00:00:00.000Z",
+        "addedAfterBaseline": false,
+        "progress": 20,
+        "isEscalated": false,
+        "subItemCount": 2,
+        "subItemDoneCount": 0,
+        "createdAt": "2026-11-10T00:00:00.000Z",
+        "updatedAt": "2026-12-08T00:00:00.000Z",
+        "isDeleted": false,
+        "tags": [],
+        "canWork": true,
+        "canDelete": true,
+        "canEdit": true,
+        "plannedDatesFrozen": false,
+        "canRequestDateChange": false,
+        "viaProjectRole": false,
+        "assignees": [
+          {
+            "userId": "u-17",
+            "fullName": "Hessa Al Mansoori",
+            "email": "hessa@example.org"
+          }
+        ],
+        "escalations": [],
+        "statusCode": 1,
+        "priorityCode": 2,
+        "statusLabel": "To Do",
+        "priorityLabel": "Medium",
+        "daysUntilDue": 5,
+        "isOpen": true,
+        "isOverdue": false
+      },
+      {
+        "id": "d5000002-1111-4222-8333-444444444444",
+        "actionId": "ACT-2002",
+        "title": "Item 2",
+        "description": "",
+        "workspaceId": "aaaaaaaa-1111-4222-8333-444444444444",
+        "workspaceTitle": "Digital Services",
+        "isStandalone": true,
+        "priority": "medium",
+        "status": "toDo",
+        "dueDate": "2026-12-12T00:00:00.000Z",
+        "addedAfterBaseline": false,
+        "progress": 20,
+        "isEscalated": false,
+        "subItemCount": 0,
+        "subItemDoneCount": 0,
+        "createdAt": "2026-11-10T00:00:00.000Z",
+        "updatedAt": "2026-12-08T00:00:00.000Z",
+        "isDeleted": false,
+        "tags": [],
+        "canWork": true,
+        "canDelete": true,
+        "canEdit": true,
+        "plannedDatesFrozen": false,
+        "canRequestDateChange": false,
+        "viaProjectRole": false,
+        "assignees": [
+          {
+            "userId": "u-17",
+            "fullName": "Hessa Al Mansoori",
+            "email": "hessa@example.org"
+          }
+        ],
+        "escalations": [],
+        "statusCode": 1,
+        "priorityCode": 2,
+        "statusLabel": "To Do",
+        "priorityLabel": "Medium",
+        "daysUntilDue": 6,
+        "isOpen": true,
+        "isOverdue": false
+      },
+      {
+        "id": "d5000003-1111-4222-8333-444444444444",
+        "actionId": "ACT-2003",
+        "title": "Item 3",
+        "description": "",
+        "workspaceId": "aaaaaaaa-1111-4222-8333-444444444444",
+        "workspaceTitle": "Digital Services",
+        "isStandalone": true,
+        "priority": "medium",
+        "status": "inProgress",
+        "dueDate": "2026-12-13T00:00:00.000Z",
+        "addedAfterBaseline": false,
+        "progress": 20,
+        "isEscalated": false,
+        "subItemCount": 0,
+        "subItemDoneCount": 0,
+        "createdAt": "2026-11-10T00:00:00.000Z",
+        "updatedAt": "2026-12-08T00:00:00.000Z",
+        "isDeleted": false,
+        "tags": [],
+        "canWork": true,
+        "canDelete": true,
+        "canEdit": true,
+        "plannedDatesFrozen": false,
+        "canRequestDateChange": false,
+        "viaProjectRole": false,
+        "assignees": [
+          {
+            "userId": "u-17",
+            "fullName": "Hessa Al Mansoori",
+            "email": "hessa@example.org"
+          }
+        ],
+        "escalations": [],
+        "statusCode": 2,
+        "priorityCode": 2,
+        "statusLabel": "In Progress",
+        "priorityLabel": "Medium",
+        "daysUntilDue": 7,
+        "isOpen": true,
+        "isOverdue": false
+      },
+      {
+        "id": "d5000004-1111-4222-8333-444444444444",
+        "actionId": "ACT-2004",
+        "title": "Item 4",
+        "description": "",
+        "workspaceId": "aaaaaaaa-1111-4222-8333-444444444444",
+        "workspaceTitle": "Digital Services",
+        "isStandalone": true,
+        "priority": "medium",
+        "status": "done",
+        "dueDate": "2026-12-14T00:00:00.000Z",
+        "actualEndDate": "2026-12-01T00:00:00.000Z",
+        "actualEndVarianceDays": -13,
+        "addedAfterBaseline": false,
+        "progress": 100,
+        "isEscalated": false,
+        "subItemCount": 0,
+        "subItemDoneCount": 0,
+        "createdAt": "2026-11-10T00:00:00.000Z",
+        "updatedAt": "2026-12-08T00:00:00.000Z",
+        "isDeleted": false,
+        "tags": [],
+        "canWork": true,
+        "canDelete": true,
+        "canEdit": true,
+        "plannedDatesFrozen": false,
+        "canRequestDateChange": false,
+        "viaProjectRole": false,
+        "assignees": [
+          {
+            "userId": "u-17",
+            "fullName": "Hessa Al Mansoori",
+            "email": "hessa@example.org"
+          }
+        ],
+        "escalations": [],
+        "statusCode": 4,
+        "priorityCode": 2,
+        "statusLabel": "Done",
+        "priorityLabel": "Medium",
+        "daysUntilDue": 8,
+        "isOpen": false,
+        "isOverdue": false
+      }
+    ],
+    "totalCount": 4,
+    "pageNumber": 1,
+    "pageSize": 20,
+    "totalPages": 1,
+    "hasNextPage": false,
+    "hasPreviousPage": false
+  },
+  "milestones": {
+    "projectId": "bbbbbbbb-1111-4222-8333-444444444444",
+    "projectCode": "PRJ-2026-004",
+    "projectName": "Campus network refresh",
+    "milestones": [
+      {
+        "id": "eeeeeee1-1111-4222-8333-444444444444",
+        "code": "MS-001",
+        "name": "Design",
+        "projectId": "bbbbbbbb-1111-4222-8333-444444444444",
+        "isGeneral": false,
+        "status": "inProgress",
+        "statusLabel": "In Progress",
+        "plannedDueDate": "2026-12-10T00:00:00.000Z",
+        "completion": 40,
+        "isLate": false,
+        "actionCount": 4
+      },
+      {
+        "id": "eeeeeee2-1111-4222-8333-444444444444",
+        "code": "MS-002",
+        "name": "General",
+        "projectId": "bbbbbbbb-1111-4222-8333-444444444444",
+        "isGeneral": true,
+        "status": "delayed",
+        "statusLabel": "Delayed",
+        "plannedDueDate": "2026-11-20T00:00:00.000Z",
+        "completion": 0,
+        "isLate": true,
+        "actionCount": 0
+      }
+    ]
+  },
+  "kpiMeasures": {
+    "kpiId": "ffffffff-1111-4222-8333-444444444444",
+    "kpiNumber": 2,
+    "name": "Service availability",
+    "unit": "%",
+    "objectiveId": "99999999-1111-4222-8333-444444444444",
+    "objectiveCode": "SO-001",
+    "year": 2026,
+    "targets": [
+      {
+        "id": "f1000001-1111-4222-8333-444444444444",
+        "year": 2026,
+        "month": 3,
+        "target": 99.5,
+        "direction": "higherIsBetter"
+      },
+      {
+        "id": "f1000002-1111-4222-8333-444444444444",
+        "year": 2026,
+        "month": 6,
+        "target": 99.5,
+        "direction": "higherIsBetter"
+      }
+    ],
+    "actuals": [
+      {
+        "id": "f2000001-1111-4222-8333-444444444444",
+        "kpiTargetId": "f1000001-1111-4222-8333-444444444444",
+        "periodType": "quarter",
+        "periodIndex": 1,
+        "year": 2026,
+        "actualValue": 98.2,
+        "target": 99.5,
+        "achievement": 98.69,
+        "health": "OnTrack",
+        "healthLabel": "On track"
+      }
+    ]
+  },
+  "kpiMeasuresNoTargets": {
+    "kpiId": "ffffffff-1111-4222-8333-444444444444",
+    "kpiNumber": 2,
+    "name": "Service availability",
+    "unit": "%",
+    "objectiveId": "99999999-1111-4222-8333-444444444444",
+    "objectiveCode": "SO-001",
+    "year": 2026,
+    "targetsNote": "You need the KPIs.View permission to see a KPI\u0027s targets.",
+    "actuals": [
+      {
+        "id": "f2000001-1111-4222-8333-444444444444",
+        "kpiTargetId": "f1000001-1111-4222-8333-444444444444",
+        "periodType": "quarter",
+        "periodIndex": 1,
+        "year": 2026,
+        "actualValue": 98.2,
+        "target": 99.5,
+        "achievement": 98.69,
+        "health": "OnTrack",
+        "healthLabel": "On track"
+      }
+    ]
+  },
+  "subItems": {
+    "actionItemId": "d5000001-1111-4222-8333-444444444444",
+    "parentDueDate": "2026-12-10T00:00:00.000Z",
+    "parentAcceptsChanges": true,
+    "totalCount": 2,
+    "doneCount": 1,
+    "items": [
+      {
+        "id": "5b000001-1111-4222-8333-444444444444",
+        "actionItemId": "d5000001-1111-4222-8333-444444444444",
+        "title": "Draft the plan",
+        "endDate": "2026-12-07T00:00:00.000Z",
+        "sortOrder": 1,
+        "isDone": true,
+        "doneAt": "2026-12-06T00:00:00.000Z",
+        "doneByUserId": "u-17",
+        "doneByName": "Hessa Al Mansoori",
+        "assignees": [
+          {
+            "userId": "u-17",
+            "fullName": "Hessa Al Mansoori",
+            "email": "hessa@example.org"
+          }
+        ],
+        "isOutsideParentDates": false,
+        "documentCount": 0,
+        "createdAt": "2026-11-20T00:00:00.000Z"
+      },
+      {
+        "id": "5b000002-1111-4222-8333-444444444444",
+        "actionItemId": "d5000001-1111-4222-8333-444444444444",
+        "title": "Review with the unit",
+        "endDate": "2026-12-09T00:00:00.000Z",
+        "sortOrder": 2,
+        "isDone": false,
+        "assignees": [],
+        "isOutsideParentDates": false,
+        "documentCount": 0,
+        "createdAt": "2026-11-20T00:00:00.000Z"
+      }
+    ]
+  }
+}

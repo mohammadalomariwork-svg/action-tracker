@@ -16,9 +16,6 @@
     @if (!widget().inCatalog) {
       <p class="wsd__alert" role="note">This widget's kind is no longer in the catalogue. It is drawn for nobody and can only be removed.</p>
     }
-    @if (comingSoon()) {
-      <p class="wsd__alert" role="note">Coming soon: until its figures are built, this widget says "This widget has no data yet."</p>
-    }
     @if (!canEdit() || !canAssign()) {
       @if (lockedNote()) {
         <p class="wsd__locked"><i class="bi bi-lock" aria-hidden="true"></i> {{ lockedNote() }}</p>

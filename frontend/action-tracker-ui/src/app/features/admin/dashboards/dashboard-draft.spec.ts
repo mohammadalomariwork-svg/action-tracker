@@ -1,6 +1,6 @@
 import { dashboardRows } from '../../dashboard/shared/dashboard-rows.util';
 import {
-  DashboardDraft, changedParts, cleanText, descriptionProblem, draftFrom, draftProblem, isComingSoon, isDirty, layoutRows, moved,
+  DashboardDraft, changedParts, cleanText, descriptionProblem, draftFrom, draftProblem, isDirty, layoutRows, moved,
   nameProblem, newWidget, previewBody, rowWidths, saveBody, titleProblem, withDashboardLinks,
 } from './dashboard-draft';
 import { d4 } from './testing/dashboard-admin-fixtures';
@@ -107,11 +107,6 @@ describe('dashboard-draft (WO-2026-11 D-4)', () => {
     const draft = load();
     draft.widgets[1] = { ...draft.widgets[1], title: 't'.repeat(101) };
     expect(draftProblem(draft)).toBe('Widget 2: The widget title can be at most 100 characters.');
-  });
-
-  it('keeps the three D-5 staff widgets out of the palette', () => {
-    expect(['staff.on-time-ranking', 'staff.overdue-by-person', 'staff.scorecard'].every(isComingSoon)).toBeTrue();
-    expect(isComingSoon('staff.workload')).toBeFalse();
   });
 
   it('moves an item', () => {

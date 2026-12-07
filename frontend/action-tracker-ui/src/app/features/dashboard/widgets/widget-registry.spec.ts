@@ -5,7 +5,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { DashboardWidget } from './dashboard-widget';
 import { WIDGET_CATALOG, catalogEntry, isValidSetting, settingField, settingValue } from './widget-catalog';
-import { WIDGET_REGISTRY, WIDGETS_BUILT_LATER, widgetRegistration } from './widget-registry';
+import { WIDGET_REGISTRY, widgetRegistration } from './widget-registry';
 
 // WO-2026-11 D-2. widget-catalog.json is the client's copy of WidgetCatalog.cs; the backend
 // test WidgetCatalogClientCopyTests keeps the two equal.
@@ -20,11 +20,11 @@ describe('Widget catalogue and registry (WO-2026-11 D-2)', () => {
     }
   });
 
-  it('has a widget for every catalogue key but the three D-5 staff widgets, in catalogue order', () => {
-    const expected = WIDGET_CATALOG.map(e => e.key).filter(k => !WIDGETS_BUILT_LATER.includes(k));
-    expect([...WIDGET_REGISTRY.keys()]).toEqual(expected);
-    expect(WIDGET_REGISTRY.size).toBe(32);
-    for (const k of WIDGETS_BUILT_LATER) expect(widgetRegistration(k)).toBeNull();
+  it('has a widget for every catalogue key (the three D-5 staff widgets too), in catalogue order', () => {
+    expect([...WIDGET_REGISTRY.keys()]).toEqual(WIDGET_CATALOG.map(e => e.key));
+    expect(WIDGET_REGISTRY.size).toBe(35);
+    for (const k of ['staff.on-time-ranking', 'staff.overdue-by-person', 'staff.scorecard'])
+      expect(widgetRegistration(k)).withContext(k).not.toBeNull();
     expect(widgetRegistration('no.such-key')).toBeNull();
   });
 

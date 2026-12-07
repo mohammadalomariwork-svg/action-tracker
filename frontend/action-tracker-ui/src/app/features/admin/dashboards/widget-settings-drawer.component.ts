@@ -7,7 +7,7 @@ import { WidgetKey, WidgetSettingValues } from '../../../models/dashboard-widget
 import { PersonOption } from '../../../models/project-people.model';
 import { PersonPickerComponent } from '../../../shared/components/person-picker/person-picker.component';
 import { WidgetSettingsFormComponent } from '../../dashboard/widgets/widget-settings-form.component';
-import { CATEGORY_LABEL, DraftTarget, DraftWidget, isComingSoon, spanLabel, titleProblem } from './dashboard-draft';
+import { CATEGORY_LABEL, DraftTarget, DraftWidget, spanLabel, titleProblem } from './dashboard-draft';
 import { TargetPickerComponent } from './target-picker.component';
 
 /**
@@ -61,7 +61,6 @@ export class WidgetSettingsDrawerComponent implements OnInit {
   readonly key           = computed(() => this.widget().widgetKey as WidgetKey);
   readonly editFields    = computed(() => this.canEdit() && this.widget().inCatalog);
   readonly titleError    = computed(() => titleProblem(this.title()));
-  readonly comingSoon    = computed(() => isComingSoon(this.widget().widgetKey));
   readonly spanLabel     = spanLabel;
   readonly settingsText  = computed(() => {
     const fields = this.entry()?.settings ?? [];

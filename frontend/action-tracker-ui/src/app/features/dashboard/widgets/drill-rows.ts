@@ -1,11 +1,14 @@
 import {
   MilestoneRow, ProjectRow, StrategyKpiRow, StrategyObjectiveRow, StrategyPlanRow,
 } from '../../../core/models/dashboard-analytics.model';
-import { DrillRow, DrillTone } from '../shared/drilldown.model';
+import { DrillRow, DrillTone, RowDrill } from '../shared/drilldown.model';
 import { pct } from '../shared/chart-theme';
+import { kpiMeasuresNext, milestoneItemsNext, projectMilestonesNext } from './drill-levels';
 
 // Drill-down rows of the project and strategy widgets (WO-2026-11 D-2), moved
-// unchanged from the Projects and Strategy dashboards.
+// unchanged from the Projects and Strategy dashboards. WO-2026-11 D-5: each row also
+// leads a level down — a project to its milestones, a milestone to its items, a KPI to
+// its targets and actuals, an objective to its KPIs — with the number the level lists.
 
 /** How a project's health reads as a colour role. */
 export function healthTone(health: string): DrillTone {
@@ -32,6 +35,7 @@ export function projectDrillRow(p: ProjectRow): DrillRow {
     metaTone: late ? 'bad' : 'neutral',
     progress: p.progress,
     link: ['/projects', p.id],
+    next: p.milestonesTotal > 0 ? projectMilestonesNext(p.id, p.name, p.milestonesTotal) : undefined,
   };
 }
 
@@ -47,6 +51,7 @@ export function milestoneDrillRow(m: MilestoneRow): DrillRow {
     metaTone: m.isLate ? 'bad' : 'neutral',
     progress: m.completion,
     link: ['/projects', m.projectId, 'milestones', m.id],
+    next: milestoneItemsNext(m.projectId, m.id, m.name),
   };
 }
 
@@ -82,10 +87,15 @@ export function kpiDrillRow(k: StrategyKpiRow): DrillRow {
     metaTone: kpiTone(k.health),
     progress: k.achievement == null ? null : Math.min(100, Math.max(0, k.achievement)),
     link: ['/strategy', 'objectives', k.objectiveId],
+    next: k.targetCount + k.actualCount > 0 ? kpiMeasuresNext(k.id, k.name, k.targetCount, k.actualCount) : undefined,
   };
 }
 
-export function objectiveDrillRow(o: StrategyObjectiveRow): DrillRow {
+/**
+ * An objective's row. Given the widget's KPI rows it leads to the objective's KPIs — its
+ * `kpiCount` is the number of those rows.
+ */
+export function objectiveDrillRow(o: StrategyObjectiveRow, kpis?: readonly StrategyKpiRow[]): DrillRow {
   const band = bandOf(o.avgAchievement);
   return {
     code: o.code,
@@ -95,6 +105,19 @@ export function objectiveDrillRow(o: StrategyObjectiveRow): DrillRow {
     badgeTone: kpiTone(band),
     progress: o.avgAchievement == null ? null : Math.min(100, Math.max(0, o.avgAchievement)),
     link: ['/strategy', 'objectives', o.id],
+    next: kpis && o.kpiCount > 0
+      ? { label: `${o.kpiCount} KPI${o.kpiCount === 1 ? '' : 's'}`, request: objectiveKpisDrill(o, kpis) }
+      : undefined,
+  };
+}
+
+/** An objective's KPIs; the objective's own page is linked from the header (WO-2026-11 D-5, decision 5). */
+export function objectiveKpisDrill(o: StrategyObjectiveRow, kpis: readonly StrategyKpiRow[]): RowDrill {
+  return {
+    kind: 'rows', title: o.code, subtitle: o.statement,
+    headerLink: { label: 'Open this objective', link: ['/strategy', 'objectives', o.id] },
+    rows: kpis.filter(k => k.objectiveId === o.id).map(kpiDrillRow),
+    emptyText: 'This objective has no KPIs yet.',
   };
 }
 

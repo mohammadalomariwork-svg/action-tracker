@@ -3,13 +3,13 @@ import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRend
 
 import { WidgetCatalogItem, WidgetCategoryName } from '../../../models/dashboard-admin.model';
 import {
-  CATEGORY_LABEL, CATEGORY_ORDER, DashboardDraft, DraftWidget, MAX_WIDGETS, isComingSoon, isDrawn, layoutRows, moved, newWidget,
+  CATEGORY_LABEL, CATEGORY_ORDER, DashboardDraft, DraftWidget, MAX_WIDGETS, isDrawn, layoutRows, moved, newWidget,
   rowWidths, spanLabel,
 } from './dashboard-draft';
 
 /**
  * The builder's Layout part (WO-2026-11 D-4). Left, the palette: the catalogue grouped by category; a widget is
- * added by dragging it into the list or with its Add button (the three D-5 staff widgets read "Coming soon").
+ * added by dragging it into the list or with its Add button.
  * Middle, the widgets in order: drag to reorder, or Move earlier / later, the width (a third, two thirds, the whole
  * row), Settings and Remove — every control a button, so a layout can be built without dragging. Right, "As drawn":
  * the rows a viewer who sees every widget gets, from the renderer's own `dashboardRows` — a lone widget fills its
@@ -42,7 +42,6 @@ export class LayoutEditorComponent {
   readonly maxWidgets = MAX_WIDGETS;
   readonly spans = [1, 2, 3];
   readonly spanLabel = spanLabel;
-  readonly isComingSoon = isComingSoon;
 
   readonly groups = computed(() => {
     const list = this.catalog() ?? [];
@@ -95,7 +94,7 @@ export class LayoutEditorComponent {
   // ── Changes ──────────────────────────────────────────────
 
   add(item: WidgetCatalogItem, at?: number): void {
-    if (!this.editable() || this.full() || isComingSoon(item.key)) return;
+    if (!this.editable() || this.full()) return;
     const widget = newWidget(item);
     const widgets = [...this.draft().widgets];
     const index = at === undefined ? widgets.length : Math.max(0, Math.min(at, widgets.length));

@@ -104,4 +104,6 @@
 </div>
 
 <app-new-action-drawer (created)="load(true)" />
-<app-drilldown-panel [request]="drill()" (closed)="drill.set(null)" />
+<!-- WO-2026-11 D-5: deeper levels are narrowed to the chosen workspace and measure the same year as the figures -->
+<app-drilldown-panel [request]="drill()" [workspaceId]="workspaceId() || undefined" [year]="takesYear() ? year() : undefined"
+                     (closed)="drill.set(null)" />

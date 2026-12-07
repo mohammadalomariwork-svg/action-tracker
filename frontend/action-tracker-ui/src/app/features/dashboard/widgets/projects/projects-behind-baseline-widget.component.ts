@@ -4,7 +4,8 @@ import { Router, RouterLink } from '@angular/router';
 
 import { BehindBaselineData, WidgetKey } from '../../../../models/dashboard-widget.model';
 import { DashPanelComponent } from '../../shared/dash-panel.component';
-import { DrillRow } from '../../shared/drilldown.model';
+import { DrillNext, DrillRow } from '../../shared/drilldown.model';
+import { milestoneItemsNext, projectMilestonesNext } from '../drill-levels';
 import { DashboardWidget } from '../dashboard-widget';
 import { WidgetStatusComponent } from '../widget-status.component';
 
@@ -20,6 +21,8 @@ interface SlipRow {
   planned: string;
   slipDays: number;
   link: unknown[];
+  /** WO-2026-11 D-5: a project leads to its milestones, a milestone to its action items. */
+  next: DrillNext;
 }
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -91,11 +94,13 @@ export class ProjectsBehindBaselineWidgetComponent extends DashboardWidget<Behin
     const projects: SlipRow[] = d.projects.map(p => ({
       id: p.id, kind: 'Project', code: p.code, name: p.name, context: p.workspaceTitle,
       baseline: p.baselineEndDate, planned: p.plannedEndDate, slipDays: p.slipDays, link: ['/projects', p.id],
+      next: projectMilestonesNext(p.id, p.name),
     }));
     const milestones: SlipRow[] = d.milestones.map(m => ({
       id: m.id, kind: 'Milestone', code: m.code, name: m.name, context: m.projectName,
       baseline: m.baselineDueDate, planned: m.plannedDueDate, slipDays: m.slipDays,
       link: ['/projects', m.projectId, 'milestones', m.id],
+      next: milestoneItemsNext(m.projectId, m.id, m.name),
     }));
     return [...projects, ...milestones].sort((a, b) => b.slipDays - a.slipDays);
   });
@@ -120,6 +125,7 @@ export class ProjectsBehindBaselineWidgetComponent extends DashboardWidget<Behin
       badgeTone: 'bad',
       meta: `Baseline ${day(r.baseline)} → ${day(r.planned)}`,
       link: r.link,
+      next: r.next,
     };
   }
 }

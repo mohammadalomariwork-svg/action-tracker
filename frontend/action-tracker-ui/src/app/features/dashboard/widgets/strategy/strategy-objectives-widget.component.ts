@@ -6,7 +6,7 @@ import { RankedBarsComponent, RankedItem } from '../../shared/ranked-bars.compon
 import { pct } from '../../shared/chart-theme';
 import { DashboardWidget } from '../dashboard-widget';
 import { WidgetStatusComponent } from '../widget-status.component';
-import { kpiDrillRow, objectiveDrillRow } from '../drill-rows';
+import { objectiveDrillRow, objectiveKpisDrill } from '../drill-rows';
 
 /** `strategy.objectives-ranked` — KPI health per objective with its average achievement; `topN` rows before "Show all". */
 @Component({
@@ -51,15 +51,13 @@ export class StrategyObjectivesWidgetComponent extends DashboardWidget<StrategyO
 
   openObjectives(): void {
     this.open({ kind: 'rows', title: 'Strategic objectives', subtitle: `KPI achievement in ${this.data()?.year ?? new Date().getFullYear()}`,
-      rows: this.objectives().map(objectiveDrillRow), emptyText: 'No objectives yet.' });
+      rows: this.objectives().map(o => objectiveDrillRow(o, this.kpis())), emptyText: 'No objectives yet.' });
   }
 
+  /** The objective's KPIs; its own page is linked from the drawer's header, so the count is the KPIs alone. */
   openObjective(item: RankedItem): void {
     const objective = this.objectives().find(o => o.id === item.id);
     if (!objective) return;
-    const rows = this.kpis().filter(k => k.objectiveId === objective.id).map(kpiDrillRow);
-    // Lead with the objective itself so its page is one click away
-    this.open({ kind: 'rows', title: objective.code, subtitle: objective.statement,
-      rows: [{ ...objectiveDrillRow(objective), title: 'Open this objective', subtitle: objective.statement }, ...rows] });
+    this.open(objectiveKpisDrill(objective, this.kpis()));
   }
 }

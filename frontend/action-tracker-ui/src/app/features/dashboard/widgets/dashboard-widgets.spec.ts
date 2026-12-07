@@ -136,13 +136,13 @@ describe('Dashboard widgets (WO-2026-11 D-2)', () => {
       expect('widget' in got[0]).toBeFalse();
     });
 
-    it('rows built from the widget\'s own data never carry it', () => {
+    it('rows built from the widget\'s own data carry it too (WO-2026-11 D-5): their deeper levels use its routes', () => {
       const f = create('projects.stats', loaded('projects.stats'), { widgetRef: ref });
       const got: DrilldownRequest[] = [];
       f.componentInstance.drill.subscribe(r => got.push(r));
       (f.nativeElement.querySelector('app-dash-stat button') as HTMLButtonElement).click();
       expect(got[0].kind).toBe('rows');
-      expect('widget' in got[0]).toBeFalse();
+      expect(got[0].widget).toEqual(ref);
     });
   });
 

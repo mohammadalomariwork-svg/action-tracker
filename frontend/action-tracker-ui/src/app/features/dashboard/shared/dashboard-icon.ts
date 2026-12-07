@@ -5,6 +5,7 @@ const SYSTEM_ICON: Readonly<Record<SystemDashboardKey, string>> = {
   actions:  'bi bi-check2-square',
   projects: 'bi bi-kanban',
   strategy: 'bi bi-bullseye',
+  staff:    'bi bi-person-check',   // WO-2026-11 D-5
 };
 
 /** A dashboard's icon in the tab bar and its header; one of an administrator's own takes the general one. */

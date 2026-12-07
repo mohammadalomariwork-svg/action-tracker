@@ -181,11 +181,17 @@ describe('DashboardBuilderComponent (WO-2026-11 D-4)', () => {
     expect(items()).not.toContain('Top active risks');
   });
 
-  it('the D-5 staff widgets read "Coming soon" and cannot be added', () => {
+  it('the D-5 staff widgets can be added like any other (no "Coming soon" any more)', () => {
     render([...ALL_DM, ...LOOKUPS]);
-    const soon = [...host.querySelectorAll<HTMLButtonElement>('.le-palette__add')].filter(b => b.getAttribute('aria-label')!.includes('coming soon'));
-    expect(soon.length).toBe(3);
-    expect(soon.every(b => b.disabled)).toBeTrue();
+    expect(host.textContent).not.toContain('Coming soon');
+    const add = [...host.querySelectorAll<HTMLButtonElement>('.le-palette__add')];
+    const staff = add.filter(b => /^Add (On-time completion by person|Overdue by person|Person scorecard)$/.test(b.getAttribute('aria-label')!));
+    expect(staff.length).toBe(3);
+    expect(staff.every(b => !b.disabled)).toBeTrue();
+    staff[2].click();
+    fixture.detectChanges();
+    const items = [...host.querySelectorAll('.le-item .le-item__title')].map(e => e.textContent!.trim());
+    expect(items).toContain('Person scorecard');
   });
 
   it('asks before leaving with unsaved changes, and not otherwise', fakeAsync(() => {

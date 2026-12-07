@@ -95,11 +95,6 @@
   &.cdk-drag-disabled { cursor: default; }
 }
 
-.le-palette__item--soon {
-  opacity: 0.85;
-  border-style: dashed;
-}
-
 .le-palette__text {
   display: flex;
   flex-wrap: wrap;
@@ -248,7 +243,6 @@
 }
 
 .le-badge--off  { color: var(--t2); background: transparent; }
-.le-badge--soon { color: var(--drawer-warn-on-tint); background: rgba(var(--warnr), 0.12); border-color: rgba(var(--warnr), 0.35); }
 .le-badge--bad  { color: var(--err-on-tint); background: rgba(var(--errr), 0.1); border-color: rgba(var(--errr), 0.4); white-space: normal; }
 .le-badge--who  { color: var(--drawer-accent-on-tint); background: rgba(var(--ar), 0.1); border-color: rgba(var(--ar), 0.3); white-space: normal; }
 .le-badge--perm { color: var(--t2); background: transparent; }

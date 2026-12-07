@@ -5,7 +5,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { DashboardViewWidget, WidgetKey } from '../../../models/dashboard-widget.model';
 import { DrilldownRequest } from '../shared/drilldown.model';
-import { WIDGET_REGISTRY, WIDGETS_BUILT_LATER } from '../widgets/widget-registry';
+import { WIDGET_REGISTRY } from '../widgets/widget-registry';
 import { WIDGET_DATA } from '../widgets/testing/widget-test-data';
 import { WidgetHostComponent } from './widget-host.component';
 
@@ -57,13 +57,11 @@ describe('WidgetHostComponent', () => {
     expect(retried).toBe(1);
   });
 
-  it('a key without a component yet shows its title and the server\'s note', () => {
-    for (const key of WIDGETS_BUILT_LATER) {
-      const f = host(key);
-      f.componentRef.setInput('note', 'Coming later.');
-      f.detectChanges();
-      expect(titles(f)).toEqual(['Catalogue title']);
-      expect(f.nativeElement.querySelector('.panel-empty').textContent.trim()).toBe('Coming later.');
-    }
+  it('a key the client does not know yet shows its title and the server\'s note', () => {
+    const f = host('staff.not-built-here' as WidgetKey);
+    f.componentRef.setInput('note', 'Coming later.');
+    f.detectChanges();
+    expect(titles(f)).toEqual(['Catalogue title']);
+    expect(f.nativeElement.querySelector('.panel-empty').textContent.trim()).toBe('Coming later.');
   });
 });
