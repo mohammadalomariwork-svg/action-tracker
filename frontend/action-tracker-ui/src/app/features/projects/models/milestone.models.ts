@@ -88,6 +88,10 @@ export interface MilestoneResponse {
   phaseLabel: string;
   /** P-4 (AM-2): the project's General milestone, where items added without a milestone go. */
   isGeneral?: boolean;
+  /** WO-2026-12 F-1: a gate — a diamond on the Gantt. Never the General milestone. */
+  isGate: boolean;
+  /** WO-2026-12 F-1: a key milestone. Never the General milestone. */
+  isKeyMilestone: boolean;
   /** P-4: the caller may delete it — they may change the project's milestones now and it holds no action item. */
   canDelete?: boolean;
   status: MilestoneStatusName;
@@ -121,6 +125,10 @@ export interface MilestoneCreate {
   isDeadlineFixed: boolean;
   completionPercentage: number;
   approverUserId?: string;
+  /** WO-2026-12 F-1: missing = false. */
+  isGate?: boolean;
+  /** WO-2026-12 F-1: missing = false. */
+  isKeyMilestone?: boolean;
 }
 
 export interface MilestoneStats {
@@ -147,4 +155,11 @@ export interface MilestoneUpdate {
   scheduleChangeReason?: string;
   /** WO-2026-11 P-3 (item 7): move the milestone's action items (and sub-items) with it — both dates moved by the same working days. */
   moveActionItems?: boolean;
+  /** WO-2026-12 F-1: missing = keep the stored flag; true is refused on the General milestone. */
+  isGate?: boolean;
+  /** WO-2026-12 F-1: missing = keep the stored flag; true is refused on the General milestone. */
+  isKeyMilestone?: boolean;
 }
+
+/** WO-2026-12 F-1: the server's refusal when the General milestone is flagged (`MilestoneFlagRules`). */
+export const GENERAL_MILESTONE_FLAGS_MESSAGE = 'The General milestone cannot be a gate or a key milestone.';

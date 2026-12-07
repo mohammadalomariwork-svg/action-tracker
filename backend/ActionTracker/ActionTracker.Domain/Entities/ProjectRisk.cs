@@ -34,6 +34,9 @@ public class ProjectRisk
 
     public RiskStatus Status { get; set; } = RiskStatus.Open;
 
+    /// <summary>Risk (may happen) or Issue (has happened) — WO-2026-12 F-1; editable like any field.</summary>
+    public RiskKind Kind { get; set; } = RiskKind.Risk;
+
     /// <summary>Mitigation strategy.</summary>
     public string? MitigationPlan { get; set; }
 

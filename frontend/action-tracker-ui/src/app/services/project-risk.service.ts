@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { ProjectRisk, ProjectRiskSummary, CreateProjectRisk, UpdateProjectRisk, ProjectRiskStats } from '../models/project-risk.model';
+import { ProjectRisk, ProjectRiskSummary, CreateProjectRisk, UpdateProjectRisk, ProjectRiskStats, RiskKind } from '../models/project-risk.model';
 import { ApiResponse, PagedResult } from '../core/models/api-response.model';
 
 @Injectable({ providedIn: 'root' })
@@ -20,6 +20,7 @@ export class ProjectRiskService {
     status?: string,
     rating?: string,
     category?: string,
+    kind?: RiskKind,
   ): Observable<ApiResponse<PagedResult<ProjectRiskSummary>>> {
     let params = new HttpParams()
       .set('page', page)
@@ -28,6 +29,7 @@ export class ProjectRiskService {
     if (status) params = params.set('status', status);
     if (rating) params = params.set('rating', rating);
     if (category) params = params.set('category', category);
+    if (kind) params = params.set('kind', kind);   // WO-2026-12 F-1
 
     return this.http.get<ApiResponse<PagedResult<ProjectRiskSummary>>>(this.baseUrl(projectId), { params });
   }

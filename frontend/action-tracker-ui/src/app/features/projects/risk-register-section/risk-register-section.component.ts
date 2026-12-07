@@ -10,10 +10,11 @@ import * as XLSX from 'xlsx';
 import { ProjectRiskService } from '../../../services/project-risk.service';
 import { ToastService } from '../../../core/services/toast.service';
 import {
-  ProjectRiskSummary, ProjectRiskStats, ProjectRisk,
-  RISK_CATEGORIES, RISK_STATUSES,
+  ProjectRiskSummary, ProjectRiskStats, ProjectRisk, RiskKind,
+  RISK_CATEGORIES, RISK_KINDS, RISK_STATUSES,
 } from '../../../models/project-risk.model';
 import { RiskRatingBadgeComponent } from '../../../shared/components/risk-rating-badge/risk-rating-badge.component';
+import { RiskKindBadgeComponent } from '../../../shared/components/risk-kind-badge/risk-kind-badge.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { RiskFormComponent } from '../risk-form/risk-form.component';
@@ -36,12 +37,28 @@ const RATING_COLORS: Record<string, string> = {
 
 const RATINGS = ['Critical', 'High', 'Medium', 'Low'];
 
+/** The register's Excel rows (WO-2026-12 F-1 added Kind; a row from before F-1 is a Risk). */
+export function riskExportRows(risks: readonly ProjectRiskSummary[]): Record<string, string | number>[] {
+  return risks.map(r => ({
+    'Risk Code':  r.riskCode,
+    'Kind':       r.kind === 'Issue' ? 'Issue' : 'Risk',
+    'Title':      r.title,
+    'Category':   r.category,
+    'Score':      r.riskScore,
+    'Rating':     r.riskRating,
+    'Status':     r.status,
+    'Owner':      r.riskOwnerDisplayName ?? '',
+    'Identified': r.identifiedDate ? new Date(r.identifiedDate).toLocaleDateString() : '',
+    'Due Date':   r.dueDate ? new Date(r.dueDate).toLocaleDateString() : '',
+  }));
+}
+
 @Component({
   selector: 'app-risk-register-section',
   standalone: true,
   imports: [
     CommonModule, DatePipe, FormsModule, RouterLink,
-    RiskRatingBadgeComponent, ConfirmDialogComponent, HasPermissionDirective, RiskFormComponent,
+    RiskRatingBadgeComponent, RiskKindBadgeComponent, ConfirmDialogComponent, HasPermissionDirective, RiskFormComponent,
   ],
   templateUrl: './risk-register-section.component.html',
   styleUrl: './risk-register-section.component.scss',
@@ -69,6 +86,7 @@ export class RiskRegisterSectionComponent implements OnInit {
   readonly categories = RISK_CATEGORIES;
   readonly statuses   = RISK_STATUSES;
   readonly ratings    = RATINGS;
+  readonly kinds      = RISK_KINDS;   // WO-2026-12 F-1
 
   // Data
   readonly risks    = signal<ProjectRiskSummary[]>([]);
@@ -86,6 +104,8 @@ export class RiskRegisterSectionComponent implements OnInit {
   readonly filterStatus   = signal('');
   readonly filterRating   = signal('');
   readonly filterCategory = signal('');
+  /** WO-2026-12 F-1: '' = both kinds. */
+  readonly filterKind     = signal<RiskKind | ''>('');
 
   // Modal form state
   readonly showForm    = signal(false);
@@ -109,9 +129,10 @@ export class RiskRegisterSectionComponent implements OnInit {
     const status   = this.filterStatus() || undefined;
     const rating   = this.filterRating() || undefined;
     const category = this.filterCategory() || undefined;
+    const kind     = this.filterKind() || undefined;
 
     this.riskService.getRisksByProject(
-      this.projectId(), this.page(), this.pageSize, status, rating, category,
+      this.projectId(), this.page(), this.pageSize, status, rating, category, kind,
     ).subscribe({
       next: res => {
         if (res.success) {
@@ -194,18 +215,7 @@ export class RiskRegisterSectionComponent implements OnInit {
 
   exportToExcel(): void {
     const wb = XLSX.utils.book_new();
-    const data = this.risks().map(r => ({
-      'Risk Code':  r.riskCode,
-      'Title':      r.title,
-      'Category':   r.category,
-      'Score':      r.riskScore,
-      'Rating':     r.riskRating,
-      'Status':     r.status,
-      'Owner':      r.riskOwnerDisplayName ?? '',
-      'Identified': r.identifiedDate ? new Date(r.identifiedDate).toLocaleDateString() : '',
-      'Due Date':   r.dueDate ? new Date(r.dueDate).toLocaleDateString() : '',
-    }));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), 'Risks');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(riskExportRows(this.risks())), 'Risks');
     XLSX.writeFile(wb, `risk-register-${new Date().toISOString().slice(0, 10)}.xlsx`);
   }
 

@@ -153,6 +153,8 @@ public class MilestoneService : IMilestoneService
             PlannedStartDate = dto.PlannedStartDate,
             PlannedDueDate = dto.PlannedDueDate,
             IsDeadlineFixed = dto.IsDeadlineFixed,
+            IsGate = dto.IsGate,                 // WO-2026-12 F-1 (a new milestone is never General)
+            IsKeyMilestone = dto.IsKeyMilestone,
             Status = MilestoneStatus.NotStarted,
             CompletionPercentage = dto.CompletionPercentage,
             ApproverUserId = dto.ApproverUserId,
@@ -234,6 +236,12 @@ public class MilestoneService : IMilestoneService
 
         EnsureKnownPhase(dto.Phase);
 
+        // WO-2026-12 F-1: gate / key-milestone flags — missing keeps, never on the General milestone.
+        // Who and when are this update's own rule (manage right and open project, checked above).
+        var (isGate, isKeyMilestone) = MilestoneFlagRules.Resolve(milestone.IsGate, milestone.IsKeyMilestone, dto.IsGate, dto.IsKeyMilestone);
+        if (MilestoneFlagRules.Problem(milestone.IsGeneral, isGate, isKeyMilestone) is { } flagProblem)
+            throw new ProjectRuleViolationException(flagProblem);
+
         // WO-2026-11 P-4b (AM-6, rule 2): the freeze is gone — whoever manages the project
         // (checked above) changes the planned dates of its milestones on a Draft, Active or
         // On Hold project (a closed one was refused above). After the baseline each change is
@@ -282,6 +290,8 @@ public class MilestoneService : IMilestoneService
             ApplyItemMove(itemMove, project, scheduleReason);
         milestone.ActualCompletionDate = dto.ActualCompletionDate;
         milestone.IsDeadlineFixed = dto.IsDeadlineFixed;
+        milestone.IsGate = isGate;                 // F-1: not recorded, not baselined
+        milestone.IsKeyMilestone = isKeyMilestone;
         milestone.Status = dto.Status;
         milestone.CompletionPercentage = dto.CompletionPercentage;
         milestone.ApproverUserId = dto.ApproverUserId;
@@ -671,6 +681,8 @@ public class MilestoneService : IMilestoneService
             SequenceOrder = m.SequenceOrder,
             Phase = m.Phase,
             IsGeneral = m.IsGeneral,
+            IsGate = m.IsGate,
+            IsKeyMilestone = m.IsKeyMilestone,
             PlannedStartDate = m.PlannedStartDate,
             PlannedDueDate = m.PlannedDueDate,
             ActualCompletionDate = m.ActualCompletionDate,

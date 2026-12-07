@@ -9,6 +9,7 @@ import { HasPermissionDirective } from '../../../../shared';
 
 import { NO_PHASE_LABEL } from '../../models/milestone.models';
 import { MilestoneFormComponent, MilestoneFormInitial } from '../milestone-form/milestone-form.component';
+import { MilestoneMarksComponent } from '../milestone-marks/milestone-marks.component';
 import { MilestoneService } from '../../services/milestone.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { injectWorkspaceCalendar } from '../../../../services/workspace-calendar.service';
@@ -41,7 +42,7 @@ const ITEMS_LOAD_FAILED = 'The action items could not be loaded. Reload the page
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, FormsModule, RouterLink, HasPermissionDirective, WorkingDayHintComponent, WorkingDaysComponent,
-    BaselineVarianceComponent, SubItemCountComponent, MilestoneFormComponent],
+    BaselineVarianceComponent, SubItemCountComponent, MilestoneFormComponent, MilestoneMarksComponent],
   templateUrl: './milestone-section.component.html',
   styleUrl: './milestone-section.component.scss',
 })

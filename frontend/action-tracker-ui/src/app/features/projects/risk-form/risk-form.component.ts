@@ -17,7 +17,7 @@ import { ProjectRiskService } from '../../../services/project-risk.service';
 import { WorkspaceService } from '../../workspaces/services/workspace.service';
 import { ProjectPeopleService } from '../../../services/project-people.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { ProjectRisk, RISK_CATEGORIES, RISK_STATUSES } from '../../../models/project-risk.model';
+import { ProjectRisk, RiskKind, RISK_CATEGORIES, RISK_KINDS, RISK_STATUSES } from '../../../models/project-risk.model';
 import { AssignableUser } from '../../../core/models/action-item.model';
 import { RiskRatingBadgeComponent } from '../../../shared/components/risk-rating-badge/risk-rating-badge.component';
 import { showErrorHere } from '../../../core/http/server-reason';
@@ -34,6 +34,7 @@ const IMPACT_LABELS: Record<number, string> = {
 };
 
 interface RiskForm {
+  kind:            FormControl<RiskKind>;   // WO-2026-12 F-1
   title:           FormControl<string>;
   description:     FormControl<string>;
   category:        FormControl<string>;
@@ -83,6 +84,7 @@ export class RiskFormComponent implements OnInit {
 
   readonly categories  = RISK_CATEGORIES;
   readonly statuses    = RISK_STATUSES;
+  readonly kinds       = RISK_KINDS;   // WO-2026-12 F-1
   readonly probLabels  = PROB_LABELS;
   readonly impactLabels = IMPACT_LABELS;
   readonly scores      = [1, 2, 3, 4, 5];
@@ -91,6 +93,7 @@ export class RiskFormComponent implements OnInit {
   users  = signal<AssignableUser[]>([]);
 
   form: FormGroup<RiskForm> = this.fb.group({
+    kind:            this.fb.nonNullable.control<RiskKind>('Risk'),
     title:           this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(300)]),
     description:     this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(2000)]),
     category:        this.fb.nonNullable.control('', Validators.required),
@@ -142,6 +145,7 @@ export class RiskFormComponent implements OnInit {
 
     if (this.risk) {
       this.form.patchValue({
+        kind:            this.risk.kind === 'Issue' ? 'Issue' : 'Risk',   // F-1: rows from before F-1 are Risks
         title:           this.risk.title,
         description:     this.risk.description,
         category:        this.risk.category,
@@ -186,6 +190,7 @@ export class RiskFormComponent implements OnInit {
         probabilityScore: v.probabilityScore,
         impactScore:     v.impactScore,
         status:          v.status,
+        kind:            v.kind,   // WO-2026-12 F-1
         riskOwnerUserId: v.riskOwnerUserId || undefined,
         dueDate:         v.dueDate || undefined,
         // WO-2026-11 P-5: the server copies this field; without it a risk that stays Closed lost its closed date.
@@ -212,6 +217,7 @@ export class RiskFormComponent implements OnInit {
         probabilityScore: v.probabilityScore,
         impactScore:     v.impactScore,
         status:          v.status !== 'Open' ? v.status : undefined,
+        kind:            v.kind,   // WO-2026-12 F-1
         riskOwnerUserId: v.riskOwnerUserId || undefined,
         dueDate:         v.dueDate || undefined,
         mitigationPlan:  v.mitigationPlan || undefined,

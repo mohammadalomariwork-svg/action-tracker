@@ -19,7 +19,7 @@ function milestone(over: Partial<MilestoneResponse> = {}): MilestoneResponse {
   return {
     id: 'M1', milestoneCode: 'MS-2030-001', name: 'Design', projectId: 'P1', sequenceOrder: 1,
     plannedStartDate: '2030-06-03T00:00:00Z', plannedDueDate: '2030-06-14T00:00:00Z', isDeadlineFixed: false,
-    phaseLabel: 'No phase', status: 'notStarted', completionPercentage: 0,
+    phaseLabel: 'No phase', isGate: false, isKeyMilestone: false, status: 'notStarted', completionPercentage: 0,
     createdAt: '2030-01-01T00:00:00Z', statusLabel: 'Not Started', canDelete: true,
     ...over,
   };
@@ -154,6 +154,19 @@ describe('MilestoneSectionComponent (WO-2026-11 P-4)', () => {
     expect(items.create).toHaveBeenCalled();
     expect(items.create.calls.mostRecent().args[0].milestoneId).toBeUndefined();
     expect(milestones.getByProject).toHaveBeenCalledTimes(2);   // reloaded: the General milestone may be new
+  });
+
+  // ── WO-2026-12 F-1 ──────────────────────────────────────────────────────────
+
+  it('F-1: marks gates and key milestones in the list, and nothing on the others', async () => {
+    await render([
+      milestone({ id: 'A', name: 'Gate A', isGate: true, sequenceOrder: 1 }),
+      milestone({ id: 'B', name: 'Plain B', sequenceOrder: 2 }),
+      milestone({ id: 'C', name: 'Key C', isKeyMilestone: true, sequenceOrder: 3 }),
+    ], { canManage: true });
+    const marks = [...host.querySelectorAll('table app-milestone-marks')]
+      .map(e => (e.textContent ?? '').replace(/\s+/g, ' ').trim());
+    expect(marks).toEqual(['Gate', '', 'Key milestone']);
   });
 });
 

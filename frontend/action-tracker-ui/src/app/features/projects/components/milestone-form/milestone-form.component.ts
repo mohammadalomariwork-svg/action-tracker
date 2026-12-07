@@ -4,8 +4,8 @@ import {
 import { FormsModule } from '@angular/forms';
 
 import {
-  MilestoneCreate, MilestoneResponse, MilestoneStatus, MilestoneStatusFromApi, MilestoneStatusLabels, MilestoneUpdate,
-  NO_PHASE_LABEL, ProjectPhase, ProjectPhaseLabels, toProjectPhase,
+  GENERAL_MILESTONE_FLAGS_MESSAGE, MilestoneCreate, MilestoneResponse, MilestoneStatus, MilestoneStatusFromApi,
+  MilestoneStatusLabels, MilestoneUpdate, NO_PHASE_LABEL, ProjectPhase, ProjectPhaseLabels, toProjectPhase,
 } from '../../models/milestone.models';
 import { WorkspaceCalendarRules } from '../../../../services/workspace-calendar.service';
 import { WorkingDayHintComponent } from '../../../../shared/components/working-day-hint/working-day-hint.component';
@@ -75,6 +75,10 @@ export class MilestoneFormComponent implements OnInit {
   readonly formStatus = signal<MilestoneStatus>(MilestoneStatus.NotStarted);
   readonly formCompletionPercentage = signal(0);
   readonly formApproverUserId = signal('');
+  /** WO-2026-12 F-1: a gate (a diamond on the Gantt). */
+  readonly formIsGate = signal(false);
+  /** WO-2026-12 F-1: a key milestone. */
+  readonly formIsKeyMilestone = signal(false);
   /** Planned dates the milestone holds now; unchanged dates are never flagged (Q8). */
   readonly originalPlannedStartDate = signal<string | null>(null);
   readonly originalPlannedDueDate = signal<string | null>(null);
@@ -98,6 +102,10 @@ export class MilestoneFormComponent implements OnInit {
   ];
 
   readonly editing = computed(() => !!this.milestone());
+
+  /** F-1: the General milestone is never a gate or key milestone (the server refuses it). */
+  readonly isGeneral = computed(() => !!this.milestone()?.isGeneral);
+  readonly GENERAL_MILESTONE_FLAGS_MESSAGE = GENERAL_MILESTONE_FLAGS_MESSAGE;
 
   /** P-4: the milestone being edited has frozen planned dates. */
   readonly editDatesFrozen = computed(() => this.datesFrozen() && this.editing());
@@ -142,6 +150,8 @@ export class MilestoneFormComponent implements OnInit {
       this.formStatus.set(MilestoneStatusFromApi[m.status]);
       this.formCompletionPercentage.set(m.completionPercentage);
       this.formApproverUserId.set(m.approverUserId ?? '');
+      this.formIsGate.set(!!m.isGate);
+      this.formIsKeyMilestone.set(!!m.isKeyMilestone);
     }
     this.snapshot = this.serialize();
     const init = this.initial();
@@ -181,6 +191,7 @@ export class MilestoneFormComponent implements OnInit {
     ]);
     if (dateProblem) return dateProblem;
     if (this.editDatesRecorded()) return scheduleReasonProblem(this.scheduleReason, false);
+    if (this.isGeneral() && (this.formIsGate() || this.formIsKeyMilestone())) return GENERAL_MILESTONE_FLAGS_MESSAGE;   // F-1
     return null;
   }
 
@@ -195,6 +206,8 @@ export class MilestoneFormComponent implements OnInit {
       isDeadlineFixed: this.formIsDeadlineFixed(),
       completionPercentage: this.formCompletionPercentage(),
       approverUserId: this.formApproverUserId() || undefined,
+      isGate: this.formIsGate(),                 // F-1
+      isKeyMilestone: this.formIsKeyMilestone(), // F-1
     };
   }
 
@@ -212,6 +225,8 @@ export class MilestoneFormComponent implements OnInit {
       completionPercentage: this.formCompletionPercentage(),
       approverUserId: this.formApproverUserId() || undefined,
       scheduleChangeReason: this.editDatesRecorded() ? scheduleReasonValue(this.scheduleReason) : undefined,   // P-4b
+      isGate: this.formIsGate(),                 // F-1
+      isKeyMilestone: this.formIsKeyMilestone(), // F-1
     };
     if (this.moveShift() !== null && this.moveItems()) payload.moveActionItems = true;   // item 7
     return payload;
@@ -234,6 +249,7 @@ export class MilestoneFormComponent implements OnInit {
     return JSON.stringify([
       this.formName(), this.formDescription(), this.formSequenceOrder(), this.formPhase(), this.formPlannedStartDate(),
       this.formPlannedDueDate(), this.formActualCompletionDate(), this.formStatus(), this.formCompletionPercentage(),
+      this.formIsGate(), this.formIsKeyMilestone(),
     ]);
   }
 }

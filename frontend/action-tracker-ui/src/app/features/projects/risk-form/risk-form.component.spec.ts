@@ -15,7 +15,7 @@ function risk(over: Partial<ProjectRisk> = {}): ProjectRisk {
   return {
     id: 'R1', riskCode: 'RISK-001', projectId: 'P1', projectName: 'Portal',
     title: 'Vendor delay', description: 'The vendor may be late.', category: 'Schedule',
-    probabilityScore: 3, impactScore: 4, riskScore: 12, riskRating: 'High', status: 'Open',
+    probabilityScore: 3, impactScore: 4, riskScore: 12, riskRating: 'High', status: 'Open', kind: 'Risk',
     identifiedDate: '2026-11-01T08:00:00.000Z', createdAt: '2026-11-01T08:00:00.000Z', updatedAt: '2026-11-20T10:15:30.123Z',
     ...over,
   };
@@ -165,4 +165,27 @@ describe('RiskFormComponent (WO-2026-11 P-5)', () => {
     expect((host.querySelector('.risk-save-error') as HTMLElement)?.textContent).toContain('Failed to update risk.');
     expect(toast.error).not.toHaveBeenCalled();
   });
+
+  // ── WO-2026-12 F-1: risk kind ───────────────────────────────────────────────
+
+  it('F-1: a new row is a Risk unless Issue is chosen, and the kind is sent', async () => {
+    await render(null);
+    const c = fixture.componentInstance;
+    expect((host.querySelector('#risk-form-kind') as HTMLSelectElement).value).toBe('Risk');
+    c.form.patchValue({ kind: 'Issue', title: 'Server room flooded', description: 'It happened.', category: 'External' });
+    c.submit();
+    expect(svc.createRisk.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ kind: 'Issue' }));
+  });
+
+  it('F-1: an edit loads the kind and sends it back; a row without one is a Risk', async () => {
+    await render(risk({ kind: 'Issue' }));
+    expect((host.querySelector('#risk-form-kind') as HTMLSelectElement).value).toBe('Issue');
+    fixture.componentInstance.submit();
+    expect(svc.updateRisk.calls.mostRecent().args[2]).toEqual(jasmine.objectContaining({ kind: 'Issue' }));
+
+    TestBed.resetTestingModule();
+    await render(risk({ kind: undefined as any }));
+    expect(fixture.componentInstance.form.controls.kind.value).toBe('Risk');
+  });
+
 });

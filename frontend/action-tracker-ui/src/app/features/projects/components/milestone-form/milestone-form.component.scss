@@ -23,3 +23,12 @@
 
   .form-check-label { color: var(--t1); }
 }
+
+// WO-2026-12 F-1: the gate and key-milestone switches. Marks use the same tones as the Gantt
+// and the milestone badges: gate = --accent (diamond), key = --warn (star).
+.msf-flags {
+  .form-check-label { color: var(--t1); }
+}
+
+.msf-flag-icon--gate { color: var(--accent); }
+.msf-flag-icon--key  { color: var(--warn); }

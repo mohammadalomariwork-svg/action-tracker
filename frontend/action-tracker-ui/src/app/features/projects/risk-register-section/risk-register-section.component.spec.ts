@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 
-import { RiskRegisterSectionComponent } from './risk-register-section.component';
+import { RiskRegisterSectionComponent, riskExportRows } from './risk-register-section.component';
 import { ProjectRiskService } from '../../../services/project-risk.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { PermissionStateService } from '../../permissions/services/permission-state.service';
@@ -36,12 +36,12 @@ class StubRiskFormComponent {
 
 const stats = (over: Partial<ProjectRiskStats> = {}): ProjectRiskStats => ({
   totalRisks: 5, openRisks: 3, criticalCount: 1, highCount: 2, mediumCount: 1, lowCount: 1,
-  closedCount: 1, overdueCount: 0, ...over,
+  closedCount: 1, overdueCount: 0, riskCount: 3, issueCount: 2, ...over,
 });
 
 const summary = (id: string, status = 'Open'): ProjectRiskSummary => ({
   id, riskCode: `RISK-${id}`, title: `Risk ${id}`, category: 'Schedule', riskScore: 12,
-  riskRating: 'High', status, identifiedDate: '2026-11-01T08:00:00.000Z',
+  riskRating: 'High', status, kind: 'Risk', identifiedDate: '2026-11-01T08:00:00.000Z',
 });
 
 // WO-2026-11 P-5: the register as the project page's Risks view.
@@ -188,4 +188,33 @@ describe('RiskRegisterSectionComponent (WO-2026-11 P-5)', () => {
     expect(buttons('Edit')).toBe(0);
     expect(buttons('Delete')).toBe(2);
   });
+
+  // ── WO-2026-12 F-1: risk kind ───────────────────────────────────────────────
+
+  it('F-1: shows each row\'s kind, counts by kind and filters by it on the server', async () => {
+    svc.getRisksByProject.and.returnValue(of({
+      success: true, data: { items: [summary('1'), { ...summary('2'), kind: 'Issue' }], totalCount: 2, totalPages: 1, page: 1, pageSize: 10 },
+    } as any));
+    await render({ stats: stats({ riskCount: 4, issueCount: 1 }) });
+    expect([...host.querySelectorAll('tbody app-risk-kind-badge')].map(b => b.textContent?.trim())).toEqual(['Risk', 'Issue']);
+    expect(text('#risk-stat-risks .stat-value')).toBe('4');
+    expect(text('#risk-stat-risks .stat-label')).toBe('Risks');
+    expect(text('#risk-stat-issues .stat-value')).toBe('1');
+    expect(text('#risk-stat-issues .stat-label')).toBe('Issues');
+    expect(svc.getRisksByProject.calls.mostRecent().args[6]).toBeUndefined();
+
+    const select = host.querySelector('#risk-filter-kind') as HTMLSelectElement;
+    select.value = 'Issue';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(svc.getRisksByProject.calls.mostRecent().args[6]).toBe('Issue');
+    expect(svc.getRisksByProject.calls.mostRecent().args[1]).toBe(1, 'back to page 1');
+  });
+
+  it('F-1: the Excel export carries the kind, a row from before F-1 as Risk', () => {
+    const rows = riskExportRows([{ ...summary('1'), kind: 'Issue' }, { ...summary('2'), kind: undefined as any }]);
+    expect(rows.map(r => r['Kind'])).toEqual(['Issue', 'Risk']);
+    expect(Object.keys(rows[0])).toEqual(['Risk Code', 'Kind', 'Title', 'Category', 'Score', 'Rating', 'Status', 'Owner', 'Identified', 'Due Date']);
+  });
+
 });

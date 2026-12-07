@@ -31,10 +31,11 @@ public class ProjectRisksController : ControllerBase
         ?? User.FindFirstValue(ClaimTypes.Email)
         ?? string.Empty;
 
-    /// <summary>Returns paginated risks for a project.</summary>
+    /// <summary>Returns paginated risks for a project. <c>kind</c> (WO-2026-12 F-1): Risk or Issue; another value is 400.</summary>
     [HttpGet]
     [Authorize(Policy = PermissionPolicies.ProjectsView)]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<ProjectRiskSummaryDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetByProject(
         Guid projectId,
         [FromQuery] int page = 1,
@@ -42,10 +43,18 @@ public class ProjectRisksController : ControllerBase
         [FromQuery] string? status = null,
         [FromQuery] string? rating = null,
         [FromQuery] string? category = null,
+        [FromQuery] string? kind = null,
         CancellationToken ct = default)
     {
-        var result = await _service.GetByProjectAsync(projectId, page, pageSize, status, rating, category, ct);
-        return Ok(ApiResponse<PagedResult<ProjectRiskSummaryDto>>.Ok(result));
+        try
+        {
+            var result = await _service.GetByProjectAsync(projectId, page, pageSize, status, rating, category, kind, ct);
+            return Ok(ApiResponse<PagedResult<ProjectRiskSummaryDto>>.Ok(result));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ApiResponse<PagedResult<ProjectRiskSummaryDto>>.Fail(ex.Message));
+        }
     }
 
     /// <summary>Returns a single risk by ID.</summary>

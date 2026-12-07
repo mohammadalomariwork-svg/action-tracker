@@ -383,6 +383,8 @@ export class ProjectGanttComponent implements OnInit, AfterViewInit {
     const span = this.spanOf('m:' + m.id, m.plannedStartDate, m.plannedDueDate);
     const parts = [`Milestone ${m.milestoneCode} ${m.name}${m.isGeneral ? ' (General)' : ''}`, this.range(span),
       `${m.statusLabel}, ${m.completionPercentage}% complete`];
+    const marks = milestoneMarks(m);   // WO-2026-12 F-1
+    if (marks) parts.push(marks.toLowerCase());
     if (m.baselinePlannedDueDate) parts.push(`baseline ${shortDayLabel(toDay(m.baselinePlannedStartDate) ?? toDay(m.baselinePlannedDueDate)!)} to ${shortDayLabel(toDay(m.baselinePlannedDueDate)!)}`);
     if (m.actualCompletionDate) parts.push(`completed ${shortDayLabel(toDay(m.actualCompletionDate)!)}`);
     if (m.addedAfterBaseline) parts.push('added after approval');
@@ -841,8 +843,15 @@ export class ProjectGanttComponent implements OnInit, AfterViewInit {
     return {
       progress: m.completionPercentage, baselineStart: m.baselinePlannedStartDate ?? null, baselineEnd: m.baselinePlannedDueDate ?? null,
       addedAfterBaseline: !!m.addedAfterBaseline, actualEndDate: m.actualCompletionDate ?? null,
+      marks: milestoneMarks(m) ?? undefined,   // WO-2026-12 F-1
     };
   }
+}
+
+/** WO-2026-12 F-1: "Gate", "Key milestone", both joined by " · ", or null. */
+export function milestoneMarks(m: Pick<MilestoneResponse, 'isGate' | 'isKeyMilestone'>): string | null {
+  const marks = [m.isGate ? 'Gate' : null, m.isKeyMilestone ? 'Key milestone' : null].filter((x): x is string => !!x);
+  return marks.length ? marks.join(' · ') : null;
 }
 
 function readZoom(): GanttZoom {

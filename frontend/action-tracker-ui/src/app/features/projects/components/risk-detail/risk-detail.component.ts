@@ -13,6 +13,7 @@ import { CommentsSectionComponent } from '../../../../shared/components/comments
 import { DocumentsSectionComponent } from '../../../../shared/components/documents-section/documents-section.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { RiskRatingBadgeComponent } from '../../../../shared/components/risk-rating-badge/risk-rating-badge.component';
+import { RiskKindBadgeComponent } from '../../../../shared/components/risk-kind-badge/risk-kind-badge.component';
 import { RiskFormComponent } from '../../risk-form/risk-form.component';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { showErrorHere } from '../../../../core/http/server-reason';
@@ -31,7 +32,7 @@ const STATUS_COLORS: Record<string, string> = {
     CommonModule, DatePipe,
     BreadcrumbComponent, PageHeaderComponent,
     CommentsSectionComponent, DocumentsSectionComponent,
-    ConfirmDialogComponent, RiskRatingBadgeComponent,
+    ConfirmDialogComponent, RiskRatingBadgeComponent, RiskKindBadgeComponent,
     RiskFormComponent, HasPermissionDirective,
   ],
   templateUrl: './risk-detail.component.html',

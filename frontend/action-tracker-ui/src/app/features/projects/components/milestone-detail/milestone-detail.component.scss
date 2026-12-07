@@ -423,3 +423,14 @@ select.form-control { appearance: auto; }
   text-decoration: underline;
   margin-left: 0.25rem;
 }
+
+// WO-2026-12 F-1: the gate / key-milestone switches of the edit drawer (same tones as the
+// milestone form, the chips and the Gantt: gate --accent, key --warn).
+.md-flag-icon--gate { color: var(--accent); }
+.md-flag-icon--key  { color: var(--warn); }
+
+.md-flags-note {
+  margin: 0.35rem 0 0;
+  font-size: 0.78rem;
+  color: var(--t2);
+}

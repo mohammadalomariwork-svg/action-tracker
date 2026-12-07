@@ -33,7 +33,7 @@ class StubRiskRegisterSectionComponent {
 
 const riskStats = (openRisks: number): ProjectRiskStats => ({
   totalRisks: openRisks + 2, openRisks, criticalCount: 0, highCount: 1, mediumCount: 1, lowCount: 0,
-  closedCount: 2, overdueCount: 0,
+  closedCount: 2, overdueCount: 0, riskCount: openRisks + 1, issueCount: 1,
 });
 
 const project = {

@@ -61,6 +61,12 @@ public class ProjectRiskConfiguration : IEntityTypeConfiguration<ProjectRisk>
             .HasConversion<int>()
             .HasDefaultValue(RiskStatus.Open);
 
+        // WO-2026-12 F-1: Risk (0) or Issue (1). The database default makes every existing row a
+        // Risk and lets older code, which leaves the column out of its INSERT, keep working.
+        builder.Property(r => r.Kind)
+            .HasConversion<int>()
+            .HasDefaultValue(RiskKind.Risk);
+
         builder.Property(r => r.IdentifiedDate)
             .HasDefaultValueSql("GETUTCDATE()");
 

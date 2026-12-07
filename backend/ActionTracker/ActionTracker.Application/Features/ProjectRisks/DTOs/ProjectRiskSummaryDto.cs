@@ -9,6 +9,9 @@ public class ProjectRiskSummaryDto
     public int RiskScore { get; set; }
     public string RiskRating { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
+
+    /// <summary>WO-2026-12 F-1: "Risk" or "Issue".</summary>
+    public string Kind { get; set; } = string.Empty;
     public string? RiskOwnerDisplayName { get; set; }
     public DateTime IdentifiedDate { get; set; }
     public DateTime? DueDate { get; set; }

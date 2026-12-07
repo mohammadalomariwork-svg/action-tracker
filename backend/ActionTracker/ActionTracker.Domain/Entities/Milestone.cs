@@ -38,6 +38,18 @@ public class Milestone
     /// </summary>
     public bool IsGeneral { get; set; }
 
+    /// <summary>
+    /// A gate (WO-2026-12 F-1): a decision point of the project, drawn as a diamond on the
+    /// Gantt. Set by whoever manages the project; never on the General milestone; outside the
+    /// baseline and the schedule-change history.
+    /// </summary>
+    public bool IsGate { get; set; }
+
+    /// <summary>
+    /// A key milestone (WO-2026-12 F-1). Same rules as <see cref="IsGate"/>.
+    /// </summary>
+    public bool IsKeyMilestone { get; set; }
+
     public MilestoneStatus Status { get; set; } = MilestoneStatus.NotStarted;
 
     /// <summary>0–100 completion percentage. Auto-calculated from action items or set manually.</summary>

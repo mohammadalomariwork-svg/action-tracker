@@ -1,4 +1,5 @@
 using ActionTracker.Application.Common.Interfaces;
+using ActionTracker.Application.Features.ProjectRisks;
 using ActionTracker.Application.Features.ProjectRisks.DTOs;
 using ActionTracker.Application.Features.ProjectRisks.Interfaces;
 using ActionTracker.Application.Features.ProjectPeople.Interfaces;
@@ -31,9 +32,14 @@ public class ProjectRiskService : IProjectRiskService
 
     public async Task<PagedResult<ProjectRiskSummaryDto>> GetByProjectAsync(
         Guid projectId, int page, int pageSize,
-        string? status, string? rating, string? category,
+        string? status, string? rating, string? category, string? kind = null,
         CancellationToken ct = default)
     {
+        // WO-2026-12 F-1: a kind filter that names no kind is refused (the older filters ignore one).
+        RiskKind? parsedKind = null;
+        if (!string.IsNullOrWhiteSpace(kind))
+            parsedKind = ProjectRiskKinds.TryParse(kind, out var k) ? k : throw new ArgumentException(ProjectRiskKinds.Message);
+
         var query = _db.ProjectRisks
             .Where(r => r.ProjectId == projectId)
             .AsQueryable();
@@ -47,6 +53,9 @@ public class ProjectRiskService : IProjectRiskService
         if (!string.IsNullOrWhiteSpace(category))
             query = query.Where(r => r.Category == category);
 
+        if (parsedKind is { } filterKind)
+            query = query.Where(r => r.Kind == filterKind);
+
         var projected = query
             .OrderByDescending(r => r.RiskScore)
             .ThenBy(r => r.RiskCode)
@@ -59,6 +68,7 @@ public class ProjectRiskService : IProjectRiskService
                 RiskScore            = r.RiskScore,
                 RiskRating           = r.RiskRating.ToString(),
                 Status               = r.Status.ToString(),
+                Kind                 = r.Kind.ToString(),
                 RiskOwnerDisplayName = r.RiskOwnerDisplayName,
                 IdentifiedDate       = r.IdentifiedDate,
                 DueDate              = r.DueDate,
@@ -108,6 +118,11 @@ public class ProjectRiskService : IProjectRiskService
         if (!string.IsNullOrWhiteSpace(dto.Status) && Enum.TryParse<RiskStatus>(dto.Status, true, out var parsed))
             riskStatus = parsed;
 
+        // WO-2026-12 F-1: missing = Risk (the validator refused anything else).
+        var riskKind = RiskKind.Risk;
+        if (dto.Kind is not null && !ProjectRiskKinds.TryParse(dto.Kind, out riskKind))
+            throw new ArgumentException(ProjectRiskKinds.Message);
+
         // Resolve owner display name
         string? ownerDisplayName = null;
         if (!string.IsNullOrWhiteSpace(dto.RiskOwnerUserId))
@@ -126,6 +141,7 @@ public class ProjectRiskService : IProjectRiskService
             RiskScore             = riskScore,
             RiskRating            = riskRating,
             Status                = riskStatus,
+            Kind                  = riskKind,
             MitigationPlan        = dto.MitigationPlan?.Trim(),
             ContingencyPlan       = dto.ContingencyPlan?.Trim(),
             RiskOwnerUserId       = dto.RiskOwnerUserId,
@@ -160,6 +176,11 @@ public class ProjectRiskService : IProjectRiskService
         if (!Enum.TryParse<RiskStatus>(dto.Status, true, out var newStatus))
             throw new ArgumentException($"Invalid status: {dto.Status}");
 
+        // WO-2026-12 F-1: missing = keep the stored kind.
+        var newKind = risk.Kind;
+        if (dto.Kind is not null && !ProjectRiskKinds.TryParse(dto.Kind, out newKind))
+            throw new ArgumentException(ProjectRiskKinds.Message);
+
         // Compute scores
         var riskScore  = dto.ProbabilityScore * dto.ImpactScore;
         var riskRating = DeriveRating(riskScore);
@@ -177,6 +198,7 @@ public class ProjectRiskService : IProjectRiskService
         risk.RiskScore            = riskScore;
         risk.RiskRating           = riskRating;
         risk.Status               = newStatus;
+        risk.Kind                 = newKind;
         risk.MitigationPlan       = dto.MitigationPlan?.Trim();
         risk.ContingencyPlan      = dto.ContingencyPlan?.Trim();
         risk.RiskOwnerUserId      = dto.RiskOwnerUserId;
@@ -231,7 +253,7 @@ public class ProjectRiskService : IProjectRiskService
     {
         var risks = await _db.ProjectRisks
             .Where(r => r.ProjectId == projectId)
-            .Select(r => new { r.RiskRating, r.Status, r.DueDate })
+            .Select(r => new { r.RiskRating, r.Status, r.DueDate, r.Kind })
             .ToListAsync(ct);
 
         var utcNow = DateTime.UtcNow;
@@ -246,6 +268,8 @@ public class ProjectRiskService : IProjectRiskService
             LowCount      = risks.Count(r => r.RiskRating == RiskRating.Low),
             ClosedCount   = risks.Count(r => r.Status == RiskStatus.Closed),
             OverdueCount  = risks.Count(r => r.DueDate < utcNow && r.Status != RiskStatus.Closed),
+            RiskCount     = risks.Count(r => r.Kind == RiskKind.Risk),    // WO-2026-12 F-1
+            IssueCount    = risks.Count(r => r.Kind == RiskKind.Issue),
         };
     }
 
@@ -273,6 +297,7 @@ public class ProjectRiskService : IProjectRiskService
         RiskScore             = r.RiskScore,
         RiskRating            = r.RiskRating.ToString(),
         Status                = r.Status.ToString(),
+        Kind                  = r.Kind.ToString(),
         MitigationPlan        = r.MitigationPlan,
         ContingencyPlan       = r.ContingencyPlan,
         RiskOwnerUserId       = r.RiskOwnerUserId,

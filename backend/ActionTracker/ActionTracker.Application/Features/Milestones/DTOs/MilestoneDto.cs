@@ -32,6 +32,12 @@ public class MilestoneResponseDto
     /// <summary>The project's General milestone (P-4, AM-2) — set by the server only.</summary>
     public bool IsGeneral { get; set; }
 
+    /// <summary>A gate (WO-2026-12 F-1) — a diamond on the project Gantt.</summary>
+    public bool IsGate { get; set; }
+
+    /// <summary>A key milestone (WO-2026-12 F-1).</summary>
+    public bool IsKeyMilestone { get; set; }
+
     /// <summary>
     /// The caller may delete it (P-4): they may change the project's milestones and
     /// action items now (<c>canManageItems</c>) and it holds no live action item.
@@ -96,6 +102,12 @@ public class MilestoneCreateDto
     public decimal CompletionPercentage { get; set; }
 
     public string? ApproverUserId { get; set; }
+
+    /// <summary>WO-2026-12 F-1: a gate. Missing = false.</summary>
+    public bool IsGate { get; set; }
+
+    /// <summary>WO-2026-12 F-1: a key milestone. Missing = false.</summary>
+    public bool IsKeyMilestone { get; set; }
 }
 
 public class MilestoneUpdateDto
@@ -143,4 +155,13 @@ public class MilestoneUpdateDto
     /// controller). False or missing = the rule as before (items that would fall outside refuse the change).
     /// </summary>
     public bool MoveActionItems { get; set; }
+
+    /// <summary>
+    /// WO-2026-12 F-1: a gate. Unlike the other fields, missing (null) keeps the stored flag, so
+    /// an edit screen that does not show it never clears it. True is refused on the General milestone.
+    /// </summary>
+    public bool? IsGate { get; set; }
+
+    /// <summary>WO-2026-12 F-1: a key milestone. Missing (null) keeps the stored flag; true is refused on the General milestone.</summary>
+    public bool? IsKeyMilestone { get; set; }
 }

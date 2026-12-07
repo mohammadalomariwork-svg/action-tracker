@@ -33,6 +33,11 @@ public class UpdateProjectRiskDtoValidator : AbstractValidator<UpdateProjectRisk
             .Must(s => ValidStatuses.Contains(s))
             .WithMessage("Status must be one of: Open, Mitigating, Accepted, Transferred, Closed.");
 
+        // WO-2026-12 F-1
+        RuleFor(x => x.Kind)
+            .Must(ProjectRiskKinds.IsMissingOrKnown)
+            .WithMessage(ProjectRiskKinds.Message);
+
         RuleFor(x => x.MitigationPlan)
             .MaximumLength(2000).WithMessage("MitigationPlan must not exceed 2000 characters.");
 

@@ -38,6 +38,35 @@
     </select>
   </div>
 
+  <!-- WO-2026-12 F-1: gate and key-milestone flags (never on the General milestone) -->
+  <div class="msf-flags mb-3" role="group" [attr.aria-labelledby]="id('flags-label')"
+       [attr.aria-describedby]="isGeneral() ? id('flags-general') : null">
+    <span class="form-label d-block" [id]="id('flags-label')">Marks</span>
+    <div class="form-check form-switch">
+      <input class="form-check-input" type="checkbox" role="switch" [id]="id('is-gate')"
+             [ngModel]="formIsGate()" (ngModelChange)="formIsGate.set($event)"
+             [disabled]="isGeneral() || readOnly()" [attr.aria-describedby]="id('is-gate-hint')">
+      <label class="form-check-label" [for]="id('is-gate')">
+        <i class="bi bi-diamond-fill msf-flag-icon msf-flag-icon--gate me-1" aria-hidden="true"></i>Gate
+      </label>
+      <p class="ms-form-hint mb-0" [id]="id('is-gate-hint')">A decision point of the project — drawn as a diamond on the Gantt.</p>
+    </div>
+    <div class="form-check form-switch mt-2">
+      <input class="form-check-input" type="checkbox" role="switch" [id]="id('is-key')"
+             [ngModel]="formIsKeyMilestone()" (ngModelChange)="formIsKeyMilestone.set($event)"
+             [disabled]="isGeneral() || readOnly()" [attr.aria-describedby]="id('is-key-hint')">
+      <label class="form-check-label" [for]="id('is-key')">
+        <i class="bi bi-star-fill msf-flag-icon msf-flag-icon--key me-1" aria-hidden="true"></i>Key milestone
+      </label>
+      <p class="ms-form-hint mb-0" [id]="id('is-key-hint')">One of the milestones the project is judged by.</p>
+    </div>
+    @if (isGeneral()) {
+      <p class="ms-form-hint" [id]="id('flags-general')">
+        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ GENERAL_MILESTONE_FLAGS_MESSAGE }}
+      </p>
+    }
+  </div>
+
   <!-- Planned Start & Due Date -->
   <div class="row mb-3">
     <div class="col-6">

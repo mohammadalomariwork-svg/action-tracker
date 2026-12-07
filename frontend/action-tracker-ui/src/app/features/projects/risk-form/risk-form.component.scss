@@ -46,3 +46,10 @@ textarea {
   padding: 0.5rem 0.75rem;
   font-size: 0.875rem;
 }
+
+// WO-2026-12 F-1: the hint under Kind (--t2: 4.5:1 in both themes).
+.risk-form-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.78rem;
+  color: var(--t2);
+}

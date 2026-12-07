@@ -1,3 +1,11 @@
+/**
+ * WO-2026-12 F-1: what a register row is — a Risk (may happen) or an Issue (has happened).
+ * The API sends the C# name, as it does for `status` and `riskRating`; rows from before F-1 are Risks.
+ */
+export type RiskKind = 'Risk' | 'Issue';
+
+export const RISK_KINDS: readonly RiskKind[] = ['Risk', 'Issue'];
+
 export interface ProjectRisk {
   id: string;
   riskCode: string;
@@ -11,6 +19,8 @@ export interface ProjectRisk {
   riskScore: number;
   riskRating: string; // Critical, High, Medium, Low
   status: string; // Open, Mitigating, Accepted, Transferred, Closed
+  /** F-1: Risk or Issue. */
+  kind: RiskKind;
   mitigationPlan?: string;
   contingencyPlan?: string;
   riskOwnerUserId?: string;
@@ -33,6 +43,8 @@ export interface ProjectRiskSummary {
   riskScore: number;
   riskRating: string;
   status: string;
+  /** F-1: Risk or Issue. */
+  kind: RiskKind;
   riskOwnerDisplayName?: string;
   identifiedDate: string;
   dueDate?: string;
@@ -46,6 +58,8 @@ export interface CreateProjectRisk {
   probabilityScore: number;
   impactScore: number;
   status?: string;
+  /** F-1: missing = Risk. */
+  kind?: RiskKind;
   mitigationPlan?: string;
   contingencyPlan?: string;
   riskOwnerUserId?: string;
@@ -60,6 +74,8 @@ export interface UpdateProjectRisk {
   probabilityScore: number;
   impactScore: number;
   status: string;
+  /** F-1: missing = keep the stored kind. */
+  kind?: RiskKind;
   mitigationPlan?: string;
   contingencyPlan?: string;
   riskOwnerUserId?: string;
@@ -77,6 +93,10 @@ export interface ProjectRiskStats {
   lowCount: number;
   closedCount: number;
   overdueCount: number;
+  /** F-1: live rows of kind Risk; `totalRisks` = `riskCount` + `issueCount`. */
+  riskCount: number;
+  /** F-1: live rows of kind Issue. */
+  issueCount: number;
 }
 
 export const RISK_CATEGORIES: string[] = [

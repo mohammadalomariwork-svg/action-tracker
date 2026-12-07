@@ -26,6 +26,8 @@ export interface GanttTooltip {
   baselineStart?: string | null;
   baselineEnd?: string | null;
   addedAfterBaseline?: boolean;
+  /** WO-2026-12 F-1: "Gate", "Key milestone" or "Gate · Key milestone" (milestones only). */
+  marks?: string;
   x: number;
   y: number;
 }

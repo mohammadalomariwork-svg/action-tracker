@@ -13,6 +13,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ProjectResponse } from '../../models/project.models';
 import { MilestoneResponse } from '../../models/milestone.models';
+import { milestoneMarks } from './project-gantt.component';
 import { ActionItem, ActionItemFilter, ActionStatus } from '../../../../core/models/action-item.model';
 
 @Component({ selector: 'app-confirm-dialog', standalone: true, template: '' })
@@ -31,7 +32,7 @@ const project = (over: Partial<ProjectResponse> = {}) => ({
 const milestone = (over: Partial<MilestoneResponse>): MilestoneResponse => ({
   id: 'M1', milestoneCode: 'MS-1', name: 'Design', projectId: 'P1', sequenceOrder: 1,
   plannedStartDate: '2030-06-03T00:00:00', plannedDueDate: '2030-06-14T00:00:00', isDeadlineFixed: false,
-  phaseLabel: 'No phase', status: 'notStarted', completionPercentage: 0, createdAt: '2030-01-01T00:00:00',
+  phaseLabel: 'No phase', isGate: false, isKeyMilestone: false, status: 'notStarted', completionPercentage: 0, createdAt: '2030-01-01T00:00:00',
   statusLabel: 'Not Started', canDelete: false, ...over,
 });
 
@@ -169,4 +170,44 @@ describe('ProjectGanttComponent (WO-2026-11 P-3)', () => {
     expect(label).toContain('sub-items 2 of 3 done');
     expect(host.querySelector('[data-bar-key="m:M1"]')!.getAttribute('aria-label')).toContain('added after approval');
   });
+
+  // ── WO-2026-12 F-1: gates and key milestones ────────────────────────────────
+
+  it('F-1: draws a gate as a diamond on its planned due day and marks a key milestone, in words too', async () => {
+    await render({ milestones: [
+      milestone({ id: 'G1', name: 'Gate one', isGate: true, sequenceOrder: 1 }),
+      milestone({ id: 'K1', name: 'Key one', isKeyMilestone: true, sequenceOrder: 2 }),
+      milestone({ id: 'B1', name: 'Both', isGate: true, isKeyMilestone: true, sequenceOrder: 3 }),
+      milestone({ id: 'N1', name: 'Plain', sequenceOrder: 4 }),
+    ] });
+    const rows = [...host.querySelectorAll('.gantt-row--milestone')];
+    expect(rows.map(r => r.querySelector('.gantt-link')?.textContent?.trim())).toEqual(['Gate one', 'Key one', 'Both', 'Plain']);
+    expect(rows.map(r => !!r.querySelector('.gantt-gate'))).toEqual([true, false, true, false]);
+    expect(rows.map(r => r.querySelector('.gantt-chip--gate')?.textContent?.trim() ?? null)).toEqual(['Gate', null, 'Gate', null]);
+    expect(rows.map(r => r.querySelector('.gantt-chip--key')?.textContent?.trim() ?? null)).toEqual([null, 'Key', 'Key', null]);
+    expect(rows.map(r => r.querySelector('.gantt-bar--milestone')!.classList.contains('is-key'))).toEqual([false, true, true, false]);
+
+    // On the planned due day (14 June), not the start; it never catches the pointer.
+    const gate = rows[0].querySelector('.gantt-gate') as HTMLElement;
+    expect(gate.style.left).toBe(fixture.componentInstance.styleOf('2030-06-14', '2030-06-14')['left']);
+    expect(gate.style.left).not.toBe(fixture.componentInstance.styleOf('2030-06-03', '2030-06-03')['left']);
+    expect(gate.getAttribute('aria-hidden')).toBe('true');
+
+    const labels = rows.map(r => r.querySelector('.gantt-bar--milestone')!.getAttribute('aria-label') ?? '');
+    expect(labels[0]).toMatch(/; gate[.;]/);
+    expect(labels[1]).toMatch(/; key milestone[.;]/);
+    expect(labels[2]).toMatch(/; gate · key milestone[.;]/);
+    expect(labels[3]).not.toMatch(/gate|key milestone/);
+    expect(text('.gantt-legend')).toContain('Gate (on its planned due day)');
+    expect(text('.gantt-legend')).toContain('Key milestone');
+  });
+
+  it('F-1: the tooltip says what a milestone is marked as', async () => {
+    const c = (await render({ milestones: [] }), fixture.componentInstance);
+    expect(c.milestoneTooltipExtra(milestone({ isGate: true, isKeyMilestone: true })).marks).toBe('Gate · Key milestone');
+    expect(c.milestoneTooltipExtra(milestone({})).marks).toBeUndefined();
+    expect(milestoneMarks({ isGate: false, isKeyMilestone: true })).toBe('Key milestone');
+    expect(milestoneMarks({ isGate: false, isKeyMilestone: false })).toBeNull();
+  });
+
 });

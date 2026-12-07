@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { MilestoneFormComponent } from './milestone-form.component';
-import { MilestoneResponse } from '../../models/milestone.models';
+import { GENERAL_MILESTONE_FLAGS_MESSAGE, MilestoneResponse } from '../../models/milestone.models';
 import { toWorkspaceCalendarRules } from '../../../../services/workspace-calendar.service';
 
 const day = (dow: string, working: boolean) => ({ dayOfWeek: dow, isWorkingDay: working, startTime: working ? '08:00:00' : null, endTime: working ? '17:00:00' : null });
@@ -15,7 +15,7 @@ const calendar = toWorkspaceCalendarRules({
 const milestone: MilestoneResponse = {
   id: 'M1', milestoneCode: 'MS-1', name: 'Design', projectId: 'P1', sequenceOrder: 1,
   plannedStartDate: '2030-06-10T00:00:00', plannedDueDate: '2030-06-21T00:00:00', isDeadlineFixed: false,
-  phaseLabel: 'No phase', status: 'notStarted', completionPercentage: 0, createdAt: '2030-01-01T00:00:00', statusLabel: 'Not Started',
+  phaseLabel: 'No phase', isGate: false, isKeyMilestone: false, status: 'notStarted', completionPercentage: 0, createdAt: '2030-01-01T00:00:00', statusLabel: 'Not Started',
 };
 
 /** WO-2026-11 P-3: the milestone form (extracted from the List view) and item 7 — moving the milestone's items with it. */
@@ -82,4 +82,42 @@ describe('MilestoneFormComponent (WO-2026-11 P-3)', () => {
     expect((host.querySelector('#ms-form-name') as HTMLInputElement).matches(':disabled')).toBeTrue();
     expect((host.querySelector('#ms-form-due') as HTMLInputElement).matches(':disabled')).toBeTrue();
   });
+
+  // ── WO-2026-12 F-1: gate and key-milestone switches ──────────────────────────
+
+  it('F-1: loads the flags, sends them in the update and counts a change as unsaved', async () => {
+    const form = await render({ milestone: { ...milestone, isGate: true } });
+    expect((host.querySelector('#ms-form-is-gate') as HTMLInputElement).checked).toBeTrue();
+    expect((host.querySelector('#ms-form-is-key') as HTMLInputElement).checked).toBeFalse();
+    expect(form.isDirty()).toBeFalse();
+    (host.querySelector('#ms-form-is-key') as HTMLInputElement).click();
+    fixture.detectChanges();
+    expect(form.isDirty()).toBeTrue();
+    expect(form.updatePayload()).toEqual(jasmine.objectContaining({ isGate: true, isKeyMilestone: true }));
+    expect(form.problem()).toBeNull();
+  });
+
+  it('F-1: a new milestone sends the switches as set, off by default', async () => {
+    const form = await render({ initial: { name: 'Go-live', sequenceOrder: 1, phase: null, plannedStartDate: '2030-06-10', plannedDueDate: '2030-06-21' } });
+    expect(form.createPayload()).toEqual(jasmine.objectContaining({ isGate: false, isKeyMilestone: false }));
+    (host.querySelector('#ms-form-is-gate') as HTMLInputElement).click();
+    fixture.detectChanges();
+    expect(form.createPayload()).toEqual(jasmine.objectContaining({ isGate: true, isKeyMilestone: false }));
+  });
+
+  it('F-1: the General milestone cannot be flagged — switches disabled, the server\'s reason shown and checked', async () => {
+    const form = await render({ milestone: { ...milestone, isGeneral: true } });
+    expect((host.querySelector('#ms-form-is-gate') as HTMLInputElement).matches(':disabled')).toBeTrue();
+    expect((host.querySelector('#ms-form-is-key') as HTMLInputElement).matches(':disabled')).toBeTrue();
+    expect(host.querySelector('#ms-form-flags-general')?.textContent).toContain(GENERAL_MILESTONE_FLAGS_MESSAGE);
+    form.formIsKeyMilestone.set(true);
+    expect(form.problem()).toBe(GENERAL_MILESTONE_FLAGS_MESSAGE);
+  });
+
+  it('F-1: an ordinary milestone has its switches enabled and no General note', async () => {
+    await render({ milestone });
+    expect((host.querySelector('#ms-form-is-gate') as HTMLInputElement).matches(':disabled')).toBeFalse();
+    expect(host.querySelector('#ms-form-flags-general')).toBeNull();
+  });
+
 });

@@ -22,7 +22,9 @@ import {
   ProjectPhaseLabels,
   NO_PHASE_LABEL,
   toProjectPhase,
+  GENERAL_MILESTONE_FLAGS_MESSAGE,
 } from '../../models/milestone.models';
+import { MilestoneMarksComponent } from '../milestone-marks/milestone-marks.component';
 import {
   ActionItem, ActionItemCreate, ActionItemFilter,
   ActionStatus, ActionPriority, AssignableUser, EscalationInfo,
@@ -60,7 +62,7 @@ import { BaselineVarianceComponent } from '../../../../shared/components/baselin
     SubItemCountComponent, TagChipsComponent,
     CommonModule, FormsModule, RouterLink, BreadcrumbComponent, CommentsSectionComponent, DocumentsSectionComponent,
     WorkingDayHintComponent, WorkingDaysComponent, ActualDatesFieldsComponent, HasPermissionDirective,
-    ScheduleReasonComponent, BaselineVarianceComponent,
+    ScheduleReasonComponent, BaselineVarianceComponent, MilestoneMarksComponent,
   ],
   templateUrl: './milestone-detail.component.html',
   styleUrl: './milestone-detail.component.scss',
@@ -552,6 +554,8 @@ export class MilestoneDetailComponent implements OnInit {
   readonly ProjectPhase = ProjectPhase;
   readonly ProjectPhaseLabels = ProjectPhaseLabels;
   readonly NO_PHASE_LABEL = NO_PHASE_LABEL;
+  /** WO-2026-12 F-1: shown under the disabled switches of the General milestone. */
+  readonly GENERAL_MILESTONE_FLAGS_MESSAGE = GENERAL_MILESTONE_FLAGS_MESSAGE;
   readonly PHASE_OPTIONS = [
     ProjectPhase.Initiation,
     ProjectPhase.Planning,
@@ -573,6 +577,8 @@ export class MilestoneDetailComponent implements OnInit {
       status: MilestoneStatus.NotStarted,
       completionPercentage: 0,
       approverUserId: '',
+      isGate: false,
+      isKeyMilestone: false,
     };
   }
 
@@ -591,6 +597,8 @@ export class MilestoneDetailComponent implements OnInit {
       status: MilestoneStatusFromApi[this.milestone.status],
       completionPercentage: this.milestone.completionPercentage,
       approverUserId: this.milestone.approverUserId ?? '',
+      isGate: !!this.milestone.isGate,                   // WO-2026-12 F-1
+      isKeyMilestone: !!this.milestone.isKeyMilestone,
     };
     this.originalMilestoneDates = {
       start: this.milestoneEditForm.plannedStartDate || null,
@@ -642,6 +650,8 @@ export class MilestoneDetailComponent implements OnInit {
       completionPercentage: +this.milestoneEditForm.completionPercentage,
       approverUserId: this.milestoneEditForm.approverUserId || undefined,
       scheduleChangeReason: this.milestoneDatesRecorded() ? scheduleReasonValue(this.milestoneScheduleReason) : undefined,   // P-4b
+      isGate: !!this.milestoneEditForm.isGate,                   // WO-2026-12 F-1
+      isKeyMilestone: !!this.milestoneEditForm.isKeyMilestone,
     };
 
     this.milestoneService.update(this.projectId, this.milestoneId, payload)
@@ -811,4 +821,6 @@ interface MilestoneEditFormData {
   status: MilestoneStatus;
   completionPercentage: number;
   approverUserId: string;
+  isGate: boolean;           // WO-2026-12 F-1
+  isKeyMilestone: boolean;
 }

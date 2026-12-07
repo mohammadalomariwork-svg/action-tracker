@@ -32,6 +32,19 @@
   .stat-value { color: #0d6efd; }
 }
 
+// WO-2026-12 F-1: rows by kind. The value in --t1, the tone on the edge and the icon
+// (risk --accent, issue --err), as on the Kind badge.
+.stat-card--kind {
+  border-left: 3px solid var(--accent);
+  .stat-value { color: var(--t1); }
+  .stat-kind-icon { color: var(--accent); }
+}
+
+.stat-card--issue {
+  border-left-color: var(--err);
+  .stat-kind-icon { color: var(--err); }
+}
+
 .stat-value {
   font-size: 1.5rem;
   font-weight: 700;

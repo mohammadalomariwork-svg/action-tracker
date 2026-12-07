@@ -24,28 +24,41 @@
 <!-- ── Stats cards ────────────────────────────────────────────────────────── -->
 @if (stats(); as s) {
   <div class="row g-2 mb-3">
-    <div class="col-6 col-md-3">
+    <div class="col-6 col-md-4 col-xl-2">
       <div class="stat-card stat-card--critical">
         <div class="stat-value">{{ s.criticalCount }}</div>
         <div class="stat-label">Critical</div>
       </div>
     </div>
-    <div class="col-6 col-md-3">
+    <div class="col-6 col-md-4 col-xl-2">
       <div class="stat-card stat-card--high">
         <div class="stat-value">{{ s.highCount }}</div>
         <div class="stat-label">High</div>
       </div>
     </div>
-    <div class="col-6 col-md-3">
+    <div class="col-6 col-md-4 col-xl-2">
       <div class="stat-card stat-card--medium">
         <div class="stat-value">{{ s.mediumCount }}</div>
         <div class="stat-label">Medium</div>
       </div>
     </div>
-    <div class="col-6 col-md-3">
+    <div class="col-6 col-md-4 col-xl-2">
       <div class="stat-card stat-card--info">
         <div class="stat-value">{{ s.openRisks }}</div>
         <div class="stat-label">Open</div>
+      </div>
+    </div>
+    <!-- WO-2026-12 F-1: rows by kind (Risks + Issues = every row of the register) -->
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="stat-card stat-card--kind" id="risk-stat-risks">
+        <div class="stat-value">{{ s.riskCount }}</div>
+        <div class="stat-label"><i class="bi bi-shield-exclamation stat-kind-icon me-1" aria-hidden="true"></i>Risks</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="stat-card stat-card--kind stat-card--issue" id="risk-stat-issues">
+        <div class="stat-value">{{ s.issueCount }}</div>
+        <div class="stat-label"><i class="bi bi-exclamation-octagon-fill stat-kind-icon me-1" aria-hidden="true"></i>Issues</div>
       </div>
     </div>
   </div>
@@ -72,6 +85,14 @@
 
 <!-- ── Filters ────────────────────────────────────────────────────────────── -->
 <div class="row g-2 mb-3">
+  <!-- WO-2026-12 F-1 -->
+  <div class="col-sm-3">
+    <select id="risk-filter-kind" class="form-select form-select-sm" aria-label="Filter by kind"
+            [ngModel]="filterKind()" (ngModelChange)="filterKind.set($event); onFilterChange()">
+      <option value="">Risks and issues</option>
+      @for (k of kinds; track k) { <option [value]="k">{{ k === 'Risk' ? 'Risks only' : 'Issues only' }}</option> }
+    </select>
+  </div>
   <div class="col-sm-3">
     <select class="form-select form-select-sm" [ngModel]="filterStatus()" (ngModelChange)="filterStatus.set($event); onFilterChange()">
       <option value="">All Statuses</option>
@@ -111,6 +132,7 @@
       <thead class="table-light">
         <tr>
           <th>Code</th>
+          <th>Kind</th>
           <th>Title</th>
           <th>Category</th>
           <th class="text-center">Score</th>
@@ -125,6 +147,7 @@
         @for (r of risks(); track r.id) {
           <tr>
             <td><code>{{ r.riskCode }}</code></td>
+            <td><app-risk-kind-badge [kind]="r.kind" /></td>
             <td class="fw-semibold"><a class="wa-title text-decoration-none" [routerLink]="['/projects', projectId(), 'risks', r.id]">{{ r.title }}</a></td>
             <td>{{ r.category }}</td>
             <td class="text-center">
@@ -164,7 +187,7 @@
           </tr>
         } @empty {
           <tr>
-            <td colspan="9" class="text-center text-muted py-4">
+            <td colspan="10" class="text-center text-muted py-4">
               <i class="bi bi-shield-check me-1"></i> No risks registered yet.
             </td>
           </tr>

@@ -44,6 +44,14 @@ public class MilestoneConfiguration : IEntityTypeConfiguration<Milestone>
         builder.Property(m => m.IsGeneral)
             .HasDefaultValue(false);
 
+        // WO-2026-12 F-1: gate and key-milestone flags. The database default lets older code,
+        // which leaves the columns out of its INSERT, keep working after the migration.
+        builder.Property(m => m.IsGate)
+            .HasDefaultValue(false);
+
+        builder.Property(m => m.IsKeyMilestone)
+            .HasDefaultValue(false);
+
         builder.Property(m => m.Status)
             .HasConversion<int>()
             .HasDefaultValue(MilestoneStatus.NotStarted);

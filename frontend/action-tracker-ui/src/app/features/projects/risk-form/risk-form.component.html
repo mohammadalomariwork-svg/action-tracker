@@ -18,6 +18,15 @@
     <form [formGroup]="form" (ngSubmit)="submit()">
       <div class="row g-3">
 
+        <!-- Kind (WO-2026-12 F-1) -->
+        <div class="col-12">
+          <label class="form-label fw-semibold" for="risk-form-kind">Kind</label>
+          <select id="risk-form-kind" class="form-select" formControlName="kind" aria-describedby="risk-form-kind-hint">
+            @for (k of kinds; track k) { <option [value]="k">{{ k }}</option> }
+          </select>
+          <p class="risk-form-hint" id="risk-form-kind-hint">A risk may happen; an issue has happened and needs handling now.</p>
+        </div>
+
         <!-- Title -->
         <div class="col-12">
           <label class="form-label fw-semibold">Title <span class="text-danger">*</span></label>

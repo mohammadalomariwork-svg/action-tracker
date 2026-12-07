@@ -14,6 +14,9 @@ public class ProjectRiskDto
     public int RiskScore { get; set; }
     public string RiskRating { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
+
+    /// <summary>WO-2026-12 F-1: "Risk" or "Issue".</summary>
+    public string Kind { get; set; } = string.Empty;
     public string? MitigationPlan { get; set; }
     public string? ContingencyPlan { get; set; }
     public string? RiskOwnerUserId { get; set; }

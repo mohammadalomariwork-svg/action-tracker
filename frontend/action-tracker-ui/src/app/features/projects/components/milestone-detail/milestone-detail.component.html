@@ -14,6 +14,7 @@
             <span class="wa-project-code">{{ milestone.milestoneCode }}</span>
             <div class="d-flex align-items-center gap-2 flex-wrap mt-2">
               <span [class]="milestoneStatusClass(milestone.status)">{{ milestone.statusLabel }}</span>
+              <app-milestone-marks [isGate]="milestone.isGate" [isKeyMilestone]="milestone.isKeyMilestone" />
             </div>
           </div>
         </div>
@@ -525,6 +526,29 @@
             <option [ngValue]="p">{{ ProjectPhaseLabels[p] }}</option>
           }
         </select>
+      </div>
+
+      <!-- WO-2026-12 F-1: gate and key-milestone flags (never on the General milestone) -->
+      <div class="mb-3" role="group" aria-labelledby="md-edit-flags-label"
+           [attr.aria-describedby]="milestone?.isGeneral ? 'md-edit-flags-general' : null">
+        <span class="form-label d-block" id="md-edit-flags-label">Marks</span>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" role="switch" id="md-edit-is-gate"
+                 [(ngModel)]="milestoneEditForm.isGate" [disabled]="!!milestone?.isGeneral">
+          <label class="form-check-label" for="md-edit-is-gate">
+            <i class="bi bi-diamond-fill md-flag-icon md-flag-icon--gate me-1" aria-hidden="true"></i>Gate
+          </label>
+        </div>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" role="switch" id="md-edit-is-key"
+                 [(ngModel)]="milestoneEditForm.isKeyMilestone" [disabled]="!!milestone?.isGeneral">
+          <label class="form-check-label" for="md-edit-is-key">
+            <i class="bi bi-star-fill md-flag-icon md-flag-icon--key me-1" aria-hidden="true"></i>Key milestone
+          </label>
+        </div>
+        @if (milestone?.isGeneral) {
+          <p class="md-flags-note" id="md-edit-flags-general">{{ GENERAL_MILESTONE_FLAGS_MESSAGE }}</p>
+        }
       </div>
 
       <!-- Planned Start & Due -->

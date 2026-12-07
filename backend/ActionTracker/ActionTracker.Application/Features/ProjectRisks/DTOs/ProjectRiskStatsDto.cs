@@ -10,4 +10,10 @@ public class ProjectRiskStatsDto
     public int LowCount { get; set; }
     public int ClosedCount { get; set; }
     public int OverdueCount { get; set; }
+
+    /// <summary>WO-2026-12 F-1: live rows of kind Risk. <see cref="TotalRisks"/> = RiskCount + IssueCount.</summary>
+    public int RiskCount { get; set; }
+
+    /// <summary>WO-2026-12 F-1: live rows of kind Issue.</summary>
+    public int IssueCount { get; set; }
 }

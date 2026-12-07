@@ -339,6 +339,20 @@
     background: rgba(var(--warnr), 0.16);
     border-color: rgba(var(--warnr), 0.5);
   }
+
+  // WO-2026-12 F-1: gate and key-milestone marks (text --t1 on the tint, the icon carries the tone).
+  &--gate, &--key {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    i { font-size: 0.58rem; }
+  }
+  &--gate i { color: var(--t1); }
+  &--key {
+    background: rgba(var(--warnr), 0.12);
+    border-color: rgba(var(--warnr), 0.5);
+    i { color: var(--warn); }
+  }
 }
 
 .gantt-action-id {
@@ -468,6 +482,8 @@
   &.is-draggable { cursor: grab; }
   &.is-static { cursor: default; }
   &.is-draft { outline: 2px dashed var(--accent); outline-offset: 2px; }
+  // WO-2026-12 F-1: a key milestone's bar is ringed in the key tone (the label says "Key").
+  &.is-key { box-shadow: 0 0 0 2px var(--warn); }
   &.is-new {
     border: 2px dashed var(--accent);
     background: rgba(var(--ar), 0.3) !important;
@@ -592,6 +608,37 @@
   }
 }
 
+// WO-2026-12 F-1: a gate — a larger diamond on its planned due day, in the text colour so it
+// stands out on the milestone bar's accent gradient and differs from the green "completed" one.
+// It never catches the pointer: the bar's end handle under it stays draggable.
+.gantt-gate {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+
+  span {
+    width: 14px;
+    height: 14px;
+    transform: rotate(45deg);
+    background: var(--t1);
+    border: 2px solid var(--bg);
+  }
+}
+
+.gantt-legend__gate {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin: 0 0.15rem;
+  transform: rotate(45deg);
+  background: var(--t1);
+}
+
 // ── Legend ──────────────────────────────────────────────────────────────────
 .gantt-legend {
   display: flex;
@@ -698,9 +745,13 @@
   .gantt-row--header .gantt-label-col { background: transparent; color: #222; }
   .gantt-row--header { background: transparent; color: #222; }
   .gantt-link, .gantt-action-id, .gantt-legend, .gantt-count, .gantt-chip { color: #222; }
+  // F-1: the gate diamond is drawn in the text colour — keep it dark on paper in either theme.
+  .gantt-gate span, .gantt-legend__gate { background: #222; border-color: #fff; }
+  .gantt-chip--gate i { color: #222; }
 
   .gantt-bar, .gantt-today, .gantt-today-flag, .gantt-nonworking, .gantt-baseline, .gantt-actual,
-  .gantt-milestone-done span, .gantt-legend__swatch, .gantt-legend__today-line, .gantt-chip {
+  .gantt-milestone-done span, .gantt-legend__swatch, .gantt-legend__today-line, .gantt-chip,
+  .gantt-gate span, .gantt-legend__gate {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

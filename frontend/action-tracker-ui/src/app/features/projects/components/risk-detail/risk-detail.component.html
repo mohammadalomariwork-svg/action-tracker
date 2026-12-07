@@ -20,6 +20,7 @@
           <code class="me-2">{{ r.riskCode }}</code>{{ r.title }}
         </h4>
         <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+          <app-risk-kind-badge [kind]="r.kind" />
           <app-risk-rating-badge [rating]="r.riskRating" />
           <span class="badge" [style.background-color]="statusColor(r.status)">{{ r.status }}</span>
           <span class="text-muted small">Score: {{ r.riskScore }}</span>
@@ -102,6 +103,10 @@
         <div class="detail-card mb-3">
           <h6 class="detail-card-title"><i class="bi bi-info-circle me-2"></i>Risk Details</h6>
 
+          <div class="info-row">
+            <span class="info-label">Kind</span>
+            <span class="info-value">{{ r.kind === 'Issue' ? 'Issue — has happened' : 'Risk — may happen' }}</span>
+          </div>
           <div class="info-row">
             <span class="info-label">Category</span>
             <span class="info-value">{{ r.category }}</span>
