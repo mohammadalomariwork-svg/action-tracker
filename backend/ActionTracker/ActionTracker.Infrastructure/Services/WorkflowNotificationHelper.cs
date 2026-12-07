@@ -561,6 +561,142 @@ public class WorkflowNotificationHelper : IWorkflowNotificationHelper
         };
     }
 
+    // ── Project status updates (WO-2026-12 F-2) ──────────────────────────────
+
+    public const string ProjectStatusUpdateRequestedTemplateKey = "Project.StatusUpdateRequested";
+
+    /// <summary>The project page's Status updates view.</summary>
+    public static string StatusUpdatesUrl(Guid projectId) => $"/projects/{projectId}?view=updates";
+
+    public async Task NotifyStatusUpdateRequestedAsync(Guid requestId)
+    {
+        // Runs after the request. No IgnoreQueryFilters: a hidden or deleted project sends nothing.
+        var request = await _db.ProjectStatusUpdateRequests.AsNoTracking()
+            .Where(r => r.Id == requestId)
+            .Select(r => new
+            {
+                r.ProjectId, r.RequestedByUserId, r.Project.Name, r.Project.ProjectCode,
+                WorkspaceTitle = r.Project.Workspace.Title,
+            })
+            .FirstOrDefaultAsync();
+        if (request is null) return;
+
+        var recipientIds = await ActionTracker.Application.Features.ProjectStatusUpdates.StatusUpdateRecipients
+            .ForRequestAsync(_db, request.ProjectId, request.RequestedByUserId);
+        if (recipientIds.Count == 0) return;
+
+        var lastSubmittedAt = await _db.ProjectStatusUpdates.AsNoTracking()
+            .Where(u => u.ProjectId == request.ProjectId && u.Status == ProjectStatusUpdateStatus.Submitted)
+            .MaxAsync(u => u.SubmittedAt);
+        var lastUpdateText = lastSubmittedAt is { } last
+            ? $"The last status update was submitted on {last:yyyy-MM-dd} " +
+              $"({ActionTracker.Application.Features.Dashboard.StatusUpdateRules.DaysSince(last, DateTime.UtcNow)} day(s) ago)."
+            : "No status update has been submitted for this project yet.";
+
+        var users = await _db.Users.AsNoTracking().Where(u => recipientIds.Contains(u.Id)).ToListAsync();
+        var requesterName = await GetDisplayNameAsync(request.RequestedByUserId);
+        var url = StatusUpdatesUrl(request.ProjectId);
+        var message = $"{requesterName} asked for a status update on {request.Name} ({request.ProjectCode})";
+
+        foreach (var user in users)
+        {
+            try
+            {
+                await _notificationService.CreateAsync(new CreateNotificationDto
+                {
+                    UserId               = user.Id,
+                    Title                = "Status update requested",
+                    Message              = message,
+                    Type                 = "Project",
+                    ActionType           = "StatusUpdateRequested",
+                    RelatedEntityType    = "Project",
+                    RelatedEntityId      = request.ProjectId,
+                    RelatedEntityCode    = request.ProjectCode,
+                    Url                  = url,
+                    CreatedByUserId      = request.RequestedByUserId,
+                    CreatedByDisplayName = requesterName,
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to create the status-update request notification for {ProjectCode}", request.ProjectCode);
+            }
+
+            if (string.IsNullOrEmpty(user.Email)) continue;
+            var placeholders = BuildStatusUpdateRequestedPlaceholders(
+                request.Name, request.ProjectCode, request.WorkspaceTitle, requesterName,
+                !string.IsNullOrWhiteSpace(user.DisplayName) ? user.DisplayName! : user.FullName,
+                lastUpdateText, $"{_appSettings.FrontendBaseUrl}{url}");
+            try
+            {
+                await _emailSender.SendEmailAsync(ProjectStatusUpdateRequestedTemplateKey, placeholders,
+                    new List<string> { user.Email }, "Project", request.ProjectId, request.RequestedByUserId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to send {TemplateKey} to {Email}", ProjectStatusUpdateRequestedTemplateKey, user.Email);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Placeholders of <c>Project.StatusUpdateRequested</c>, every value HTML-encoded
+    /// (<see cref="EmailPlaceholders.Encode"/>) — <see cref="EmailSender"/> puts them into the body as they are.
+    /// </summary>
+    public static Dictionary<string, string> BuildStatusUpdateRequestedPlaceholders(
+        string projectName, string projectCode, string? workspaceName, string requesterName, string recipientName,
+        string lastUpdateText, string projectUrl) =>
+        EmailPlaceholders.Encode(new Dictionary<string, string>
+        {
+            ["ProjectName"]    = projectName,
+            ["ProjectCode"]    = projectCode,
+            ["WorkspaceName"]  = workspaceName ?? string.Empty,
+            ["RequesterName"]  = requesterName,
+            ["RecipientName"]  = recipientName,
+            ["LastUpdateText"] = lastUpdateText,
+            ["ProjectUrl"]     = projectUrl,
+        });
+
+    public async Task NotifyStatusUpdateSubmittedAsync(Guid updateId)
+    {
+        var update = await _db.ProjectStatusUpdates.AsNoTracking()
+            .Where(u => u.Id == updateId && u.Status == ProjectStatusUpdateStatus.Submitted)
+            .Select(u => new { u.ProjectId, u.AuthorUserId, u.Project.Name, u.Project.ProjectCode })
+            .FirstOrDefaultAsync();
+        if (update is null) return;
+
+        var recipientIds = await ActionTracker.Application.Features.ProjectStatusUpdates.StatusUpdateRecipients
+            .ForSubmitAsync(_db, updateId);
+        if (recipientIds.Count == 0) return;
+
+        var authorName = await GetDisplayNameAsync(update.AuthorUserId);
+        var message = $"{authorName} submitted a status update for {update.Name} ({update.ProjectCode})";
+        foreach (var userId in recipientIds)
+        {
+            try
+            {
+                await _notificationService.CreateAsync(new CreateNotificationDto
+                {
+                    UserId               = userId,
+                    Title                = "Project status update",
+                    Message              = message,
+                    Type                 = "Project",
+                    ActionType           = "StatusUpdateSubmitted",
+                    RelatedEntityType    = "Project",
+                    RelatedEntityId      = update.ProjectId,
+                    RelatedEntityCode    = update.ProjectCode,
+                    Url                  = StatusUpdatesUrl(update.ProjectId),
+                    CreatedByUserId      = update.AuthorUserId,
+                    CreatedByDisplayName = authorName,
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to create the status-update notification for {ProjectCode}", update.ProjectCode);
+            }
+        }
+    }
+
     private async Task<string> GetDisplayNameAsync(string userId)
     {
         var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);

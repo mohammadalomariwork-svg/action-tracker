@@ -156,6 +156,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ActionTracker.Application.Features.ProjectPeople.Interfaces.IProjectPeopleService, ActionTracker.Application.Features.ProjectPeople.Services.ProjectPeopleService>();   // WO-2026-11 P-2
         services.AddScoped<IMilestoneService,   MilestoneService>();
         services.AddScoped<IProjectRiskService, ProjectRiskService>();
+        // WO-2026-12 F-2: project status updates; the request's 24-hour check is one conditional insert
+        services.AddScoped<ActionTracker.Application.Features.ProjectStatusUpdates.Interfaces.IProjectStatusUpdateService, ActionTracker.Application.Features.ProjectStatusUpdates.Services.ProjectStatusUpdateService>();
+        services.AddScoped<ActionTracker.Application.Features.ProjectStatusUpdates.Interfaces.IStatusUpdateRequestRecorder, ActionTracker.Infrastructure.Services.StatusUpdateRequestRecorder>();
 
         // Work calendars — the cache is process-wide, the service per request
         services.AddSingleton<WorkCalendarCache>();
@@ -346,6 +349,9 @@ public static class ServiceCollectionExtensions
         // WO-2026-11 D-5: the first day whose actual end dates the staff widgets judge (default 2026-11-24)
         services.Configure<ActionTracker.Application.Features.Dashboards.Widgets.StaffPerformanceOptions>(
             configuration.GetSection(ActionTracker.Application.Features.Dashboards.Widgets.StaffPerformanceOptions.Section));
+        // WO-2026-12 F-2: the stale rule's day count (Portfolio:StaleAfterDays, default 14)
+        services.Configure<ActionTracker.Application.Features.Dashboards.Widgets.PortfolioOptions>(
+            configuration.GetSection(ActionTracker.Application.Features.Dashboards.Widgets.PortfolioOptions.Section));
         services.AddSingleton<ISecretProtector, ActionTracker.Infrastructure.Security.DataProtectionSecretProtector>();
         services.AddScoped<IMailServerConfigService, MailServerConfigService>();
         services.AddScoped<IEmailTemplateService, EmailTemplateService>();

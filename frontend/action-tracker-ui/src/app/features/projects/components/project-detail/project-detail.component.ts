@@ -70,6 +70,9 @@ import { BaselineVarianceComponent } from '../../../../shared/components/baselin
 import { ProjectScheduleChangesComponent } from '../project-schedule-changes/project-schedule-changes.component';
 import { plannedDatesChanged, reasonRequiredForProjectEnd, scheduleReasonProblem, scheduleReasonValue } from '../../../../shared/utils/schedule-baseline.util';
 import { ProjectGanttComponent } from '../project-gantt/project-gantt.component';
+import { ProjectStatusUpdatesComponent } from '../project-status-updates/project-status-updates.component';
+import { ProjectStatusUpdateState } from '../../../../models/project-status-update.model';
+import { daysAgoLabel } from '../../../../shared/utils/project-status-update-rules.util';
 import { loadAllActionItems, missingCount } from '../../../../shared/utils/load-all-pages.util';
 import {
   ProjectView, readStoredProjectView, resolveProjectView, storeProjectView,
@@ -85,7 +88,7 @@ import {
     WorkingDayHintComponent, WorkingDaysComponent, ProjectClassificationSelectComponent,
     ProjectPeoplePanelComponent, ProjectPeopleFieldsComponent, ProjectDateConflictsComponent,
     ScheduleReasonComponent, BaselineVarianceComponent, ProjectScheduleChangesComponent,
-    ProjectGanttComponent,
+    ProjectGanttComponent, ProjectStatusUpdatesComponent,
   ],
   templateUrl: './project-detail.component.html',
   styleUrl: './project-detail.component.scss',
@@ -127,6 +130,9 @@ export class ProjectDetailComponent implements OnInit {
   readonly riskStats = signal<ProjectRiskStats | null>(null);
   /** The Risks tab's number: `openRisks` — the same figure as the register's "Open" card. */
   readonly openRiskCount = computed(() => this.riskStats()?.openRisks ?? null);
+
+  /** WO-2026-12 F-2: the stale rule's day count, from the Status updates view once it has loaded (default 14). */
+  staleAfterDays = 14;
 
   readonly ProjectType = ProjectType;
   readonly ProjectStatus = ProjectStatus;
@@ -737,6 +743,29 @@ export class ProjectDetailComponent implements OnInit {
 
   // ── View switch (WO-2026-11 P-3; Risks P-5) ────────────
   /** A choice on the switch is remembered in this browser and written to `?view=` (no history entry). */
+  /** WO-2026-12 F-2: the stale badge by the title — from the project response (`isStale`, `daysSinceStatusUpdate`). */
+  staleBadgeText(): string {
+    const ago = daysAgoLabel(this.project?.daysSinceStatusUpdate);
+    return ago ? `Stale · last update ${ago}` : 'Stale · no status update yet';
+  }
+
+  /**
+   * WO-2026-12 F-2: the Status updates view reports the project's reporting state after
+   * loading, a submit or a request — the badge and the request flag follow without
+   * reloading the project.
+   */
+  onStatusUpdateState(state: ProjectStatusUpdateState): void {
+    this.staleAfterDays = state.staleAfterDays || this.staleAfterDays;
+    if (!this.project || this.project.id !== state.projectId) return;
+    this.project = {
+      ...this.project,
+      isStale: state.isStale,
+      lastStatusUpdateAt: state.lastStatusUpdateAt ?? null,
+      daysSinceStatusUpdate: state.daysSinceStatusUpdate ?? null,
+      canRequestStatusUpdate: state.canRequestStatusUpdate,
+    };
+  }
+
   setView(view: ProjectView): void {
     storeProjectView(view);
     this.view.set(view);

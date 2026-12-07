@@ -111,6 +111,22 @@ public class ProjectResponseDto
     /// </summary>
     public List<ProjectStatus> AllowedStatuses { get; set; } = new();
 
+    // ── Status updates (WO-2026-12 F-2) ─────────────────────────────────────
+    /// <summary>When the project's last status update was submitted; null when there is none yet.</summary>
+    public DateTime? LastStatusUpdateAt { get; set; }
+
+    /// <summary>Whole days since <see cref="LastStatusUpdateAt"/>; null when there is none yet.</summary>
+    public int? DaysSinceStatusUpdate { get; set; }
+
+    /// <summary>
+    /// Active or On Hold, and the last submitted update — with none yet, the actual start, else the
+    /// creation — lies more than <c>Portfolio:StaleAfterDays</c> (14) days back (<c>StatusUpdateRules.IsStale</c>).
+    /// </summary>
+    public bool IsStale { get; set; }
+
+    /// <summary>The caller may press "Request status update" (<c>ProjectAccess.CanRequestStatusUpdate</c>).</summary>
+    public bool CanRequestStatusUpdate { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
 

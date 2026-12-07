@@ -165,6 +165,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
     public DbSet<Milestone>         Milestones           => Set<Milestone>();
     public DbSet<ProjectRisk>       ProjectRisks         => Set<ProjectRisk>();
     public DbSet<ProjectScheduleChange> ProjectScheduleChanges => Set<ProjectScheduleChange>();   // WO-2026-11 P-4b
+    public DbSet<ProjectStatusUpdate>        ProjectStatusUpdates        => Set<ProjectStatusUpdate>();          // WO-2026-12 F-2
+    public DbSet<ProjectStatusUpdateRequest> ProjectStatusUpdateRequests => Set<ProjectStatusUpdateRequest>();   // WO-2026-12 F-2
 
     // ── Email feature sets ───────────────────────────────────────────────────
     public DbSet<EmailTemplate>     EmailTemplates       => Set<EmailTemplate>();
@@ -356,6 +358,23 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
                 || c.Project.Workspace.Admins.Any(a => a.AdminUserId == CurrentUserId)
                 || c.Project.Workspace.Members.Any(wm => wm.UserId == CurrentUserId)
                 || ProjectRoleProjectIds.Contains(c.ProjectId)));
+        // Project status updates (WO-2026-12 F-2) are written like the action-update
+        // filter: a draft is visible to its author only — no query, Admin's included,
+        // returns someone else's draft — and every row follows its project (hidden with
+        // a deleted project and for anyone who cannot see it). Project → Workspace only.
+        modelBuilder.Entity<ProjectStatusUpdate>().HasQueryFilter(u => !u.IsDeleted
+            && !u.Project.IsDeleted
+            && (CurrentUserId == null || u.Status == ProjectStatusUpdateStatus.Submitted || u.AuthorUserId == CurrentUserId)
+            && (CurrentUserId == null || !u.Project.Workspace.IsPrivate
+                || u.Project.Workspace.Admins.Any(a => a.AdminUserId == CurrentUserId)
+                || u.Project.Workspace.Members.Any(wm => wm.UserId == CurrentUserId)
+                || ProjectRoleProjectIds.Contains(u.ProjectId)));
+        // Status-update requests (F-2) follow their project, like the schedule changes.
+        modelBuilder.Entity<ProjectStatusUpdateRequest>().HasQueryFilter(r => !r.Project.IsDeleted
+            && (CurrentUserId == null || !r.Project.Workspace.IsPrivate
+                || r.Project.Workspace.Admins.Any(a => a.AdminUserId == CurrentUserId)
+                || r.Project.Workspace.Members.Any(wm => wm.UserId == CurrentUserId)
+                || ProjectRoleProjectIds.Contains(r.ProjectId)));
         modelBuilder.Entity<ProjectApprovalRequest>().HasQueryFilter(r => !r.IsDeleted);
         modelBuilder.Entity<StrategicPlanApprovalRequest>().HasQueryFilter(r => !r.IsDeleted);
         modelBuilder.Entity<KpiActual>().HasQueryFilter(a => !a.IsDeleted);

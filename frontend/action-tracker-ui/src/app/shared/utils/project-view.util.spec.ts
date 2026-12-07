@@ -45,6 +45,17 @@ describe('project-view.util (WO-2026-11 P-3)', () => {
     expect(store.get(PROJECT_VIEW_STORAGE_KEY)).toBe('risks');
   });
 
+  it('knows the Status updates view (WO-2026-12 F-2): deep link from the notifications, stored choice', () => {
+    expect(parseProjectView('updates')).toBe('updates');
+    expect(parseProjectView(' Updates ')).toBe('updates');
+    expect(resolveProjectView('updates', 'gantt')).toBe('updates');
+    expect(resolveProjectView(null, 'updates')).toBe('updates');
+    expect(resolveProjectView('status-updates', null)).toBe('gantt');
+    const store = new Map<string, string>();
+    storeProjectView('updates', { setItem: (k: string, v: string) => { store.set(k, v); } });
+    expect(store.get(PROJECT_VIEW_STORAGE_KEY)).toBe('updates');
+  });
+
   it('works without storage or when storage throws', () => {
     const throwing = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
     expect(readStoredProjectView(null)).toBeNull();

@@ -102,6 +102,18 @@ export interface ProjectResponse {
    * Active or On Hold. Items carry their own flag.
    */
   plannedDatesFrozen?: boolean;
+  /** WO-2026-12 F-2: when the last status update was submitted; missing when there is none. */
+  lastStatusUpdateAt?: string | null;
+  /** F-2: calendar days since the last submitted status update; missing when there is none. */
+  daysSinceStatusUpdate?: number | null;
+  /**
+   * F-2 (Q6): an Active or On Hold project with no submitted status update for more than
+   * `Portfolio:StaleAfterDays` (14) days — counted from the last update, else the actual
+   * start, else the creation. Never true for other statuses.
+   */
+  isStale?: boolean;
+  /** F-2 (Q8): the caller may press "Request status update" (sponsor, viewer or manager; Active / On Hold). */
+  canRequestStatusUpdate?: boolean;
   createdAt: string;
   updatedAt?: string;
   projectTypeLabel: string;

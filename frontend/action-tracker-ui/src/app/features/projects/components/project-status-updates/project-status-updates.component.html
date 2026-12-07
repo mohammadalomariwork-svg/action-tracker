@@ -1,0 +1,274 @@
+@if (canView()) {
+<section class="psu" aria-labelledby="psu-heading">
+
+  <!-- ── Header: state, stale notice, request ───────────────────── -->
+  <div class="psu-header">
+    <div class="psu-header__main">
+      <h2 id="psu-heading" class="psu-heading" tabindex="-1">
+        <i class="bi bi-megaphone me-2" aria-hidden="true"></i>Status updates
+      </h2>
+      @if (list(); as l) {
+        <p class="psu-summary">
+          @if (l.lastStatusUpdateAt) {
+            Last update submitted {{ l.lastStatusUpdateAt | date:'d MMM y' }}@if (lastUpdateAgo(); as ago) { ({{ ago }})}.
+          } @else {
+            No status update has been submitted yet.
+          }
+        </p>
+        @if (l.isStale) {
+          <p class="psu-stale">
+            <i class="bi bi-clock-history" aria-hidden="true"></i>
+            <span><strong>Stale:</strong> no status update for more than {{ l.staleAfterDays }} days.</span>
+          </p>
+        }
+      }
+    </div>
+
+    @if (list(); as l) {
+      <div class="psu-request">
+        @if (l.canRequestStatusUpdate) {
+          <button *appHasPermission="'Projects'; action: 'View'" type="button" id="psu-request-btn"
+                  class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                  [disabled]="requesting() || !!requestBlockedUntil()"
+                  [attr.aria-describedby]="l.lastRequest ? 'psu-request-note' : null"
+                  (click)="askRequest($any($event.currentTarget))">
+            @if (requesting()) {
+              <span class="spinner-border spinner-border-sm" role="status"></span>Requesting…
+            } @else {
+              <i class="bi bi-bell" aria-hidden="true"></i>Request status update
+            }
+          </button>
+        }
+        @if (l.lastRequest; as r) {
+          <p id="psu-request-note" class="psu-muted psu-request__note" tabindex="-1">
+            Last requested by {{ r.requestedByName }} on {{ r.requestedAt | date:'d MMM y, HH:mm' }}.
+            @if (requestBlockedUntil(); as until) {
+              A new request is possible after {{ until | date:'d MMM y, HH:mm' }}.
+            }
+          </p>
+        }
+        @if (requestError(); as e) {
+          <div class="psu-callout psu-callout--inline" role="alert">{{ e }}</div>
+        }
+      </div>
+    }
+  </div>
+
+  @if (loading() && !list()) {
+    <p class="psu-muted mb-0" role="status">Loading status updates…</p>
+  }
+  @if (loadFailed()) {
+    <div class="psu-callout" role="alert">
+      Status updates could not be loaded.
+      <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="load()">Try again</button>
+    </div>
+  }
+
+  @if (list(); as l) {
+    <!-- ── The caller's draft, or the form for a new update ─────── -->
+    @if (myDraft(); as d) {
+      <div class="psu-block">
+        <h3 class="psu-subheading">
+          Your draft <span class="psu-badge psu-badge--draft">only you can see it</span>
+        </h3>
+        <article class="psu-entry psu-entry--draft" [id]="'psu-entry-' + d.id" tabindex="-1"
+                 [attr.aria-busy]="busyId() === d.id" aria-label="Your draft status update">
+          @if (editingId() === d.id) {
+            <ng-container *ngTemplateOutlet="formTpl; context: { mode: 'edit' }"></ng-container>
+          } @else {
+            <ng-container *ngTemplateOutlet="entryTpl; context: { $implicit: d }"></ng-container>
+            @if (d.canEdit && l.canWrite) {
+              <div *appHasPermission="'Projects'; action: 'Edit'" class="psu-entry__actions">
+                <button type="button" class="btn btn-sm psu-btn" [id]="'psu-editbtn-' + d.id"
+                        [disabled]="busyId() === d.id" (click)="startEdit(d)">
+                  <i class="bi bi-pencil" aria-hidden="true"></i>Edit<span class="visually-hidden"> draft</span>
+                </button>
+                <button type="button" class="btn btn-sm psu-btn psu-btn--primary" [id]="'psu-submitbtn-' + d.id"
+                        [disabled]="busyId() === d.id" (click)="askSubmitDraft(d, $any($event.currentTarget))">
+                  <i class="bi bi-send" aria-hidden="true"></i>Submit<span class="visually-hidden"> draft</span>
+                </button>
+                <button type="button" class="btn btn-sm psu-btn psu-btn--danger" [id]="'psu-deletebtn-' + d.id"
+                        [disabled]="busyId() === d.id" (click)="askDelete(d, $any($event.currentTarget))">
+                  <i class="bi bi-trash" aria-hidden="true"></i>Delete<span class="visually-hidden"> draft</span>
+                </button>
+              </div>
+            }
+          }
+        </article>
+      </div>
+    } @else if (l.canWrite) {
+      <ng-container *appHasPermission="'Projects'; action: 'Edit'">
+        <ng-container *ngTemplateOutlet="formTpl; context: { mode: 'new' }"></ng-container>
+      </ng-container>
+    }
+
+    <!-- ── Latest, then the history ─────────────────────────────── -->
+    <div class="psu-block">
+      <h3 class="psu-subheading">Latest</h3>
+      @if (latest(); as u) {
+        <article id="psu-latest" class="psu-entry psu-entry--latest" tabindex="-1" aria-label="Latest status update">
+          <ng-container *ngTemplateOutlet="entryTpl; context: { $implicit: u }"></ng-container>
+        </article>
+      } @else {
+        <p class="psu-muted psu-empty">No status update has been submitted yet.</p>
+      }
+    </div>
+
+    @if (history().length > 0) {
+      <div class="psu-block">
+        <h3 class="psu-subheading">Earlier updates ({{ history().length }})</h3>
+        <ol class="psu-list" aria-label="Earlier status updates">
+          @for (u of history(); track u.id) {
+            <li class="psu-entry" [id]="'psu-entry-' + u.id" tabindex="-1">
+              <ng-container *ngTemplateOutlet="entryTpl; context: { $implicit: u }"></ng-container>
+            </li>
+          }
+        </ol>
+      </div>
+    }
+  }
+</section>
+
+<!-- One update, read-only. Every value is interpolated as text — never markup. -->
+<ng-template #entryTpl let-u>
+  <div class="psu-entry__header">
+    <span class="psu-avatar" aria-hidden="true">{{ initial(u.authorName) }}</span>
+    <span class="psu-author">{{ u.authorName }}</span>
+    @if (u.isDraft) {
+      <span class="psu-badge psu-badge--draft">Draft</span>
+      <span class="psu-date">Saved {{ (u.updatedAt ?? u.createdAt) | date:'d MMM y, HH:mm' }}</span>
+    } @else {
+      <span class="psu-date">Submitted
+        <time [attr.datetime]="u.submittedAt">{{ u.submittedAt | date:'d MMM y, HH:mm' }}</time></span>
+    }
+    <span class="psu-report-date">
+      <i class="bi bi-calendar-event" aria-hidden="true"></i>Report date
+      <time [attr.datetime]="u.reportDate">{{ u.reportDate | date:'d MMM y':'UTC' }}</time>
+    </span>
+  </div>
+  @if (u.headlineIssue) {
+    <p class="psu-headline">
+      <i class="bi bi-flag-fill" aria-hidden="true"></i>
+      <span class="visually-hidden">Headline issue: </span>{{ u.headlineIssue }}
+    </p>
+  }
+  <dl class="psu-dl">
+    @for (f of fields; track f.key) {
+      @if (f.key !== 'headlineIssue' && u[f.key]) {
+        <div class="psu-dl__row" [class.psu-dl__row--ask]="f.key === 'askOfSponsor'">
+          <dt>{{ f.label }}</dt>
+          <dd>{{ u[f.key] }}</dd>
+        </div>
+      }
+    }
+  </dl>
+</ng-template>
+
+<!-- The compose form: a new update, or the caller's draft being edited. -->
+<ng-template #formTpl let-mode="mode">
+  <form class="psu-form" novalidate (submit)="$event.preventDefault()"
+        [attr.aria-label]="mode === 'edit' ? 'Edit your draft status update' : 'New status update'">
+    @if (mode === 'new') {
+      <h3 class="psu-subheading psu-form__title">New status update</h3>
+    }
+    <div class="psu-form__date">
+      <label class="form-label psu-label" for="psu-report-date">Report date</label>
+      <input id="psu-report-date" type="date" class="form-control form-control-sm psu-date-input" required
+             [max]="today()" [value]="effectiveDate()" [disabled]="saving() !== null"
+             aria-describedby="psu-report-date-help" (change)="setReportDate($event)" />
+      <span id="psu-report-date-help" class="psu-muted">The day the update describes — not after today.</span>
+    </div>
+
+    @for (f of fields; track f.key) {
+      <div class="psu-field">
+        <div class="psu-field__top">
+          <label class="form-label psu-label" [for]="'psu-f-' + f.key">{{ f.label }}</label>
+          <span class="psu-count" [id]="'psu-c-' + f.key" [class.psu-count--full]="length(f.key) >= f.max">
+            {{ length(f.key) }} / {{ f.max }}<span class="visually-hidden"> characters</span>
+          </span>
+        </div>
+        @if (f.multiline) {
+          <textarea [id]="'psu-f-' + f.key" class="form-control psu-input" rows="3"
+                    [attr.maxlength]="f.max" [value]="texts()[f.key]" [placeholder]="f.placeholder"
+                    [disabled]="saving() !== null" [attr.aria-describedby]="'psu-c-' + f.key"
+                    (input)="setText(f.key, $event)"></textarea>
+        } @else {
+          <input type="text" [id]="'psu-f-' + f.key" class="form-control form-control-sm psu-input"
+                 [attr.maxlength]="f.max" [value]="texts()[f.key]" [placeholder]="f.placeholder"
+                 [disabled]="saving() !== null" [attr.aria-describedby]="'psu-c-' + f.key"
+                 (input)="setText(f.key, $event)" />
+        }
+      </div>
+    }
+
+    @if (shownProblems().length > 0) {
+      <div id="psu-problems" class="psu-callout" role="alert" tabindex="-1">
+        @if (shownProblems().length === 1) {
+          {{ shownProblems()[0] }}
+        } @else {
+          <ul class="mb-0 ps-3">
+            @for (p of shownProblems(); track p) { <li>{{ p }}</li> }
+          </ul>
+        }
+      </div>
+    }
+    @if (formError(); as e) {
+      <div id="psu-form-error" class="psu-callout" role="alert" tabindex="-1">{{ e }}</div>
+    }
+
+    <p class="psu-muted psu-help">
+      A draft is visible only to you. A submitted update is shared with everyone who can see this project
+      and cannot be changed or deleted.
+    </p>
+    <div class="psu-form__buttons">
+      @if (mode === 'edit') {
+        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="saving() !== null"
+                (click)="cancelEdit()">Cancel</button>
+        <button type="button" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
+                [disabled]="saving() !== null" (click)="saveDraft()">
+          @if (saving() === 'draft') {
+            <span class="spinner-border spinner-border-sm" role="status"></span>Saving…
+          } @else {
+            <i class="bi bi-floppy" aria-hidden="true"></i>Save draft
+          }
+        </button>
+      } @else {
+        <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+                [disabled]="saving() !== null" (click)="saveDraft()">
+          @if (saving() === 'draft') {
+            <span class="spinner-border spinner-border-sm" role="status"></span>Saving…
+          } @else {
+            <i class="bi bi-floppy" aria-hidden="true"></i>Save draft
+          }
+        </button>
+        <button type="button" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
+                [disabled]="saving() !== null" (click)="askSubmitNew($any($event.currentTarget))">
+          @if (saving() === 'submit') {
+            <span class="spinner-border spinner-border-sm" role="status"></span>Submitting…
+          } @else {
+            <i class="bi bi-send" aria-hidden="true"></i>Submit
+          }
+        </button>
+      }
+    </div>
+  </form>
+</ng-template>
+
+<app-confirm-dialog #submitDialog
+                    title="Submit status update"
+                    [message]="submitMessage"
+                    confirmLabel="Submit"
+                    (confirmed)="onSubmitConfirmed($event)" />
+
+<app-confirm-dialog #deleteDialog
+                    title="Delete draft"
+                    message="Delete this draft? Nobody else has seen it."
+                    confirmLabel="Delete" [danger]="true"
+                    (confirmed)="onDeleteConfirmed($event)" />
+
+<app-confirm-dialog #requestDialog
+                    title="Request status update"
+                    [message]="requestMessage"
+                    confirmLabel="Request"
+                    (confirmed)="onRequestConfirmed($event)" />
+}

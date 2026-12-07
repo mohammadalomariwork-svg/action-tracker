@@ -4,10 +4,11 @@
  * the last view the user chose in this browser (localStorage); otherwise the Gantt.
  * Only a choice made on the switch is remembered, not a deep link.
  * WO-2026-11 P-5: a third view, Risks (the project's risk register).
+ * WO-2026-12 F-2: a fourth, Status updates (`?view=updates` — the notifications link there).
  */
-export type ProjectView = 'gantt' | 'list' | 'risks';
+export type ProjectView = 'gantt' | 'list' | 'risks' | 'updates';
 
-export const PROJECT_VIEWS: readonly ProjectView[] = ['gantt', 'list', 'risks'];
+export const PROJECT_VIEWS: readonly ProjectView[] = ['gantt', 'list', 'risks', 'updates'];
 
 export const DEFAULT_PROJECT_VIEW: ProjectView = 'gantt';
 export const PROJECT_VIEW_STORAGE_KEY = 'ku-project-view';

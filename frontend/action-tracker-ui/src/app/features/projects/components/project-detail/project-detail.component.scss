@@ -550,4 +550,44 @@ $stat-purple:  var(--accent2, #7C5CFC);
       font-weight: 600;
     }
   }
+
+  // WO-2026-12 F-2: a stale project — a small amber dot on the Status updates button
+  // (the word "stale" is in the visually hidden text and on the badge by the title).
+  &__stale {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--warn);
+    box-shadow: 0 0 0 1px var(--bd);
+  }
+}
+
+// WO-2026-12 F-2: four views — at phone width the switch wraps instead of overflowing.
+@media (max-width: 575.98px) {
+  .pd-view-switch { flex-wrap: wrap; }
+}
+
+// WO-2026-12 F-2: the stale badge by the project title — text on an amber tint stays --t1
+// (plain amber text falls under 4.5:1 on the dark surface); a button that opens Status updates.
+.pd-stale-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--warn);
+  border-radius: 999px;
+  background: rgba(var(--warnr), 0.18);
+  color: var(--t1);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+  cursor: pointer;
+
+  i { color: var(--t1); }
+  &:hover { background: rgba(var(--warnr), 0.28); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+
+@media print {
+  .pd-stale-badge { border-color: #222; background: #fff; color: #222; }
 }

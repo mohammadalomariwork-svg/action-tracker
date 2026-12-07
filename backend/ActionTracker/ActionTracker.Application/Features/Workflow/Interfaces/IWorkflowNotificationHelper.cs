@@ -62,4 +62,21 @@ public interface IWorkflowNotificationHelper
     /// </summary>
     Task NotifyProjectPlannedEndChangedAsync(
         Guid projectId, DateTime oldEnd, DateTime newEnd, string? reason, string? actorUserId);
+
+    // ── Project status updates (WO-2026-12 F-2) ──────────────────────────────
+
+    /// <summary>
+    /// Q8: someone asked for a status update. In-app and e-mail (<c>Project.StatusUpdateRequested</c>)
+    /// to the lead PM and the additional PMs (<c>StatusUpdateRecipients.ForRequestAsync</c>) — never the
+    /// requester; inactive users are skipped. Loads the request by id (runs after the request); a
+    /// deleted project sends nothing. Every e-mail value is HTML-encoded.
+    /// </summary>
+    Task NotifyStatusUpdateRequestedAsync(Guid requestId);
+
+    /// <summary>
+    /// A status update was submitted (owner, F-2 go-ahead): in-app only, no e-mail, to the sponsors and
+    /// to everyone who requested an update since the previous submitted one and still sees the project
+    /// (<c>StatusUpdateRecipients.ForSubmitAsync</c>) — never the author; inactive users are skipped.
+    /// </summary>
+    Task NotifyStatusUpdateSubmittedAsync(Guid updateId);
 }

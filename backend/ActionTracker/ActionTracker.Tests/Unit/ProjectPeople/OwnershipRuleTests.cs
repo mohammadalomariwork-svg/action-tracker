@@ -654,4 +654,77 @@ public class OwnershipRuleTests
         }
         mismatches.Should().BeEmpty();
     }
+    // ── WO-2026-12 F-2: status updates — canRequestStatusUpdate and canWrite equal the real request / write ──
+
+    private static ActionTracker.Application.Features.ProjectStatusUpdates.Services.ProjectStatusUpdateService StatusUpdateSvc(AppDbContext db) => new(
+        db, Mock.Of<IWorkCalendarService>(), new ActionTracker.Infrastructure.Services.StatusUpdateRequestRecorder(db),
+        Mock.Of<IServiceScopeFactory>(), NullLogger<ActionTracker.Application.Features.ProjectStatusUpdates.Services.ProjectStatusUpdateService>.Instance,
+        Options.Create(new ActionTracker.Application.Features.Dashboards.Widgets.PortfolioOptions()));
+
+    [Fact]
+    public async Task F2_canRequestStatusUpdate_and_canWrite_equal_the_real_request_and_write_for_everyone_in_every_status()
+    {
+        var mismatches = new List<string>();
+        var nobodyToAsk = new List<string>();
+        foreach (var user in People)
+        {
+            using var ctx = new Ctx();
+            var db = ctx.As(user);
+            var projects = await db.Projects.AsNoTracking()
+                .Select(p => new ProjectFacts(p.Id, p.WorkspaceId, p.ProjectManagerUserId, p.Status)).ToListAsync();
+            var many = await new ProjectAccessService(db).GetManyAsync(projects);
+            foreach (var p in projects)
+            {
+                // The same flags on the project response and on the status-update state.
+                var dto = (await ProjectSvc(ctx.As(user)).GetByIdAsync(p.ProjectId, default))!;
+                if (dto.CanRequestStatusUpdate != many[p.ProjectId].CanRequestStatusUpdate)
+                    mismatches.Add($"{user} {Name(p.ProjectId)}: project response {dto.CanRequestStatusUpdate}, access {many[p.ProjectId].CanRequestStatusUpdate}");
+                var state = await StatusUpdateSvc(ctx.As(user)).GetLatestAsync(p.ProjectId);
+                if (state.CanRequestStatusUpdate != dto.CanRequestStatusUpdate || state.CanWrite != dto.CanManage)
+                    mismatches.Add($"{user} {Name(p.ProjectId)}: state request {state.CanRequestStatusUpdate} / write {state.CanWrite}, project {dto.CanRequestStatusUpdate} / {dto.CanManage}");
+
+                bool asked;
+                using (var copy = new Ctx())
+                {
+                    try
+                    {
+                        await StatusUpdateSvc(copy.As(user)).RequestAsync(p.ProjectId, user);
+                        asked = true;
+                    }
+                    catch (ActionTracker.Application.Features.ProjectStatusUpdates.ProjectStatusUpdateConflictException ex)
+                        when (ex.Message == ActionTracker.Application.Features.ProjectStatusUpdates.ProjectStatusUpdateConflictException.NobodyToAsk)
+                    {
+                        // The right is there; the project has nobody else to ask (a state, like the 24-hour window).
+                        nobodyToAsk.Add($"{user} {Name(p.ProjectId)}");
+                        asked = true;
+                    }
+                    catch (Exception ex) when (ex is ProjectAccessDeniedException or KeyNotFoundException or InvalidOperationException)
+                    {
+                        asked = false;
+                    }
+                }
+                if (many[p.ProjectId].CanRequestStatusUpdate != asked)
+                    mismatches.Add($"{user} request {Name(p.ProjectId)}: flag {many[p.ProjectId].CanRequestStatusUpdate}, server {asked}");
+
+                using (var copy = new Ctx())
+                {
+                    var wrote = await Succeeds(() => StatusUpdateSvc(copy.As(user)).CreateAsync(p.ProjectId,
+                        new() { ReportDate = DateTime.UtcNow.Date, Done = "d" }, user));
+                    if (many[p.ProjectId].CanManage != wrote)
+                        mismatches.Add($"{user} write {Name(p.ProjectId)}: canWrite {many[p.ProjectId].CanManage}, server {wrote}");
+                }
+            }
+        }
+        mismatches.Should().BeEmpty();
+        // Only the lead PM of a project without another PM has nobody to ask.
+        nobodyToAsk.Should().OnlyContain(s => s.StartsWith(Lead + " ") || s.StartsWith(PrivLead + " "));
+
+        // The approved table on the Active project: sponsors, viewers and managers; Admin and PMO Head through managing.
+        using var check = new Ctx();
+        async Task<bool> CanAsk(string u) => (await new ProjectAccessService(check.As(u)).GetAsync(ActiveProject))?.CanRequestStatusUpdate == true;
+        foreach (var u in new[] { Lead, WsAdmin, AdminRole, PmoHead }) (await CanAsk(u)).Should().BeTrue(u);
+        foreach (var u in new[] { Member, Creator, Assignee, Outsider, PmoAnalyst, PrivAdmin }) (await CanAsk(u)).Should().BeFalse(u);
+        async Task<bool> CanAskDraft(string u) => (await new ProjectAccessService(check.As(u)).GetAsync(DraftProject))?.CanRequestStatusUpdate == true;
+        foreach (var u in new[] { Lead, AddPm, Sponsor, Viewer, Team, AdminRole }) (await CanAskDraft(u)).Should().BeFalse(u + " (Draft is not watched)");
+    }
 }

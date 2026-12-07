@@ -73,6 +73,10 @@ public sealed class ProjectAccessDeniedException : UnauthorizedAccessException
     public const string ProjectRequestReviewersOnly =
         "Only the people who manage this action item's project can review its requests.";
 
+    /// <summary>WO-2026-12 F-2 (Q8): "Request status update".</summary>
+    public const string StatusUpdateRequestOnly =
+        "Only the project's sponsors, viewers and managers, an Admin or the PMO Head can ask for a status update.";
+
     public const string NoMove =
         "Through your project role you cannot move an action item to another workspace or project.";
 

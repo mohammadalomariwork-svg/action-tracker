@@ -88,6 +88,20 @@ public class ProjectAccessService : IProjectAccessService
     }
 
     /// <inheritdoc />
+    public async Task<ProjectAccess> EnsureCanRequestStatusUpdateAsync(Guid projectId)
+    {
+        var access = await GetAsync(projectId)
+            ?? throw new KeyNotFoundException($"Project {projectId} not found.");
+        if (!(access.IsSystem || access.IsSponsor || access.IsViewer || access.CanManage))
+            throw new ProjectAccessDeniedException(ProjectAccessDeniedException.StatusUpdateRequestOnly);
+        if (!access.CanRequestStatusUpdate)
+            throw new ActionTracker.Application.Features.ProjectStatusUpdates.ProjectStatusUpdateConflictException(
+                ActionTracker.Application.Features.ProjectStatusUpdates.ProjectStatusUpdateConflictException.NotWatched(
+                    ActionTracker.Application.Common.Extensions.EnumExtensions.GetDescription(access.Status).ToLowerInvariant()));
+        return access;
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyDictionary<Guid, ProjectAccess>> GetManyAsync(IReadOnlyCollection<ProjectFacts> projects)
     {
         var result = new Dictionary<Guid, ProjectAccess>();

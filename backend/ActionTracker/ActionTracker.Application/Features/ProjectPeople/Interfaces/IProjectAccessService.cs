@@ -59,6 +59,17 @@ public sealed record ProjectAccess(
     /// </summary>
     public bool CanChangePlannedDates => CanManage && ProjectContentRules.PlannedDatesEditable(Status, managesProject: true);
 
+    /// <summary>
+    /// WO-2026-12 F-2 (Q8): may press "Request status update" — a sponsor or viewer of the
+    /// project, or whoever manages it (<see cref="CanManage"/>: its PMs, the workspace's
+    /// admins, Admin, PMO Head) — on a project whose reporting is watched (Active, On Hold:
+    /// <see cref="ActionTracker.Application.Features.Dashboard.StatusUpdateRules.IsWatched"/>).
+    /// Whether a request was already made in the last 24 hours is not part of the right.
+    /// </summary>
+    public bool CanRequestStatusUpdate =>
+        (IsSystem || IsSponsor || IsViewer || CanManage)
+        && ActionTracker.Application.Features.Dashboard.StatusUpdateRules.IsWatched(Status);
+
     /// <summary>The caller's roles on the project, lead PM first (wire names).</summary>
     public IReadOnlyList<string> Roles
     {
@@ -146,6 +157,14 @@ public interface IProjectAccessService
     /// <see cref="ProjectAccessDeniedException"/> (403) when the caller may not manage it.
     /// </summary>
     Task<ProjectAccess> EnsureCanManageAsync(Guid projectId, bool includeDeleted = false);
+
+    /// <summary>
+    /// WO-2026-12 F-2 (Q8): ask the project's managers for a status update —
+    /// <see cref="ProjectAccess.CanRequestStatusUpdate"/>. 404 when the project is hidden,
+    /// 403 (<see cref="ProjectAccessDeniedException.StatusUpdateRequestOnly"/>) when the
+    /// caller is not a sponsor, viewer or manager of it, 409 when it is not Active or On Hold.
+    /// </summary>
+    Task<ProjectAccess> EnsureCanRequestStatusUpdateAsync(Guid projectId);
 
     /// <summary>
     /// Whether the caller may work on the action item (edit, status, requests,

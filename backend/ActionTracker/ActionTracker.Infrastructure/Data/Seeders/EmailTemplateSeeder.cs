@@ -251,6 +251,19 @@ public static class EmailTemplateSeeder
                 CreatedAt = now,
             },
 
+            // WO-2026-12 F-2 (Q8)
+            new()
+            {
+                Id          = new Guid("b2c3d4e5-0103-4000-8000-000000000103"),
+                TemplateKey = "Project.StatusUpdateRequested",
+                Name        = "Project Status Update Requested",
+                Subject     = "Status update requested: {{ProjectName}} ({{ProjectCode}})",
+                Description = "Sent to the lead project manager and the additional project managers when someone asks for a project status update (not to the person who asked).",
+                HtmlBody    = BuildProjectStatusUpdateRequestedBody(),
+                IsActive  = true,
+                CreatedAt = now,
+            },
+
             // ── Project templates ───────────────────────────────���────────────
             new()
             {
@@ -571,6 +584,20 @@ public static class EmailTemplateSeeder
         "<tr><td style=\"padding: 8px; font-weight: 600;\">Reason:</td><td style=\"padding: 8px;\">{{Reason}}</td></tr>" +
         "</table>" +
         "<a href=\"{{ProjectUrl}}\" style=\"display: inline-block; padding: 10px 24px; background-color: #0F52BA; color: #fff; text-decoration: none; border-radius: 4px;\">View Project</a>" +
+        "<p style=\"margin-top: 24px; font-size: 12px; color: #666;\">This is an automated message from KU Action Tracker.</p>" +
+        "</div>";
+
+    private static string BuildProjectStatusUpdateRequestedBody() =>
+        "<div style=\"font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto;\">" +
+        "<h2 style=\"color: #0F52BA;\">Project Status Update Requested</h2>" +
+        "<p>Hi {{RecipientName}},</p>" +
+        "<p><strong>{{RequesterName}}</strong> asked for a status update on the following project. Please submit one from the project's Status updates view.</p>" +
+        "<table style=\"width: 100%; border-collapse: collapse; margin: 16px 0;\">" +
+        "<tr><td style=\"padding: 8px; font-weight: 600; width: 160px;\">Project:</td><td style=\"padding: 8px;\">{{ProjectName}} ({{ProjectCode}})</td></tr>" +
+        "<tr><td style=\"padding: 8px; font-weight: 600;\">Workspace:</td><td style=\"padding: 8px;\">{{WorkspaceName}}</td></tr>" +
+        "<tr><td style=\"padding: 8px; font-weight: 600;\">Last update:</td><td style=\"padding: 8px;\">{{LastUpdateText}}</td></tr>" +
+        "</table>" +
+        "<a href=\"{{ProjectUrl}}\" style=\"display: inline-block; padding: 10px 24px; background-color: #0F52BA; color: #fff; text-decoration: none; border-radius: 4px;\">Open Status Updates</a>" +
         "<p style=\"margin-top: 24px; font-size: 12px; color: #666;\">This is an automated message from KU Action Tracker.</p>" +
         "</div>";
 

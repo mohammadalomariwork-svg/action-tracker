@@ -38,6 +38,8 @@ public class ProjectService : IProjectService
     private readonly IProjectClassificationService _classifications;
     private readonly IProjectPeopleService _people;     // WO-2026-11 P-2
     private readonly IProjectAccessService _access;     // WO-2026-11 P-2
+    private readonly int _staleAfterDays;               // WO-2026-12 F-2
+    private readonly TimeProvider _clock;               // WO-2026-12 F-2
 
     public ProjectService(
         IAppDbContext db,
@@ -48,8 +50,12 @@ public class ProjectService : IProjectService
         IServiceScopeFactory scopeFactory,
         IWorkCalendarService calendars,
         IProjectClassificationService classifications,
-        IProjectPeopleService people)
+        IProjectPeopleService people,
+        IOptions<ActionTracker.Application.Features.Dashboards.Widgets.PortfolioOptions>? portfolioOptions = null,
+        TimeProvider? clock = null)
     {
+        _staleAfterDays      = (portfolioOptions?.Value ?? new()).EffectiveStaleAfterDays;
+        _clock               = clock ?? TimeProvider.System;
         _db                  = db;
         _logger              = logger;
         _emailSender         = emailSender;
@@ -223,6 +229,35 @@ public class ProjectService : IProjectService
             item.CanManageItems = a.CanManageItems;
             item.ItemsLockedReason = a.CanManage ? ProjectContentRules.ClosedReason(item.Status) : null;
             item.PlannedDatesFrozen = !a.CanChangePlannedDates;   // per caller since P-4b
+            item.CanRequestStatusUpdate = a.CanRequestStatusUpdate;   // WO-2026-12 F-2
+        }
+
+        await FillStatusUpdateStateAsync(items);
+    }
+
+    /// <summary>
+    /// WO-2026-12 F-2: the stale rule on every project response — one grouped query for the last
+    /// submitted update of each project, then <c>StatusUpdateRules</c>.
+    /// </summary>
+    private async Task FillStatusUpdateStateAsync(IReadOnlyCollection<ProjectResponseDto> items)
+    {
+        var ids = items.Select(i => i.Id).Distinct().ToList();
+        var last = await _db.ProjectStatusUpdates.AsNoTracking()
+            .Where(u => ids.Contains(u.ProjectId) && u.Status == ProjectStatusUpdateStatus.Submitted)
+            .GroupBy(u => u.ProjectId)
+            .Select(g => new { ProjectId = g.Key, LastSubmittedAt = g.Max(u => u.SubmittedAt) })
+            .ToDictionaryAsync(x => x.ProjectId, x => x.LastSubmittedAt);
+
+        var now = _clock.GetUtcNow().UtcDateTime;
+        foreach (var item in items)
+        {
+            var lastSubmittedAt = last.GetValueOrDefault(item.Id);
+            item.LastStatusUpdateAt    = lastSubmittedAt;
+            item.DaysSinceStatusUpdate = lastSubmittedAt is { } at
+                ? ActionTracker.Application.Features.Dashboard.StatusUpdateRules.DaysSince(at, now)
+                : null;
+            item.IsStale = ActionTracker.Application.Features.Dashboard.StatusUpdateRules.IsStale(
+                item.Status, lastSubmittedAt, item.ActualStartDate, item.CreatedAt, now, _staleAfterDays);
         }
     }
 

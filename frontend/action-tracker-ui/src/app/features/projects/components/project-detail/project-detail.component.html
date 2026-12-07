@@ -42,6 +42,14 @@
               @if (project.isDeleted) {
                 <span class="badge bg-danger">Deleted</span>
               }
+              @if (project.isStale) {
+                <!-- WO-2026-12 F-2: Active / On Hold with no submitted status update for more than 14 days -->
+                <button type="button" id="pd-stale-badge" class="pd-stale-badge" (click)="setView('updates')"
+                        [title]="'No status update for more than ' + staleAfterDays + ' days. Open Status updates.'">
+                  <i class="bi bi-clock-history" aria-hidden="true"></i>{{ staleBadgeText() }}
+                  <span class="visually-hidden"> — open Status updates</span>
+                </button>
+              }
             </div>
           </div>
         </div>
@@ -477,7 +485,7 @@
       </div>
     }
 
-    <!-- ── Views: Gantt (default) or List (WO-2026-11 P-3), Risks (P-5) ── -->
+    <!-- ── Views: Gantt (default) or List (WO-2026-11 P-3), Risks (P-5), Status updates (WO-2026-12 F-2) ── -->
     <div class="pd-view-bar mb-3">
       <div class="pd-view-switch" role="group" aria-label="Project view">
         <button type="button" id="pd-view-gantt" class="pd-view-switch__btn" [class.is-active]="view() === 'gantt'"
@@ -499,6 +507,14 @@
             <span class="visually-hidden">(none open)</span>
           }
         </button>
+        <button type="button" id="pd-view-updates" class="pd-view-switch__btn" [class.is-active]="view() === 'updates'"
+                [attr.aria-pressed]="view() === 'updates'" (click)="setView('updates')">
+          <i class="bi bi-megaphone" aria-hidden="true"></i>Status updates
+          @if (project.isStale) {
+            <span class="pd-view-switch__stale" aria-hidden="true"></span>
+            <span class="visually-hidden">(stale)</span>
+          }
+        </button>
       </div>
     </div>
 
@@ -513,6 +529,11 @@
                                    [canManage]="canManage" [viaProjectRole]="!canOpenWorkspace"
                                    [stats]="riskStats()" (changed)="loadRiskStats()" />
       </div>
+    } @else if (view() === 'updates') {
+      <!-- WO-2026-12 F-2: status updates (the notifications link to ?view=updates) -->
+      <app-project-status-updates class="mb-4" [projectId]="project.id"
+                                  [timeZoneId]="calendar()?.calendar?.timeZoneId ?? null"
+                                  (stateChange)="onStatusUpdateState($event)" />
     } @else {
       <div class="mb-4">
         <app-milestone-section

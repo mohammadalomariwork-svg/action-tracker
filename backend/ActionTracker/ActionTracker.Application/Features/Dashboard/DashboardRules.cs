@@ -436,3 +436,53 @@ public static class StaffPerformanceRules
         };
     }
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+// WO-2026-12 F-2 — project status updates. A new class only: the rules above are
+// unchanged. F-6's portfolio rules call these (one definition of "stale").
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// <summary>
+/// When a project's status reporting is overdue ("stale", WO-2026-12 Q6) and when the
+/// project managers may be asked for an update (Q8). Days are whole UTC calendar days,
+/// as the dashboards count them. The threshold is <c>Portfolio:StaleAfterDays</c>
+/// (<c>PortfolioOptions</c>, default 14).
+/// </summary>
+public static class StatusUpdateRules
+{
+    /// <summary>A second request for the same project inside this window is refused (Q8).</summary>
+    public static readonly TimeSpan RequestWindow = TimeSpan.FromHours(24);
+
+    /// <summary>
+    /// The projects whose status reporting is watched: Active and On Hold. Only they can be
+    /// stale, and only for them can an update be requested.
+    /// </summary>
+    public static bool IsWatched(ProjectStatus status) =>
+        status == ProjectStatus.Active || status == ProjectStatus.OnHold;
+
+    /// <summary>Whole calendar days from <paramref name="moment"/>'s day to <paramref name="today"/>.</summary>
+    public static int DaysSince(DateTime moment, DateTime today) => (today.Date - moment.Date).Days;
+
+    /// <summary>
+    /// The moment staleness counts from: the last submitted update; with none yet, the
+    /// project's actual start (set when it became active), else its creation (owner, F-2 go-ahead).
+    /// </summary>
+    public static DateTime StaleReference(DateTime? lastSubmittedAt, DateTime? actualStart, DateTime createdAt) =>
+        lastSubmittedAt ?? actualStart ?? createdAt;
+
+    /// <summary>
+    /// Stale: a watched project whose reference moment (<see cref="StaleReference"/>) lies more
+    /// than <paramref name="staleAfterDays"/> days back — 14 days is not stale, 15 is.
+    /// </summary>
+    public static bool IsStale(
+        ProjectStatus status, DateTime? lastSubmittedAt, DateTime? actualStart, DateTime createdAt,
+        DateTime today, int staleAfterDays) =>
+        IsWatched(status)
+        && DaysSince(StaleReference(lastSubmittedAt, actualStart, createdAt), today) > staleAfterDays;
+
+    /// <summary>A request made at <paramref name="requestedAt"/> still blocks a new one at <paramref name="now"/>.</summary>
+    public static bool BlocksNewRequest(DateTime requestedAt, DateTime now) => now < requestedAt + RequestWindow;
+
+    /// <summary>Requests made after this moment block a new one at <paramref name="now"/> (the database form of <see cref="BlocksNewRequest"/>).</summary>
+    public static DateTime BlockingRequestsAfter(DateTime now) => now - RequestWindow;
+}

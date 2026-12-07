@@ -19,6 +19,9 @@ import { PermissionStateService } from '../../../permissions/services/permission
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { ProjectRiskStats } from '../../../../models/project-risk.model';
 import { PROJECT_VIEW_STORAGE_KEY } from '../../../../shared/utils/project-view.util';
+import { ProjectStatusUpdateState } from '../../../../models/project-status-update.model';
+// WO-2026-12 F-2: project responses generated from the DTOs (apishape F2Fixtures).
+import F2 from '../project-status-updates/testing/api-fixtures-f2.json';
 
 /** The register itself is covered by its own spec; here only what the page hands it. */
 @Component({ selector: 'app-risk-register-section', standalone: true, template: '' })
@@ -29,6 +32,14 @@ class StubRiskRegisterSectionComponent {
   readonly viaProjectRole = input(false);
   readonly stats = input<ProjectRiskStats | null>(null);
   readonly changed = output<void>();
+}
+
+/** WO-2026-12 F-2: the Status updates view has its own spec; here only what the page hands it and takes back. */
+@Component({ selector: 'app-project-status-updates', standalone: true, template: '' })
+class StubProjectStatusUpdatesComponent {
+  readonly projectId = input('');
+  readonly timeZoneId = input<string | null>(null);
+  readonly stateChange = output<ProjectStatusUpdateState>();
 }
 
 const riskStats = (openRisks: number): ProjectRiskStats => ({
@@ -53,7 +64,9 @@ describe('ProjectDetailComponent — Risks view (WO-2026-11 P-5)', () => {
   let query$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let host: HTMLElement;
 
-  async function render(opts: { query?: Record<string, string>; stored?: string | null; stats?: ProjectRiskStats | 'fail' } = {}): Promise<void> {
+  async function render(opts: {
+    query?: Record<string, string>; stored?: string | null; stats?: ProjectRiskStats | 'fail'; project?: unknown;
+  } = {}): Promise<void> {
     localStorage.removeItem(PROJECT_VIEW_STORAGE_KEY);
     if (opts.stored) localStorage.setItem(PROJECT_VIEW_STORAGE_KEY, opts.stored);
     riskSvc = jasmine.createSpyObj<ProjectRiskService>('ProjectRiskService', ['getRiskStats', 'getRisksByProject']);
@@ -70,7 +83,7 @@ describe('ProjectDetailComponent — Risks view (WO-2026-11 P-5)', () => {
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'P1' }) }, queryParamMap: query$ } },
         { provide: Router, useValue: router },
         { provide: ProjectService, useValue: {
-          getById: () => of({ success: true, data: project }),
+          getById: () => of({ success: true, data: opts.project ?? project }),
           getStats: () => of({ success: true, data: null }),
         } },
         { provide: ActionItemService, useValue: {} },
@@ -89,7 +102,7 @@ describe('ProjectDetailComponent — Risks view (WO-2026-11 P-5)', () => {
     })
       .overrideComponent(ProjectDetailComponent, {
         set: {
-          imports: [CommonModule, FormsModule, HasPermissionDirective, StubRiskRegisterSectionComponent],
+          imports: [CommonModule, FormsModule, HasPermissionDirective, StubRiskRegisterSectionComponent, StubProjectStatusUpdatesComponent],
           schemas: [NO_ERRORS_SCHEMA],
         },
       })
@@ -176,5 +189,105 @@ describe('ProjectDetailComponent — Risks view (WO-2026-11 P-5)', () => {
     expect(riskSvc.getRiskStats).toHaveBeenCalledTimes(2);
     expect(count()).toBe('2');
     expect(section()?.stats()?.openRisks).toBe(2);
+  });
+});
+
+// WO-2026-12 F-2: the fourth view, Status updates, and the stale badge by the title.
+describe('ProjectDetailComponent — Status updates and the stale badge (WO-2026-12 F-2)', () => {
+  let fixture: ComponentFixture<ProjectDetailComponent>;
+  let router: jasmine.SpyObj<Router>;
+  let host: HTMLElement;
+
+  async function render(opts: { project: unknown; query?: Record<string, string>; timeZoneId?: string }): Promise<void> {
+    localStorage.removeItem(PROJECT_VIEW_STORAGE_KEY);
+    router = jasmine.createSpyObj<Router>('Router', ['navigate']);
+    router.navigate.and.returnValue(Promise.resolve(true));
+    await TestBed.configureTestingModule({
+      imports: [ProjectDetailComponent],
+      providers: [
+        { provide: ActivatedRoute, useValue: {
+          snapshot: { paramMap: convertToParamMap({ id: (opts.project as { id: string }).id }) },
+          queryParamMap: new BehaviorSubject(convertToParamMap(opts.query ?? {})),
+        } },
+        { provide: Router, useValue: router },
+        { provide: ProjectService, useValue: {
+          getById: () => of({ success: true, data: opts.project }),
+          getStats: () => of({ success: true, data: null }),
+        } },
+        { provide: ActionItemService, useValue: {} },
+        { provide: WorkspaceService, useValue: { getAssignableUsers: () => of({ success: true, data: [] }) } },
+        { provide: ProjectWorkflowService, useValue: {
+          getApprovalRequestsForProject: () => of({ success: true, data: [] }),
+          canReviewProject: () => of({ success: true, data: { canReview: false } }),
+        } },
+        { provide: AuthService, useValue: { currentUser$: of(null) } },
+        { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error']) },
+        { provide: ProjectPeopleService, useValue: {} },
+        { provide: ProjectRiskService, useValue: { getRiskStats: () => of({ success: true, data: riskStats(1) }) } },
+        { provide: WorkspaceCalendarService, useValue: {
+          get: () => of(opts.timeZoneId ? { calendar: { timeZoneId: opts.timeZoneId, days: [], exceptions: [] } } : null),
+          getViaProject: () => of(null),
+        } },
+        { provide: PermissionStateService, useValue: { permissions$: new BehaviorSubject<unknown[]>([]), hasPermission: () => true } },
+      ],
+    })
+      .overrideComponent(ProjectDetailComponent, {
+        set: {
+          imports: [CommonModule, FormsModule, HasPermissionDirective, StubRiskRegisterSectionComponent, StubProjectStatusUpdatesComponent],
+          schemas: [NO_ERRORS_SCHEMA],
+        },
+      })
+      .compileComponents();
+    fixture = TestBed.createComponent(ProjectDetailComponent);
+    fixture.detectChanges();
+    host = fixture.nativeElement;
+  }
+
+  afterEach(() => localStorage.removeItem(PROJECT_VIEW_STORAGE_KEY));
+
+  const badge = () => host.querySelector('#pd-stale-badge') as HTMLButtonElement | null;
+  const text = (n: Element | null) => (n?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const updates = () => fixture.debugElement.query(d => d.componentInstance instanceof StubProjectStatusUpdatesComponent)
+    ?.componentInstance as StubProjectStatusUpdatesComponent | undefined;
+
+  it('shows the stale badge with the days since the last update, and opens Status updates from it', async () => {
+    await render({ project: F2.staleProject });
+    expect(text(badge())).toBe('Stale · last update 18 days ago — open Status updates');
+    expect(host.querySelector('#pd-view-updates .visually-hidden')?.textContent).toBe('(stale)');
+    expect(updates()).toBeUndefined();
+    badge()!.click();
+    fixture.detectChanges();
+    expect(router.navigate).toHaveBeenCalledWith([], jasmine.objectContaining({ queryParams: { view: 'updates' } }));
+    expect(host.querySelector('#pd-view-updates')?.getAttribute('aria-pressed')).toBe('true');
+    expect(updates()?.projectId()).toBe(F2.staleProject.id);
+  });
+
+  it("hands the view the workspace calendar's time zone (the report date's today)", async () => {
+    await render({ project: F2.staleProject, query: { view: 'updates' }, timeZoneId: 'Asia/Dubai' });
+    expect(updates()?.timeZoneId()).toBe('Asia/Dubai');
+  });
+
+  it('says "no status update yet" for a stale project that never had one', async () => {
+    await render({ project: F2.neverUpdatedProject });
+    expect(text(badge())).toBe('Stale · no status update yet — open Status updates');
+  });
+
+  it('shows no badge for a project that is not stale', async () => {
+    await render({ project: { ...F2.staleProject, isStale: false, daysSinceStatusUpdate: 2 } });
+    expect(badge()).toBeNull();
+    expect(host.querySelector('#pd-view-updates .pd-view-switch__stale')).toBeNull();
+  });
+
+  it('opens on ?view=updates and drops the badge when the view reports a fresh update', async () => {
+    await render({ project: F2.staleProject, query: { view: 'updates' } });
+    expect(host.querySelector('app-project-gantt')).toBeNull();
+    expect(host.querySelector('app-milestone-section')).toBeNull();
+    expect(badge()).not.toBeNull();
+    updates()!.stateChange.emit({
+      projectId: F2.staleProject.id, lastStatusUpdateAt: '2026-12-07T10:00:00.000Z', daysSinceStatusUpdate: 0,
+      isStale: false, staleAfterDays: 14, canWrite: true, canRequestStatusUpdate: true,
+    });
+    fixture.detectChanges();
+    expect(badge()).toBeNull();
   });
 });
