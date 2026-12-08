@@ -4,10 +4,12 @@ using ActionTracker.Application.Features.ActionItems.Interfaces;
 using ActionTracker.Application.Features.Dashboard;
 using ActionTracker.Application.Features.Dashboards.DTOs;
 using ActionTracker.Application.Features.Dashboards.Interfaces;
+using ActionTracker.Application.Features.Dashboards.Portfolio;
 using ActionTracker.Application.Helpers;
 using ActionTracker.Domain.Entities;
 using ActionTracker.Domain.Enums;
 using ActionTracker.Application.Common.Extensions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System.Linq.Expressions;
@@ -61,9 +63,11 @@ public interface IWidgetDataService
     /// WO-2026-11 D-4 (the builder's preview): the data of widgets whose scope the server already worked out for
     /// the <b>request user</b> (<see cref="IDashboardViewerService.GetCallerScopesAsync"/>) — in their order, each
     /// source computed once per scope, a widget that fails marked <see cref="WidgetDataDto.Failed"/>. Never pass a
-    /// scope built for anyone else or taken from a client.
+    /// scope built for anyone else or taken from a client. <paramref name="office"/> (WO-2026-12 F-6) is the office choice of the
+    /// portfolio widgets among them — the draft's pinned workspace, else the chosen one, else the only one offered; null = none.
     /// </summary>
-    Task<List<WidgetDataDto>> GetDataAsync(IReadOnlyList<ShownWidget> widgets, int? year, CancellationToken ct = default);
+    Task<List<WidgetDataDto>> GetDataAsync(
+        IReadOnlyList<ShownWidget> widgets, int? year, PortfolioOfficeChoice? office = null, CancellationToken ct = default);
 }
 
 public sealed class WidgetDataService : IWidgetDataService
@@ -103,7 +107,11 @@ public sealed class WidgetDataService : IWidgetDataService
         Guid dashboardId, Guid widgetId, int? year, Guid? workspaceId = null, CancellationToken ct = default)
     {
         var widget = (await _viewer.GetShownWidgetsAsync(dashboardId, widgetId, workspaceId, ct)).Single();
-        return await DataOfAsync(widget, year, new Dictionary<string, IWidgetSources>(), ct);
+        // The offered workspaces are the dashboard's (every widget shown), as GET …/data lists them — read only when asked.
+        var office = new PortfolioOfficeChoice(c => PinnedOfficeAsync(dashboardId, c), workspaceId, async c =>
+            (await _viewer.GetWorkspaceOptionsAsync(await _viewer.GetShownWidgetsAsync(dashboardId, null, null, c), c))
+                .Select(o => o.Id).ToList());
+        return await DataOfAsync(widget, year, new Dictionary<string, IWidgetSources>(), office, ct);
     }
 
     public async Task<DashboardDataDto> GetDashboardDataAsync(
@@ -116,23 +124,35 @@ public sealed class WidgetDataService : IWidgetDataService
             DashboardId = dashboardId, Year = year ?? DateTime.UtcNow.Year,
             Workspaces = await _viewer.GetWorkspaceOptionsAsync(widgets, ct),
         };
-        result.Widgets = await DataOfAllAsync(widgets, year, pool, dashboardId, ct);
+        var offered = result.Workspaces.Select(o => o.Id).ToList();
+        var office = new PortfolioOfficeChoice(c => PinnedOfficeAsync(dashboardId, c), workspaceId,
+            _ => Task.FromResult<IReadOnlyList<Guid>>(offered));
+        result.Widgets = await DataOfAllAsync(widgets, year, pool, dashboardId, office, ct);
         return result;
     }
 
-    public Task<List<WidgetDataDto>> GetDataAsync(IReadOnlyList<ShownWidget> widgets, int? year, CancellationToken ct = default) =>
-        DataOfAllAsync(widgets, year, new Dictionary<string, IWidgetSources>(), null, ct);
+    public Task<List<WidgetDataDto>> GetDataAsync(
+        IReadOnlyList<ShownWidget> widgets, int? year, PortfolioOfficeChoice? office = null, CancellationToken ct = default) =>
+        DataOfAllAsync(widgets, year, new Dictionary<string, IWidgetSources>(), null, office, ct);
+
+    /// <summary>The dashboard's pinned office workspace (WO-2026-12 F-6); null = none. Read only when a portfolio widget asks.</summary>
+    private Task<Guid?> PinnedOfficeAsync(Guid dashboardId, CancellationToken ct) =>
+        _db.Dashboards.AsNoTracking()
+            .Where(d => d.Id == dashboardId)
+            .Select(d => d.OfficeWorkspaceId)
+            .FirstOrDefaultAsync(ct);
 
     /// <summary>Every widget's data in order; one that fails is marked and logged, the others are unaffected.</summary>
     private async Task<List<WidgetDataDto>> DataOfAllAsync(
-        IReadOnlyCollection<ShownWidget> widgets, int? year, Dictionary<string, IWidgetSources> pool, Guid? dashboardId, CancellationToken ct)
+        IReadOnlyCollection<ShownWidget> widgets, int? year, Dictionary<string, IWidgetSources> pool, Guid? dashboardId,
+        PortfolioOfficeChoice? office, CancellationToken ct)
     {
         var result = new List<WidgetDataDto>();
         foreach (var widget in widgets)
         {
             try
             {
-                result.Add(await DataOfAsync(widget, year, pool, ct));
+                result.Add(await DataOfAsync(widget, year, pool, office, ct));
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
@@ -149,7 +169,7 @@ public sealed class WidgetDataService : IWidgetDataService
     }
 
     private async Task<WidgetDataDto> DataOfAsync(
-        ShownWidget widget, int? year, Dictionary<string, IWidgetSources> pool, CancellationToken ct)
+        ShownWidget widget, int? year, Dictionary<string, IWidgetSources> pool, PortfolioOfficeChoice? office, CancellationToken ct)
     {
         var definition = WidgetCatalog.Find(widget.WidgetKey)!;   // shown widgets are always in the catalogue
         var dto = new WidgetDataDto
@@ -164,8 +184,17 @@ public sealed class WidgetDataService : IWidgetDataService
 
         var narrowing = NarrowingOf(widget.Scope);
         var poolKey = narrowing?.Key ?? string.Empty;
+        PortfolioInput? portfolio = null;
+        if (provider is IPortfolioWidgetProvider)
+        {
+            // WO-2026-12 F-6: the chosen workspace is the office, not a narrowing — the portfolio works on what the widget
+            // covers without it. Its own pool entry, so the sources of the other widgets are exactly what they were.
+            var covered = NarrowingOf(widget.Covered);
+            portfolio = new PortfolioInput(covered, office ?? PortfolioOfficeChoice.Fixed(null, null, Array.Empty<Guid>()));
+            poolKey += "#portfolio:" + (covered?.Key ?? string.Empty);
+        }
         if (!pool.TryGetValue(poolKey, out var sources))
-            pool[poolKey] = sources = _sources.Create(narrowing, year);
+            pool[poolKey] = sources = _sources.Create(narrowing, year, portfolio);
 
         dto.Data = await provider.GetDataAsync(
             new WidgetDataContext { Sources = sources, Settings = new WidgetSettingValues(definition, widget.ConfigJson) }, ct);

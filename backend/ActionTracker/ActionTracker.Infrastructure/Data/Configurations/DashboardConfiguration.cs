@@ -42,6 +42,14 @@ public class DashboardConfiguration : IEntityTypeConfiguration<Dashboard>
         builder.HasIndex(d => d.SystemKey)
             .IsUnique()
             .HasFilter("[SystemKey] IS NOT NULL");
+
+        // WO-2026-12 F-6 (AM-1): the pinned office workspace. Like the links: no navigation (never
+        // read through the Workspace filter) and Restrict — workspaces are only deactivated.
+        builder.HasOne<Workspace>()
+            .WithMany()
+            .HasForeignKey(d => d.OfficeWorkspaceId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(d => d.OfficeWorkspaceId);
     }
 }
 

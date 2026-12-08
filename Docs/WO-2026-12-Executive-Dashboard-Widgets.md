@@ -450,6 +450,16 @@ Built outside this work order and committed with F-4 (`e6acde0`): `Project.Actua
 - **W-3**: `project.header` on the dashboard does not repeat what the page header card already shows; it links to the project page. `project.stats`' "forecast finish" tile shows the actual end for a Completed project.
 - F-1 to F-4 are done and committed; the list of standing rules for later packages is in `status.md` and `CLAUDE.md`.
 
+### AM-9 — Decisions taken in the F-6 plan (owner, 8 December 2026)
+
+Built in F-6 step 1 (migration `Add_WorkspaceHealthThresholds_DashboardOfficeWorkspace`, applied 8 December). Later packages read these as the rule.
+
+- **Office staff list (changes AM-2 and the AM-6 line "items created by office staff do not count").** Each workspace has an office staff list (`/api/workspaces/{id}/office-staff`, a section in Workspace Settings). An **office action** is an item created by someone who is an admin or member of the office workspace **and** either holds the VP role or is on that workspace's office staff list — evaluated at the time of the request. Everything else in AM-2 stands. The definition lives in `IOfficeScopeService`; W-1, W-2 and W-4 use it and never restate it.
+- **Owning org unit on projects.** A project's `OwnerOrgUnitId` can be set and cleared in the project forms (any live org unit; `GET /api/projects/org-unit-options`). It decides the project's department as AM-1 says. The field's UI comes with F-6 step 2.
+- **Interpretations accepted:** an On Hold project's RAG is judged as if it were Active; variance counts working days from baseline end to planned end on the project's own workspace calendar; "in the period" is the current calendar quarter until F-8 adds the period filter; health thresholds are set or cleared as a pair, amber below red; the office workspace is the pinned one, else the chosen one, else the only one on offer.
+- **Separate fix, outside the packages:** risks are soft-deleted and restored with their project, and the risk routes answer 404 for a deleted or hidden project (own commit, between F-6 step 1 and step 2).
+- **Data set-up the dashboards need (owner, no code):** assign the VP role; fill the office staff lists; set owning org units on projects; set org-unit heads; Digital Services has no child org units, so it has no departments until some are added.
+
 ### Effect on the packages
 
 | Package | Change |

@@ -115,6 +115,7 @@ public sealed class DashboardAdminService : IDashboardAdminService
         var names = await TargetNamesAsync(allTargets, ct);
 
         var allLinks = links.Concat(widgetLinks.SelectMany(g => g)).ToList();
+        if (d.OfficeWorkspaceId is { } pinned) allLinks.Add(pinned);   // WO-2026-12 F-6
         var visible = await VisibleWorkspacesAsync(userId, allLinks, ct);
         var titles = await WorkspaceTitlesAsync(visible, ct);
 
@@ -137,6 +138,13 @@ public sealed class DashboardAdminService : IDashboardAdminService
         dto.IsForEveryone        = assignments.Any(a => a.TargetType == DashboardTargetType.Everyone);
         dto.WorkspaceCount       = dto.Workspaces.Count;
         dto.HiddenWorkspaceCount = links.Count(w => !visible.Contains(w));
+        if (d.OfficeWorkspaceId is { } office)   // WO-2026-12 F-6: named only when the caller can see it
+        {
+            var seen = titles.TryGetValue(office, out var t);
+            dto.OfficeWorkspaceId     = seen ? office : null;
+            dto.OfficeWorkspaceTitle  = seen ? t.Title : null;
+            dto.OfficeWorkspaceHidden = !seen;
+        }
         dto.Widgets = widgets.Select(w =>
         {
             var definition = WidgetCatalog.Find(w.WidgetKey);
@@ -297,6 +305,8 @@ public sealed class DashboardAdminService : IDashboardAdminService
             SystemKey = null,
             IsActive = true,
             SortOrder = await NextSortOrderAsync(ct),
+            // WO-2026-12 F-6: the pin is copied like the links, also one this administrator cannot see.
+            OfficeWorkspaceId = source.OfficeWorkspaceId,
             CreatedAt = now,
             CreatedByUserId = userId,
         };
@@ -596,6 +606,10 @@ public sealed class DashboardAdminService : IDashboardAdminService
             var finalLinks = storedLinks.Select(x => x.WorkspaceId).Where(id => !removeLinks.Contains(id)).Concat(addLinks).ToHashSet();
             var linksChanged = addLinks.Count > 0 || removeLinks.Count > 0;
 
+            // WO-2026-12 F-6: the office workspace pin.
+            var office = await PlanOfficeWorkspaceAsync(dashboard.OfficeWorkspaceId, dto, userId, ct);
+            var officeChanged = office != dashboard.OfficeWorkspaceId;
+
             // Assignments.
             var storedAssignments = await _db.DashboardAssignments.Where(a => a.DashboardId == dashboardId).ToListAsync(ct);
             var storedAssignmentKeys = storedAssignments.Select(a => (a.TargetType, a.TargetId)).ToList();
@@ -651,14 +665,14 @@ public sealed class DashboardAdminService : IDashboardAdminService
             var audienceChanged = plans.Any(p => p.AudienceChanged);
 
             // ── 2. What the changes need ───────────────────────────────────────────────
-            var needsEdit   = detailsChanged || activeChanged || linksChanged || layoutChanged;
+            var needsEdit   = detailsChanged || activeChanged || linksChanged || layoutChanged || officeChanged;
             var needsAssign = assignmentsChanged || audienceChanged;
             // Nothing changed: the claim is disposed without a commit, so nothing is written, not even the stamp.
             if (needsEdit || needsAssign)
             {
                 if (needsEdit && !canEdit)
                     throw new DashboardManagementForbiddenException(
-                        "Changing a dashboard's details, layout, widget settings or workspaces needs the DashboardManagement.Edit permission.");
+                        "Changing a dashboard's details, layout, widget settings, workspaces or office workspace needs the DashboardManagement.Edit permission.");
                 if (needsAssign && !canAssign)
                     throw new DashboardManagementForbiddenException(
                         "Changing who a dashboard or a widget is shown to needs the DashboardManagement.Assign permission.");
@@ -672,6 +686,7 @@ public sealed class DashboardAdminService : IDashboardAdminService
                 dashboard.Description = description;
                 dashboard.SortOrder = dto.SortOrder;
                 dashboard.IsActive = dto.IsActive;
+                dashboard.OfficeWorkspaceId = office;
 
                 _db.DashboardWorkspaces.RemoveRange(storedLinks.Where(x => removeLinks.Contains(x.WorkspaceId)));
                 foreach (var workspaceId in addLinks)
@@ -804,6 +819,40 @@ public sealed class DashboardAdminService : IDashboardAdminService
         if (definition is null) return stored;
         try { return WidgetSettings.Normalize(definition, WidgetSettings.ToElement(stored)); }
         catch (ArgumentException) { return stored; }
+    }
+
+    /// <summary>
+    /// WO-2026-12 F-6 (R8): the office workspace after the save. Missing keeps the stored one, <c>clearOfficeWorkspace</c>
+    /// removes it; a new one must be a live, active workspace the caller can see (400). A stored one the caller cannot
+    /// see is never named and cannot be changed or cleared by them (400) — re-sending nothing keeps it.
+    /// </summary>
+    private async Task<Guid?> PlanOfficeWorkspaceAsync(Guid? stored, DashboardDraftDto dto, string userId, CancellationToken ct)
+    {
+        if (dto.ClearOfficeWorkspace && dto.OfficeWorkspaceId is not null)
+            throw new ArgumentException("Choose an office workspace or clear it, not both.");
+        if (dto.OfficeWorkspaceId == Guid.Empty)
+            throw new ArgumentException("The office workspace id is empty.");
+
+        var wanted = dto.ClearOfficeWorkspace ? null : dto.OfficeWorkspaceId ?? stored;
+        if (wanted == stored) return stored;
+
+        var check = new List<Guid>();
+        if (stored is { } s) check.Add(s);
+        if (wanted is { } w) check.Add(w);
+        var visible = await VisibleWorkspacesAsync(userId, check, ct);
+        if (stored is { } current && !visible.Contains(current))
+            throw new ArgumentException(
+                "This dashboard's office workspace is one you cannot see, so you cannot change it. Leave it out of the save to keep it.");
+        if (wanted is { } id)
+        {
+            if (!visible.Contains(id))
+                throw new ArgumentException("The office workspace does not exist or you cannot see it.");
+            var active = await _db.Workspaces.IgnoreQueryFilters().AsNoTracking()
+                .Where(x => x.Id == id).Select(x => x.IsActive).FirstOrDefaultAsync(ct);
+            if (!active)
+                throw new ArgumentException("An archived workspace cannot be the office workspace.");
+        }
+        return wanted;
     }
 
     /// <summary>

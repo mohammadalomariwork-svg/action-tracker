@@ -204,7 +204,16 @@ public class ProjectUpdateDto
     /// <summary>WO-2026-11 P-2: team members. Missing (null) keeps them.</summary>
     public List<string>? TeamMemberUserIds { get; set; }
 
+    /// <summary>
+    /// The owning org unit (WO-2026-12 F-6: a project's department on the executive dashboards, AM-1). A value sets
+    /// it (a live org unit; the one the project already has is accepted even if deleted since); <b>null or missing
+    /// keeps the current one</b>, so screens that do not send it never clear it.
+    /// </summary>
     public Guid? OwnerOrgUnitId { get; set; }
+
+    /// <summary>True removes the owning org unit. Not together with <see cref="OwnerOrgUnitId"/>.</summary>
+    public bool ClearOwnerOrgUnit { get; set; }
+
     public DateTime PlannedStartDate { get; set; }
     public DateTime PlannedEndDate { get; set; }
     public DateTime? ActualStartDate { get; set; }

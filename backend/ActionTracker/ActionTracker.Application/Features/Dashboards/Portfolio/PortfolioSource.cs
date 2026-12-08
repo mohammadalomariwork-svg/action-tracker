@@ -1,0 +1,512 @@
+using ActionTracker.Application.Common.Extensions;
+using ActionTracker.Application.Common.Interfaces;
+using ActionTracker.Application.Features.Calendars.Interfaces;
+using ActionTracker.Application.Features.Dashboard;
+using ActionTracker.Application.Features.Dashboard.Interfaces;
+using ActionTracker.Application.Features.Dashboards.Widgets;
+using ActionTracker.Application.Helpers;
+using ActionTracker.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace ActionTracker.Application.Features.Dashboards.Portfolio;
+
+/// <summary>
+/// The portfolio row set of the executive widgets (WO-2026-12 F-6). Read through <see cref="IWidgetSources.PortfolioDataAsync"/>,
+/// which computes it once per (scope, office, period) however many widgets read it.
+/// </summary>
+public interface IPortfolioSource
+{
+    /// <param name="covered">The widget's scope without the chosen workspace (null = not narrowed: today's scope).</param>
+    /// <param name="office">The request's office choice (R1).</param>
+    /// <param name="period">"In the period"; null = the current calendar quarter (R7).</param>
+    Task<PortfolioData> ComputeAsync(
+        DashboardNarrowing? covered, PortfolioOfficeChoice office, PortfolioPeriod? period, CancellationToken ct);
+}
+
+/// <summary>
+/// Computes <see cref="PortfolioData"/> in one round of queries (no N+1):
+/// <list type="number">
+/// <item>the office (R1) and its scope (<see cref="IOfficeScopeService"/> — unseen = unavailable);</item>
+/// <item>the projects: today's dashboard scope of the viewer (<see cref="DashboardScopeQueries.InDashboardScope(IQueryable{Domain.Entities.Project}, List{Guid}?, List{Guid})"/>,
+/// inside the query filters), narrowed to the widget's links, ∩ the office scope (<see cref="OfficeActionRules.ProjectPredicate"/>) —
+/// so a project the viewer cannot see contributes to no number;</item>
+/// <item>their workspaces (titles, org units, thresholds), live classifications, milestones, action items (and the office's
+/// standalone items), active risks, pending decisions and last submitted status updates, the office's org units and their
+/// heads, one calendar per workspace.</item>
+/// </list>
+/// Health and % complete are <see cref="ProjectRules"/> over the same rows the Projects dashboard counts; stale, old and
+/// overdue decisions are <see cref="StatusUpdateRules"/> / <see cref="DecisionRules"/>; everything new is <see cref="PortfolioRules"/>.
+/// </summary>
+public sealed class PortfolioSource : IPortfolioSource
+{
+    private readonly IAppDbContext _db;
+    private readonly IWorkspaceAccessResolver _access;
+    private readonly IOfficeScopeService _offices;
+    private readonly IWorkCalendarService _calendars;
+    private readonly PortfolioOptions _options;
+    private readonly TimeProvider _clock;
+
+    public PortfolioSource(
+        IAppDbContext db, IWorkspaceAccessResolver access, IOfficeScopeService offices, IWorkCalendarService calendars,
+        IOptions<PortfolioOptions> options, TimeProvider? clock = null)
+    {
+        _db        = db;
+        _access    = access;
+        _offices   = offices;
+        _calendars = calendars;
+        _options   = options.Value;
+        _clock     = clock ?? TimeProvider.System;
+    }
+
+    public async Task<PortfolioData> ComputeAsync(
+        DashboardNarrowing? covered, PortfolioOfficeChoice office, PortfolioPeriod? period, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(office);
+        var now    = _clock.GetUtcNow().UtcDateTime;
+        var today  = now.Date;
+        var within = period ?? PortfolioPeriod.QuarterOf(today);
+        var system = _options.EffectiveThresholds;
+
+        PortfolioData Empty(string state, string message, PortfolioOfficeDto? officeDto = null) => new()
+        {
+            State = state, Message = message, Office = officeDto, AsOf = today, ComputedAt = now,
+            PeriodFrom = within.From, PeriodTo = within.To,
+            SystemAmberFromWorkingDays = system.AmberFromWorkingDays, SystemRedAboveWorkingDays = system.RedAboveWorkingDays,
+        };
+
+        // ── 1. The office ───────────────────────────────────────────────────────
+        var decision = await office.DecideAsync(ct);
+        switch (decision.State)
+        {
+            case PortfolioStates.ChooseWorkspace: return Empty(decision.State, PortfolioStates.ChooseWorkspaceMessage);
+            case PortfolioStates.NoWorkspace:     return Empty(decision.State, PortfolioStates.NoWorkspaceMessage);
+        }
+        var scope = await _offices.ResolveAsync(decision.WorkspaceId!.Value, ct);
+        if (scope is null)
+            return Empty(PortfolioStates.WorkspaceUnavailable, PortfolioStates.WorkspaceUnavailableMessage);
+
+        var officeRow = await _db.Workspaces.IgnoreQueryFilters().AsNoTracking()   // seen: ResolveAsync checked it
+            .Where(w => w.Id == scope.OfficeWorkspaceId)
+            .Select(w => new { w.Title })
+            .FirstAsync(ct);
+        var subtree = scope.OrgUnitIds.ToList();
+        var units = scope.RootOrgUnitId is null
+            ? new List<UnitRow>()
+            : await _db.OrgUnits.AsNoTracking()   // query filter: live
+                .Where(o => subtree.Contains(o.Id))
+                .Select(o => new UnitRow(o.Id, o.Name, o.ParentId, o.HeadUserId))
+                .ToListAsync(ct);
+        var root = scope.RootOrgUnitId is { } rootId ? units.FirstOrDefault(u => u.Id == rootId) : null;
+        var officeDto = new PortfolioOfficeDto
+        {
+            WorkspaceId = scope.OfficeWorkspaceId, Title = officeRow.Title, IsPinned = decision.IsPinned,
+            OrgUnitId = root?.Id, OrgUnitName = root?.Name,
+        };
+        var departmentOfUnit = DepartmentMap(units, root?.Id);
+
+        // ── 2. The projects ─────────────────────────────────────────────────────
+        var userId = _db.CurrentUserId;
+        var (workspaces, roleProjects) = string.IsNullOrEmpty(userId)
+            ? (new List<Guid>(), new List<Guid>())
+            : (await _access.GetVisibleWorkspaceIdsAsync(userId), await _access.GetProjectRoleProjectIdsAsync(userId));
+
+        var projects = workspaces is { Count: 0 } && roleProjects.Count == 0
+            ? new List<ProjectRow>()
+            : await _db.Projects.AsNoTracking()   // query filters: live, private workspaces, project roles
+                .InDashboardScope(workspaces, roleProjects)
+                .NarrowedTo(covered)
+                .Where(OfficeActionRules.ProjectPredicate(scope))
+                .Select(p => new ProjectRow
+                {
+                    Id = p.Id, Code = p.ProjectCode, Name = p.Name, WorkspaceId = p.WorkspaceId, Status = p.Status,
+                    ProjectType = p.ProjectType, Priority = p.Priority, InternalClassificationId = p.InternalClassificationId,
+                    OwnerOrgUnitId = p.OwnerOrgUnitId, ProjectManagerUserId = p.ProjectManagerUserId,
+                    PmFirstName = p.ProjectManager.FirstName, PmLastName = p.ProjectManager.LastName,
+                    PlannedStartDate = p.PlannedStartDate, PlannedEndDate = p.PlannedEndDate,
+                    BaselineStartDate = p.BaselinePlannedStartDate, BaselineEndDate = p.BaselinePlannedEndDate,
+                    ActualStartDate = p.ActualStartDate, ActualEndDate = p.ActualEndDate, CreatedAt = p.CreatedAt,
+                })
+                .ToListAsync(ct);
+        var projectIds = projects.Select(p => p.Id).ToList();
+        var byProject  = projects.ToDictionary(p => p.Id);
+
+        // ── 3. What hangs off them ──────────────────────────────────────────────
+        var scopeWorkspaces = scope.WorkspaceIds.ToList();
+        var items = workspaces is { Count: 0 } && roleProjects.Count == 0
+            ? new List<ItemRow>()
+            : await _db.ActionItems.AsNoTracking()   // query filters: live, private workspaces, project roles
+                .InDashboardScope(workspaces, roleProjects)
+                .NarrowedTo(covered)
+                .Where(a => (a.ProjectId != null && projectIds.Contains(a.ProjectId.Value))
+                    || (a.ProjectId == null && scopeWorkspaces.Contains(a.WorkspaceId)))
+                .Select(a => new ItemRow(a.Id, a.ProjectId, a.WorkspaceId, a.Status, a.DueDate, a.CreatedAt, a.CreatedByUserId))
+                .ToListAsync(ct);
+
+        var milestones = projectIds.Count == 0
+            ? new List<MilestoneData>()
+            : await _db.Milestones.AsNoTracking()   // query filter: live, the project's visibility
+                .Where(m => projectIds.Contains(m.ProjectId))
+                .Select(m => new MilestoneData
+                {
+                    Id = m.Id, Code = m.MilestoneCode, Name = m.Name, ProjectId = m.ProjectId, Status = m.Status,
+                    Completion = m.CompletionPercentage, PlannedStartDate = m.PlannedStartDate, PlannedDueDate = m.PlannedDueDate,
+                    BaselineStartDate = m.BaselinePlannedStartDate, BaselineDueDate = m.BaselinePlannedDueDate,
+                    ActualCompletionDate = m.ActualCompletionDate, IsGate = m.IsGate, IsKeyMilestone = m.IsKeyMilestone,
+                    IsGeneral = m.IsGeneral,
+                })
+                .ToListAsync(ct);
+
+        // Joined to the live projects above: a deleted project's risks never count (F-1 found they stay live).
+        var risks = projectIds.Count == 0
+            ? new List<RiskRow>()
+            : await _db.ProjectRisks.AsNoTracking()
+                .Where(RiskRules.ActivePredicate())
+                .Where(r => projectIds.Contains(r.ProjectId))
+                .Select(r => new RiskRow(r.ProjectId, r.Kind, r.RiskRating))
+                .ToListAsync(ct);
+
+        var decisions = projectIds.Count == 0
+            ? new List<DecisionRow>()
+            : await _db.ProjectDecisions.AsNoTracking()   // query filter: live, the project's visibility
+                .Where(d => d.Status == ProjectDecisionStatus.Pending && projectIds.Contains(d.ProjectId))
+                .Select(d => new DecisionRow(d.ProjectId, d.Status, d.RaisedAt, d.NeededByDate))
+                .ToListAsync(ct);
+
+        var updates = projectIds.Count == 0
+            ? new List<UpdateRow>()
+            : await _db.ProjectStatusUpdates.AsNoTracking()   // query filter: drafts are the author's; submitted only here
+                .Where(u => u.Status == ProjectStatusUpdateStatus.Submitted && u.SubmittedAt != null
+                    && projectIds.Contains(u.ProjectId))
+                .Select(u => new UpdateRow(u.Id, u.ProjectId, u.SubmittedAt!.Value, u.ReportDate, u.HeadlineIssue, u.AskOfSponsor))
+                .ToListAsync(ct);
+        var lastUpdate = updates
+            .GroupBy(u => u.ProjectId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(u => u.SubmittedAt).ThenByDescending(u => u.Id).First());
+
+        var workspaceIds = projects.Select(p => p.WorkspaceId).Concat(items.Select(i => i.WorkspaceId)).Distinct().ToList();
+        var workspaceRows = workspaceIds.Count == 0
+            ? new Dictionary<Guid, WorkspaceRow>()
+            : await _db.Workspaces.IgnoreQueryFilters().AsNoTracking()   // only workspaces of rows the viewer sees
+                .Where(w => workspaceIds.Contains(w.Id))
+                .Select(w => new WorkspaceRow(w.Id, w.Title, w.OrgUnitId, w.HealthAmberFromWorkingDays, w.HealthRedAboveWorkingDays))
+                .ToDictionaryAsync(w => w.Id, ct);
+
+        var classIds = projects.Where(p => p.InternalClassificationId is not null)
+            .Select(p => p.InternalClassificationId!.Value).Distinct().ToList();
+        var classes = classIds.Count == 0
+            ? new Dictionary<Guid, (string Name, Guid WorkspaceId)>()
+            : (await _db.WorkspaceProjectClassifications.AsNoTracking()   // query filter: live, private workspaces
+                    .Where(c => classIds.Contains(c.Id))
+                    .Select(c => new { c.Id, c.Name, c.WorkspaceId })
+                    .ToListAsync(ct))
+                .ToDictionary(c => c.Id, c => (c.Name, c.WorkspaceId));
+
+        var headIds = units.Where(u => (u.Id == root?.Id || u.ParentId == root?.Id) && u.HeadUserId is not null)
+            .Select(u => u.HeadUserId!).Distinct().ToList();
+        var heads = headIds.Count == 0
+            ? new Dictionary<string, string>()
+            : (await _db.Users.AsNoTracking()
+                    .Where(u => headIds.Contains(u.Id))
+                    .Select(u => new { u.Id, u.FirstName, u.LastName, u.DisplayName })
+                    .ToListAsync(ct))
+                .ToDictionary(u => u.Id,
+                    u => string.IsNullOrWhiteSpace(u.DisplayName) ? $"{u.FirstName} {u.LastName}".Trim() : u.DisplayName!);
+
+        var calendars = new Dictionary<Guid, Func<DateOnly, bool>>();
+        foreach (var workspaceId in projects.Select(p => p.WorkspaceId).Distinct())
+            calendars[workspaceId] = (await _calendars.GetForWorkspaceAsync(workspaceId, ct)).IsWorkingDay;
+
+        // ── 4. The rows ─────────────────────────────────────────────────────────
+        Guid? DepartmentOfWorkspace(Guid workspaceId) =>
+            PortfolioRules.DepartmentOf(null, workspaceRows.GetValueOrDefault(workspaceId)?.OrgUnitId, departmentOfUnit);
+        Guid? DepartmentOfProject(ProjectRow p) =>
+            PortfolioRules.DepartmentOf(p.OwnerOrgUnitId, workspaceRows.GetValueOrDefault(p.WorkspaceId)?.OrgUnitId, departmentOfUnit);
+        var departmentNames = units.ToDictionary(u => u.Id, u => u.Name);
+
+        var officeActions = items
+            .Where(i => OfficeActionRules.IsOfficeAction(i.CreatedByUserId, i.WorkspaceId, i.ProjectId,
+                i.ProjectId is { } pid && byProject.TryGetValue(pid, out var p) ? p.OwnerOrgUnitId : null, scope))
+            .Select(i => new PortfolioOfficeActionRow
+            {
+                Id = i.Id, ProjectId = i.ProjectId, WorkspaceId = i.WorkspaceId,
+                DepartmentId = i.ProjectId is { } pid && byProject.TryGetValue(pid, out var p)
+                    ? DepartmentOfProject(p)
+                    : DepartmentOfWorkspace(i.WorkspaceId),
+                CreatedByUserId = i.CreatedByUserId ?? string.Empty, Status = (int)i.Status, DueDate = i.DueDate,
+                CreatedAt = i.CreatedAt, IsOpen = ActionItemRules.IsOpen(i.Status),
+                IsOverdue = ActionItemRules.IsOverdue(i.Status, i.DueDate, today),
+            })
+            .OrderBy(a => a.DueDate).ThenBy(a => a.Id)
+            .ToList();
+        var officeByProject = officeActions.Where(a => a.ProjectId is not null).ToLookup(a => a.ProjectId!.Value);
+        var itemsByProject  = items.Where(i => i.ProjectId is not null).ToLookup(i => i.ProjectId!.Value);
+        var risksByProject  = risks.ToLookup(r => r.ProjectId);
+        var decisionsByProject = decisions.ToLookup(d => d.ProjectId);
+
+        var milestonesByProject = milestones.ToLookup(m => m.ProjectId);
+
+        var milestoneRows = new List<PortfolioMilestoneRow>();
+        var projectRows   = new List<PortfolioProjectRow>();
+        foreach (var p in projects)
+        {
+            var projectMilestones = milestonesByProject[p.Id].ToList();
+            var isWorkingDay = calendars[p.WorkspaceId];
+            var ws = workspaceRows.GetValueOrDefault(p.WorkspaceId);
+            var thresholds = PortfolioRules.ThresholdsFor(ws?.Amber, ws?.Red, system);
+            var usesWorkspace = ws?.Amber is not null && ws.Red is not null
+                && PortfolioRules.ThresholdProblem(ws.Amber, ws.Red) is null;
+            var hasBaseline = p.BaselineEndDate is not null;
+            var department = DepartmentOfProject(p);
+
+            var rows = projectMilestones.Select(m =>
+            {
+                var variance = PortfolioRules.VarianceWorkingDays(isWorkingDay, m.BaselineDueDate, m.PlannedDueDate);
+                var forecast = PortfolioRules.MilestoneForecastStatus(m.Status, m.PlannedDueDate, m.BaselineDueDate,
+                    m.ActualCompletionDate, hasBaseline, variance, thresholds, today);
+                return (Data: m, Row: new PortfolioMilestoneRow
+                {
+                    Id = m.Id, Code = m.Code, Name = m.Name, ProjectId = m.ProjectId, DepartmentId = department,
+                    Status = (int)m.Status, StatusLabel = m.Status.GetDescription(), Completion = m.Completion,
+                    PlannedStartDate = m.PlannedStartDate, PlannedDueDate = m.PlannedDueDate,
+                    BaselineStartDate = m.BaselineStartDate, BaselineDueDate = m.BaselineDueDate,
+                    ActualCompletionDate = m.ActualCompletionDate, VarianceWorkingDays = variance,
+                    Forecast = forecast, ForecastLabel = forecast is null ? null : PortfolioRules.ForecastLabel(forecast, variance),
+                    IsGate = m.IsGate, IsKeyMilestone = m.IsKeyMilestone, IsGeneral = m.IsGeneral,
+                });
+            }).ToList();
+            milestoneRows.AddRange(rows.Select(r => r.Row));
+
+            var live = rows.Where(r => r.Data.Status != MilestoneStatus.Cancelled).ToList();
+            var projectItems = itemsByProject[p.Id].ToList();
+            var done    = projectItems.Count(i => i.Status == ActionStatus.Done);
+            var overdue = projectItems.Count(i => ActionItemRules.IsOverdue(i.Status, i.DueDate, today));
+            var late    = live.Count(r => ProjectRules.IsMilestoneLate(r.Data.Status, r.Data.PlannedDueDate, today));
+            var health  = ProjectRules.Health(p.Status, p.PlannedEndDate, overdue, late, today);
+            var ragHealth = PortfolioRules.RagHealth(p.Status, p.PlannedEndDate, overdue, late, today);
+            var variance  = PortfolioRules.VarianceWorkingDays(isWorkingDay, p.BaselineEndDate, p.PlannedEndDate);
+            var next = live
+                .Where(r => BaselineRules.IsOpenMilestone(r.Data.Status) && !r.Data.IsGeneral)
+                .OrderBy(r => r.Data.PlannedDueDate).ThenBy(r => r.Data.Code, StringComparer.Ordinal).ThenBy(r => r.Data.Id)
+                .Select(r => r.Row)
+                .FirstOrDefault();
+            var pending = decisionsByProject[p.Id].ToList();
+            var projectRisks = risksByProject[p.Id].ToList();
+            var projectOffice = officeByProject[p.Id].ToList();
+            var last = lastUpdate.GetValueOrDefault(p.Id);
+            var classification = p.InternalClassificationId is { } cid && classes.TryGetValue(cid, out var c)
+                                 && c.WorkspaceId == p.WorkspaceId
+                ? (Id: (Guid?)cid, Name: c.Name)
+                : (Id: (Guid?)null, Name: (string?)null);
+
+            projectRows.Add(new PortfolioProjectRow
+            {
+                Id = p.Id, Code = p.Code, Name = p.Name, WorkspaceId = p.WorkspaceId, WorkspaceTitle = ws?.Title ?? string.Empty,
+                ProjectType = (int)p.ProjectType, TypeLabel = p.ProjectType.GetDescription(),
+                InternalClassificationId = classification.Id, InternalClassificationName = classification.Name,
+                DepartmentId = department,
+                DepartmentName = department is { } d ? departmentNames.GetValueOrDefault(d) : null,
+                OwnerOrgUnitId = p.OwnerOrgUnitId,
+                ProjectManagerUserId = p.ProjectManagerUserId, ProjectManagerName = $"{p.PmFirstName} {p.PmLastName}".Trim(),
+                Status = (int)p.Status, StatusLabel = p.Status.GetDescription(),
+                Priority = (int)p.Priority, PriorityLabel = p.Priority.GetDescription(),
+                Health = health, HealthLabel = ProjectRules.HealthLabel(health),
+                RagHealth = ragHealth, Rag = PortfolioRules.Rag(p.Status, ragHealth, variance, thresholds),
+                AmberFromWorkingDays = thresholds.AmberFromWorkingDays, RedAboveWorkingDays = thresholds.RedAboveWorkingDays,
+                UsesWorkspaceThresholds = usesWorkspace,
+                PercentComplete = ProjectRules.Progress(p.Status, projectItems.Count, done, live.Select(r => r.Data.Completion).ToList()),
+                PlannedPercent = hasBaseline
+                    ? PortfolioRules.PlannedPercent(isWorkingDay, today,
+                        live.Where(r => r.Data.BaselineDueDate is not null)
+                            .Select(r => (r.Data.BaselineStartDate, r.Data.BaselineDueDate!.Value)).ToList(),
+                        p.BaselineStartDate, p.BaselineEndDate)
+                    : null,
+                PlannedStartDate = p.PlannedStartDate, PlannedEndDate = p.PlannedEndDate, HasBaseline = hasBaseline,
+                BaselineStartDate = p.BaselineStartDate, BaselineEndDate = p.BaselineEndDate, VarianceWorkingDays = variance,
+                ActualStartDate = p.ActualStartDate, ActualEndDate = p.ActualEndDate,
+                FinishVarianceWorkingDays = PortfolioRules.FinishVarianceWorkingDays(isWorkingDay, p.Status, p.BaselineEndDate, p.ActualEndDate),
+                NextMilestone = next is null ? null : new PortfolioNextMilestone
+                {
+                    Id = next.Id, Code = next.Code, Name = next.Name, PlannedDueDate = next.PlannedDueDate,
+                    Forecast = next.Forecast!, ForecastLabel = next.ForecastLabel!, VarianceWorkingDays = next.VarianceWorkingDays,
+                    IsGate = next.IsGate, IsKeyMilestone = next.IsKeyMilestone,
+                },
+                MilestonesTotal          = live.Count,
+                MilestonesDone           = live.Count(r => r.Data.Status == MilestoneStatus.Completed),
+                MilestonesLate           = live.Count(r => PortfolioRules.IsLateForecast(r.Row.Forecast)),
+                MilestonesAtRisk         = live.Count(r => r.Row.Forecast == PortfolioRules.ForecastAtRisk),
+                MilestonesDueSoon        = live.Count(r => PortfolioRules.IsDueSoon(r.Data.Status, r.Data.PlannedDueDate, today)),
+                MilestonesDueInPeriod    = live.Count(r => PortfolioRules.IsDueIn(r.Data.Status, r.Data.PlannedDueDate, within)),
+                MilestonesOnTimeInPeriod = live.Count(r => PortfolioRules.IsOnTimeIn(r.Data.Status, r.Data.PlannedDueDate,
+                    r.Data.BaselineDueDate, r.Data.ActualCompletionDate, within)),
+                Gates         = live.Count(r => r.Data.IsGate),
+                KeyMilestones = live.Count(r => r.Data.IsKeyMilestone),
+                ActionsOpen    = projectItems.Count(i => ActionItemRules.IsOpen(i.Status)),
+                ActionsOverdue = overdue,
+                OfficeActionsOpen    = projectOffice.Count(a => a.IsOpen),
+                OfficeActionsOverdue = projectOffice.Count(a => a.IsOverdue),
+                ActiveRisks    = projectRisks.Count(r => r.Kind == RiskKind.Risk),
+                ActiveIssues   = projectRisks.Count(r => r.Kind == RiskKind.Issue),
+                ActiveCritical = projectRisks.Count(r => r.Rating == RiskRating.Critical),
+                ActiveHigh     = projectRisks.Count(r => r.Rating == RiskRating.High),
+                ActiveMedium   = projectRisks.Count(r => r.Rating == RiskRating.Medium),
+                ActiveLow      = projectRisks.Count(r => r.Rating == RiskRating.Low),
+                DecisionsPending = pending.Count,
+                DecisionsOld     = pending.Count(x => DecisionRules.IsOld(x.Status, x.RaisedAt, today, _options.EffectiveDecisionOldAfterDays)),
+                DecisionsOverdue = pending.Count(x => DecisionRules.IsOverdue(x.Status, x.NeededByDate, today)),
+                OldestPendingDecisionDays = pending.Count == 0 ? null : pending.Max(x => DecisionRules.DaysPending(x.RaisedAt, today)),
+                LastStatusUpdateAt = last?.SubmittedAt, LastReportDate = last?.ReportDate,
+                HeadlineIssue = last?.HeadlineIssue, AskOfSponsor = last?.AskOfSponsor,
+                DaysSinceStatusUpdate = last is null ? null : StatusUpdateRules.DaysSince(last.SubmittedAt, today),
+                IsStale = StatusUpdateRules.IsStale(p.Status, last?.SubmittedAt, p.ActualStartDate, p.CreatedAt, today,
+                    _options.EffectiveStaleAfterDays),
+                Trend = PortfolioRules.TrendNone,
+            });
+        }
+
+        var orderedProjects = projectRows
+            .OrderBy(r => r.Rag is null ? PortfolioRules.RagOrder.Length : Array.IndexOf(PortfolioRules.RagOrder, r.Rag))
+            .ThenBy(r => r.PlannedEndDate)
+            .ThenBy(r => r.Code, StringComparer.Ordinal)
+            .ThenBy(r => r.Id)
+            .ToList();
+        var order = orderedProjects.Select((r, i) => (r.Id, i)).ToDictionary(x => x.Id, x => x.i);
+
+        return new PortfolioData
+        {
+            State = PortfolioStates.Ready,
+            Message = root is null ? PortfolioStates.NoOrgUnitMessage : null,
+            Office = officeDto, AsOf = today, ComputedAt = now, PeriodFrom = within.From, PeriodTo = within.To,
+            SystemAmberFromWorkingDays = system.AmberFromWorkingDays, SystemRedAboveWorkingDays = system.RedAboveWorkingDays,
+            Projects = orderedProjects,
+            Departments = root is null
+                ? new List<PortfolioDepartmentRow>()
+                : Departments(units, root, heads, officeRow.Title, orderedProjects, milestoneRows, officeActions, today),
+            Milestones = milestoneRows
+                .OrderBy(m => order[m.ProjectId]).ThenBy(m => m.PlannedDueDate).ThenBy(m => m.Code, StringComparer.Ordinal).ThenBy(m => m.Id)
+                .ToList(),
+            OfficeActions = officeActions,
+        };
+    }
+
+    /// <summary>
+    /// Every unit of the subtree → its department: the root's child on the way up (null for the root itself).
+    /// A unit whose chain does not reach the root (a deleted unit in between) is left out: its projects go to "Other".
+    /// </summary>
+    private static Dictionary<Guid, Guid?> DepartmentMap(IReadOnlyCollection<UnitRow> units, Guid? rootId)
+    {
+        var map = new Dictionary<Guid, Guid?>();
+        if (rootId is not { } root) return map;
+        var parents = units.ToDictionary(u => u.Id, u => u.ParentId);
+        foreach (var unit in units)
+        {
+            if (unit.Id == root) { map[unit.Id] = null; continue; }
+            var current = unit.Id;
+            for (var hops = 0; hops <= units.Count; hops++)
+            {
+                if (!parents.TryGetValue(current, out var parent) || parent is null) break;
+                if (parent == root) { map[unit.Id] = current; break; }
+                current = parent.Value;
+            }
+        }
+        return map;
+    }
+
+    /// <summary>
+    /// The department roll-up (AM-1): every direct child of the root by name, then "Other" (named after the office
+    /// workspace) when anything falls there. Project figures count Active and On Hold projects; office actions all.
+    /// </summary>
+    private static List<PortfolioDepartmentRow> Departments(
+        IReadOnlyCollection<UnitRow> units, UnitRow root, IReadOnlyDictionary<string, string> heads, string officeTitle,
+        IReadOnlyCollection<PortfolioProjectRow> projects, IReadOnlyCollection<PortfolioMilestoneRow> milestones,
+        IReadOnlyCollection<PortfolioOfficeActionRow> officeActions, DateTime today)
+    {
+        PortfolioDepartmentRow Row(Guid? id, string name, string? headUserId)
+        {
+            var all = projects.Where(p => p.DepartmentId == id).ToList();
+            var underWay = all.Where(p => p.Rag is not null).ToList();
+            var underWayIds = underWay.Select(p => p.Id).ToHashSet();
+            var ms = milestones.Where(m => underWayIds.Contains(m.ProjectId)).ToList();
+            var office = officeActions.Where(a => a.DepartmentId == id).ToList();
+            var planned = underWay.Where(p => p.PlannedPercent is not null).Select(p => p.PlannedPercent!.Value).ToList();
+            return new PortfolioDepartmentRow
+            {
+                Id = id, Name = name, HeadUserId = headUserId,
+                HeadName = headUserId is not null ? heads.GetValueOrDefault(headUserId) : null,
+                ProjectCount = all.Count, UnderWayCount = underWay.Count,
+                StrategicCount   = underWay.Count(p => p.ProjectType == (int)ProjectType.Strategic),
+                OperationalCount = underWay.Count(p => p.ProjectType == (int)ProjectType.Operational),
+                RagRed   = underWay.Count(p => p.Rag == PortfolioRules.RagRed),
+                RagAmber = underWay.Count(p => p.Rag == PortfolioRules.RagAmber),
+                RagGreen = underWay.Count(p => p.Rag == PortfolioRules.RagGreen),
+                MeanPercentComplete = underWay.Count == 0 ? null : Math.Round(underWay.Average(p => p.PercentComplete), 1),
+                MeanPlannedPercent  = planned.Count == 0 ? null : Math.Round(planned.Average(), 1),
+                MilestonesDueSoon = ms.Count(m => PortfolioRules.IsDueSoon((MilestoneStatus)m.Status, m.PlannedDueDate, today)),
+                MilestonesOverdue = ms.Count(m => m.Forecast == PortfolioRules.ForecastOverdue),
+                OfficeActionsOpen    = office.Count(a => a.IsOpen),
+                OfficeActionsOverdue = office.Count(a => a.IsOverdue),
+                Trend = PortfolioRules.TrendNone,
+            };
+        }
+
+        var rows = units
+            .Where(u => u.ParentId == root.Id && u.Id != root.Id)
+            .OrderBy(u => u.Name, StringComparer.OrdinalIgnoreCase).ThenBy(u => u.Id)
+            .Select(u => Row(u.Id, u.Name, u.HeadUserId))
+            .ToList();
+        var other = Row(null, officeTitle, root.HeadUserId);
+        if (other.ProjectCount > 0 || officeActions.Any(a => a.DepartmentId is null))
+            rows.Add(other);
+        return rows;
+    }
+
+    private sealed record UnitRow(Guid Id, string Name, Guid? ParentId, string? HeadUserId);
+    private sealed record WorkspaceRow(Guid Id, string Title, Guid? OrgUnitId, int? Amber, int? Red);
+    private sealed record ItemRow(
+        Guid Id, Guid? ProjectId, Guid WorkspaceId, ActionStatus Status, DateTime DueDate, DateTime CreatedAt, string? CreatedByUserId);
+    private sealed record RiskRow(Guid ProjectId, RiskKind Kind, RiskRating Rating);
+    private sealed record DecisionRow(Guid ProjectId, ProjectDecisionStatus Status, DateTime RaisedAt, DateTime? NeededByDate);
+    private sealed record UpdateRow(
+        Guid Id, Guid ProjectId, DateTime SubmittedAt, DateTime ReportDate, string? HeadlineIssue, string? AskOfSponsor);
+
+    private sealed class ProjectRow
+    {
+        public Guid Id { get; init; }
+        public string Code { get; init; } = string.Empty;
+        public string Name { get; init; } = string.Empty;
+        public Guid WorkspaceId { get; init; }
+        public ProjectStatus Status { get; init; }
+        public ProjectType ProjectType { get; init; }
+        public ActionPriority Priority { get; init; }
+        public Guid? InternalClassificationId { get; init; }
+        public Guid? OwnerOrgUnitId { get; init; }
+        public string ProjectManagerUserId { get; init; } = string.Empty;
+        public string? PmFirstName { get; init; }
+        public string? PmLastName { get; init; }
+        public DateTime PlannedStartDate { get; init; }
+        public DateTime PlannedEndDate { get; init; }
+        public DateTime? BaselineStartDate { get; init; }
+        public DateTime? BaselineEndDate { get; init; }
+        public DateTime? ActualStartDate { get; init; }
+        public DateTime? ActualEndDate { get; init; }
+        public DateTime CreatedAt { get; init; }
+    }
+
+    private sealed class MilestoneData
+    {
+        public Guid Id { get; init; }
+        public string Code { get; init; } = string.Empty;
+        public string Name { get; init; } = string.Empty;
+        public Guid ProjectId { get; init; }
+        public MilestoneStatus Status { get; init; }
+        public decimal Completion { get; init; }
+        public DateTime PlannedStartDate { get; init; }
+        public DateTime PlannedDueDate { get; init; }
+        public DateTime? BaselineStartDate { get; init; }
+        public DateTime? BaselineDueDate { get; init; }
+        public DateTime? ActualCompletionDate { get; init; }
+        public bool IsGate { get; init; }
+        public bool IsKeyMilestone { get; init; }
+        public bool IsGeneral { get; init; }
+    }
+}

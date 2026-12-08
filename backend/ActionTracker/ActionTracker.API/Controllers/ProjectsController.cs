@@ -4,6 +4,8 @@ using ActionTracker.API.Models;
 using ActionTracker.Application.Features.Projects;
 using ActionTracker.Application.Features.Projects.DTOs;
 using ActionTracker.Application.Features.Projects.Interfaces;
+using ActionTracker.Application.Features.Workspaces.DTOs;
+using ActionTracker.Application.Features.Workspaces.Interfaces;
 using ActionTracker.Application.Helpers;
 using ActionTracker.Infrastructure.Authorization;
 using Microsoft.AspNetCore.Authorization;
@@ -170,6 +172,18 @@ public class ProjectsController : ControllerBase
             ? NotFound(ApiResponse<ProjectScheduleChangesDto>.Fail($"Project {id} not found."))
             : Ok(ApiResponse<ProjectScheduleChangesDto>.Ok(result));
     }
+
+    /// <summary>
+    /// WO-2026-12 F-6: the org units a project can be owned by — every live one, in tree order with level and code
+    /// (the same list as <c>GET /api/workspaces/org-units</c>, which needs <c>Workspaces.View</c>; project managers
+    /// hold <c>Projects.View</c>). The project forms' "Owning org unit" field.
+    /// </summary>
+    [HttpGet("org-unit-options")]
+    [Authorize(Policy = PermissionPolicies.ProjectsView)]
+    [ProducesResponseType(typeof(ApiResponse<IEnumerable<OrgUnitDropdownItemDto>>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<ApiResponse<IEnumerable<OrgUnitDropdownItemDto>>>> GetOrgUnitOptions(
+        [FromServices] IWorkspaceService workspaces) =>
+        Ok(ApiResponse<IEnumerable<OrgUnitDropdownItemDto>>.Ok(await workspaces.GetOrgUnitsForDropdownAsync()));
 
     /// <summary>Returns strategic objectives scoped to the workspace's org unit (with parent fallback).</summary>
     [HttpGet("strategic-objectives-for-workspace/{workspaceId:guid}")]

@@ -127,6 +127,12 @@ public static class ServiceCollectionExtensions
         // WO-2026-12 F-5: the office scope of the createdByOfficeOf filter (AM-1 / AM-2).
         services.AddScoped<ActionTracker.Application.Features.Dashboard.Interfaces.IOfficeScopeService,
             ActionTracker.Application.Features.Dashboard.Services.OfficeScopeService>();
+        // WO-2026-12 F-6: a workspace's RAG thresholds (AM-3) and office staff list
+        services.AddScoped<ActionTracker.Application.Features.WorkspaceOffice.Interfaces.IWorkspaceOfficeSettingsService,
+            ActionTracker.Application.Features.WorkspaceOffice.Services.WorkspaceOfficeSettingsService>();
+        // WO-2026-12 F-6: the portfolio row set of the executive widgets (read through IWidgetSources.PortfolioDataAsync).
+        services.AddScoped<ActionTracker.Application.Features.Dashboards.Portfolio.IPortfolioSource,
+            ActionTracker.Application.Features.Dashboards.Portfolio.PortfolioSource>();
         services.AddScoped<IActionItemSubItemService, ActionItemSubItemService>();   // WO-2026-11 A-2
         services.AddScoped<IActionItemUpdateService,  ActionItemUpdateService>();    // WO-2026-11 A-3
         // Tags (WO-2026-11 A-5) — the schema check is process-wide, the service per request

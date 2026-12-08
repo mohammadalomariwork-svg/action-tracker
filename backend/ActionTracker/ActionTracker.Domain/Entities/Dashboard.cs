@@ -39,6 +39,13 @@ public class Dashboard
 
     public bool IsDeleted { get; set; }
 
+    /// <summary>
+    /// WO-2026-12 F-6 (AM-1): the office workspace the dashboard's portfolio widgets are pinned to;
+    /// null = the workspace the viewer chooses. Grants nothing: the viewer's own access still decides
+    /// what is counted. No navigation (as the workspace links): never read through the Workspace filter.
+    /// </summary>
+    public Guid? OfficeWorkspaceId { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public string? CreatedByUserId { get; set; }
     public DateTime? UpdatedAt { get; set; }

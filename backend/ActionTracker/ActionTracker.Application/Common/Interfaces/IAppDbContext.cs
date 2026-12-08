@@ -34,6 +34,7 @@ public interface IAppDbContext
     DbSet<WorkspaceProjectManager>           WorkspaceProjectManagers           { get; }
     DbSet<WorkspaceStrategicProjectApprover> WorkspaceStrategicProjectApprovers { get; }
     DbSet<WorkspaceProjectClassification>    WorkspaceProjectClassifications    { get; }   // WO-2026-11 P-1
+    DbSet<WorkspaceOfficeStaff>              WorkspaceOfficeStaff               { get; }   // WO-2026-12 F-6
 
     // ── Projects feature sets ─────────────────────────────────────────────────
     DbSet<Project>          Projects        { get; }

@@ -10,15 +10,70 @@ public enum WidgetCategory
     Risks            = 5,
 }
 
-/// <summary>Kinds of widget setting. D-1 needs whole numbers only.</summary>
+/// <summary>
+/// Kinds of widget setting. D-1 needs whole numbers only; WO-2026-12 F-6 adds a switch, one choice of a
+/// fixed list and several choices of a fixed list (in the order chosen).
+/// </summary>
 public enum WidgetSettingType
 {
-    Integer = 1,
+    Integer     = 1,
+    Boolean     = 2,
+    Choice      = 3,
+    MultiChoice = 4,
 }
 
-/// <summary>One setting a widget accepts in its <c>ConfigJson</c>: name, label, type, range and default.</summary>
+/// <summary>One option of a <see cref="WidgetSettingType.Choice"/> or <see cref="WidgetSettingType.MultiChoice"/> setting.</summary>
+public sealed record WidgetSettingOption(string Value, string Label);
+
+/// <summary>
+/// One setting a widget accepts in its <c>ConfigJson</c>: name, label, type, range and default.
+/// <see cref="Min"/> / <see cref="Max"/> / <see cref="Default"/> are the whole-number range and default of an
+/// <see cref="WidgetSettingType.Integer"/> setting (0 for the other types). The other types keep their options
+/// and default in <see cref="Options"/> and <see cref="DefaultBoolean"/> / <see cref="DefaultChoice"/> /
+/// <see cref="DefaultChoices"/> — build them with <see cref="Switch"/>, <see cref="OneOf"/>, <see cref="SomeOf"/>.
+/// </summary>
 public sealed record WidgetSettingDefinition(
-    string Name, string Label, WidgetSettingType Type, int Min, int Max, int Default);
+    string Name, string Label, WidgetSettingType Type, int Min, int Max, int Default)
+{
+    public IReadOnlyList<WidgetSettingOption> Options { get; init; } = Array.Empty<WidgetSettingOption>();
+    public bool DefaultBoolean { get; init; }
+    public string? DefaultChoice { get; init; }
+    public IReadOnlyList<string> DefaultChoices { get; init; } = Array.Empty<string>();
+
+    /// <summary>A switch (WO-2026-12 F-6): <c>true</c> / <c>false</c>.</summary>
+    public static WidgetSettingDefinition Switch(string name, string label, bool defaultValue) =>
+        new(name, label, WidgetSettingType.Boolean, 0, 0, 0) { DefaultBoolean = defaultValue };
+
+    /// <summary>One value of a fixed list (WO-2026-12 F-6). The default must be one of the options.</summary>
+    public static WidgetSettingDefinition OneOf(
+        string name, string label, IReadOnlyList<WidgetSettingOption> options, string defaultValue)
+    {
+        CheckOptions(name, options);
+        if (options.All(o => o.Value != defaultValue))
+            throw new ArgumentException($"The default of \"{name}\" must be one of its options.");
+        return new(name, label, WidgetSettingType.Choice, 0, 0, 0) { Options = options, DefaultChoice = defaultValue };
+    }
+
+    /// <summary>
+    /// Several values of a fixed list, in the order chosen (WO-2026-12 F-6): at least one, each once. The
+    /// default must follow the same rule.
+    /// </summary>
+    public static WidgetSettingDefinition SomeOf(
+        string name, string label, IReadOnlyList<WidgetSettingOption> options, IReadOnlyList<string> defaultValues)
+    {
+        CheckOptions(name, options);
+        if (defaultValues.Count == 0 || defaultValues.Distinct(StringComparer.Ordinal).Count() != defaultValues.Count
+            || defaultValues.Any(v => options.All(o => o.Value != v)))
+            throw new ArgumentException($"The default of \"{name}\" must be at least one of its options, each once.");
+        return new(name, label, WidgetSettingType.MultiChoice, 0, 0, 0) { Options = options, DefaultChoices = defaultValues };
+    }
+
+    private static void CheckOptions(string name, IReadOnlyList<WidgetSettingOption> options)
+    {
+        if (options.Count == 0 || options.Select(o => o.Value).Distinct(StringComparer.Ordinal).Count() != options.Count)
+            throw new ArgumentException($"\"{name}\" needs at least one option, each value once.");
+    }
+}
 
 /// <summary>
 /// One catalogue entry. <see cref="RequiredPermission"/> ("Area.Action") is held on

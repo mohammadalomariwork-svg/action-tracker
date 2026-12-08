@@ -718,9 +718,11 @@ public static class DependencyRules
 /// <item><b>Scope:</b> the office workspace and its sub-workspaces (workspaces whose org unit lies in the
 /// subtree of the office workspace's org unit — the root itself included), and every project whose
 /// owner org unit lies in that subtree. A workspace without an org unit: itself only.</item>
-/// <item><b>Office action:</b> created by someone who holds the VP role now and is an admin or member of
-/// the office workspace, and either a project item of a project in the scope or a standalone item of
-/// a workspace in the scope. Items made for a VP by office staff do not count (AM-6).</item>
+/// <item><b>Office action:</b> created by an office creator — someone who holds the VP role now, or is on
+/// the office workspace's office staff list (F-6, owner decision of 2026-12-08, replacing AM-6's
+/// "items created by office staff do not count"), and is an admin or member of the office workspace —
+/// and either a project item of a project in the scope or a standalone item of a workspace in the
+/// scope.</item>
 /// </list>
 /// Nothing here grants access: the list's own visibility rules always apply on top.
 /// A project item lies in its project's workspace, so "the project's workspace is in the scope"
@@ -767,10 +769,341 @@ public static class OfficeActionRules
 /// <param name="RootOrgUnitId">Its org unit (live), or null — then the scope is the workspace alone.</param>
 /// <param name="OrgUnitIds">The root and its live descendants; empty without a root.</param>
 /// <param name="WorkspaceIds">The office workspace and its sub-workspaces.</param>
-/// <param name="OfficeCreatorIds">Holders of the VP role who are admins or members of the office workspace.</param>
+/// <param name="OfficeCreatorIds">Holders of the VP role and listed office staff, each only while an admin or member of the office workspace.</param>
 public sealed record OfficeScope(
     Guid OfficeWorkspaceId,
     Guid? RootOrgUnitId,
     IReadOnlySet<Guid> OrgUnitIds,
     IReadOnlySet<Guid> WorkspaceIds,
     IReadOnlySet<string> OfficeCreatorIds);
+
+// ═════════════════════════════════════════════════════════════════════════════
+// WO-2026-12 F-6 — portfolio rules (Q3, Q4, Q5, AM-1, AM-3, AM-8). New types only: ProjectRules,
+// ActionItemRules, BaselineRules, RiskRules and StaffPerformanceRules are unchanged. Stale, old
+// decision and dependency slack stay in StatusUpdateRules, DecisionRules and DependencyRules — the
+// portfolio source calls those, there is no second definition.
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// <summary>
+/// The RAG thresholds that apply to one project (AM-3): its own workspace's pair when set, else the
+/// system's (<c>Portfolio:AmberFromWorkingDays</c> / <c>RedAboveWorkingDays</c>). Amber from
+/// <see cref="AmberFromWorkingDays"/> working days behind the baseline; red above
+/// <see cref="RedAboveWorkingDays"/>.
+/// </summary>
+public sealed record HealthThresholds(int AmberFromWorkingDays, int RedAboveWorkingDays)
+{
+    public const int DefaultAmberFromWorkingDays = 1;
+    public const int DefaultRedAboveWorkingDays  = 10;
+    public const int MinWorkingDays = 0;
+    public const int MaxWorkingDays = 365;
+
+    public static readonly HealthThresholds Default = new(DefaultAmberFromWorkingDays, DefaultRedAboveWorkingDays);
+}
+
+/// <summary>
+/// A span of days, both inclusive — "in the period" of the portfolio figures (milestones due and
+/// on time in the period). Until F-8 adds the period filter the source uses <see cref="QuarterOf"/>.
+/// </summary>
+public sealed record PortfolioPeriod(DateOnly From, DateOnly To)
+{
+    /// <summary>The calendar quarter that holds <paramref name="today"/>.</summary>
+    public static PortfolioPeriod QuarterOf(DateTime today)
+    {
+        var firstMonth = (today.Month - 1) / 3 * 3 + 1;
+        var from = new DateOnly(today.Year, firstMonth, 1);
+        return new PortfolioPeriod(from, from.AddMonths(3).AddDays(-1));
+    }
+
+    public bool Contains(DateTime day) => DateOnly.FromDateTime(day) is var d && d >= From && d <= To;
+
+    public string Key => $"{From:yyyy-MM-dd}..{To:yyyy-MM-dd}";
+}
+
+/// <summary>
+/// The portfolio figures of the executive dashboards (WO-2026-12 F-6). Pure functions; the source
+/// (<c>PortfolioSource</c>) feeds them rows already in memory. Working days come from the project's
+/// own workspace calendar (<c>ResolvedWorkCalendar.IsWorkingDay</c>), passed in as a function.
+/// <list type="bullet">
+/// <item><b>Variance</b> (Q3): baseline end → current planned end (the forecast), in working days.</item>
+/// <item><b>Planned %</b> (Q5): how much of the baseline plan should be done by a day.</item>
+/// <item><b>RAG</b> (Q4, AM-3): Active and On Hold projects only; health Delayed or more than the red
+/// threshold behind = Red; health At risk or at least the amber threshold behind = Amber; else Green.
+/// No baseline = health alone. No manual override.</item>
+/// <item><b>Milestone forecast</b>: Done · Done late · Overdue · Late +N · At risk +N · Not started ·
+/// On track · Added after approval.</item>
+/// </list>
+/// </summary>
+public static class PortfolioRules
+{
+    public const string RagRed   = "Red";
+    public const string RagAmber = "Amber";
+    public const string RagGreen = "Green";
+
+    /// <summary>Most to least severe.</summary>
+    public static readonly string[] RagOrder = { RagRed, RagAmber, RagGreen };
+
+    public const string ForecastDone               = "Done";
+    public const string ForecastDoneLate           = "DoneLate";
+    public const string ForecastOverdue            = "Overdue";
+    public const string ForecastLate               = "Late";
+    public const string ForecastAtRisk             = "AtRisk";
+    public const string ForecastNotStarted         = "NotStarted";
+    public const string ForecastOnTrack            = "OnTrack";
+    public const string ForecastAddedAfterApproval = "AddedAfterApproval";
+
+    public const string TrendNone   = "None";
+    public const string TrendUp     = "Up";
+    public const string TrendDown   = "Down";
+    public const string TrendSteady = "Steady";
+
+    /// <summary>A milestone due within this many days (and not late) is "due soon" — the Projects dashboard's window.</summary>
+    public const int DueSoonDays = 30;
+
+    // ── Thresholds (AM-3) ────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Why a threshold pair cannot be saved, or null when it can: both values or neither, each
+    /// 0–365 working days, amber below red. Neither = "use the system defaults".
+    /// </summary>
+    public static string? ThresholdProblem(int? amberFromWorkingDays, int? redAboveWorkingDays)
+    {
+        if (amberFromWorkingDays is null && redAboveWorkingDays is null) return null;
+        if (amberFromWorkingDays is not { } amber || redAboveWorkingDays is not { } red)
+            return "Set both thresholds, or neither to use the system defaults.";
+        if (amber is < HealthThresholds.MinWorkingDays or > HealthThresholds.MaxWorkingDays
+            || red is < HealthThresholds.MinWorkingDays or > HealthThresholds.MaxWorkingDays)
+            return $"Each threshold must be between {HealthThresholds.MinWorkingDays} and {HealthThresholds.MaxWorkingDays} working days.";
+        if (amber >= red)
+            return "The amber threshold must be lower than the red threshold.";
+        return null;
+    }
+
+    /// <summary>
+    /// The thresholds of a project (AM-3): its workspace's pair when both are set and valid, else
+    /// <paramref name="system"/>. Never the viewer's or the dashboard's, so a project has the same
+    /// colour on every dashboard.
+    /// </summary>
+    public static HealthThresholds ThresholdsFor(int? workspaceAmber, int? workspaceRed, HealthThresholds system) =>
+        workspaceAmber is { } amber && workspaceRed is { } red && ThresholdProblem(amber, red) is null
+            ? new HealthThresholds(amber, red)
+            : system;
+
+    // ── Variance and planned % (Q3, Q5, AM-8) ────────────────────────────────
+
+    /// <summary>
+    /// Working days the planned end lies after the baseline end: the working days after the baseline
+    /// end up to and including the planned end (positive), minus the working days after the planned
+    /// end up to and including the baseline end when it is earlier (negative), 0 on the same day.
+    /// Null without a baseline.
+    /// </summary>
+    public static int? VarianceWorkingDays(Func<DateOnly, bool> isWorkingDay, DateTime? baselineEnd, DateTime plannedEnd)
+    {
+        ArgumentNullException.ThrowIfNull(isWorkingDay);
+        if (baselineEnd is not { } baseline) return null;
+        var from = DateOnly.FromDateTime(baseline);
+        var to   = DateOnly.FromDateTime(plannedEnd);
+        if (to == from) return 0;
+        return to > from
+            ? CountWorkingDays(isWorkingDay, from.AddDays(1), to)
+            : -CountWorkingDays(isWorkingDay, to.AddDays(1), from);
+    }
+
+    /// <summary>
+    /// AM-8: a Completed project's actual end against its baseline end, as <see cref="VarianceWorkingDays"/>
+    /// (0 or less = finished on time). Null for any other status, without a baseline or without an actual end.
+    /// </summary>
+    public static int? FinishVarianceWorkingDays(
+        Func<DateOnly, bool> isWorkingDay, ProjectStatus status, DateTime? baselineEnd, DateTime? actualEnd) =>
+        status == ProjectStatus.Completed && actualEnd is { } actual
+            ? VarianceWorkingDays(isWorkingDay, baselineEnd, actual)
+            : null;
+
+    /// <summary>
+    /// Planned % on <paramref name="asOf"/> (Q5): the mean over the project's baselined milestones (live,
+    /// not Cancelled, the General milestone included) of <see cref="WindowPercent"/>; with no baselined
+    /// milestone the same over the project's baseline window; null without a baseline. One decimal.
+    /// </summary>
+    public static decimal? PlannedPercent(
+        Func<DateOnly, bool> isWorkingDay, DateTime asOf,
+        IReadOnlyCollection<(DateTime? BaselineStart, DateTime BaselineDue)> baselinedMilestones,
+        DateTime? projectBaselineStart, DateTime? projectBaselineEnd)
+    {
+        ArgumentNullException.ThrowIfNull(isWorkingDay);
+        ArgumentNullException.ThrowIfNull(baselinedMilestones);
+        var day = DateOnly.FromDateTime(asOf);
+        if (baselinedMilestones.Count > 0)
+            return Math.Round(baselinedMilestones
+                .Select(m => WindowPercent(isWorkingDay, day, DateOnly.FromDateTime(m.BaselineStart ?? m.BaselineDue),
+                    DateOnly.FromDateTime(m.BaselineDue)))
+                .Average(), 1);
+        if (projectBaselineEnd is { } end)
+            return Math.Round(WindowPercent(isWorkingDay, day, DateOnly.FromDateTime(projectBaselineStart ?? end),
+                DateOnly.FromDateTime(end)), 1);
+        return null;
+    }
+
+    /// <summary>
+    /// The share of a window <paramref name="start"/>..<paramref name="due"/> (inclusive) that has passed
+    /// by the start of <paramref name="asOf"/>, in working days: 0 on or before the start, 100 after the due
+    /// day, else the working days from the start up to the day before <paramref name="asOf"/> over the
+    /// working days of the window. A window without working days is 0 until it has passed. A due day before
+    /// the start counts as a one-day window on the due day.
+    /// </summary>
+    public static decimal WindowPercent(Func<DateOnly, bool> isWorkingDay, DateOnly asOf, DateOnly start, DateOnly due)
+    {
+        ArgumentNullException.ThrowIfNull(isWorkingDay);
+        if (due < start) start = due;
+        if (asOf > due) return 100m;
+        if (asOf <= start) return 0m;
+        var total = CountWorkingDays(isWorkingDay, start, due);
+        if (total == 0) return 0m;
+        return CountWorkingDays(isWorkingDay, start, asOf.AddDays(-1)) * 100m / total;
+    }
+
+    // ── RAG (Q4, AM-3) ───────────────────────────────────────────────────────
+
+    /// <summary>Only Active and On Hold projects have a RAG.</summary>
+    public static bool HasRag(ProjectStatus status) =>
+        status == ProjectStatus.Active || status == ProjectStatus.OnHold;
+
+    /// <summary>
+    /// The health RAG is judged by: <see cref="ProjectRules.Health"/> as if the project were Active — for an
+    /// Active project exactly its health, for an On Hold one what its dates and late work say (its own health
+    /// reads "On hold"). Null without a RAG.
+    /// </summary>
+    public static string? RagHealth(
+        ProjectStatus status, DateTime plannedEndDate, int actionsOverdue, int milestonesLate, DateTime today) =>
+        HasRag(status)
+            ? ProjectRules.Health(ProjectStatus.Active, plannedEndDate, actionsOverdue, milestonesLate, today)
+            : null;
+
+    /// <summary>
+    /// Q4 / AM-3: Red when the health is Delayed or the variance is above the red threshold; Amber when the
+    /// health is At risk or the variance is at least the amber threshold; else Green. Null variance (no
+    /// baseline) = health alone. Null for a project without a RAG.
+    /// </summary>
+    public static string? Rag(ProjectStatus status, string? health, int? varianceWorkingDays, HealthThresholds thresholds)
+    {
+        ArgumentNullException.ThrowIfNull(thresholds);
+        if (!HasRag(status)) return null;
+        if (health == ProjectRules.HealthDelayed || varianceWorkingDays > thresholds.RedAboveWorkingDays) return RagRed;
+        if (health == ProjectRules.HealthAtRisk || varianceWorkingDays >= thresholds.AmberFromWorkingDays) return RagAmber;
+        return RagGreen;
+    }
+
+    // ── Milestones ───────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// A milestone's forecast status; null for a Cancelled one.
+    /// <list type="bullet">
+    /// <item>Completed: <see cref="ForecastDoneLate"/> when completed after its baseline due day, else <see cref="ForecastDone"/>.</item>
+    /// <item>Open, first match: <see cref="ForecastOverdue"/> (<see cref="ProjectRules.IsMilestoneLate"/> — flagged Delayed,
+    /// or open past its planned due day: the milestones project health counts as late);
+    /// <see cref="ForecastAddedAfterApproval"/> (no baseline of its own in a baselined project);
+    /// <see cref="ForecastLate"/> (variance above the red threshold); <see cref="ForecastAtRisk"/> (at least the amber
+    /// threshold); <see cref="ForecastNotStarted"/> (status Not Started); <see cref="ForecastOnTrack"/>.</item>
+    /// </list>
+    /// The thresholds are those of the milestone's project's workspace.
+    /// </summary>
+    public static string? MilestoneForecastStatus(
+        MilestoneStatus status, DateTime plannedDueDate, DateTime? baselineDueDate, DateTime? actualCompletionDate,
+        bool projectHasBaseline, int? varianceWorkingDays, HealthThresholds thresholds, DateTime today)
+    {
+        ArgumentNullException.ThrowIfNull(thresholds);
+        switch (status)
+        {
+            case MilestoneStatus.Cancelled:
+                return null;
+            case MilestoneStatus.Completed:
+                return baselineDueDate is { } baseline && actualCompletionDate is { } done && done.Date > baseline.Date
+                    ? ForecastDoneLate
+                    : ForecastDone;
+        }
+        if (ProjectRules.IsMilestoneLate(status, plannedDueDate, today)) return ForecastOverdue;
+        if (projectHasBaseline && baselineDueDate is null) return ForecastAddedAfterApproval;
+        if (varianceWorkingDays > thresholds.RedAboveWorkingDays) return ForecastLate;
+        if (varianceWorkingDays >= thresholds.AmberFromWorkingDays) return ForecastAtRisk;
+        if (status == MilestoneStatus.NotStarted) return ForecastNotStarted;
+        return ForecastOnTrack;
+    }
+
+    /// <summary>The words shown for a forecast status: "Late +3", "At risk +1", "Done late" …</summary>
+    public static string ForecastLabel(string forecast, int? varianceWorkingDays) => forecast switch
+    {
+        ForecastDone               => "Done",
+        ForecastDoneLate           => "Done late",
+        ForecastOverdue            => "Overdue",
+        ForecastLate               => $"Late +{varianceWorkingDays ?? 0}",
+        ForecastAtRisk             => $"At risk +{varianceWorkingDays ?? 0}",
+        ForecastNotStarted         => "Not started",
+        ForecastOnTrack            => "On track",
+        ForecastAddedAfterApproval => "Added after approval",
+        _                          => forecast,
+    };
+
+    /// <summary>The milestone counts as late: forecast <see cref="ForecastOverdue"/> or <see cref="ForecastLate"/>.</summary>
+    public static bool IsLateForecast(string? forecast) => forecast is ForecastOverdue or ForecastLate;
+
+    /// <summary>
+    /// Due soon: open (<see cref="BaselineRules.IsOpenMilestone"/>), not late, and due before
+    /// <paramref name="today"/> + <see cref="DueSoonDays"/> — the Projects dashboard's "due soon" milestones.
+    /// </summary>
+    public static bool IsDueSoon(MilestoneStatus status, DateTime plannedDueDate, DateTime today) =>
+        BaselineRules.IsOpenMilestone(status)
+        && !ProjectRules.IsMilestoneLate(status, plannedDueDate, today)
+        && plannedDueDate.Date < today.Date.AddDays(DueSoonDays);
+
+    /// <summary>Due in the period: not Cancelled, planned due day inside <paramref name="period"/>.</summary>
+    public static bool IsDueIn(MilestoneStatus status, DateTime plannedDueDate, PortfolioPeriod period) =>
+        status != MilestoneStatus.Cancelled && period.Contains(plannedDueDate);
+
+    /// <summary>
+    /// On time in the period: due in it (<see cref="IsDueIn"/>), Completed, and completed on or before its
+    /// baseline due day — its planned due day when it has no baseline. Completed without a completion date
+    /// is not judged (not on time).
+    /// </summary>
+    public static bool IsOnTimeIn(
+        MilestoneStatus status, DateTime plannedDueDate, DateTime? baselineDueDate, DateTime? actualCompletionDate,
+        PortfolioPeriod period) =>
+        IsDueIn(status, plannedDueDate, period)
+        && status == MilestoneStatus.Completed
+        && actualCompletionDate is { } done
+        && done.Date <= (baselineDueDate ?? plannedDueDate).Date;
+
+    // ── Departments (AM-1) and trend ─────────────────────────────────────────
+
+    /// <summary>
+    /// AM-1: a project's department — the root's child org unit that holds its owner org unit when that lies
+    /// in the office's subtree, else the one that holds its workspace's org unit. Null = "Other" (directly on
+    /// the root, or outside every child). <paramref name="departmentOfUnit"/> maps every unit of the subtree
+    /// to its department (null for the root itself).
+    /// </summary>
+    public static Guid? DepartmentOf(
+        Guid? ownerOrgUnitId, Guid? workspaceOrgUnitId, IReadOnlyDictionary<Guid, Guid?> departmentOfUnit)
+    {
+        ArgumentNullException.ThrowIfNull(departmentOfUnit);
+        var unit = ownerOrgUnitId is { } owner && departmentOfUnit.ContainsKey(owner) ? owner : workspaceOrgUnitId;
+        return unit is { } u && departmentOfUnit.TryGetValue(u, out var department) ? department : null;
+    }
+
+    /// <summary>
+    /// The direction of a figure since the previous weekly snapshot: <see cref="TrendNone"/> without one
+    /// (always, until F-7 has two snapshots), else up, down or steady.
+    /// </summary>
+    public static string Trend(decimal? previous, decimal? current) =>
+        previous is not { } before || current is not { } now ? TrendNone
+        : now > before ? TrendUp
+        : now < before ? TrendDown
+        : TrendSteady;
+
+    private static int CountWorkingDays(Func<DateOnly, bool> isWorkingDay, DateOnly first, DateOnly last)
+    {
+        var count = 0;
+        for (var day = first; day <= last; day = day.AddDays(1))
+        {
+            if (isWorkingDay(day)) count++;
+            if (day == DateOnly.MaxValue) break;
+        }
+        return count;
+    }
+}

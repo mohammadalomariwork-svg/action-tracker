@@ -42,6 +42,19 @@ public class Workspace
 
     public WorkCalendar? WorkCalendar { get; set; }
 
+    /// <summary>
+    /// WO-2026-12 F-6 (AM-3): a project of this workspace is amber from this many working days
+    /// behind its baseline. Set together with <see cref="HealthRedAboveWorkingDays"/> or not at all;
+    /// null = the system default (<c>Portfolio:AmberFromWorkingDays</c>).
+    /// </summary>
+    public int? HealthAmberFromWorkingDays { get; set; }
+
+    /// <summary>
+    /// WO-2026-12 F-6 (AM-3): a project of this workspace is red above this many working days
+    /// behind its baseline. Null = the system default (<c>Portfolio:RedAboveWorkingDays</c>).
+    /// </summary>
+    public int? HealthRedAboveWorkingDays { get; set; }
+
     public ICollection<WorkspaceAdmin> Admins { get; set; } = new List<WorkspaceAdmin>();
 
     public ICollection<WorkspaceMember> Members { get; set; } = new List<WorkspaceMember>();
@@ -57,4 +70,7 @@ public class Workspace
     /// </summary>
     public ICollection<WorkspaceStrategicProjectApprover> StrategicProjectApprovers { get; set; }
         = new List<WorkspaceStrategicProjectApprover>();
+
+    /// <summary>WO-2026-12 F-6: people whose created items count as this office's office actions, like a VP's.</summary>
+    public ICollection<WorkspaceOfficeStaff> OfficeStaff { get; set; } = new List<WorkspaceOfficeStaff>();
 }

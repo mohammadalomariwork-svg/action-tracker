@@ -58,6 +58,7 @@ public class WorkspaceRouteAccessTests : ProjectPeopleIntegrationTestBase, IClas
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         db.WorkspaceProjectManagers.Add(new WorkspaceProjectManager { WorkspaceId = ws, UserId = other.UserId, UserName = other.UserId });
         db.WorkspaceStrategicProjectApprovers.Add(new WorkspaceStrategicProjectApprover { WorkspaceId = ws, UserId = other.UserId, UserName = other.UserId, Order = 1 });
+        db.WorkspaceOfficeStaff.Add(new WorkspaceOfficeStaff { WorkspaceId = ws, UserId = other.UserId, AddedAt = DateTime.UtcNow });   // WO-2026-12 F-6
         var classification = new WorkspaceProjectClassification
         {
             Id = Guid.NewGuid(), WorkspaceId = ws, Name = "Capital " + Guid.NewGuid().ToString("N")[..6], SortOrder = 1, IsActive = true,

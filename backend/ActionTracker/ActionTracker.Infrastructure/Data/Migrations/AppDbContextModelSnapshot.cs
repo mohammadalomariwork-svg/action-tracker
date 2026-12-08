@@ -1016,6 +1016,9 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<Guid?>("OfficeWorkspaceId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
@@ -1035,6 +1038,8 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                     b.HasIndex("NormalizedName")
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("OfficeWorkspaceId");
 
                     b.HasIndex("SystemKey")
                         .IsUnique()
@@ -3673,6 +3678,12 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                         .HasColumnType("datetime2")
                         .HasDefaultValueSql("GETUTCDATE()");
 
+                    b.Property<int?>("HealthAmberFromWorkingDays")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("HealthRedAboveWorkingDays")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -3784,6 +3795,41 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("WorkspaceMembers", (string)null);
+                });
+
+            modelBuilder.Entity("ActionTracker.Domain.Entities.WorkspaceOfficeStaff", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AddedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("AddedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("WorkspaceId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("WorkspaceOfficeStaff", (string)null);
                 });
 
             modelBuilder.Entity("ActionTracker.Domain.Entities.WorkspaceProjectClassification", b =>
@@ -4231,6 +4277,14 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Author");
+                });
+
+            modelBuilder.Entity("ActionTracker.Domain.Entities.Dashboard", b =>
+                {
+                    b.HasOne("ActionTracker.Domain.Entities.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("OfficeWorkspaceId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("ActionTracker.Domain.Entities.DashboardAssignment", b =>
@@ -4822,6 +4876,17 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                     b.Navigation("Workspace");
                 });
 
+            modelBuilder.Entity("ActionTracker.Domain.Entities.WorkspaceOfficeStaff", b =>
+                {
+                    b.HasOne("ActionTracker.Domain.Entities.Workspace", "Workspace")
+                        .WithMany("OfficeStaff")
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Workspace");
+                });
+
             modelBuilder.Entity("ActionTracker.Domain.Entities.WorkspaceProjectClassification", b =>
                 {
                     b.HasOne("ActionTracker.Domain.Entities.Workspace", "Workspace")
@@ -5013,6 +5078,8 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                     b.Navigation("Admins");
 
                     b.Navigation("Members");
+
+                    b.Navigation("OfficeStaff");
 
                     b.Navigation("ProjectManagers");
 

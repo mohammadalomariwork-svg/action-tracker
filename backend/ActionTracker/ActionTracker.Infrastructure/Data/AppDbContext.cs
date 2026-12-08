@@ -147,6 +147,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
     public DbSet<WorkspaceProjectManager>           WorkspaceProjectManagers           => Set<WorkspaceProjectManager>();
     public DbSet<WorkspaceStrategicProjectApprover> WorkspaceStrategicProjectApprovers => Set<WorkspaceStrategicProjectApprover>();
     public DbSet<WorkspaceProjectClassification>    WorkspaceProjectClassifications    => Set<WorkspaceProjectClassification>();   // WO-2026-11 P-1
+    public DbSet<WorkspaceOfficeStaff>              WorkspaceOfficeStaff               => Set<WorkspaceOfficeStaff>();             // WO-2026-12 F-6
 
     // ── Permissions feature sets ──────────────────────────────────────────────
     public DbSet<RolePermission>         RolePermissions         => Set<RolePermission>();
@@ -482,6 +483,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
             entity.Property(e => e.IsPrivate)
                   .IsRequired();
 
+            // WO-2026-12 F-6 (AM-3): null = the system default; no database default.
+            entity.Property(e => e.HealthAmberFromWorkingDays).IsRequired(false);
+            entity.Property(e => e.HealthRedAboveWorkingDays).IsRequired(false);
+
             entity.HasIndex(e => e.OrganizationUnit);
             entity.HasIndex(e => e.StrategicPlanId);
             entity.HasIndex(e => e.WorkCalendarId);
@@ -558,6 +563,34 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
                   .HasMaxLength(450);
 
             entity.HasIndex(e => e.WorkspaceId);
+            entity.HasIndex(e => e.UserId);
+            entity.HasIndex(e => new { e.WorkspaceId, e.UserId }).IsUnique();
+        });
+
+        // WO-2026-12 F-6: office staff of an office workspace (no query filter, no soft delete).
+        modelBuilder.Entity<WorkspaceOfficeStaff>(entity =>
+        {
+            entity.ToTable("WorkspaceOfficeStaff");
+
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).UseIdentityColumn();
+
+            entity.Property(e => e.UserId)
+                  .IsRequired()
+                  .HasMaxLength(450);
+
+            entity.Property(e => e.AddedAt)
+                  .IsRequired()
+                  .HasDefaultValueSql("GETUTCDATE()");
+
+            entity.Property(e => e.AddedByUserId)
+                  .HasMaxLength(450);
+
+            entity.HasOne(e => e.Workspace)
+                  .WithMany(w => w.OfficeStaff)
+                  .HasForeignKey(e => e.WorkspaceId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
             entity.HasIndex(e => e.UserId);
             entity.HasIndex(e => new { e.WorkspaceId, e.UserId }).IsUnique();
         });

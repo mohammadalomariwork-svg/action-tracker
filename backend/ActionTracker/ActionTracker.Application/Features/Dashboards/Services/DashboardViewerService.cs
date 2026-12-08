@@ -417,9 +417,6 @@ public sealed class DashboardViewerService : IDashboardViewerService
             Description        = w.Description,
             RequiredPermission = w.RequiredPermission,
             DefaultColSpan     = w.DefaultColSpan,
-            Settings = w.Settings.Select(s => new WidgetSettingDto
-            {
-                Name = s.Name, Label = s.Label, Type = s.Type, Min = s.Min, Max = s.Max, Default = s.Default,
-            }).ToList(),
+            Settings = w.Settings.Select(WidgetSettingDto.From).ToList(),
         }).ToList();
 }

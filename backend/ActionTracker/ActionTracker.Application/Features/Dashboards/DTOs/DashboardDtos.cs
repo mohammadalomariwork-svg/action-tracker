@@ -117,14 +117,48 @@ public class WidgetCatalogEntryDto
     public List<WidgetSettingDto> Settings { get; set; } = new();
 }
 
+/// <summary>
+/// One setting of a catalogue entry. A whole-number setting (<c>integer</c>) reads exactly as before
+/// WO-2026-12 F-6: <see cref="Min"/>, <see cref="Max"/> and a number <see cref="Default"/>, no options. The F-6
+/// types leave out min / max: <c>boolean</c> — a true / false default; <c>choice</c> — <see cref="Options"/> and
+/// one option value as default; <c>multiChoice</c> — <see cref="Options"/> and an array of option values.
+/// </summary>
 public class WidgetSettingDto
 {
     public string Name { get; set; } = string.Empty;
     public string Label { get; set; } = string.Empty;
     public WidgetSettingType Type { get; set; }
-    public int Min { get; set; }
-    public int Max { get; set; }
-    public int Default { get; set; }
+    public int? Min { get; set; }
+    public int? Max { get; set; }
+
+    /// <summary>A number, true / false, an option value, or an array of option values — by <see cref="Type"/>.</summary>
+    public object Default { get; set; } = 0;
+
+    /// <summary>The fixed list of a choice setting; null (left out) for the other types.</summary>
+    public List<WidgetSettingOptionDto>? Options { get; set; }
+
+    public static WidgetSettingDto From(WidgetSettingDefinition s) => s.Type switch
+    {
+        WidgetSettingType.Integer => new() { Name = s.Name, Label = s.Label, Type = s.Type, Min = s.Min, Max = s.Max, Default = s.Default },
+        WidgetSettingType.Boolean => new() { Name = s.Name, Label = s.Label, Type = s.Type, Default = s.DefaultBoolean },
+        WidgetSettingType.Choice  => new()
+        {
+            Name = s.Name, Label = s.Label, Type = s.Type, Default = s.DefaultChoice!,
+            Options = s.Options.Select(o => new WidgetSettingOptionDto { Value = o.Value, Label = o.Label }).ToList(),
+        },
+        _ => new()
+        {
+            Name = s.Name, Label = s.Label, Type = s.Type, Default = s.DefaultChoices.ToList(),
+            Options = s.Options.Select(o => new WidgetSettingOptionDto { Value = o.Value, Label = o.Label }).ToList(),
+        },
+    };
+}
+
+/// <summary>One option of a choice setting (WO-2026-12 F-6): the stored value and the words shown.</summary>
+public class WidgetSettingOptionDto
+{
+    public string Value { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -240,6 +274,16 @@ public class DashboardDetailDto : DashboardSummaryDto
     public List<DashboardTargetViewDto> Assignments { get; set; } = new();
     public List<DashboardWorkspaceViewDto> Workspaces { get; set; } = new();
     public List<DashboardWidgetAdminDto> Widgets { get; set; } = new();
+
+    /// <summary>
+    /// WO-2026-12 F-6 (AM-1): the office workspace this dashboard is pinned to — its portfolio widgets work on
+    /// it and viewers get no picker. Only when the caller can see it; null = not pinned or hidden.
+    /// </summary>
+    public Guid? OfficeWorkspaceId { get; set; }
+    public string? OfficeWorkspaceTitle { get; set; }
+
+    /// <summary>Pinned to a workspace the caller cannot see: it stays on save and is never named.</summary>
+    public bool OfficeWorkspaceHidden { get; set; }
 }
 
 /// <summary>An assignment or audience row with the name of what it points at.</summary>
@@ -306,6 +350,15 @@ public class DashboardDraftDto
 
     /// <summary>The widgets in display order.</summary>
     public List<DashboardDefinitionWidgetDto> Widgets { get; set; } = new();
+
+    /// <summary>
+    /// WO-2026-12 F-6 (AM-1): pin the dashboard to this office workspace (one the caller can see). Null = keep
+    /// what is stored; <see cref="ClearOfficeWorkspace"/> removes the pin. A change needs DashboardManagement.Edit.
+    /// </summary>
+    public Guid? OfficeWorkspaceId { get; set; }
+
+    /// <summary>Remove the pin (with an <see cref="OfficeWorkspaceId"/> as well: 400).</summary>
+    public bool ClearOfficeWorkspace { get; set; }
 }
 
 /// <summary>One widget of a <see cref="DashboardDraftDto"/>.</summary>

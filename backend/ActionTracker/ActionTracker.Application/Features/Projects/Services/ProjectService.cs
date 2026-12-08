@@ -323,6 +323,11 @@ public class ProjectService : IProjectService
         if (internalClassificationId.HasValue)
             await _classifications.EnsureAssignableAsync(dto.WorkspaceId, internalClassificationId.Value, null, ct);
 
+        // ── Owning org unit (WO-2026-12 F-6): optional, a live org unit (any in the tree — AM-1).
+        Guid? ownerOrgUnitId = dto.OwnerOrgUnitId is { } owner && owner != Guid.Empty ? owner : null;
+        if (ownerOrgUnitId.HasValue)
+            await EnsureLiveOrgUnitAsync(ownerOrgUnitId.Value, ct);
+
         // Generate project code: PRJ-{year}-{sequence}
         var year = DateTime.UtcNow.Year;
         var count = await _db.Projects
@@ -343,7 +348,7 @@ public class ProjectService : IProjectService
             StrategicObjectiveId  = dto.ProjectType == ProjectType.Strategic ? dto.StrategicObjectiveId : null,
             Priority              = dto.Priority,
             ProjectManagerUserId  = dto.ProjectManagerUserId,
-            OwnerOrgUnitId        = dto.OwnerOrgUnitId,
+            OwnerOrgUnitId        = ownerOrgUnitId,
             PlannedStartDate      = dto.PlannedStartDate,
             PlannedEndDate        = dto.PlannedEndDate,
             ApprovedBudget        = dto.ApprovedBudget,
@@ -530,6 +535,20 @@ public class ProjectService : IProjectService
             internalClassificationId = requestedClassification;
         }
 
+        // ── Owning org unit (WO-2026-12 F-6) ──────────────────────────────────
+        // Like the classification: a label outside the date freeze and approvals; null / missing keeps it.
+        if (dto.ClearOwnerOrgUnit && dto.OwnerOrgUnitId is { } bothOwners && bothOwners != Guid.Empty)
+            throw new ArgumentException("Send either an owning org unit or clearOwnerOrgUnit, not both.");
+
+        var ownerOrgUnitId = project.OwnerOrgUnitId;
+        if (dto.ClearOwnerOrgUnit)
+            ownerOrgUnitId = null;
+        else if (dto.OwnerOrgUnitId is { } requestedOwner && requestedOwner != Guid.Empty && requestedOwner != project.OwnerOrgUnitId)
+        {
+            await EnsureLiveOrgUnitAsync(requestedOwner, ct);
+            ownerOrgUnitId = requestedOwner;
+        }
+
         // Completing needs every action item Done or Cancelled (P-4: no phase or
         // per-milestone check any more on entering Active or Completed).
         if ((dto.Status == ProjectStatus.Active || dto.Status == ProjectStatus.Completed)
@@ -562,7 +581,7 @@ public class ProjectService : IProjectService
         project.StrategicObjectiveId  = dto.ProjectType == ProjectType.Strategic ? dto.StrategicObjectiveId : null;
         project.Priority              = dto.Priority;
         project.ProjectManagerUserId  = dto.ProjectManagerUserId;
-        project.OwnerOrgUnitId        = dto.OwnerOrgUnitId;
+        project.OwnerOrgUnitId        = ownerOrgUnitId;   // WO-2026-12 F-6: missing keeps it
         // P-4b: only a change of calendar day is applied, and after the baseline it is recorded.
         var (oldPlannedStart, oldPlannedEnd) = (project.PlannedStartDate, project.PlannedEndDate);
         if (plannedStartChanges) project.PlannedStartDate = dto.PlannedStartDate;
@@ -750,6 +769,13 @@ public class ProjectService : IProjectService
         _logger.LogInformation(
             "Project {ProjectCode} restored with {MilestoneCount} milestones and {ActionCount} action items",
             project.ProjectCode, milestones.Count, actionItems.Count);
+    }
+
+    /// <summary>WO-2026-12 F-6: a new owning org unit must be a live one (400 otherwise).</summary>
+    private async Task EnsureLiveOrgUnitAsync(Guid orgUnitId, CancellationToken ct)
+    {
+        if (!await _db.OrgUnits.AsNoTracking().AnyAsync(o => o.Id == orgUnitId && !o.IsDeleted, ct))
+            throw new ArgumentException("The owning org unit does not exist or has been deleted.");
     }
 
     public async Task<List<StrategicObjectiveOptionDto>> GetStrategicObjectivesForWorkspaceAsync(

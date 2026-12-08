@@ -6,6 +6,7 @@ using ActionTracker.Application.Features.ActionItems.Interfaces;
 using ActionTracker.Application.Features.Dashboard;
 using ActionTracker.Application.Features.Dashboard.DTOs;
 using ActionTracker.Application.Features.Dashboard.Interfaces;
+using ActionTracker.Application.Features.Dashboards.Portfolio;
 using ActionTracker.Application.Features.Workspaces.DTOs;
 using ActionTracker.Application.Features.Workspaces.Interfaces;
 using ActionTracker.Application.Helpers;
@@ -49,12 +50,19 @@ public interface IWidgetSources
     /// (<see cref="StaffPerformanceRules"/>), judged from <see cref="StaffPerformanceOptions.ActualDatesReliableFrom"/>.
     /// </summary>
     Task<StaffPerformanceDto> StaffPerformanceAsync(int periodDays, CancellationToken ct);
+
+    /// <summary>
+    /// WO-2026-12 F-6: the portfolio row set of the request's office (<see cref="IPortfolioSource"/>) over the widget's covered
+    /// scope, "in the period" = <paramref name="period"/> (null = the current calendar quarter). Only the sources of a
+    /// portfolio widget (<see cref="IPortfolioWidgetProvider"/>) have it; any other call is a programming error.
+    /// </summary>
+    Task<PortfolioData> PortfolioDataAsync(PortfolioPeriod? period, CancellationToken ct);
 }
 
-/// <summary>Creates the <see cref="IWidgetSources"/> of one (narrowing, year).</summary>
+/// <summary>Creates the <see cref="IWidgetSources"/> of one (narrowing, year) — and, for portfolio widgets, one portfolio input.</summary>
 public interface IWidgetSourceFactory
 {
-    IWidgetSources Create(DashboardNarrowing? narrowing, int? year);
+    IWidgetSources Create(DashboardNarrowing? narrowing, int? year, PortfolioInput? portfolio = null);
 }
 
 public sealed class WidgetSourceFactory : IWidgetSourceFactory
@@ -66,18 +74,21 @@ public sealed class WidgetSourceFactory : IWidgetSourceFactory
     private readonly IActionItemService _actions;
     private readonly ITagSchemaState _tagSchema;
     private readonly StaffPerformanceOptions _staff;
+    private readonly IPortfolioSource? _portfolio;
 
     public WidgetSourceFactory(
         IAppDbContext db, IDashboardAnalyticsService analytics, IWorkspaceAccessResolver access,
         IWorkspaceService workspaces, IActionItemService actions, ITagSchemaState tagSchema,
-        IOptions<StaffPerformanceOptions> staff)
+        IOptions<StaffPerformanceOptions> staff, IPortfolioSource? portfolio = null)
     {
         _db = db; _analytics = analytics; _access = access; _workspaces = workspaces; _actions = actions; _tagSchema = tagSchema;
         _staff = staff.Value;
+        _portfolio = portfolio;
     }
 
-    public IWidgetSources Create(DashboardNarrowing? narrowing, int? year) =>
-        new WidgetSources(_db, _analytics, _access, _workspaces, _actions, _tagSchema, narrowing, year, _staff);
+    public IWidgetSources Create(DashboardNarrowing? narrowing, int? year, PortfolioInput? portfolio = null) =>
+        new WidgetSources(_db, _analytics, _access, _workspaces, _actions, _tagSchema, narrowing, year, _staff,
+            _portfolio, portfolio);
 }
 
 internal sealed class WidgetSources : IWidgetSources
@@ -89,6 +100,8 @@ internal sealed class WidgetSources : IWidgetSources
     private readonly IActionItemService _actions;
     private readonly ITagSchemaState _tagSchema;
     private readonly StaffPerformanceOptions _staff;
+    private readonly IPortfolioSource? _portfolioSource;
+    private readonly PortfolioInput? _portfolio;
 
     /// <summary>Computed sources by key — sequential use only (one DbContext).</summary>
     private readonly Dictionary<string, object> _cache = new();
@@ -96,10 +109,13 @@ internal sealed class WidgetSources : IWidgetSources
     public WidgetSources(
         IAppDbContext db, IDashboardAnalyticsService analytics, IWorkspaceAccessResolver access,
         IWorkspaceService workspaces, IActionItemService actions, ITagSchemaState tagSchema,
-        DashboardNarrowing? narrowing, int? year, StaffPerformanceOptions staff)
+        DashboardNarrowing? narrowing, int? year, StaffPerformanceOptions staff,
+        IPortfolioSource? portfolioSource = null, PortfolioInput? portfolio = null)
     {
         _db = db; _analytics = analytics; _access = access; _workspaces = workspaces; _actions = actions; _tagSchema = tagSchema;
         _staff = staff;
+        _portfolioSource = portfolioSource;
+        _portfolio = portfolio;
         Narrowing = narrowing;
         Year = year;
     }
@@ -150,6 +166,15 @@ internal sealed class WidgetSources : IWidgetSources
     public Task<StaffPerformanceDto> StaffPerformanceAsync(int periodDays, CancellationToken ct) =>
         Once($"staff:{periodDays}", () =>
             _analytics.GetStaffPerformanceAsync(Narrowing, periodDays, _staff.ActualDatesReliableFrom, ct));
+
+    public Task<PortfolioData> PortfolioDataAsync(PortfolioPeriod? period, CancellationToken ct)
+    {
+        if (_portfolioSource is null || _portfolio is null)
+            throw new InvalidOperationException(
+                "The portfolio source is read only by portfolio widgets (IPortfolioWidgetProvider).");
+        return Once($"portfolio-set:{period?.Key ?? "current-quarter"}",
+            () => _portfolioSource.ComputeAsync(_portfolio.Covered, _portfolio.Office, period, ct));
+    }
 
     /// <summary>
     /// <c>GET /api/workspaces/summary</c> without its <c>workspaceId</c> parameter: the caller's

@@ -26,10 +26,14 @@ public class DashboardPreviewTests : DashboardTestBase
     private sealed class RecordingData : IWidgetDataService
     {
         public readonly List<ShownWidget> Asked = new();
+        public ActionTracker.Application.Features.Dashboards.Portfolio.PortfolioOfficeChoice? Office;
 
-        public Task<List<WidgetDataDto>> GetDataAsync(IReadOnlyList<ShownWidget> widgets, int? year, CancellationToken ct = default)
+        public Task<List<WidgetDataDto>> GetDataAsync(
+            IReadOnlyList<ShownWidget> widgets, int? year,
+            ActionTracker.Application.Features.Dashboards.Portfolio.PortfolioOfficeChoice? office = null, CancellationToken ct = default)
         {
             Asked.AddRange(widgets);
+            Office = office;
             return Task.FromResult(widgets.Select(w => new WidgetDataDto
             {
                 WidgetId = w.Id, WidgetKey = w.WidgetKey, Data = new { workspaces = w.Scope.WorkspaceIds, linked = w.Scope.IsLinked },
@@ -76,6 +80,34 @@ public class DashboardPreviewTests : DashboardTestBase
         Name = "Draft board", IsActive = true, Widgets = widgets.ToList(),
         Assignments = [T(DashboardTargetType.Role, Role("Team Member"))],
     };
+
+    // ── The office of the portfolio widgets (WO-2026-12 F-6) ──────────────────
+
+    [Fact]
+    public async Task The_preview_pins_the_drafts_office_else_keeps_the_stored_one_and_a_clear_removes_it()
+    {
+        var beta = Workspace("Beta");
+        var stored = Dashboard("Stored board");
+        Db.Dashboards.Single(d => d.Id == stored).OfficeWorkspaceId = _alpha;
+        Db.SaveChanges();
+        Db.ChangeTracker.Clear();
+
+        async Task<ActionTracker.Application.Features.Dashboards.Portfolio.PortfolioOfficeDecision> Decided(Action<DashboardPreviewRequestDto> edit)
+        {
+            var draft = Draft(W("actions.stats"));
+            draft.DashboardId = stored;
+            edit(draft);
+            await RunAsync(draft);
+            return await As(Me, () => _data.Office!.DecideAsync(default));
+        }
+
+        (await Decided(_ => { })).Should().Be(new ActionTracker.Application.Features.Dashboards.Portfolio.PortfolioOfficeDecision(
+            ActionTracker.Application.Features.Dashboards.Portfolio.PortfolioStates.Ready, _alpha, true));
+        (await Decided(d => d.OfficeWorkspaceId = beta)).WorkspaceId.Should().Be(beta);
+        // Cleared: no pin, nothing chosen, Alpha and Beta offered (Vault is private) — the dashboard asks for a choice.
+        (await Decided(d => d.ClearOfficeWorkspace = true)).State
+            .Should().Be(ActionTracker.Application.Features.Dashboards.Portfolio.PortfolioStates.ChooseWorkspace);
+    }
 
     // ── Without a person ─────────────────────────────────────────────────────
 

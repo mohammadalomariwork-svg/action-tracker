@@ -15,6 +15,15 @@ public interface IWidgetDataProvider
     Task<object> GetDataAsync(WidgetDataContext context, CancellationToken ct);
 }
 
+/// <summary>
+/// WO-2026-12 F-6: a provider that reads <see cref="IWidgetSources.PortfolioDataAsync"/>. Only such a widget gets the
+/// portfolio input (its covered scope and the request's office choice) and its own pool of sources, so a dashboard
+/// without portfolio widgets computes exactly what it did before.
+/// </summary>
+public interface IPortfolioWidgetProvider : IWidgetDataProvider
+{
+}
+
 /// <summary>What a provider gets: the sources of its (narrowing, year) and its validated settings.</summary>
 public sealed class WidgetDataContext
 {
@@ -35,12 +44,15 @@ public abstract class WidgetDataProvider<TData> : IWidgetDataProvider where TDat
 
 /// <summary>
 /// A widget's settings as values: the stored value, or the catalogue default when it is not
-/// stored (or no longer valid for the key's schema, e.g. after a catalogue change).
+/// stored (or no longer valid for the key's schema, e.g. after a catalogue change —
+/// <see cref="WidgetSettings.Problem"/>). One accessor per type (WO-2026-12 F-6 adds
+/// <see cref="Bool"/>, <see cref="Choice"/> and <see cref="Choices"/>); asking for a setting the key
+/// does not have, or with the wrong type, is a programming error (<see cref="ArgumentException"/>).
 /// </summary>
 public sealed class WidgetSettingValues
 {
     private readonly WidgetDefinition _definition;
-    private readonly Dictionary<string, int> _stored = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, JsonElement> _stored = new(StringComparer.Ordinal);
 
     public WidgetSettingValues(WidgetDefinition definition, string? configJson)
     {
@@ -52,19 +64,49 @@ public sealed class WidgetSettingValues
             foreach (var property in element.EnumerateObject())
             {
                 var setting = definition.Settings.FirstOrDefault(s => s.Name == property.Name);
-                if (setting is not null && property.Value.TryGetInt32(out var value)
-                    && value >= setting.Min && value <= setting.Max)
-                    _stored[property.Name] = value;
+                if (setting is not null && WidgetSettings.Problem(setting, property.Value) is null)
+                    _stored[property.Name] = property.Value;
             }
         }
         catch (InvalidOperationException) { /* not an object: defaults */ }
     }
 
-    /// <summary>The value of a setting of this key's schema.</summary>
+    /// <summary>The value of a whole-number setting of this key's schema.</summary>
     public int Int(string name)
+    {
+        var setting = SettingOf(name, WidgetSettingType.Integer);
+        return _stored.TryGetValue(name, out var value) ? value.GetInt32() : setting.Default;
+    }
+
+    /// <summary>The value of a switch (WO-2026-12 F-6).</summary>
+    public bool Bool(string name)
+    {
+        var setting = SettingOf(name, WidgetSettingType.Boolean);
+        return _stored.TryGetValue(name, out var value) ? value.GetBoolean() : setting.DefaultBoolean;
+    }
+
+    /// <summary>The value of a single choice (WO-2026-12 F-6): one of its option values.</summary>
+    public string Choice(string name)
+    {
+        var setting = SettingOf(name, WidgetSettingType.Choice);
+        return _stored.TryGetValue(name, out var value) ? value.GetString()! : setting.DefaultChoice!;
+    }
+
+    /// <summary>The values of a multiple choice (WO-2026-12 F-6), in the order chosen.</summary>
+    public IReadOnlyList<string> Choices(string name)
+    {
+        var setting = SettingOf(name, WidgetSettingType.MultiChoice);
+        return _stored.TryGetValue(name, out var value)
+            ? value.EnumerateArray().Select(v => v.GetString()!).ToList()
+            : setting.DefaultChoices;
+    }
+
+    private WidgetSettingDefinition SettingOf(string name, WidgetSettingType type)
     {
         var setting = _definition.Settings.FirstOrDefault(s => s.Name == name)
                       ?? throw new ArgumentException($"Widget \"{_definition.Key}\" has no setting \"{name}\".");
-        return _stored.TryGetValue(name, out var value) ? value : setting.Default;
+        if (setting.Type != type)
+            throw new ArgumentException($"Setting \"{name}\" of widget \"{_definition.Key}\" is {setting.Type}, not {type}.");
+        return setting;
     }
 }

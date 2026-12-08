@@ -19,8 +19,10 @@ namespace ActionTracker.Application.Features.Dashboard.Services;
 /// <item>Sub-workspaces are derived (AM-1, no parent link): every workspace whose org unit lies in the
 /// subtree — read past the query filters, because the scope is structural; the list's own
 /// visibility rules decide what the caller sees of them.</item>
-/// <item>Office creators: holders of the VP role now (AspNetUserRoles, by normalized role name) who are
-/// admins or members of the office workspace.</item>
+/// <item>Office creators: holders of the VP role now (AspNetUserRoles, by normalized role name) and the
+/// workspace's listed office staff (<c>WorkspaceOfficeStaff</c>, F-6 — owner decision of 2026-12-08,
+/// replacing AM-6's "items created by office staff do not count"), each only while they are an admin or
+/// member of the office workspace.</item>
 /// </list>
 /// </summary>
 public sealed class OfficeScopeService : IOfficeScopeService
@@ -83,7 +85,11 @@ public sealed class OfficeScopeService : IOfficeScopeService
             .Where(x => x.NormalizedName == VpNormalized)
             .Select(x => x.UserId)
             .ToListAsync(ct);
-        var creators = vpHolders.Intersect(people, StringComparer.OrdinalIgnoreCase)
+        var officeStaff = await _db.WorkspaceOfficeStaff.AsNoTracking()
+            .Where(s => s.WorkspaceId == office.Id).Select(s => s.UserId)
+            .ToListAsync(ct);
+        var creators = vpHolders.Concat(officeStaff)
+            .Intersect(people, StringComparer.OrdinalIgnoreCase)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         return new OfficeScope(office.Id, root, orgUnitIds, workspaceIds, creators);

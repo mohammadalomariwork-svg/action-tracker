@@ -1,6 +1,7 @@
 using ActionTracker.Application.Common.Interfaces;
 using ActionTracker.Application.Features.Dashboards.DTOs;
 using ActionTracker.Application.Features.Dashboards.Interfaces;
+using ActionTracker.Application.Features.Dashboards.Portfolio;
 using ActionTracker.Application.Features.Dashboards.Widgets;
 using ActionTracker.Application.Helpers;
 using ActionTracker.Application.Permissions.Services;
@@ -163,7 +164,16 @@ public sealed class DashboardPreviewService : IDashboardPreviewService
                 WidgetKey = w.Key, ConfigJson = w.ConfigJson, Scope = scopes[i].Scope, Covered = scopes[i].Covered,
             }).ToList();
 
-            var data = await _data.GetDataAsync(shown, year, ct);
+            // WO-2026-12 F-6: the portfolio widgets' office — the draft's pin (or the stored one it keeps), else the chosen
+            // workspace, else the only one offered. Read only when a portfolio widget asks.
+            var office = new PortfolioOfficeChoice(
+                async c => request.ClearOfficeWorkspace ? null
+                    : request.OfficeWorkspaceId ?? (storedId is { } sid
+                        ? await _db.Dashboards.AsNoTracking().Where(d => d.Id == sid).Select(d => d.OfficeWorkspaceId).FirstOrDefaultAsync(c)
+                        : null),
+                workspaceId,
+                async c => (await _viewer.GetWorkspaceOptionsAsync(shown, c)).Select(o => o.Id).ToList());
+            var data = await _data.GetDataAsync(shown, year, office, ct);
             for (var i = 0; i < toLoad.Count; i++)
             {
                 var target = result.Widgets[toLoad[i].Index];
