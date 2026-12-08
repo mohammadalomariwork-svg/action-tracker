@@ -194,6 +194,16 @@
           }
         </select>
 
+        <!-- Source (WO-2026-12 F-5) -->
+        <select id="my-actions-source-filter" class="filter-select" aria-label="Filter by source"
+          [ngModel]="filterSource() ?? ''"
+          (ngModelChange)="filterSource.set($event === '' ? null : +$event); applyFilter()">
+          <option value="">All Sources</option>
+          @for (opt of SOURCE_OPTIONS; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+
         <!-- Tags (WO-2026-11 A-5): tags on my items, by workspace; any of the chosen -->
         <app-tag-filter *appHasPermission="'ActionItems'; action: 'View'"
                         idPrefix="my-actions-tags" [options]="tagOptions()" [loading]="tagOptionsLoading()"
@@ -224,6 +234,7 @@
               Priority <span class="sort-indicator">{{ sortBy() === 'priority' ? (sortDesc() ? '↓' : '↑') : '↕' }}</span>
             </th>
             <th>Status</th>
+            <th>Source</th>
             <th>Planned Start</th>
             <th class="sortable" (click)="onSortChange('dueDate')">
               Planned End <span class="sort-indicator">{{ sortBy() === 'dueDate' ? (sortDesc() ? '↓' : '↑') : '↕' }}</span>
@@ -238,7 +249,7 @@
           @if (loading()) {
             @for (r of skeletonRows; track $index) {
               <tr class="sk-row">
-                @for (c of [1,2,3,4,5,6,7,8,9,10,11]; track c) {
+                @for (c of [1,2,3,4,5,6,7,8,9,10,11,12]; track c) {
                   <td><span class="sk-cell"></span></td>
                 }
               </tr>
@@ -249,7 +260,7 @@
           @if (!loading()) {
             @if (items().length === 0) {
               <tr>
-                <td colspan="11" class="empty-cell">
+                <td colspan="12" class="empty-cell">
                   <div class="empty-state">
                     <div class="empty-state__icon">📭</div>
                     <p class="empty-state__title">No action items found</p>
@@ -318,6 +329,14 @@
 
                 <!-- Status -->
                 <td><span [class]="statusClass(item.statusCode)">{{ item.statusLabel }}</span></td>
+
+                <!-- Source (WO-2026-12 F-5) -->
+                <td class="wa-source-cell">
+                  <span>{{ item.sourceLabel }}</span>
+                  @if (item.sourceReference) {
+                    <span class="wa-source-ref" [title]="item.sourceReference">{{ item.sourceReference }}</span>
+                  }
+                </td>
 
                 <!-- Planned start -->
                 <td>
@@ -934,6 +953,11 @@
                        [disabled]="formViaProjectRole()"
                        lockedNote="Tags are set by the workspace's admins and members." />
       </div>
+
+      <!-- Source, reference, source date (WO-2026-12 F-5) -->
+      <app-action-source-fields idPrefix="my-actions-form-source" [(source)]="formSource.source"
+                                [(reference)]="formSource.reference" [(date)]="formSource.date"
+                                [today]="today()" [originalDate]="originalSource.date" />
 
       <!-- Assignees multi-select -->
       <div class="mb-3">

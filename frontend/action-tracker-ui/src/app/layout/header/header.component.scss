@@ -232,7 +232,7 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: var(--brand-grad);
+  background: var(--avatar-fill);   // per theme: in light the brand gradient's sky end is too pale under white
   color: #fff;
   font-size: 14px;
   font-weight: 800;

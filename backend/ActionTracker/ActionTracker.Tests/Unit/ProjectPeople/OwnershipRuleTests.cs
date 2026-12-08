@@ -1,3 +1,4 @@
+using ActionTracker.Application.Features.Dashboard.Interfaces;
 using ActionTracker.Application.Common;
 using ActionTracker.Application.Common.Interfaces;
 using ActionTracker.Application.Features.ActionItems.Services;
@@ -172,7 +173,7 @@ public class OwnershipRuleTests
     private static ActionItemService ItemService(AppDbContext db) => new(
         db, NullLogger<ActionItemService>.Instance, Mock.Of<IEmailSender>(), Mock.Of<INotificationService>(),
         Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost" }), WorkflowScope(),
-        Mock.Of<IWorkCalendarService>(), TagTestHelpers.NewTagService(db));
+        Mock.Of<IWorkCalendarService>(), TagTestHelpers.NewTagService(db), Mock.Of<IOfficeScopeService>());
 
     /// <summary>The standalone edit path resolves the workflow service from a scope (P-4 edits standalone items).</summary>
     private static IServiceScopeFactory WorkflowScope()

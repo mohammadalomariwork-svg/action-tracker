@@ -441,6 +441,15 @@ The owner accepted every proposal and default in this file and will ask for chan
 - The database holds about 1,690 real user accounts. A test must not assign items to, add to projects, or notify anyone but the owner and the developers — in-app notifications reach real people even while e-mail delivery is failing.
 - To be revisited by the owner when the application goes into real use.
 
+### AM-8 — Baseline moved: project actual end date and header facts (8 December 2026)
+
+Built outside this work order and committed with F-4 (`e6acde0`): `Project.ActualEndDate` (nullable; set to today when a project moves to Completed unless the save gives the day; editable while Completed; null on every other status and on projects completed earlier — rules in `ProjectActualDates`), migration `Add_Project_ActualEndDate`, and a project page header card showing PM, sponsors, classifications, planned and actual dates.
+
+- **F-6**: the portfolio row set carries `ActualEndDate`. A Completed project still has no RAG; where a widget shows a completed project, "finished on time / N working days late" compares the actual end with the baseline end, and is blank when the actual end is null.
+- **F-7**: the snapshot may record it; no new column is required for it.
+- **W-3**: `project.header` on the dashboard does not repeat what the page header card already shows; it links to the project page. `project.stats`' "forecast finish" tile shows the actual end for a Completed project.
+- F-1 to F-4 are done and committed; the list of standing rules for later packages is in `status.md` and `CLAUDE.md`.
+
 ### Effect on the packages
 
 | Package | Change |

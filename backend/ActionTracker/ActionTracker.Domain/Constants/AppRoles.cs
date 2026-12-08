@@ -42,6 +42,15 @@ public static class AppRoles
     /// </summary>
     public const string StrategyEditor = "Strategy Editor";
 
+    // ── Executive roles ──────────────────────────────────────────────────────
+    /// <summary>
+    /// A vice president (WO-2026-12 F-5, AM-4). Read-only defaults for the executive dashboards
+    /// plus ActionItems.Create. The role decides whose created items are office actions (AM-2)
+    /// and, from W-6, who gets the executive dashboards (AM-5). It grants no data access by
+    /// itself: a VP sees what their workspace memberships and project roles allow.
+    /// </summary>
+    public const string VP = "VP";
+
     // ── Legacy roles (kept for backward compatibility) ───────────────────────
     /// <summary>Legacy generic manager role — preserved as originally configured in the database.</summary>
     public const string Manager = "Manager";

@@ -1,3 +1,4 @@
+using ActionTracker.Application.Features.Dashboard.Interfaces;
 using ActionTracker.Application.Common;
 using ActionTracker.Application.Common.Interfaces;
 using ActionTracker.Application.Features.ActionItems;
@@ -63,7 +64,7 @@ public class ActionItemStandaloneFlagTests : IDisposable
 
     private ActionItemService NewService() =>
         new(_db, NullLogger<ActionItemService>.Instance, Mock.Of<IEmailSender>(), Mock.Of<INotificationService>(),
-            Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost:4200" }), ScopeFactory(), _calendars, TagTestHelpers.NewTagService(_db));
+            Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost:4200" }), ScopeFactory(), _calendars, TagTestHelpers.NewTagService(_db), Mock.Of<IOfficeScopeService>());
 
     private async Task<Workspace> WorkspaceAsync()
     {

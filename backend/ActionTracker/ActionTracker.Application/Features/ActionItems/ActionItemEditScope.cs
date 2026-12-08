@@ -41,7 +41,8 @@ public static class ActionItemEditScope
         || (dto.DueDate is { } due && due.Date != item.DueDate.Date)
         || (dto.IsEscalated is { } esc && esc != item.IsEscalated)
         || (dto.IsEscalated == true && !string.IsNullOrWhiteSpace(dto.EscalationExplanation))
-        || dto.Tags is not null;
+        || dto.Tags is not null
+        || ActionItemSourceRules.Changes(item, dto);   // WO-2026-12 F-5: like any other field
 
     private static string Normalize(string? value) => (value ?? string.Empty).Trim();
 

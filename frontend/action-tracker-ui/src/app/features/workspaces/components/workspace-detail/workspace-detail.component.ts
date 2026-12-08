@@ -44,6 +44,11 @@ import { SubItemCountComponent } from '../../../../shared/components/sub-item-co
 import { TagChipsComponent } from '../../../../shared/components/tag-chips/tag-chips.component';
 import { TagFilterComponent } from '../../../../shared/components/tag-filter/tag-filter.component';
 import { tagsCell } from '../../../../shared/utils/tag-rules.util';
+import { ActionSourceFieldsComponent } from '../../../../shared/components/action-source-fields/action-source-fields.component';
+import {
+  ACTION_SOURCE_OPTIONS, ActionSourceForm, actionSourceCells, actionSourceCreate, actionSourceFormOf, actionSourcePatch,
+  actionSourceProblem, emptyActionSourceForm,
+} from '../../../../shared/utils/action-source.util';
 import { ActionItemTagService } from '../../../../services/action-item-tag.service';
 import { TagFilterOption } from '../../../../models/action-item-tag.model';
 import { PermissionStateService } from '../../../permissions/services/permission-state.service';
@@ -69,7 +74,7 @@ import { plannedDatesChanged, reasonRequiredForProjectEnd, scheduleReasonProblem
     SubItemCountComponent, TagChipsComponent, TagFilterComponent,
     CommonModule, RouterLink, FormsModule, ReactiveFormsModule, BreadcrumbComponent, HasPermissionDirective,
     WorkingDayHintComponent, WorkingDaysComponent, ActualDatesFieldsComponent, ProjectClassificationSelectComponent, ProjectPeopleFieldsComponent,
-    ScheduleReasonComponent,
+    ScheduleReasonComponent, ActionSourceFieldsComponent,
   ],
   templateUrl: './workspace-detail.component.html',
   styleUrl: './workspace-detail.component.scss',
@@ -95,6 +100,9 @@ export class WorkspaceDetailComponent implements OnInit {
   /** Today in this workspace calendar's time zone: the latest day an actual date may be. */
   readonly today = computed(() => todayInTimeZone(this.calendar()?.calendar.timeZoneId));
   editingActionStandalone = false;
+  /** Source, reference and source date in the drawer (WO-2026-12 F-5); on edit sent only when they changed. */
+  actionSource: ActionSourceForm = emptyActionSourceForm();
+  originalActionSource: ActionSourceForm = emptyActionSourceForm();
   private originalActionActual: { start: string | null; end: string | null } = { start: null, end: null };
   workspace: Workspace | null = null;
   isLoading = false;
@@ -135,6 +143,9 @@ export class WorkspaceDetailComponent implements OnInit {
   editingProjectClassification: CurrentProjectClassification | null = null;
   private editingProjectOriginalClassificationId: string | null = null;
   readonly filterTagIds      = signal<string[]>([]);
+  /** WO-2026-12 F-5: the source filter of the action list ('' = all, else the `ActionSource` number). */
+  actionSourceFilter = '';
+  readonly SOURCE_OPTIONS = ACTION_SOURCE_OPTIONS;
   readonly tagOptions        = signal<TagFilterOption[]>([]);
   readonly tagOptionsLoading = signal(false);
   actionPageSize = 10;
@@ -348,6 +359,7 @@ export class WorkspaceDetailComponent implements OnInit {
       sortDescending: false,
       includeDeleted: this.showDeleted || undefined,
       tagIds:         this.filterTagIds().length ? this.filterTagIds() : undefined,
+      source:         this.actionSourceFilter === '' ? undefined : +this.actionSourceFilter,
     };
 
     this.actionService.getAll(filter)
@@ -379,6 +391,12 @@ export class WorkspaceDetailComponent implements OnInit {
         },
         error: () => { this.tagOptions.set([]); this.tagOptionsLoading.set(false); },
       });
+  }
+
+  onSourceFilterChange(value: string): void {
+    this.actionSourceFilter = value;
+    this.actionPageNumber = 1;
+    this.loadActionItems();
   }
 
   onTagFilterChange(ids: string[]): void {
@@ -442,6 +460,8 @@ export class WorkspaceDetailComponent implements OnInit {
     this.editingItemRef = null;
     this.actionForm = this.emptyActionForm();
     this.originalActionDates = { start: null, due: null };
+    this.actionSource = emptyActionSourceForm();
+    this.originalActionSource = emptyActionSourceForm();
     this.editingEscalations = [];
     this.originalEscalated = false;
     this.originalEscalationText = '';
@@ -481,6 +501,8 @@ export class WorkspaceDetailComponent implements OnInit {
     this.originalActionDates = { start: this.actionForm.startDate || null, due: this.actionForm.dueDate || null };
     this.originalActionActual = { start: item.actualStartDate, end: item.actualEndDate };
     this.editingActionStandalone = item.isStandalone;
+    this.originalActionSource = actionSourceFormOf(item);
+    this.actionSource = { ...this.originalActionSource };
 
     this.originalEscalated = !!item.isEscalated;
     this.originalEscalationText = latestExplanation;
@@ -557,6 +579,11 @@ export class WorkspaceDetailComponent implements OnInit {
       this.toastSvc.error(actualProblem);
       return;
     }
+    const sourceProblem = actionSourceProblem(this.actionSource, this.today(), this.originalActionSource.date);
+    if (sourceProblem) {
+      this.toastSvc.error(sourceProblem);
+      return;
+    }
 
     this.actionSaving = true;
 
@@ -588,9 +615,10 @@ export class WorkspaceDetailComponent implements OnInit {
           ...toActionItemUpdate(payload),
           ...actualDatesPatch(this.originalActionActual,
             { start: this.actionForm.actualStartDate, end: this.actionForm.actualEndDate }, endAllowed),
+          ...actionSourcePatch(this.originalActionSource, this.actionSource),   // F-5: only what changed
           scheduleChangeReason: this.itemDatesRecorded() ? scheduleReasonValue(this.scheduleReason) : undefined,   // P-4b
         })
-      : this.actionService.create(payload);
+      : this.actionService.create({ ...payload, ...actionSourceCreate(this.actionSource) });
 
     obs$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
@@ -1169,6 +1197,8 @@ export class WorkspaceDetailComponent implements OnInit {
       'Progress':   `${a.progress}%`,
       'Escalated':  a.isEscalated ? 'Yes' : 'No',
       'Tags':       tagsCell(a.tags),
+      'Source':     actionSourceCells(a)[0],             // WO-2026-12 F-5
+      'Source Reference': actionSourceCells(a)[1],
     }));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(actionRows.length ? actionRows : [{}]), 'Action Items');
 

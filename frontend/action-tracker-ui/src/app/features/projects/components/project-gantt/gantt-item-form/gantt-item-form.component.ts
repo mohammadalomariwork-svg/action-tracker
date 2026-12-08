@@ -23,6 +23,10 @@ import { plannedDatesChanged, scheduleReasonProblem, scheduleReasonValue } from 
 import { cleanTags, tagsPatch, tagsProblem } from '../../../../../shared/utils/tag-rules.util';
 import { withCurrentStatus } from '../../../../../shared/utils/action-enum.util';
 import { toActionItemUpdate } from '../../../../../shared/utils/action-item-payload.util';
+import { ActionSourceFieldsComponent } from '../../../../../shared/components/action-source-fields/action-source-fields.component';
+import {
+  ActionSourceForm, actionSourceCreate, actionSourceFormOf, actionSourcePatch, actionSourceProblem, emptyActionSourceForm,
+} from '../../../../../shared/utils/action-source.util';
 
 /** What a new item starts with, or the dates a dragged bar proposes for an existing one. */
 export interface ItemFormInitial {
@@ -58,7 +62,10 @@ const PRIORITY_OPTIONS = [
   selector: 'app-gantt-item-form',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, WorkingDayHintComponent, WorkingDaysComponent, ScheduleReasonComponent, ActualDatesFieldsComponent, PersonPickerComponent],
+  imports: [
+    FormsModule, WorkingDayHintComponent, WorkingDaysComponent, ScheduleReasonComponent, ActualDatesFieldsComponent, PersonPickerComponent,
+    ActionSourceFieldsComponent,
+  ],
   templateUrl: './gantt-item-form.component.html',
   styleUrl: './gantt-item-form.component.scss',
 })
@@ -94,6 +101,16 @@ export class GanttItemFormComponent implements OnInit {
   readonly actualEnd = signal('');
   /** Tag names (A-5), shown on the panel's Tags tab; saved with the item. */
   readonly tags = signal<string[]>([]);
+  /**
+   * Source, reference and source date (WO-2026-12 F-5). A new item in a named milestone starts as
+   * Project milestone (none / General: Manual) and follows the milestone choice until the user
+   * picks a source.
+   */
+  readonly source = signal(emptyActionSourceForm().source);
+  readonly sourceReference = signal('');
+  readonly sourceDate = signal('');
+  private sourceChosen = false;
+  private originalSource: ActionSourceForm = emptyActionSourceForm();
   scheduleReason = '';
 
   private originalTags: string[] = [];
@@ -125,6 +142,28 @@ export class GanttItemFormComponent implements OnInit {
       const due = this.dueDate();
       untracked(() => this.datesChange.emit({ start, due }));
     });
+    // F-5: a new item's default source follows its milestone until a source is chosen.
+    effect(() => {
+      const milestoneId = this.milestoneId();
+      const named = !!milestoneId && this.milestones().some(m => m.id === milestoneId && !m.isGeneral);
+      untracked(() => {
+        if (!this.editing() && !this.sourceChosen) this.source.set(emptyActionSourceForm(named).source);
+      });
+    });
+  }
+
+  /** The user picked a source: it no longer follows the milestone. */
+  chooseSource(value: ActionSourceForm['source']): void {
+    this.sourceChosen = true;
+    this.source.set(value);
+  }
+
+  sourceForm(): ActionSourceForm {
+    return { source: this.source(), reference: this.sourceReference(), date: this.sourceDate() };
+  }
+
+  originalSourceDate(): string {
+    return this.originalSource.date;
   }
 
   ngOnInit(): void {
@@ -143,6 +182,10 @@ export class GanttItemFormComponent implements OnInit {
       this.actualEnd.set(toDateInput(ai.actualEndDate));
       this.originalTags = (ai.tags ?? []).map(t => t.name);
       this.tags.set([...this.originalTags]);
+      this.originalSource = actionSourceFormOf(ai);
+      this.source.set(this.originalSource.source);
+      this.sourceReference.set(this.originalSource.reference);
+      this.sourceDate.set(this.originalSource.date);
     }
     this.snapshot = this.serialize();
     const init = this.initial();
@@ -177,6 +220,8 @@ export class GanttItemFormComponent implements OnInit {
       if (dateProblem) return dateProblem;
       const tagProblem = tagsProblem(this.tags());
       if (tagProblem) return tagProblem;
+      const sourceProblem = actionSourceProblem(this.sourceForm(), this.today(), this.originalSource.date);
+      if (sourceProblem) return sourceProblem;
       if (this.datesRecorded()) {
         const reason = scheduleReasonProblem(this.scheduleReason, false);
         if (reason) return reason;
@@ -210,6 +255,7 @@ export class GanttItemFormComponent implements OnInit {
       dueDate: this.dueDate(),
       progress: 0,
       ...(tags.length ? { tags } : {}),
+      ...actionSourceCreate(this.sourceForm()),   // F-5
     };
   }
 
@@ -237,6 +283,7 @@ export class GanttItemFormComponent implements OnInit {
       }
       const tags = tagsPatch(this.originalTags, this.tags());
       if (tags) patch.tags = tags;
+      Object.assign(patch, actionSourcePatch(this.originalSource, this.sourceForm()));   // F-5: only what changed
     }
     if (this.canEditActual()) {
       Object.assign(patch, actualDatesPatch(
@@ -265,7 +312,7 @@ export class GanttItemFormComponent implements OnInit {
     return JSON.stringify([
       this.title(), this.description(), this.milestoneId(), this.priority(), this.status(), +this.progress(),
       this.assignees().map(a => a.userId).sort(), this.startDate(), this.dueDate(), this.actualStart(), this.actualEnd(),
-      cleanTags(this.tags()),
+      cleanTags(this.tags()), this.source(), this.sourceReference().trim(), this.sourceDate(),
     ]);
   }
 }

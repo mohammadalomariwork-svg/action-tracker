@@ -22,7 +22,7 @@ import { AuthService }       from '../../../core/services/auth.service';
 
 import {
   ActionItem, ActionItemMyStats, ActionItemCreate,
-  ActionStatus, ActionPriority, AssignableUser, EscalationInfo,
+  ActionStatus, ActionPriority, AssignableUser, EscalationInfo, ActionSource,
 } from '../../../core/models/action-item.model';
 import { PagedResult }    from '../../../core/models/api-response.model';
 import { WorkspaceList }  from '../../workspaces/models/workspace.model';
@@ -44,6 +44,11 @@ import { TagChipsComponent } from '../../../shared/components/tag-chips/tag-chip
 import { TagInputComponent } from '../../../shared/components/tag-input/tag-input.component';
 import { TagFilterComponent } from '../../../shared/components/tag-filter/tag-filter.component';
 import { cleanTags, tagsCell, tagsPatch, tagsProblem } from '../../../shared/utils/tag-rules.util';
+import { ActionSourceFieldsComponent } from '../../../shared/components/action-source-fields/action-source-fields.component';
+import {
+  ACTION_SOURCE_OPTIONS, ActionSourceForm, actionSourceCells, actionSourceCreate, actionSourceFormOf, actionSourcePatch,
+  actionSourceProblem, emptyActionSourceForm,
+} from '../../../shared/utils/action-source.util';
 import { html } from '../../../shared/utils/html-escape.util';
 import { ActionItemTagService } from '../../../services/action-item-tag.service';
 import { TagFilterOption } from '../../../models/action-item-tag.model';
@@ -90,6 +95,7 @@ import { plannedDatesChanged, scheduleReasonValue } from '../../../shared/utils/
     ConfirmDialogComponent, PageHeaderComponent, BreadcrumbComponent,
     HasPermissionDirective, WorkingDayHintComponent, WorkingDaysComponent, ActualDatesFieldsComponent,
     SubItemCountComponent, TagChipsComponent, TagInputComponent, TagFilterComponent, ScheduleReasonComponent,
+    ActionSourceFieldsComponent,
   ],
   templateUrl: './action-list.component.html',
   styleUrl:    './action-list.component.scss',
@@ -153,6 +159,8 @@ export class ActionListComponent implements OnInit, OnDestroy {
   readonly filterPriority = signal<ActionPriority | null>(null);
   /** Tag filter (WO-2026-11 A-5): ids, any of; options = the tags on my items, by workspace (D3). */
   readonly filterTagIds   = signal<string[]>([]);
+  /** WO-2026-12 F-5: the source filter (null = all). */
+  readonly filterSource   = signal<ActionSource | null>(null);
   readonly tagOptions     = signal<TagFilterOption[]>([]);
   readonly tagOptionsLoading = signal(false);
   readonly pageNumber     = signal(1);
@@ -164,6 +172,7 @@ export class ActionListComponent implements OnInit, OnDestroy {
     !!(this.searchCtrl.value?.trim() ||
        this.filterStatus()   !== null ||
        this.filterPriority() !== null ||
+       this.filterSource() !== null ||
        this.filterTagIds().length)
   );
 
@@ -196,6 +205,9 @@ export class ActionListComponent implements OnInit, OnDestroy {
    */
   readonly formViaProjectRole = signal(false);
   private readonly formViaProjectId = signal<string | null>(null);
+  /** Source, reference and source date in the panel (WO-2026-12 F-5); on edit sent only when they changed. */
+  formSource: ActionSourceForm = emptyActionSourceForm();
+  originalSource: ActionSourceForm = emptyActionSourceForm();
   formWorkspaceTitle = '';
   readonly calendar = injectWorkspaceCalendar(() => this.formWorkspaceId(), () => this.formViaProjectId());
   /** Dates the edited item holds now; unchanged dates are never flagged (Q8). */
@@ -216,6 +228,7 @@ export class ActionListComponent implements OnInit, OnDestroy {
   readonly ActionPriority   = ActionPriority;
   readonly STATUS_OPTIONS   = STATUS_OPTIONS;
   readonly PRIORITY_OPTIONS = PRIORITY_OPTIONS;
+  readonly SOURCE_OPTIONS   = ACTION_SOURCE_OPTIONS;
   readonly PAGE_SIZE_OPTIONS = [10, 20, 50];
 
   // ── Lifecycle ─────────────────────────────────────────
@@ -270,6 +283,7 @@ export class ActionListComponent implements OnInit, OnDestroy {
       priority:       this.filterPriority() ?? undefined,
       includeDeleted: this.showDeleted() || undefined,
       tagIds:         this.filterTagIds().length ? this.filterTagIds() : undefined,
+      source:         this.filterSource() ?? undefined,
     };
 
     this.actionSvc.getMyActions(filter).subscribe({
@@ -431,6 +445,7 @@ export class ActionListComponent implements OnInit, OnDestroy {
     this.searchCtrl.setValue('', { emitEvent: false });
     this.filterStatus.set(null);
     this.filterPriority.set(null);
+    this.filterSource.set(null);
     this.filterTagIds.set([]);
     this.pageNumber.set(1);
     this.load();
@@ -534,6 +549,8 @@ export class ActionListComponent implements OnInit, OnDestroy {
     this.formViaProjectId.set(null);
     this.formTags.set([]);
     this.originalTags = [];
+    this.formSource = emptyActionSourceForm();
+    this.originalSource = emptyActionSourceForm();
     this.originalDates = { start: null, due: null };
     // Assignees can't be pre-selected — list is workspace-scoped and workspace starts empty.
     this.allUsers = [];
@@ -580,6 +597,8 @@ export class ActionListComponent implements OnInit, OnDestroy {
     this.formViaProjectId.set(item.viaProjectRole ? item.projectId : null);
     this.originalTags = (item.tags ?? []).map(t => t.name);
     this.formTags.set([...this.originalTags]);
+    this.originalSource = actionSourceFormOf(item);
+    this.formSource = { ...this.originalSource };
     this.originalDates = { start: this.actionForm.startDate || null, due: this.actionForm.dueDate || null };
     this.originalActual = { start: item.actualStartDate, end: item.actualEndDate };
     this.editingStandalone = item.isStandalone;
@@ -687,6 +706,11 @@ export class ActionListComponent implements OnInit, OnDestroy {
       this.toastSvc.error(tagProblem);
       return;
     }
+    const sourceProblem = actionSourceProblem(this.formSource, this.today(), this.originalSource.date);
+    if (sourceProblem) {
+      this.toastSvc.error(sourceProblem);
+      return;
+    }
 
     this.actionSaving = true;
     this.cdr.markForCheck();
@@ -719,9 +743,12 @@ export class ActionListComponent implements OnInit, OnDestroy {
           ...actualDatesPatch(this.originalActual,
             { start: this.actionForm.actualStartDate, end: this.actionForm.actualEndDate }, endAllowed),
           tags: tagsPatch(this.originalTags, this.formTags()),
+          ...actionSourcePatch(this.originalSource, this.formSource),   // F-5: only what changed
           scheduleChangeReason: this.itemDatesRecorded() ? scheduleReasonValue(this.scheduleReason) : undefined,   // P-4b
         })
-      : this.actionSvc.create({ ...payload, tags: this.formTags().length ? cleanTags(this.formTags()) : undefined });
+      : this.actionSvc.create({
+          ...payload, tags: this.formTags().length ? cleanTags(this.formTags()) : undefined, ...actionSourceCreate(this.formSource),
+        });
 
     obs$.pipe(takeUntil(this.destroy$)).subscribe({
       next: () => {
@@ -839,7 +866,7 @@ export class ActionListComponent implements OnInit, OnDestroy {
           'ID', 'Title', 'Workspace', 'Project', 'Milestone',
           'Priority', 'Status', 'Assignees',
           'Planned Start', 'Planned End', 'Actual Start', 'Actual End', 'Progress (%)',
-          'Escalated', 'Tags', 'Created', 'Updated',
+          'Escalated', 'Tags', 'Source', 'Source Reference', 'Created', 'Updated',
         ];
         const rows = items.map(i => [
           i.actionId,
@@ -857,6 +884,7 @@ export class ActionListComponent implements OnInit, OnDestroy {
           i.progress,
           i.isEscalated ? 'Yes' : 'No',
           tagsCell(i.tags),
+          ...actionSourceCells(i),
           i.createdAt ? new Date(i.createdAt).toLocaleDateString() : '',
           i.updatedAt ? new Date(i.updatedAt).toLocaleDateString() : '',
         ]);
@@ -865,7 +893,7 @@ export class ActionListComponent implements OnInit, OnDestroy {
           { wch: 10 }, { wch: 40 }, { wch: 24 }, { wch: 20 }, { wch: 20 },
           { wch: 12 }, { wch: 14 }, { wch: 30 },
           { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 },
-          { wch: 10 }, { wch: 30 }, { wch: 16 }, { wch: 16 },
+          { wch: 10 }, { wch: 30 }, { wch: 18 }, { wch: 30 }, { wch: 16 }, { wch: 16 },
         ];
         XLSX.utils.book_append_sheet(wb, ws2, 'My Actions');
 

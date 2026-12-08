@@ -31,6 +31,8 @@ export function actionItemFilterParams(filter: ActionItemFilter): HttpParams {
   if (filter.dueBucket)           params = params.set('dueBucket', filter.dueBucket);
   if (filter.ageBucket)           params = params.set('ageBucket', filter.ageBucket);
   for (const id of filter.tagIds ?? []) params = params.append('tagIds', id);   // WO-2026-11 A-5
+  if (filter.source != null)      params = params.set('source', filter.source);   // WO-2026-12 F-5
+  if (filter.createdByOfficeOf)   params = params.set('createdByOfficeOf', filter.createdByOfficeOf);
   return params;
 }
 
@@ -92,6 +94,7 @@ export class ActionItemService {
     if (filter.dueBucket)           params = params.set('dueBucket', filter.dueBucket);
     if (filter.ageBucket)           params = params.set('ageBucket', filter.ageBucket);
     for (const id of filter.tagIds ?? []) params = params.append('tagIds', id);   // WO-2026-11 A-5
+    if (filter.source != null)      params = params.set('source', filter.source);   // WO-2026-12 F-5
 
     return this.http.get<ApiResponse<PagedResult<ActionItem>>>(`${this.apiUrl}/my-actions`, { params });
   }

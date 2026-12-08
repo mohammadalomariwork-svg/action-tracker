@@ -13,6 +13,11 @@
               [ngModel]="description()" (ngModelChange)="description.set($event)"></textarea>
   </div>
 
+  <!-- Source, reference, source date (WO-2026-12 F-5) -->
+  <app-action-source-fields [idPrefix]="id('source')" [source]="source()" (sourceChange)="chooseSource($event)"
+                            [(reference)]="sourceReference" [(date)]="sourceDate"
+                            [today]="today()" [originalDate]="originalSourceDate()" />
+
   <div class="mb-3">
     <label class="form-label" [for]="id('milestone')">Milestone</label>
     <select [id]="id('milestone')" class="form-select" [attr.aria-describedby]="id('milestone-hint')"

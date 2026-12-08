@@ -71,6 +71,14 @@ public class ActionItemConfiguration : IEntityTypeConfiguration<ActionItem>
 
         builder.Property(a => a.CreatedByUserId)
             .HasMaxLength(450);
+
+        // WO-2026-12 F-5 — the item's source. The column default (Manual = 0) fills the
+        // rows that existed before; older code that does not know the column still inserts.
+        builder.Property(a => a.Source)
+            .HasConversion<int>();
+
+        builder.Property(a => a.SourceReference)
+            .HasMaxLength(200);
     }
 }
 

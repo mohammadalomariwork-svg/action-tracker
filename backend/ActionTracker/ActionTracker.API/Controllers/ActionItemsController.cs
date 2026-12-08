@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using ActionTracker.API.Models;
+using ActionTracker.Application.Features.ActionItems;
 using ActionTracker.Application.Features.ActionItems.DTOs;
 using ActionTracker.Application.Features.ActionItems.Interfaces;
 using ActionTracker.Application.Features.Calendars;
@@ -222,6 +223,11 @@ public class ActionItemsController : ControllerBase
         {
             return BadRequest(ApiResponse<ActionItemResponseDto>.Fail(ex.Message));
         }
+        catch (ActionSourceRuleException ex)
+        {
+            // WO-2026-12 F-5: a refused source value (reference length, date after today).
+            return BadRequest(ApiResponse<ActionItemResponseDto>.Fail(ex.Message));
+        }
         catch (TagsUnavailableException ex)
         {
             return TagsUnavailable<ActionItemResponseDto>(ex);
@@ -273,7 +279,8 @@ public class ActionItemsController : ControllerBase
         catch (ArgumentException ex)
         {
             // Non-working planned dates (NonWorkingDateException), refused
-            // actual dates and refused tags (TagRuleException). Returned here
+            // actual dates, refused tags (TagRuleException) and refused source
+            // values (ActionSourceRuleException, WO-2026-12 F-5). Returned here
             // because the exception middleware hides the message in
             // Production, and the user needs to see which value.
             return BadRequest(ApiResponse<ActionItemResponseDto>.Fail(ex.Message));

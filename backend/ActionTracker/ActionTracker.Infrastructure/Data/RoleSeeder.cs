@@ -31,6 +31,10 @@ public static class RoleSeeder
         // Strategy
         AppRoles.StrategyEditor,
 
+        // Executive (WO-2026-12 F-5, AM-4) — insert-only like every role here: an existing
+        // role of that name is never touched (RoleExistsAsync compares the normalized name).
+        AppRoles.VP,
+
         // Legacy read-only role
         AppRoles.Viewer,
     ];

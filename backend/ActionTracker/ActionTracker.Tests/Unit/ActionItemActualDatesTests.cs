@@ -1,3 +1,4 @@
+using ActionTracker.Application.Features.Dashboard.Interfaces;
 using ActionTracker.Application.Common;
 using ActionTracker.Application.Common.Interfaces;
 using ActionTracker.Application.Features.ActionItems;
@@ -76,7 +77,7 @@ public class ActionItemActualDatesTests : IDisposable
 
     private ActionItemService NewService() =>
         new(_db, NullLogger<ActionItemService>.Instance, Mock.Of<IEmailSender>(), Mock.Of<INotificationService>(),
-            Settings(), ScopeFactory(), _calendars, TagTestHelpers.NewTagService(_db));
+            Settings(), ScopeFactory(), _calendars, TagTestHelpers.NewTagService(_db), Mock.Of<IOfficeScopeService>());
 
     private ActionItemWorkflowService NewWorkflowService() =>
         new(_db, Mock.Of<INotificationService>(), Mock.Of<IEmailSender>(), Settings(),

@@ -503,6 +503,15 @@
             </h5>
 
             <div class="d-flex align-items-center gap-3 flex-wrap">
+              <!-- Source (WO-2026-12 F-5) -->
+              <select id="ws-action-source-filter" class="form-select form-select-sm w-auto" aria-label="Filter by source"
+                      [ngModel]="actionSourceFilter" (ngModelChange)="onSourceFilterChange($event)">
+                <option value="">All sources</option>
+                @for (opt of SOURCE_OPTIONS; track opt.value) {
+                  <option [value]="'' + opt.value">{{ opt.label }}</option>
+                }
+              </select>
+
               <!-- Tags (WO-2026-11 A-5): this workspace's tags; any of the chosen -->
               <app-tag-filter *appHasPermission="'ActionItems'; action: 'View'"
                               idPrefix="ws-action-tags" [options]="tagOptions()" [loading]="tagOptionsLoading()"
@@ -560,6 +569,7 @@
                     <th>Assignee(s)</th>
                     <th>Priority</th>
                     <th>Status</th>
+                    <th>Source</th>
                     <th>Planned Start</th>
                     <th>Planned End</th>
                     <th>Progress</th>
@@ -605,6 +615,13 @@
                       </td>
                       <td><span [class]="priorityClass(item.priorityCode)">{{ item.priorityLabel }}</span></td>
                       <td><span [class]="statusClass(item.statusCode)">{{ item.statusLabel }}</span></td>
+                      <!-- Source (WO-2026-12 F-5) -->
+                      <td class="wa-source-cell">
+                        <span>{{ item.sourceLabel }}</span>
+                        @if (item.sourceReference) {
+                          <span class="wa-source-ref" [title]="item.sourceReference">{{ item.sourceReference }}</span>
+                        }
+                      </td>
                       <td>
                         <span class="text-muted">{{ item.startDate ? (item.startDate | date:'MMM d, y') : '—' }}</span>
                       </td>
@@ -865,6 +882,11 @@
           rows="3"
         ></textarea>
       </div>
+
+      <!-- Source, reference, source date (WO-2026-12 F-5) -->
+      <app-action-source-fields idPrefix="wd-action-source" [(source)]="actionSource.source"
+                                [(reference)]="actionSource.reference" [(date)]="actionSource.date"
+                                [today]="today()" [originalDate]="originalActionSource.date" />
 
       <!-- Assignees multi-select dropdown -->
       <div class="mb-3">

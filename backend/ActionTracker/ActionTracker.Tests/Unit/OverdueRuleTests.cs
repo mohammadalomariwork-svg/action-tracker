@@ -1,3 +1,4 @@
+using ActionTracker.Application.Features.Dashboard.Interfaces;
 using System.Globalization;
 using System.Text;
 using ActionTracker.Application.Common;
@@ -67,7 +68,7 @@ public class OverdueRuleTests : IDisposable
         factory.Setup(f => f.CreateScope()).Returns(scope.Object);
         return new ActionItemService(_db, NullLogger<ActionItemService>.Instance, Mock.Of<IEmailSender>(),
             Mock.Of<INotificationService>(), Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost:4200" }),
-            factory.Object, _calendars, TagTestHelpers.NewTagService(_db));
+            factory.Object, _calendars, TagTestHelpers.NewTagService(_db), Mock.Of<IOfficeScopeService>());
     }
 
     private DashboardService NewDashboardService() => new(_db, NullLogger<DashboardService>.Instance);

@@ -124,6 +124,9 @@ public static class ServiceCollectionExtensions
         // Feature services — legacy contract (Interfaces.IAuthService)
         services.AddScoped<IAuthService,       AuthService>();
         services.AddScoped<IActionItemService, ActionItemService>();
+        // WO-2026-12 F-5: the office scope of the createdByOfficeOf filter (AM-1 / AM-2).
+        services.AddScoped<ActionTracker.Application.Features.Dashboard.Interfaces.IOfficeScopeService,
+            ActionTracker.Application.Features.Dashboard.Services.OfficeScopeService>();
         services.AddScoped<IActionItemSubItemService, ActionItemSubItemService>();   // WO-2026-11 A-2
         services.AddScoped<IActionItemUpdateService,  ActionItemUpdateService>();    // WO-2026-11 A-3
         // Tags (WO-2026-11 A-5) — the schema check is process-wide, the service per request

@@ -21,6 +21,17 @@ public class ActionItemFilterDto
     /// </summary>
     public List<Guid>? TagIds { get; set; }
 
+    /// <summary>Only items with this source (WO-2026-12 F-5).</summary>
+    public ActionSource? Source { get; set; }
+
+    /// <summary>
+    /// Only office actions of this office workspace (WO-2026-12 F-5, AM-2): items whose creator
+    /// holds the VP role now and is an admin or member of the workspace, in its office scope
+    /// (<c>OfficeActionRules</c>). Narrows the list the caller already sees; a workspace the caller
+    /// does not see as a workspace (or none at all) matches nothing.
+    /// </summary>
+    public Guid? CreatedByOfficeOf { get; set; }
+
     // ── Dashboard drill-down filters ─────────────────────────────────────────
     // These use the same definitions the dashboards count by
     // (ActionItemRules), so a list opened from a chart segment matches it.

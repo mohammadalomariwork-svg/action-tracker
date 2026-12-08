@@ -1,6 +1,6 @@
 import {
   ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, Injector,
-  afterNextRender, effect, inject, output, signal, untracked, viewChild,
+  afterNextRender, computed, effect, inject, output, signal, untracked, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -15,6 +15,11 @@ import { nonWorkingDatesMessage } from '../../../shared/validators/working-day.v
 import { WorkspaceList } from '../../workspaces/models/workspace.model';
 import { WorkspaceService } from '../../workspaces/services/workspace.service';
 import { NewActionLauncher } from './new-action-launcher';
+import { ActionSourceFieldsComponent } from '../../../shared/components/action-source-fields/action-source-fields.component';
+import {
+  ActionSourceForm, actionSourceCreate, actionSourceProblem, emptyActionSourceForm,
+} from '../../../shared/utils/action-source.util';
+import { todayInTimeZone } from '../../../shared/utils/actual-dates.util';
 
 const STATUS_OPTIONS: { value: ActionStatus; label: string }[] = [
   { value: ActionStatus.ToDo,       label: 'To Do'       },
@@ -52,7 +57,7 @@ interface ActionItemFormData {
   selector: 'app-new-action-drawer',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, WorkingDayHintComponent, WorkingDaysComponent],
+  imports: [FormsModule, WorkingDayHintComponent, WorkingDaysComponent, ActionSourceFieldsComponent],
   templateUrl: './new-action-drawer.component.html',
   styleUrl: './new-action-drawer.component.scss',
 })
@@ -81,6 +86,10 @@ export class NewActionDrawerComponent {
   // so every date entered is checked.
   private readonly formWorkspaceId = signal('');
   readonly calendar = injectWorkspaceCalendar(() => this.formWorkspaceId());
+  /** Today in the workspace calendar's time zone: the latest day a source date may be (F-5). */
+  readonly today = computed(() => todayInTimeZone(this.calendar()?.calendar.timeZoneId));
+  /** Source, reference and source date (WO-2026-12 F-5). */
+  actionSource: ActionSourceForm = emptyActionSourceForm();
   assigneeDropdownOpen = false;
   assigneeSearchTerm   = '';
   allUsers:      AssignableUser[] = [];
@@ -94,6 +103,7 @@ export class NewActionDrawerComponent {
 
   private start(): void {
     this.actionForm = this.emptyActionForm();
+    this.actionSource = emptyActionSourceForm();
     this.formWorkspaceId.set('');
     this.allUsers = [];
     this.assigneeDropdownOpen = false;
@@ -200,6 +210,11 @@ export class NewActionDrawerComponent {
       this.toastSvc.error(dateProblem);
       return;
     }
+    const sourceProblem = actionSourceProblem(this.actionSource, this.today());
+    if (sourceProblem) {
+      this.toastSvc.error(sourceProblem);
+      return;
+    }
 
     this.actionSaving = true;
     this.cdr.markForCheck();
@@ -215,6 +230,7 @@ export class NewActionDrawerComponent {
       startDate:   this.actionForm.startDate || null,
       dueDate:     this.actionForm.dueDate,
       progress:    +this.actionForm.progress,
+      ...actionSourceCreate(this.actionSource),   // WO-2026-12 F-5
     };
 
     this.actionSvc.create(payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

@@ -30,6 +30,9 @@ import {
 } from '../../../../core/models/action-item.model';
 import { SubItemCountComponent } from '../../../../shared/components/sub-item-count/sub-item-count.component';
 import { showErrorHere } from '../../../../core/http/server-reason';
+import { ActionSourceFieldsComponent } from '../../../../shared/components/action-source-fields/action-source-fields.component';
+import { actionSourceCreate, actionSourceProblem, emptyActionSourceForm } from '../../../../shared/utils/action-source.util';
+import { todayInTimeZone } from '../../../../shared/utils/actual-dates.util';
 import { loadAllActionItems, missingCount, shortfallMessage } from '../../../../shared/utils/load-all-pages.util';
 
 import { BaselineVarianceComponent } from '../../../../shared/components/baseline-variance/baseline-variance.component';
@@ -42,6 +45,7 @@ const ITEMS_LOAD_FAILED = 'The action items could not be loaded. Reload the page
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, FormsModule, RouterLink, HasPermissionDirective, WorkingDayHintComponent, WorkingDaysComponent,
+    ActionSourceFieldsComponent,
     BaselineVarianceComponent, SubItemCountComponent, MilestoneFormComponent, MilestoneMarksComponent],
   templateUrl: './milestone-section.component.html',
   styleUrl: './milestone-section.component.scss',
@@ -114,6 +118,12 @@ export class MilestoneSectionComponent implements OnInit {
   readonly aiStartDate = signal('');
   readonly aiDueDate = signal('');
   readonly aiAssigneeIds = signal<string[]>([]);
+  /** Source, reference and source date of the new item (WO-2026-12 F-5). */
+  readonly aiSource = signal(emptyActionSourceForm().source);
+  readonly aiSourceReference = signal('');
+  readonly aiSourceDate = signal('');
+  /** Today in the workspace calendar's time zone: the latest day a source date may be. */
+  readonly today = computed(() => todayInTimeZone(this.calendar()?.calendar.timeZoneId));
   actionAssigneeDropdownOpen = false;
   actionAssigneeSearchTerm = '';
   actionFormError: string | null = null;
@@ -514,6 +524,9 @@ export class MilestoneSectionComponent implements OnInit {
     this.aiStartDate.set('');
     this.aiDueDate.set('');
     this.aiAssigneeIds.set([]);
+    this.aiSource.set(emptyActionSourceForm().source);
+    this.aiSourceReference.set('');
+    this.aiSourceDate.set('');
     this.actionAssigneeSearchTerm = '';
     this.actionFormError = null;
     this.showActionForm.set(true);
@@ -571,6 +584,12 @@ export class MilestoneSectionComponent implements OnInit {
       this.actionFormError = dateProblem;
       return;
     }
+    const sourceForm = { source: this.aiSource(), reference: this.aiSourceReference(), date: this.aiSourceDate() };
+    const sourceProblem = actionSourceProblem(sourceForm, this.today());
+    if (sourceProblem) {
+      this.actionFormError = sourceProblem;
+      return;
+    }
 
     this.actionSubmitting.set(true);
     this.actionFormError = null;
@@ -588,6 +607,7 @@ export class MilestoneSectionComponent implements OnInit {
       startDate: this.aiStartDate() || null,
       dueDate: this.aiDueDate(),
       progress: 0,
+      ...actionSourceCreate(sourceForm),   // WO-2026-12 F-5
     };
 
     this.actionItemSvc.create(dto).subscribe({

@@ -41,6 +41,10 @@ import { withCurrentStatus } from '../../../shared/utils/action-enum.util';
 import { toActionItemUpdate } from '../../../shared/utils/action-item-payload.util';
 import { TagInputComponent } from '../../../shared/components/tag-input/tag-input.component';
 import { cleanTags, tagsPatch, tagsProblem } from '../../../shared/utils/tag-rules.util';
+import { ActionSourceFieldsComponent } from '../../../shared/components/action-source-fields/action-source-fields.component';
+import {
+  ActionSourceForm, actionSourceCreate, actionSourceFormOf, actionSourcePatch, actionSourceProblem, emptyActionSourceForm,
+} from '../../../shared/utils/action-source.util';
 
 // ── Option lists ──────────────────────────────────────────────────────────────
 
@@ -71,7 +75,7 @@ import { plannedDatesChanged, scheduleReasonProblem, scheduleReasonValue } from 
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule, CommonModule, FormsModule, RouterLink, PageHeaderComponent, BreadcrumbComponent,
-    WorkingDayHintComponent, WorkingDaysComponent, TagInputComponent, ScheduleReasonComponent,
+    WorkingDayHintComponent, WorkingDaysComponent, TagInputComponent, ScheduleReasonComponent, ActionSourceFieldsComponent,
   ],
   templateUrl: './action-form.component.html',
   styleUrl:    './action-form.component.scss',
@@ -92,6 +96,11 @@ export class ActionFormComponent implements OnInit, OnDestroy {
   /** Tag names (WO-2026-11 A-5); sent on edit only when they changed. */
   readonly tags         = signal<string[]>([]);
   private originalTags: string[] = [];
+  /** Source, reference and source date (WO-2026-12 F-5); sent on edit only when they changed. */
+  readonly sourceType      = signal(emptyActionSourceForm().source);
+  readonly sourceReference = signal('');
+  readonly sourceDate      = signal('');
+  originalSource: ActionSourceForm = emptyActionSourceForm();
   readonly editItem     = signal<ActionItem | null>(null);
   readonly teamMembers  = signal<AssignableUser[]>([]);
   readonly workspaces   = signal<WorkspaceList[]>([]);
@@ -188,6 +197,10 @@ export class ActionFormComponent implements OnInit, OnDestroy {
   /** Dates the item holds now (`yyyy-MM-dd`); unchanged dates are never flagged (Q8). */
   readonly originalStartDate = computed(() => this.editItem()?.startDate?.slice(0, 10) ?? null);
   readonly originalDueDate   = computed(() => this.editItem()?.dueDate?.slice(0, 10) ?? null);
+  /** The source fields as one value (F-5). */
+  sourceForm(): ActionSourceForm {
+    return { source: this.sourceType(), reference: this.sourceReference(), date: this.sourceDate() };
+  }
   /** Today in the workspace calendar's time zone: the latest day an actual date may be (A-1). */
   readonly today = computed(() => todayInTimeZone(this.calendar()?.calendar.timeZoneId));
   /** Re-runs the date validators when the calendar loads or the edited item arrives. */
@@ -303,6 +316,10 @@ export class ActionFormComponent implements OnInit, OnDestroy {
         this.editItem.set(item);
         this.originalTags = (item.tags ?? []).map(t => t.name);
         this.tags.set([...this.originalTags]);
+        this.originalSource = actionSourceFormOf(item);
+        this.sourceType.set(this.originalSource.source);
+        this.sourceReference.set(this.originalSource.reference);
+        this.sourceDate.set(this.originalSource.date);
         this.form.patchValue({
           title:       item.title,
           description: item.description,
@@ -545,6 +562,11 @@ export class ActionFormComponent implements OnInit, OnDestroy {
       this.toastSvc.error(tagProblem);
       return;
     }
+    const sourceProblem = actionSourceProblem(this.sourceForm(), this.today(), this.originalSource.date);
+    if (sourceProblem) {
+      this.toastSvc.error(sourceProblem);
+      return;
+    }
     const reasonProblem = this.datesRecorded() ? scheduleReasonProblem(this.scheduleReason, false) : null;
     if (reasonProblem) {
       this.toastSvc.error(reasonProblem);
@@ -576,10 +598,13 @@ export class ActionFormComponent implements OnInit, OnDestroy {
             { start: raw.actualStartDate ?? '', end: raw.actualEndDate ?? '' },
             this.actualEndEditable()),
           tags: tagsPatch(this.originalTags, this.tags()),
+          ...actionSourcePatch(this.originalSource, this.sourceForm()),   // F-5: only what changed
           // P-4b: kept with the schedule change after the project's baseline.
           scheduleChangeReason: this.datesRecorded() ? scheduleReasonValue(this.scheduleReason) : undefined,
         })
-      : this.actionSvc.create({ ...payload, tags: this.tags().length ? cleanTags(this.tags()) : undefined });
+      : this.actionSvc.create({
+          ...payload, tags: this.tags().length ? cleanTags(this.tags()) : undefined, ...actionSourceCreate(this.sourceForm()),
+        });
 
     obs$.subscribe({
       next: () => {

@@ -1,3 +1,4 @@
+using ActionTracker.Application.Features.Dashboard.Interfaces;
 using ActionTracker.Application.Common;
 using ActionTracker.Application.Common.Interfaces;
 using ActionTracker.Application.Features.ActionItems.DTOs;
@@ -120,7 +121,7 @@ public class ActionItemSubItemServiceTests : IDisposable
 
     private ActionItemService ActionItems() =>
         new(_db, NullLogger<ActionItemService>.Instance, Mock.Of<IEmailSender>(), Mock.Of<INotificationService>(),
-            Settings(), Mock.Of<IServiceScopeFactory>(), _calendars, TagTestHelpers.NewTagService(_db));
+            Settings(), Mock.Of<IServiceScopeFactory>(), _calendars, TagTestHelpers.NewTagService(_db), Mock.Of<IOfficeScopeService>());
 
     private async Task<ActionItem> AddParentAsync(
         ActionStatus status = ActionStatus.ToDo, DateTime? start = null, bool noStart = false,

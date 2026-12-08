@@ -49,6 +49,10 @@ import { TagInputComponent } from '../../../shared/components/tag-input/tag-inpu
 import { ActionStatusOption, actionStatusLabel, withCurrentStatus } from '../../../shared/utils/action-enum.util';
 import { actionDueDateClass } from '../../../shared/utils/action-due.util';
 import { tagsPatch, tagsProblem } from '../../../shared/utils/tag-rules.util';
+import { ActionSourceFieldsComponent } from '../../../shared/components/action-source-fields/action-source-fields.component';
+import {
+  ActionSourceForm, actionSourceFormOf, actionSourcePatch, actionSourceProblem, emptyActionSourceForm,
+} from '../../../shared/utils/action-source.util';
 
 interface EditFormData {
   title: string;
@@ -75,7 +79,7 @@ interface EditFormData {
     BreadcrumbComponent, WorkflowReviewDialogComponent,
     WorkingDayHintComponent, WorkingDaysComponent, HasPermissionDirective, ActualDatesFieldsComponent,
     SubItemsSectionComponent, ActionUpdatesSectionComponent, TagChipsComponent, TagInputComponent,
-    BaselineVarianceComponent, ScheduleReasonComponent, DateChangeRequestDialogComponent,
+    BaselineVarianceComponent, ScheduleReasonComponent, DateChangeRequestDialogComponent, ActionSourceFieldsComponent,
   ],
   templateUrl: './action-detail.component.html',
   styleUrl:    './action-detail.component.scss',
@@ -225,6 +229,9 @@ export class ActionDetailComponent implements OnInit {
   editForm: EditFormData = this.emptyEditForm();
   /** Tags in the edit drawer (WO-2026-11 A-5); sent only when they changed. */
   readonly editTags = signal<string[]>([]);
+  /** Source, reference and source date in the edit drawer (WO-2026-12 F-5); sent only when they changed. */
+  editSource: ActionSourceForm = emptyActionSourceForm();
+  editSourceOriginal: ActionSourceForm = emptyActionSourceForm();
 
   hasTags(ai: ActionItem): boolean { return (ai.tags ?? []).length > 0; }
 
@@ -374,6 +381,8 @@ export class ActionDetailComponent implements OnInit {
     this.originalEscalated = !!ai.isEscalated;
     this.originalEscalationText = latestExplanation;
     this.editTags.set((ai.tags ?? []).map(t => t.name));
+    this.editSourceOriginal = actionSourceFormOf(ai);
+    this.editSource = { ...this.editSourceOriginal };
     this.editScheduleReason = '';
     this.assigneeDropdownOpen = false;
     this.assigneeSearchTerm = '';
@@ -436,6 +445,11 @@ export class ActionDetailComponent implements OnInit {
       this.toastSvc.error(tagProblem);
       return;
     }
+    const sourceProblem = actionSourceProblem(this.editSource, this.today(), this.editSourceOriginal.date);
+    if (sourceProblem) {
+      this.toastSvc.error(sourceProblem);
+      return;
+    }
     const reasonProblem = this.editDatesRecorded() ? scheduleReasonProblem(this.editScheduleReason, false) : null;
     if (reasonProblem) {
       this.toastSvc.error(reasonProblem);
@@ -466,6 +480,7 @@ export class ActionDetailComponent implements OnInit {
         { start: this.editForm.actualStartDate, end: this.editForm.actualEndDate },
         this.actualEndEditable()),
       tags: tagsPatch((ai.tags ?? []).map(t => t.name), this.editTags()),
+      ...actionSourcePatch(this.editSourceOriginal, this.editSource),   // F-5: only what changed
       // P-4b: kept with the schedule change after the project's baseline.
       scheduleChangeReason: this.editDatesRecorded() ? scheduleReasonValue(this.editScheduleReason) : undefined,
     };

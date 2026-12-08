@@ -646,6 +646,11 @@
         <textarea class="form-control" [(ngModel)]="actionForm.description" placeholder="Optional description…" rows="3"></textarea>
       </div>
 
+      <!-- Source, reference, source date (WO-2026-12 F-5) -->
+      <app-action-source-fields idPrefix="md-action-source" [(source)]="actionSource.source"
+                                [(reference)]="actionSource.reference" [(date)]="actionSource.date"
+                                [today]="today()" [originalDate]="originalActionSource.date" />
+
       <!-- Assignees multi-select -->
       <div class="mb-3">
         <label class="form-label">Assignee(s) <span class="text-danger">*</span></label>

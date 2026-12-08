@@ -1,3 +1,4 @@
+using ActionTracker.Application.Features.Dashboard.Interfaces;
 using ActionTracker.Application.Common;
 using ActionTracker.Application.Common.Interfaces;
 using ActionTracker.Application.Features.ActionItems.DTOs;
@@ -157,7 +158,7 @@ public class StaffPerformanceAnalyticsTests : IDisposable
         var from = StaffPerformanceRules.PeriodStart(90, Today);
         var list = new ActionItemService(_db, Mock.Of<ILogger<ActionItemService>>(), Mock.Of<IEmailSender>(),
             Mock.Of<INotificationService>(), Options.Create(new AppSettings()), Mock.Of<IServiceScopeFactory>(),
-            Mock.Of<IWorkCalendarService>(), TagTestHelpers.NewTagService(_db));
+            Mock.Of<IWorkCalendarService>(), TagTestHelpers.NewTagService(_db), Mock.Of<IOfficeScopeService>());
 
         async Task<int> Rows(string? assignee, string? measure, bool overdue = false, bool open = false)
         {
@@ -191,7 +192,7 @@ public class StaffPerformanceAnalyticsTests : IDisposable
     {
         var list = new ActionItemService(_db, Mock.Of<ILogger<ActionItemService>>(), Mock.Of<IEmailSender>(),
             Mock.Of<INotificationService>(), Options.Create(new AppSettings()), Mock.Of<IServiceScopeFactory>(),
-            Mock.Of<IWorkCalendarService>(), TagTestHelpers.NewTagService(_db));
+            Mock.Of<IWorkCalendarService>(), TagTestHelpers.NewTagService(_db), Mock.Of<IOfficeScopeService>());
         var rows = new List<ActionItemResponseDto>();
         for (var page = 1; ; page++)
         {

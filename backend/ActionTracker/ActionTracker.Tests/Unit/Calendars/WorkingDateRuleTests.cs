@@ -1,3 +1,4 @@
+using ActionTracker.Application.Features.Dashboard.Interfaces;
 using ActionTracker.Application.Common;
 using ActionTracker.Application.Common.Interfaces;
 using ActionTracker.Application.Features.ActionItems.DTOs;
@@ -195,7 +196,7 @@ public class WorkingDateRuleTests : IDisposable
 
     private ActionItemService NewActionItemService(IActionItemWorkflowService? workflow = null) =>
         new(_db, NullLogger<ActionItemService>.Instance, Mock.Of<IEmailSender>(), Mock.Of<INotificationService>(),
-            Settings(), ScopeFactory(workflow), _calendars, TagTestHelpers.NewTagService(_db));
+            Settings(), ScopeFactory(workflow), _calendars, TagTestHelpers.NewTagService(_db), Mock.Of<IOfficeScopeService>());
 
     private MilestoneService NewMilestoneService() =>
         new(_db, NullLogger<MilestoneService>.Instance, Mock.Of<IEmailSender>(), Mock.Of<INotificationService>(),

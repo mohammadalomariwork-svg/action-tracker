@@ -93,6 +93,12 @@
                            [disabled]="viaProjectRole()"
                            lockedNote="Tags are set by the workspace's admins and members." />
           </div>
+
+          <!-- Source, reference, source date (WO-2026-12 F-5) -->
+          <div class="field field--full">
+            <app-action-source-fields idPrefix="action-source" [(source)]="sourceType" [(reference)]="sourceReference"
+                                      [(date)]="sourceDate" [today]="today()" [originalDate]="originalSource.date" />
+          </div>
         </section>
 
         <!-- ── Section: Assignment & Classification ───── -->

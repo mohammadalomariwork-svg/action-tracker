@@ -7,10 +7,20 @@
 }
 
 // ── Footer shell ──────────────────────────────────────────────────────────────
+// Logo slate in both themes (the KUmmand logo PNG's own background, so the
+// logo in the bottom bar shows no box). Everything inside — texts, links,
+// hover and the focus ring — reads the footer's tokens from _theme-variables.
 .footer {
+  --th:     var(--footer-th);
+  --t2:     var(--footer-t2);
+  --t3:     var(--footer-t3);
+  --bd:     var(--footer-bd);
+  --accent: var(--footer-accent);
+  --ar:     var(--footer-ar);
+
   position: relative;
   width: 100%;
-  background: var(--nav);
+  background: var(--footer-bg);
   border-top: 1px solid var(--bd);
   color: var(--t2);
   font-size: 13.5px;
@@ -49,19 +59,13 @@
   gap: 0.85rem;
 }
 
+// White KU logo in both themes (the footer is slate in both)
 .footer-logo {
   height: 40px;
   width: auto;
   object-fit: contain;
   filter: brightness(0) invert(1);
   opacity: 0.92;
-}
-
-// Light: show the original (dark) KU logo artwork. Must use
-// :host-context — a bare [data-theme] ancestor selector never matches
-// under Angular's emulated view encapsulation.
-:host-context([data-theme="light"]) .footer-logo {
-  filter: none;
 }
 
 .footer-tagline {
@@ -140,12 +144,31 @@
 .footer-version {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
+}
+
+// Opaque PNG with the slate baked in — no background, border or filter here
+.footer-version__logo {
+  display: block;
+  height: 24px;
+  width: auto;
+}
+
+.footer-version__num {
   padding: 2px 10px;
   border-radius: var(--r-full);
   background: rgba(var(--ar), 0.10);
   color: var(--accent);
   font-weight: 600;
+}
+
+// ── Print ─────────────────────────────────────────────────────────────────────
+// Not printed: browsers drop the slate background, which would leave light
+// text on white paper and the logo in its slate box
+@media print {
+  :host {
+    display: none;
+  }
 }
 
 // ── Responsive ────────────────────────────────────────────────────────────────

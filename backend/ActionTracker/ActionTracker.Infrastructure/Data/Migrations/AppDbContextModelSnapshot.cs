@@ -389,6 +389,16 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                     b.Property<Guid?>("ProjectId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("Source")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("SourceDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SourceReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<DateTime?>("StartDate")
                         .HasColumnType("datetime2");
 

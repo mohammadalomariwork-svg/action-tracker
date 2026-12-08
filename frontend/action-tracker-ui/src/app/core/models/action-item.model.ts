@@ -25,6 +25,21 @@ export type ActionStatusName =
 /** As {@link ActionStatusName}, for `priority` / `priorityCode`. */
 export type ActionPriorityName = 'low' | 'medium' | 'high' | 'critical';
 
+/**
+ * Where an action item came from (WO-2026-12 F-5). The API writes the camelCase name in
+ * `source`, the number in `sourceCode` and the label in `sourceLabel`; requests may send
+ * either the name or the number. Rules in `action-source.util.ts`.
+ */
+export enum ActionSource {
+  Manual = 0,
+  Meeting = 1,
+  Email = 2,
+  ProjectMilestone = 3,
+}
+
+/** As {@link ActionStatusName}, for `source` / `sourceCode`. */
+export type ActionSourceName = 'manual' | 'meeting' | 'email' | 'projectMilestone';
+
 export interface AssigneeInfo {
   userId: string;
   fullName: string;
@@ -88,6 +103,15 @@ export interface ActionItem {
   actualEndBaselineVarianceDays?: number | null;
   progress: number;
   isEscalated: boolean;
+  /** WO-2026-12 F-5: where the item came from; existing items read Manual. */
+  source: ActionSourceName;
+  sourceCode: ActionSource;
+  /** "Manual", "Meeting", "E-mail" or "Project milestone". */
+  sourceLabel: string;
+  /** F-5: e.g. "MoM 03-Nov" (≤ 200 characters); absent when none. */
+  sourceReference?: string | null;
+  /** F-5: the day of the meeting or e-mail; absent when none. */
+  sourceDate?: string | null;
   /** Live sub-items (WO-2026-11 A-2) — shown as "x of y done"; never counted as action items. */
   subItemCount: number;
   /** Live sub-items marked done. */
@@ -182,6 +206,15 @@ export interface ActionItemCreate {
    * `tag-rules.util.ts` (10 tags, 30 characters, no commas).
    */
   tags?: string[];
+  /**
+   * WO-2026-12 F-5: where the item came from (missing = Manual on create, keep on edit);
+   * the number, as `ActionSource`. Build edit fields with `actionSourcePatch`.
+   */
+  source?: ActionSource;
+  /** F-5: ≤ 200 characters; on edit a blank value removes it, missing keeps it. */
+  sourceReference?: string;
+  /** F-5: 'yyyy-MM-dd', not after today (the workspace calendar's time zone). */
+  sourceDate?: string;
 }
 
 /**
@@ -203,6 +236,8 @@ export interface ActionItemUpdate extends Partial<Omit<ActionItemCreate, 'isStan
    * changes the planned dates of an item whose project has a baseline (≤ 1000 characters).
    */
   scheduleChangeReason?: string;
+  /** WO-2026-12 F-5: true removes the source date (cannot be combined with sourceDate). */
+  clearSourceDate?: boolean;
 }
 
 export interface AssignableUser {
@@ -251,4 +286,12 @@ export interface ActionItemFilter {
   ageBucket?: string;
   /** Tag filter (WO-2026-11 A-5): items with any of these tag ids. Needs ActionItems.View. */
   tagIds?: string[];
+  /** WO-2026-12 F-5: only items of this source. */
+  source?: ActionSource;
+  /**
+   * WO-2026-12 F-5 (AM-2): only the office actions of this office workspace — created by a
+   * holder of the VP role who is an admin or member of it, inside its scope. Only narrows; a
+   * workspace the caller cannot open matches nothing.
+   */
+  createdByOfficeOf?: string;
 }

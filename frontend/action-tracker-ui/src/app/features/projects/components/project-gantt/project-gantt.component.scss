@@ -579,7 +579,11 @@
       .gantt-bar__label { color: var(--t1); text-shadow: none; }
     }
   }
-  &--inprogress { background: linear-gradient(90deg, var(--accent), rgba(var(--ar), 0.6)); }
+  &--inprogress {
+    background: linear-gradient(90deg, var(--accent), rgba(var(--ar), 0.6));
+    // Light: the translucent end lets the white label fall to 2.6:1 on the white row
+    :host-context([data-theme="light"]) & { background: linear-gradient(90deg, var(--accent), var(--brand-royal)); }
+  }
   &--inreview {
     background: linear-gradient(90deg, #d97706, #fbbf24);
     :host-context([data-theme="light"]) & {
@@ -587,7 +591,11 @@
       .gantt-bar__label { color: var(--t1); text-shadow: none; }
     }
   }
-  &--done    { background: linear-gradient(90deg, #059669, var(--ok)); }
+  &--done {
+    background: linear-gradient(90deg, #059669, var(--ok));
+    // Light: white label 5.5:1 or more along the bar (#059669 is 3.8:1)
+    :host-context([data-theme="light"]) & { background: linear-gradient(90deg, #047857, var(--ok)); }
+  }
   &--overdue { background: linear-gradient(90deg, #dc2626, var(--err)); }
 }
 

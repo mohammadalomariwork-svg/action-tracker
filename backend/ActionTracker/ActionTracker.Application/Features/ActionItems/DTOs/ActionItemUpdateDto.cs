@@ -87,16 +87,37 @@ public class ActionItemUpdateDto
     /// </summary>
     public string? ScheduleChangeReason { get; set; }
 
+    /// <summary>Where the item came from (WO-2026-12 F-5); null = leave it.</summary>
+    public ActionSource? Source { get; set; }
+
+    /// <summary>
+    /// The source reference (F-5); null = leave it, blank = remove it. At most 200 characters
+    /// after trimming.
+    /// </summary>
+    public string? SourceReference { get; set; }
+
+    /// <summary>The day of the meeting or e-mail (F-5); null = leave it. Not after today.</summary>
+    public DateTime? SourceDate { get; set; }
+
+    /// <summary>True removes the source date (F-5). Cannot be combined with <see cref="SourceDate"/>.</summary>
+    public bool? ClearSourceDate { get; set; }
+
     /// <summary>
     /// True when the payload changes nothing but the actual dates. A Done item
     /// accepts only such a payload (WO-2026-11 A-1). <see cref="IsStandalone"/>
-    /// is ignored by the server, so it does not count (A-1b).
+    /// is ignored by the server, so it does not count (A-1b). The source fields
+    /// (WO-2026-12 F-5) count like any other field.
     /// </summary>
     public bool ChangesOnlyActualDates() =>
         Title is null && Description is null && WorkspaceId is null && ProjectId is null
         && MilestoneId is null && AssigneeIds is null && Priority is null
         && Status is null && StartDate is null && DueDate is null && Progress is null
-        && IsEscalated is null && EscalationExplanation is null && Tags is null;
+        && IsEscalated is null && EscalationExplanation is null && Tags is null
+        && !HasSourceFields();
+
+    /// <summary>True when the payload sets or clears a source field (WO-2026-12 F-5).</summary>
+    public bool HasSourceFields() =>
+        Source is not null || SourceReference is not null || SourceDate is not null || ClearSourceDate == true;
 
     /// <summary>True when the payload sets or clears an actual date.</summary>
     public bool HasActualDates() =>

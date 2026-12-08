@@ -3,6 +3,7 @@ using ActionTracker.Application.Common.Interfaces;
 using ActionTracker.Application.Features.ActionItems.DTOs;
 using ActionTracker.Application.Features.ActionItemSubItems;
 using ActionTracker.Application.Features.Dashboard;
+using ActionTracker.Application.Features.Dashboard.Interfaces;
 using ActionTracker.Application.Features.ActionItems.Interfaces;
 using ActionTracker.Application.Features.ActionItems.Mappers;
 using ActionTracker.Application.Features.Calendars;
@@ -40,6 +41,7 @@ public class ActionItemService : IActionItemService
     private readonly IWorkCalendarService _calendars;
     private readonly IActionItemTagService _tags;
     private readonly IProjectAccessService _access;   // WO-2026-11 P-2
+    private readonly IOfficeScopeService _officeScopes; // WO-2026-12 F-5
 
     public ActionItemService(
         IAppDbContext dbContext,
@@ -49,7 +51,8 @@ public class ActionItemService : IActionItemService
         IOptions<AppSettings> appSettings,
         IServiceScopeFactory scopeFactory,
         IWorkCalendarService calendars,
-        IActionItemTagService tags)
+        IActionItemTagService tags,
+        IOfficeScopeService officeScopes)
     {
         _dbContext            = dbContext;
         _logger               = logger;
@@ -59,6 +62,7 @@ public class ActionItemService : IActionItemService
         _scopeFactory         = scopeFactory;
         _calendars            = calendars;
         _tags                 = tags;
+        _officeScopes         = officeScopes;
         _access               = new ProjectAccessService(dbContext);
     }
 
@@ -223,6 +227,20 @@ public class ActionItemService : IActionItemService
             await _tags.EnsureAvailableAsync(ct);
             var tagIds = filter.TagIds.Distinct().ToList();
             query = query.Where(a => a.Tags.Any(t => tagIds.Contains(t.TagId)));
+        }
+
+        // WO-2026-12 F-5: the item's source.
+        if (filter.Source.HasValue)
+            query = query.Where(a => a.Source == filter.Source.Value);
+
+        // WO-2026-12 F-5 (AM-2): office actions of an office workspace. Only narrows; an office
+        // workspace the caller cannot see as a workspace (or none) matches nothing.
+        if (filter.CreatedByOfficeOf is { } officeWorkspaceId)
+        {
+            var office = await _officeScopes.ResolveAsync(officeWorkspaceId, ct);
+            query = office is null || office.OfficeCreatorIds.Count == 0
+                ? query.Where(a => false)
+                : query.Where(OfficeActionRules.Predicate(office));
         }
 
         // Dashboard drill-down filters — same rules the dashboards count by
@@ -431,6 +449,12 @@ public class ActionItemService : IActionItemService
         // Looked up in (or added to) the item's workspace before the item is
         // tracked: new tags are saved on their own. A save without tags never
         // touches the tag tables, so it works while their migration is pending.
+        // ── Source (WO-2026-12 F-5) — checked before anything is saved ────────
+        var source = ActionItemSourceRules.ForCreate(
+            dto.Source, dto.SourceReference, dto.SourceDate,
+            dto.SourceDate is null ? DateTime.UtcNow.Date
+                : await ActionItemActualDates.TodayForWorkspaceAsync(_calendars, dto.WorkspaceId, ct));
+
         var tags = dto.Tags is { Count: > 0 }
             ? await _tags.ResolveAsync(dto.WorkspaceId, TagRules.CleanAll(dto.Tags), createdByUserId, ct)
             : Array.Empty<Tag>();
@@ -457,6 +481,9 @@ public class ActionItemService : IActionItemService
             DueDate     = dto.DueDate,
             Progress    = dto.Progress,
             IsEscalated      = dto.IsEscalated,
+            Source           = source.Source,        // WO-2026-12 F-5
+            SourceReference  = source.Reference,
+            SourceDate       = source.Date,
             CreatedByUserId  = createdByUserId,
             CreatedAt        = DateTime.UtcNow,
         };
@@ -725,6 +752,19 @@ public class ActionItemService : IActionItemService
                 today);
         }
 
+        // ── Source (WO-2026-12 F-5) ───────────────────────────────────────────
+        // Checked before the standalone branch raises requests, so a refused value
+        // leaves nothing behind. The Done-item and closed-project rules above already
+        // treat the source fields like any other field.
+        var sourceAfter = (item.Source, Reference: item.SourceReference, Date: item.SourceDate);
+        if (dto.HasSourceFields())
+        {
+            var today = dto.SourceDate is null ? DateTime.UtcNow.Date
+                : await ActionItemActualDates.TodayForWorkspaceAsync(_calendars, calendarWorkspaceId, ct);
+            var resolved = ActionItemSourceRules.AfterUpdate(item, dto, today);
+            sourceAfter = (resolved.Source, resolved.Reference, resolved.Date);
+        }
+
         // ── Milestone (WO-2026-11 P-4, AM-2 and rule 5) ───────────────────────
         // Worked out before tags are resolved and before the standalone branch raises
         // requests, so a refusal leaves nothing behind. An item outside a project has no
@@ -894,6 +934,7 @@ public class ActionItemService : IActionItemService
         if (dto.IsEscalated is not null) item.IsEscalated = dto.IsEscalated.Value;
         item.ActualStartDate = actualStart;
         item.ActualEndDate   = actualEnd;
+        (item.Source, item.SourceReference, item.SourceDate) = sourceAfter;   // WO-2026-12 F-5
 
         // Auto-set progress to 100 when status is Done
         if (dto.Status == ActionStatus.Done)

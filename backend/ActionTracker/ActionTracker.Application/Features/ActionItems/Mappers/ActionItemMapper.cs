@@ -35,6 +35,9 @@ public static class ActionItemMapper
         ActualEndBaselineVarianceDays    = ProjectBaseline.VarianceDays(item.ActualEndDate, item.BaselineDueDate),
         Progress       = item.Progress,
         IsEscalated    = item.IsEscalated,
+        Source          = item.Source,            // WO-2026-12 F-5
+        SourceReference = item.SourceReference,
+        SourceDate      = item.SourceDate,
         CreatedAt      = item.CreatedAt,
         UpdatedAt      = item.UpdatedAt,
         IsDeleted      = item.IsDeleted,

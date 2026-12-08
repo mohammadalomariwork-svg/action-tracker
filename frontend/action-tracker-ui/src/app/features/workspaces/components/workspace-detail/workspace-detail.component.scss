@@ -822,3 +822,16 @@
   text-decoration: underline;
   margin-left: 0.25rem;
 }
+
+// WO-2026-12 F-5: the source column — label, the reference under it in the secondary text colour.
+.wa-source-cell {
+  white-space: nowrap;
+}
+.wa-source-ref {
+  display: block;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.75rem;
+  color: var(--t2);
+}

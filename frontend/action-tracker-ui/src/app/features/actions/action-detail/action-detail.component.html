@@ -307,6 +307,14 @@
             }
           </span>
         </div>
+
+        <!-- Source (WO-2026-12 F-5): changed in the edit drawer, like the tags -->
+        <div class="wd-detail-item wd-detail-item--full">
+          <span class="wd-detail-label">Source</span>
+          <span id="ad-source" class="wd-detail-value">
+            {{ ai.sourceLabel }}@if (ai.sourceReference) {<span> · {{ ai.sourceReference }}</span>}@if (ai.sourceDate) {<span> · {{ ai.sourceDate | date:'MMM d, y':'UTC' }}</span>}
+          </span>
+        </div>
       </div>
 
       <!-- Actual dates of a Done item (WO-2026-11 A-1): the only edit a Done item accepts. -->
@@ -507,6 +515,10 @@
                        [disabled]="viaProjectRole()"
                        lockedNote="Tags are set by the workspace's admins and members." />
       </div>
+
+      <!-- Source, reference, source date (WO-2026-12 F-5) -->
+      <app-action-source-fields idPrefix="ad-edit-source" [(source)]="editSource.source" [(reference)]="editSource.reference"
+                                [(date)]="editSource.date" [today]="today()" [originalDate]="editSourceOriginal.date" />
 
       <!-- Assignees multi-select dropdown -->
       <div class="mb-3">

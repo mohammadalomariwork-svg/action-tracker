@@ -19,7 +19,10 @@ describe('RecentActionsWidgetComponent — badges read the JSON the API sends', 
   it('shows the due date of an item flagged Overdue as late', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const c = TestBed.createComponent(RecentActionsWidgetComponent).componentInstance;
-    expect(API_ACTION_ITEMS.map(i => c.dueDateClass(i as unknown as ActionItem))).toEqual(['', '', '', '', 'due--overdue', '', '']);
+    // daysUntilDue is worked out on the day the fixtures were generated: pin it a week out,
+    // so only the Overdue flag can make a row late.
+    expect(API_ACTION_ITEMS.map(i => c.dueDateClass({ ...(i as unknown as ActionItem), daysUntilDue: 7 })))
+      .toEqual(['', '', '', '', 'due--overdue', '', '']);
   });
 
   it('gives a Done, Deferred or Cancelled item past or near its planned end no colour and no note', () => {

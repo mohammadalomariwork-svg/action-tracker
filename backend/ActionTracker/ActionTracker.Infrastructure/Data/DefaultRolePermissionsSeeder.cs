@@ -302,6 +302,16 @@ public static class DefaultRolePermissionsSeeder
         var dashMgmt = (PermissionCatalogSeeder.AreaDashboardManagement, "DashboardManagement");
         foreach (var action in new[] { view, create, edit, delete, assign })
             yield return P(AppRoles.Admin, dashMgmt, action);
+
+        // ══════════════════════════════════════════════════════════════════════
+        // VP (WO-2026-12 F-5, AM-4; KpiActuals.View added by the owner) — read-only,
+        // enough for the executive dashboards to draw, plus ActionItems.Create (a VP
+        // assigns actions). Nothing that edits projects, no ManagementDashboard.View,
+        // no administration. Ten rows.
+        // ══════════════════════════════════════════════════════════════════════
+        foreach (var area in new[] { dash, proj, mile, ai, ws, so, kpi, sp, ka })
+            yield return P(AppRoles.VP, area, view);
+        yield return P(AppRoles.VP, ai, create);
     }
 
     // ─────────────────────────────────────────────────────────────────────────

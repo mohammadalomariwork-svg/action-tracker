@@ -134,6 +134,137 @@ public static class ActionItemRules
             _ => null,
         };
     }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // WO-2026-12 F-5 — new members only; every member above is unchanged. Each
+    // rule again as a function and as a predicate (change both together —
+    // F5ActionItemRulesTests compares them over a status × date matrix). On time /
+    // late stay StaffPerformanceRules' (no second definition).
+    // ═════════════════════════════════════════════════════════════════════════
+
+    // ── Office ageing windows (open items only, by days since creation) ──────
+    // The office widgets' windows; the age windows above stay for the existing widgets.
+    public const string OfficeAge0To7   = "0-7";
+    public const string OfficeAge8To30  = "8-30";
+    public const string OfficeAge31To60 = "31-60";
+    public const string OfficeAge60Plus = "60+";
+
+    public static readonly (string Key, string Label)[] OfficeAgeBuckets =
+    {
+        (OfficeAge0To7,   "0–7 days"),
+        (OfficeAge8To30,  "8–30 days"),
+        (OfficeAge31To60, "31–60 days"),
+        (OfficeAge60Plus, "Over 60 days"),
+    };
+
+    /// <summary>
+    /// Whole calendar days an overdue item is past its planned end (the day count is
+    /// <see cref="StaffPerformanceRules.DaysOverdue"/>); 0 when it is not overdue — also for an
+    /// item flagged Overdue whose planned end has not passed yet.
+    /// </summary>
+    public static int DaysOverdue(ActionStatus status, DateTime dueDate, DateTime today) =>
+        IsOverdue(status, dueDate, today) ? StaffPerformanceRules.DaysOverdue(dueDate, today) : 0;
+
+    /// <summary>Overdue and at least <paramref name="days"/> days past the planned end (0 or less = overdue).</summary>
+    public static bool IsOverdueByAtLeast(ActionStatus status, DateTime dueDate, DateTime today, int days) =>
+        IsOverdue(status, dueDate, today) && DaysOverdue(status, dueDate, today) >= days;
+
+    /// <summary>
+    /// Whole calendar days from creation to the actual end of a Done item (never below 0). Null when
+    /// the item is not Done, has no actual end, or its actual end is before
+    /// <paramref name="reliableFrom"/> — the same "not judged" rule as on time / late
+    /// (<see cref="StaffPerformanceRules.IsReliable"/>).
+    /// </summary>
+    public static int? DaysToClose(ActionStatus status, DateTime createdAt, DateTime? actualEnd, DateTime? reliableFrom) =>
+        status == ActionStatus.Done && actualEnd is { } end && StaffPerformanceRules.IsReliable(end, reliableFrom)
+            ? Math.Max(0, (end.Date - createdAt.Date).Days)
+            : null;
+
+    /// <summary>
+    /// The items an average of <see cref="DaysToClose"/> is taken over for a period starting on
+    /// <paramref name="from"/>: Done, actual end on or after <paramref name="from"/>, and judged.
+    /// </summary>
+    public static bool CountsForDaysToClose(ActionStatus status, DateTime? actualEnd, DateTime from, DateTime? reliableFrom) =>
+        StaffPerformanceRules.IsCompleted(status, actualEnd, from)
+        && StaffPerformanceRules.IsReliable(actualEnd!.Value, reliableFrom);
+
+    /// <summary>The office ageing window an item falls in, or null when it is not open.</summary>
+    public static string? OfficeAgeBucket(ActionStatus status, DateTime createdAt, DateTime today)
+    {
+        if (!IsOpen(status)) return null;
+        if (createdAt >= today.AddDays(-7))  return OfficeAge0To7;
+        if (createdAt >= today.AddDays(-30)) return OfficeAge8To30;
+        if (createdAt >= today.AddDays(-60)) return OfficeAge31To60;
+        return OfficeAge60Plus;
+    }
+
+    /// <summary>
+    /// A pending date-change request whose requested planned end is a later day than the item's
+    /// current planned end — an extension. A deleted request never counts.
+    /// </summary>
+    public static bool IsExtensionRequest(
+        WorkflowRequestType type, WorkflowRequestStatus status, bool isDeleted,
+        DateTime? requestedDueDate, DateTime currentDueDate) =>
+        type == WorkflowRequestType.DateChangeRequest && status == WorkflowRequestStatus.Pending && !isDeleted
+        && requestedDueDate is { } requested && requested.Date > currentDueDate.Date;
+
+    // ── The F-5 rules as database predicates ─────────────────────────────────
+
+    public static Expression<Func<ActionItem, bool>> OverdueByAtLeastPredicate(int days, DateTime today)
+    {
+        if (days <= 0) return OverduePredicate(today);
+        var before = today.Date.AddDays(1 - days);   // planned end on or before today − days
+        return a =>
+            (a.Status == ActionStatus.ToDo || a.Status == ActionStatus.InProgress ||
+             a.Status == ActionStatus.InReview || a.Status == ActionStatus.Overdue) && a.DueDate < before;
+    }
+
+    public static Expression<Func<ActionItem, bool>> DaysToClosePredicate(DateTime from, DateTime? reliableFrom)
+    {
+        var since = reliableFrom?.Date;
+        return since == null
+            ? a => a.Status == ActionStatus.Done && a.ActualEndDate != null && a.ActualEndDate >= from
+            : a => a.Status == ActionStatus.Done && a.ActualEndDate != null && a.ActualEndDate >= from
+                   && a.ActualEndDate >= since;
+    }
+
+    /// <summary>Predicate for an office ageing window; null for an unknown key (caller ignores the filter).</summary>
+    public static Expression<Func<ActionItem, bool>>? OfficeAgeBucketPredicate(string? bucket, DateTime today)
+    {
+        var d7  = today.AddDays(-7);
+        var d30 = today.AddDays(-30);
+        var d60 = today.AddDays(-60);
+
+        return bucket?.Trim().ToLowerInvariant() switch
+        {
+            OfficeAge0To7 => a =>
+                (a.Status == ActionStatus.ToDo || a.Status == ActionStatus.InProgress ||
+                 a.Status == ActionStatus.InReview || a.Status == ActionStatus.Overdue) && a.CreatedAt >= d7,
+            OfficeAge8To30 => a =>
+                (a.Status == ActionStatus.ToDo || a.Status == ActionStatus.InProgress ||
+                 a.Status == ActionStatus.InReview || a.Status == ActionStatus.Overdue) &&
+                a.CreatedAt < d7 && a.CreatedAt >= d30,
+            OfficeAge31To60 => a =>
+                (a.Status == ActionStatus.ToDo || a.Status == ActionStatus.InProgress ||
+                 a.Status == ActionStatus.InReview || a.Status == ActionStatus.Overdue) &&
+                a.CreatedAt < d30 && a.CreatedAt >= d60,
+            OfficeAge60Plus => a =>
+                (a.Status == ActionStatus.ToDo || a.Status == ActionStatus.InProgress ||
+                 a.Status == ActionStatus.InReview || a.Status == ActionStatus.Overdue) && a.CreatedAt < d60,
+            _ => null,
+        };
+    }
+
+    /// <summary><see cref="IsExtensionRequest"/> over the requests (the item's current planned end through its navigation).</summary>
+    public static Expression<Func<ActionItemWorkflowRequest, bool>> ExtensionRequestPredicate() => r =>
+        r.RequestType == WorkflowRequestType.DateChangeRequest && r.Status == WorkflowRequestStatus.Pending
+        && !r.IsDeleted && r.RequestedNewDueDate != null && r.RequestedNewDueDate.Value.Date > r.ActionItem.DueDate.Date;
+
+    /// <summary>Items with at least one <see cref="IsExtensionRequest"/> request.</summary>
+    public static Expression<Func<ActionItem, bool>> HasExtensionRequestPredicate() => a =>
+        a.WorkflowRequests.Any(r =>
+            r.RequestType == WorkflowRequestType.DateChangeRequest && r.Status == WorkflowRequestStatus.Pending
+            && !r.IsDeleted && r.RequestedNewDueDate != null && r.RequestedNewDueDate.Value.Date > a.DueDate.Date);
 }
 
 /// <summary>How the dashboards judge a project's progress and health.</summary>
@@ -572,3 +703,74 @@ public static class DependencyRules
         return count;
     }
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+// WO-2026-12 F-5 — office actions (AM-1, AM-2). A new class only: the rules above are
+// unchanged. F-6's portfolio scope calls ProjectInScope / ProjectPredicate (one
+// definition of the office scope).
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// <summary>
+/// The office scope of an office workspace (AM-1) and which action items are its office actions
+/// (AM-2). The sets come from <see cref="OfficeScope"/> (resolved once per request by
+/// <c>IOfficeScopeService</c>); these rules only test against them.
+/// <list type="bullet">
+/// <item><b>Scope:</b> the office workspace and its sub-workspaces (workspaces whose org unit lies in the
+/// subtree of the office workspace's org unit — the root itself included), and every project whose
+/// owner org unit lies in that subtree. A workspace without an org unit: itself only.</item>
+/// <item><b>Office action:</b> created by someone who holds the VP role now and is an admin or member of
+/// the office workspace, and either a project item of a project in the scope or a standalone item of
+/// a workspace in the scope. Items made for a VP by office staff do not count (AM-6).</item>
+/// </list>
+/// Nothing here grants access: the list's own visibility rules always apply on top.
+/// A project item lies in its project's workspace, so "the project's workspace is in the scope"
+/// is tested on the item's own workspace.
+/// </summary>
+public static class OfficeActionRules
+{
+    public static bool ProjectInScope(Guid workspaceId, Guid? ownerOrgUnitId, OfficeScope scope) =>
+        scope.WorkspaceIds.Contains(workspaceId)
+        || (ownerOrgUnitId is { } owner && scope.OrgUnitIds.Contains(owner));
+
+    public static bool IsOfficeAction(
+        string? createdByUserId, Guid workspaceId, Guid? projectId, Guid? projectOwnerOrgUnitId, OfficeScope scope) =>
+        createdByUserId is not null && scope.OfficeCreatorIds.Contains(createdByUserId)
+        && (projectId is null
+            ? scope.WorkspaceIds.Contains(workspaceId)
+            : ProjectInScope(workspaceId, projectOwnerOrgUnitId, scope));
+
+    public static Expression<Func<Project, bool>> ProjectPredicate(OfficeScope scope)
+    {
+        var workspaces = scope.WorkspaceIds.ToList();
+        var orgUnits = scope.OrgUnitIds.ToList();
+        return p => workspaces.Contains(p.WorkspaceId)
+                    || (p.OwnerOrgUnitId != null && orgUnits.Contains(p.OwnerOrgUnitId.Value));
+    }
+
+    public static Expression<Func<ActionItem, bool>> Predicate(OfficeScope scope)
+    {
+        var creators = scope.OfficeCreatorIds.ToList();
+        var workspaces = scope.WorkspaceIds.ToList();
+        var orgUnits = scope.OrgUnitIds.ToList();
+        return a => a.CreatedByUserId != null && creators.Contains(a.CreatedByUserId)
+                    && (workspaces.Contains(a.WorkspaceId)
+                        || (a.ProjectId != null && a.Project!.OwnerOrgUnitId != null
+                            && orgUnits.Contains(a.Project.OwnerOrgUnitId.Value)));
+    }
+}
+
+/// <summary>
+/// The resolved office scope of one office workspace (WO-2026-12 F-5, AM-1 / AM-2) — see
+/// <see cref="OfficeActionRules"/>.
+/// </summary>
+/// <param name="OfficeWorkspaceId">The office workspace.</param>
+/// <param name="RootOrgUnitId">Its org unit (live), or null — then the scope is the workspace alone.</param>
+/// <param name="OrgUnitIds">The root and its live descendants; empty without a root.</param>
+/// <param name="WorkspaceIds">The office workspace and its sub-workspaces.</param>
+/// <param name="OfficeCreatorIds">Holders of the VP role who are admins or members of the office workspace.</param>
+public sealed record OfficeScope(
+    Guid OfficeWorkspaceId,
+    Guid? RootOrgUnitId,
+    IReadOnlySet<Guid> OrgUnitIds,
+    IReadOnlySet<Guid> WorkspaceIds,
+    IReadOnlySet<string> OfficeCreatorIds);

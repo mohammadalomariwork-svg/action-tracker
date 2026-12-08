@@ -30,5 +30,11 @@ public class ActionItemCreateValidator : AbstractValidator<ActionItemCreateDto>
         RuleFor(x => x.Tags)
             .Must(tags => TagRules.Problem(tags) is null)
             .WithMessage(x => TagRules.Problem(x.Tags) ?? string.Empty);
+
+        // WO-2026-12 F-5 — the same rules the service applies (ActionItemSourceRules).
+        RuleFor(x => x.Source)
+            .Must(ActionItemSourceRules.IsKnown).WithMessage(ActionItemSourceRules.UnknownSource);
+        RuleFor(x => x.SourceReference)
+            .Must(ActionItemSourceRules.ReferenceFits).WithMessage(ActionItemSourceRules.ReferenceTooLong);
     }
 }

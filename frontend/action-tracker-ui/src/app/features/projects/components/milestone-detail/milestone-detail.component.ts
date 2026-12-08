@@ -50,6 +50,11 @@ import { toActionItemUpdate } from '../../../../shared/utils/action-item-payload
 import { SubItemCountComponent } from '../../../../shared/components/sub-item-count/sub-item-count.component';
 import { TagChipsComponent } from '../../../../shared/components/tag-chips/tag-chips.component';
 import { tagsCell } from '../../../../shared/utils/tag-rules.util';
+import { ActionSourceFieldsComponent } from '../../../../shared/components/action-source-fields/action-source-fields.component';
+import {
+  ActionSourceForm, actionSourceCells, actionSourceCreate, actionSourceFormOf, actionSourcePatch, actionSourceProblem,
+  emptyActionSourceForm,
+} from '../../../../shared/utils/action-source.util';
 import { showErrorHere } from '../../../../core/http/server-reason';
 
 import { ScheduleReasonComponent } from '../../../../shared/components/schedule-reason/schedule-reason.component';
@@ -62,7 +67,7 @@ import { BaselineVarianceComponent } from '../../../../shared/components/baselin
     SubItemCountComponent, TagChipsComponent,
     CommonModule, FormsModule, RouterLink, BreadcrumbComponent, CommentsSectionComponent, DocumentsSectionComponent,
     WorkingDayHintComponent, WorkingDaysComponent, ActualDatesFieldsComponent, HasPermissionDirective,
-    ScheduleReasonComponent, BaselineVarianceComponent, MilestoneMarksComponent,
+    ScheduleReasonComponent, BaselineVarianceComponent, MilestoneMarksComponent, ActionSourceFieldsComponent,
   ],
   templateUrl: './milestone-detail.component.html',
   styleUrl: './milestone-detail.component.scss',
@@ -142,6 +147,9 @@ export class MilestoneDetailComponent implements OnInit {
   /** Today in the workspace calendar's time zone: the latest day an actual date may be. */
   readonly today = computed(() => todayInTimeZone(this.calendar()?.calendar.timeZoneId));
   editingActionStandalone = false;
+  /** Source, reference and source date in the drawer (WO-2026-12 F-5); on edit sent only when they changed. */
+  actionSource: ActionSourceForm = emptyActionSourceForm();
+  originalActionSource: ActionSourceForm = emptyActionSourceForm();
   private originalActionActual: { start: string | null; end: string | null } = { start: null, end: null };
   projectName: string | null = null;
 
@@ -390,6 +398,8 @@ export class MilestoneDetailComponent implements OnInit {
     this.editingItemRef = null;
     this.actionForm = this.emptyActionForm();
     this.originalActionDates = { start: null, due: null };
+    this.actionSource = emptyActionSourceForm();
+    this.originalActionSource = emptyActionSourceForm();
     this.editingEscalations = [];
     this.assigneeDropdownOpen = false;
     this.assigneeSearchTerm = '';
@@ -418,6 +428,8 @@ export class MilestoneDetailComponent implements OnInit {
     this.originalActionDates = { start: this.actionForm.startDate || null, due: this.actionForm.dueDate || null };
     this.originalActionActual = { start: item.actualStartDate, end: item.actualEndDate };
     this.editingActionStandalone = item.isStandalone;
+    this.originalActionSource = actionSourceFormOf(item);
+    this.actionSource = { ...this.originalActionSource };
     this.editingEscalations = item.escalations ?? [];
     this.assigneeDropdownOpen = false;
     this.assigneeSearchTerm = '';
@@ -487,6 +499,11 @@ export class MilestoneDetailComponent implements OnInit {
       this.toastSvc.error(actualProblem);
       return;
     }
+    const sourceProblem = actionSourceProblem(this.actionSource, this.today(), this.originalActionSource.date);
+    if (sourceProblem) {
+      this.toastSvc.error(sourceProblem);
+      return;
+    }
 
     this.actionSaving = true;
     const payload: ActionItemCreate = {
@@ -512,9 +529,10 @@ export class MilestoneDetailComponent implements OnInit {
           ...toActionItemUpdate(payload),
           ...actualDatesPatch(this.originalActionActual,
             { start: this.actionForm.actualStartDate, end: this.actionForm.actualEndDate }, endAllowed),
+          ...actionSourcePatch(this.originalActionSource, this.actionSource),   // F-5: only what changed
           scheduleChangeReason: this.itemDatesRecorded() ? scheduleReasonValue(this.scheduleReason) : undefined,   // P-4b
         })
-      : this.actionService.create(payload);
+      : this.actionService.create({ ...payload, ...actionSourceCreate(this.actionSource) });
 
     obs$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
@@ -721,6 +739,8 @@ export class MilestoneDetailComponent implements OnInit {
       'Progress':   `${a.progress}%`,
       'Escalated':  a.isEscalated ? 'Yes' : 'No',
       'Tags':       tagsCell(a.tags),
+      'Source':     actionSourceCells(a)[0],             // WO-2026-12 F-5
+      'Source Reference': actionSourceCells(a)[1],
     }));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(actionRows.length ? actionRows : [{}]), 'Action Items');
 

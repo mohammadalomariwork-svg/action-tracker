@@ -1,3 +1,4 @@
+using ActionTracker.Application.Features.Dashboard.Interfaces;
 using ActionTracker.Application.Common;
 using ActionTracker.Application.Common.Interfaces;
 using ActionTracker.Application.Features.ActionItems;
@@ -170,7 +171,7 @@ public class ProjectRulesTests : IDisposable
     {
         db ??= _db;
         return new(db, NullLogger<ActionItemService>.Instance, Mock.Of<IEmailSender>(), Mock.Of<INotificationService>(),
-            Settings(), ScopeFactory(Workflow(db)), _calendars, TagTestHelpers.NewTagService(db));
+            Settings(), ScopeFactory(Workflow(db)), _calendars, TagTestHelpers.NewTagService(db), Mock.Of<IOfficeScopeService>());
     }
 
     private ActionItemWorkflowService Workflow(AppDbContext? db = null) =>

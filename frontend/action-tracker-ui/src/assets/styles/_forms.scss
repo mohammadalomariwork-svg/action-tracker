@@ -15,7 +15,7 @@ textarea {
 input[type="date"].form-control,
 input[type="datetime-local"].form-control {
   background-color: var(--inp);
-  border: 1px solid var(--bdh);
+  border: 1px solid var(--inp-bd);
   border-radius: var(--r-md);
   padding: 10px 14px;
   color: var(--t1);
@@ -79,7 +79,12 @@ input[type="datetime-local"].form-control {
 }
 
 [data-theme="light"] .form-select {
-  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%235F6C86' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23536079' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+}
+
+// Light: placeholders at full --t3 (6.3:1); at 0.85 they fall to 4.4:1
+[data-theme="light"] .form-control::placeholder {
+  opacity: 1;
 }
 
 // ── Textareas ────────────────────────────────────────────────────
@@ -119,7 +124,7 @@ select option {
 // ── Checkboxes, radios, switches ─────────────────────────────────
 .form-check-input {
   background-color: var(--inp);
-  border: 1px solid var(--bdh);
+  border: 1px solid var(--inp-bd);
   cursor: pointer;
   transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease),
               box-shadow 0.15s var(--ease);
@@ -181,7 +186,7 @@ select option {
 // ── Input groups ─────────────────────────────────────────────────
 .input-group-text {
   background: var(--sfh);
-  border: 1px solid var(--bdh);
+  border: 1px solid var(--inp-bd);
   border-radius: var(--r-md);
   color: var(--t2);
   font-size: 14px;

@@ -66,6 +66,27 @@
   --accent-fill-h: linear-gradient(135deg, #4D80FA 0%, #3266F3 100%);
   --on-fill:       #FFFFFF;
 
+  // The header's initials avatar (white text on it)
+  --avatar-fill:   var(--brand-grad);
+
+  // Field boundaries: text fields, selects, checkboxes, input-group addons
+  --inp-bd:        var(--bdh);
+
+  // Icon tiles (_tile.scss): strength of the navy contact shadow and the brand glow under them
+  --tile-shadow-a: 0.30;
+  --tile-glow-a:   0.30;
+
+  // The footer (footer.component.scss maps these onto its texts, links and
+  // focus ring). Logo slate in both themes: --footer-bg must equal the dark
+  // KUmmand logo's background, which the footer shows in both themes.
+  --footer-bg:     var(--nav);
+  --footer-th:     var(--th);
+  --footer-t2:     var(--t2);
+  --footer-t3:     var(--t3);
+  --footer-bd:     var(--bd);
+  --footer-accent: var(--accent);
+  --footer-ar:     var(--ar);
+
   // Elevation. --neon / --neon2 keep their historical names but are
   // now a restrained brand-tinted lift, not a neon halo.
   --csh:   0 1px 2px rgba(0, 0, 0, 0.24), 0 6px 20px rgba(0, 0, 0, 0.20);
@@ -120,30 +141,36 @@
 }
 
 // ── Light theme ──────────────────────────────────────────────────
-// Solid white panels on a cool blue-tinted canvas, navy ink, keyline
-// borders and soft navy-tinted shadows. White header matches the
-// light logo's baked-in white background.
+// White panels on a soft cool-grey canvas, navy ink, firm keylines and
+// soft navy-tinted shadows. Tuned for long sessions (2026-12-08): the
+// canvas sits a clear step below the panels (1.17:1) so a card's edge
+// is found without hunting and the page is not one bright field; text
+// tones are a step darker; the accent is the logo royal one step deeper,
+// so it also reads on its own tints; the backdrop and the icon-tile glows
+// are quieter. White header matches the light logo's baked-in white
+// background (--nav / --bg must stay #FFFFFF).
 [data-theme="light"] {
   color-scheme: light;
 
-  --canvas: #F3F6FC;
+  --canvas: #E9EDF4;                     // page backdrop (white panels 1.17:1 on it)
   --bg:     #FFFFFF;
-  --bg2:    #EEF2FA;
+  --bg2:    #E4E9F1;                     // recessed fill (disabled / read-only fields)
   --sf:     #FFFFFF;
-  --sfh:    #F1F5FD;
+  --sfh:    #F1F5FD;                     // hovered rows: the badge tokens below are measured on it
   --el:     #FFFFFF;
   --inp:    #FBFCFF;
   --inpf:   #FFFFFF;
-  --bd:     rgba(11, 27, 74, 0.11);
-  --bdh:    rgba(11, 27, 74, 0.22);
+  --bd:     rgba(11, 27, 74, 0.14);      // keylines (1.33:1 on white)
+  --bdh:    rgba(11, 27, 74, 0.26);
+  --inp-bd: rgba(11, 27, 74, 0.48);      // field boundaries: 3.1:1 on white, 3.0:1 on the canvas (WCAG 1.4.11)
   --th:     #0B1B4A;                     // headings = logo navy
-  --t1:     #253047;
-  --t2:     #45526B;
-  --t3:     #5F6C86;                     // 5.3:1 on white
+  --t1:     #1F2A41;                     // 14.3:1 on white
+  --t2:     #3B4862;                     // 9.2:1 on white, 7.8:1 on the canvas
+  --t3:     #536079;                     // 6.3:1 on white, 5.4:1 on the canvas
   --nav:    #FFFFFF;
 
-  --accent:    #2A5CF0;                  // logo royal (5.4:1 on white)
-  --ar:        42, 92, 240;
+  --accent:    #234ED8;                  // logo royal one step deeper: 6.7:1 on white, 5.3:1 on its own 15% tint
+  --ar:        35, 78, 216;
   --accent2:   #6C3BF5;
   --a2r:       108, 59, 245;
   --on-accent: #FFFFFF;
@@ -151,6 +178,20 @@
   --accent-fill:   linear-gradient(135deg, #2A5CF0 0%, #1E46D2 100%);
   --accent-fill-h: linear-gradient(135deg, #3668F5 0%, #2450DE 100%);
   --on-fill:       #FFFFFF;
+
+  --avatar-fill:   var(--accent-fill);   // white initials 5.4:1 (the brand gradient's sky end is 2.3:1)
+  --tile-shadow-a: 0.18;
+  --tile-glow-a:   0.16;
+
+  // The footer stays logo slate (= the dark logo's background), with the
+  // dark theme's texts on it
+  --footer-bg:     #262A33;
+  --footer-th:     #F5F7FC;
+  --footer-t2:     #AEBBD0;                // 7.4:1 on the slate
+  --footer-t3:     #8593AE;                // 4.6:1
+  --footer-bd:     rgba(160, 185, 255, 0.13);
+  --footer-accent: #659CFF;                // 5.3:1; 4.5:1 on its own 10% tint (version pill)
+  --footer-ar:     101, 156, 255;
 
   --csh:   0 1px 2px rgba(11, 27, 74, 0.05), 0 4px 14px rgba(11, 27, 74, 0.06);
   --neon:  0 0 0 1px rgba(var(--brand-royal-r), 0.16), 0 8px 22px rgba(var(--brand-royal-r), 0.16);
@@ -163,30 +204,35 @@
   --scr:          rgba(11, 27, 74, 0.24);
   --drag-outline: rgba(var(--brand-royal-r), 0.38);
 
-  // Darker status values for WCAG AA on white surfaces
-  --ok:    #15803D;  --okr:    22, 163, 74;
+  // Darker status values for WCAG AA on white surfaces, the canvas and
+  // their own tints (status pills put --ok / --err on a 10–22% tint of
+  // --okr / --errr): green 6.6:1 on white, ≥ 4.8:1 on its tints even on a
+  // hovered row; red 7.3:1 on white, ≥ 4.8:1 on its tints.
+  --ok:    #126B30;  --okr:    22, 163, 74;
   --warn:  #92400E;  --warnr:  217, 119, 6;
   --warn2: #7C2D12;  --warn2r: 194, 65, 12;
-  --err:   #B91C1C;  --errr:   220, 38, 38;
-  --info:  #2A5CF0;  --infor:  42, 92, 240;
+  --err:   #A91B1B;  --errr:   220, 38, 38;
+  --info:  #234ED8;  --infor:  42, 92, 240;
   --teal:  #0F766E;  --tealr:  13, 148, 136;
 
-  --err-on-tint:    var(--err);
-  --ok-on-tint:     #166534;                    // green chip (6.0:1; --ok is 4.2:1 there)
-  --accent-on-tint: var(--brand-royal-deep);   // blue chip (5.9:1; --accent is 4.4:1 there)
+  // Figures: lowest on any page or drawer, row at rest / hovered, measured in
+  // the browser on 2026-12-08 with the values above.
+  --err-on-tint:    var(--err);                 // red chip 5.8 / 5.3
+  --ok-on-tint:     #166534;                    // green chip 6.0 / 5.6
+  --accent-on-tint: var(--brand-royal-deep);   // blue chip 5.8 / 5.3
   --t3-on-tint:     var(--t3);
 
-  --drawer-accent-on-tint:  var(--accent-on-tint);  // blue  5.9 / 5.5
-  --drawer-accent2-on-tint: #5A2FD6;                // purple, the In Review badge 5.5 (--accent2 is 4.3:1 on a hovered row)
+  --drawer-accent-on-tint:  var(--accent-on-tint);  // blue  5.8 / 5.3
+  --drawer-accent2-on-tint: #5A2FD6;                // purple, the In Review badge 6.0 / 5.5 (--accent2 is 4.3:1 on a hovered row)
   --drawer-ok-on-tint:      var(--ok-on-tint);      // green 6.0 / 5.6
-  --drawer-warn-on-tint:    var(--warn);            // amber 5.9 / 5.5 (red, --err-on-tint: 5.1 / 4.7)
+  --drawer-warn-on-tint:    var(--warn);            // amber 6.0 / 5.6 (red, --err-on-tint: 5.7 / 5.3)
 
   --badge-muted-on-tint: var(--t2);
-  --badge-err-on-tint:   #991B1B;       // red on a hovered row (--err-on-tint is 4.3 there)
+  --badge-err-on-tint:   #991B1B;       // red badge 6.6 / 6.0
 
-  --bgx-royal: 0.09;
-  --bgx-sky:   0.16;
-  --bgx-dot:   rgba(var(--brand-royal-r), 0.10);
+  --bgx-royal: 0.05;
+  --bgx-sky:   0.10;
+  --bgx-dot:   rgba(var(--brand-royal-r), 0.06);
 }
 
 // ── Bootstrap bridge ─────────────────────────────────────────────
@@ -217,7 +263,7 @@
 }
 
 [data-theme="light"] {
-  --bs-body-color-rgb: 37, 48, 71;
+  --bs-body-color-rgb: 31, 42, 65;     // --t1
 }
 
 // ── Static variables (same in both themes) ───────────────────────

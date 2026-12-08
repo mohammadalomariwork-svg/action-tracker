@@ -67,6 +67,16 @@ public class ActionItemResponseDto
     public int Progress { get; set; }
     public bool IsEscalated { get; set; }
 
+    // ── Source (WO-2026-12 F-5) ──────────────────────────────────────────────
+    /// <summary>Where the item came from; Manual for every item that existed before F-5.</summary>
+    public ActionSource Source { get; set; }
+
+    /// <summary>A short reference to the source, e.g. "MoM 03-Nov"; null when none.</summary>
+    public string? SourceReference { get; set; }
+
+    /// <summary>The day of the meeting or e-mail; null when none.</summary>
+    public DateTime? SourceDate { get; set; }
+
     // ── Sub-items (WO-2026-11 A-2) — shown as "x of y done"; never counted as action items ──
 
     /// <summary>Live sub-items of this item.</summary>
@@ -145,10 +155,12 @@ public class ActionItemResponseDto
     // Numeric enum codes for frontend comparisons
     public int StatusCode   => (int)Status;
     public int PriorityCode => (int)Priority;
+    public int SourceCode   => (int)Source;      // WO-2026-12 F-5
 
     // Human-readable enum labels sourced from [Description] attributes
     public string StatusLabel   => Status.GetDescription();
     public string PriorityLabel => Priority.GetDescription();
+    public string SourceLabel   => Source.GetDescription();   // WO-2026-12 F-5
 
     // Deadline helpers. Open and overdue are the dashboards' rules (ActionItemRules in
     // Features/Dashboard/DashboardRules.cs), so a red row, a count and a drill-down agree.

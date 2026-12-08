@@ -73,6 +73,21 @@ public class ActionItem
 
     public bool IsEscalated { get; set; }
 
+    /// <summary>
+    /// Where the item came from (WO-2026-12 F-5); Manual for every item that existed before.
+    /// Chosen on create, correctable by whoever may work on the item (<c>ActionItemSourceRules</c>).
+    /// </summary>
+    public ActionSource Source { get; set; } = ActionSource.Manual;
+
+    /// <summary>A short reference to the source, e.g. "MoM 03-Nov" (F-5); at most 200 characters, trimmed.</summary>
+    public string? SourceReference { get; set; }
+
+    /// <summary>
+    /// The day of the meeting or e-mail (F-5), stored as a calendar day at midnight. A recorded
+    /// fact like the actual dates: not after today, outside the working-day rule.
+    /// </summary>
+    public DateTime? SourceDate { get; set; }
+
     /// <summary>The user who created this action item.</summary>
     public string? CreatedByUserId { get; set; }
 

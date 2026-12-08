@@ -25,7 +25,6 @@
     <div class="footer-links-group">
       <h6 class="footer-heading">Resources</h6>
       <ul class="footer-links">
-        <li><a routerLink="/management"><i class="bi bi-people me-1"></i>Management</a></li>
         <li><a routerLink="/admin"><i class="bi bi-gear me-1"></i>Administration</a></li>
         <li><a href="https://www.ku.ac.ae" target="_blank" rel="noopener"><i class="bi bi-globe me-1"></i>KU Website</a></li>
       </ul>
@@ -46,6 +45,11 @@
   <!-- ── Bottom bar ──────────────────────────────────────── -->
   <div class="footer-bottom">
     <span>&copy; {{ year }} Khalifa University. All rights reserved.</span>
-    <span class="footer-version">Command Center v1.0</span>
+    <span class="footer-version">
+      <!-- Dark-mode logo in both themes: its opaque slate background equals --footer-bg -->
+      <img src="assets/images/kummand_center_dark_mode_transparent.png" alt="KUmmand Center"
+           class="footer-version__logo" width="828" height="134" />
+      <span class="footer-version__num">V 1.0</span>
+    </span>
   </div>
 </footer>
