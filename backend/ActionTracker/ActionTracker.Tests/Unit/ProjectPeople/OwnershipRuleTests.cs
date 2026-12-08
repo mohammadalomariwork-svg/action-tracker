@@ -837,4 +837,100 @@ public class OwnershipRuleTests
         foreach (var u in new[] { Sponsor, Member, AdminRole }) (await CanDecide(u)).Should().BeTrue(u);
         foreach (var u in new[] { Lead, AddPm, WsAdmin, PmoHead, PmoAnalyst, Viewer, Team, Outsider }) (await CanDecide(u)).Should().BeFalse(u);
     }
+
+    // ── WO-2026-12 F-4: dependencies — every flag equals the real write, for every person and project status ──
+
+    private static readonly Guid[] F4Projects =
+        { DraftProject, ActiveProject, PrivProject, OnHoldProject, PendingProject, CompletedProject, CancelledProject };
+
+    /// <summary>
+    /// Three public Active projects that are never a subject here: FeedA is the predecessor of every
+    /// create, FeedB the predecessor of a stored dependency on each project, FeedC (led by Creator) the
+    /// successor of a stored dependency on each — so a row's delete right is on the other project.
+    /// </summary>
+    private static readonly Guid FeedA = Guid.NewGuid(), FeedB = Guid.NewGuid(), FeedC = Guid.NewGuid();
+
+    private static readonly Dictionary<Guid, (Guid Needs, Guid NeededBy)> F4 =
+        F4Projects.ToDictionary(p => p, _ => (Guid.NewGuid(), Guid.NewGuid()));
+
+    private static Ctx DependencyWorld()
+    {
+        var c = new Ctx();
+        var db = c.As(null);
+        db.Projects.AddRange(Project(FeedA, Pub, Lead, ProjectStatus.Active), Project(FeedB, Pub, Lead, ProjectStatus.Active),
+            Project(FeedC, Pub, Creator, ProjectStatus.Active));
+        foreach (var p in F4Projects)
+        {
+            var (needs, neededBy) = F4[p];
+            db.ProjectDependencies.AddRange(
+                new ProjectDependency { Id = needs, PredecessorProjectId = FeedB, SuccessorProjectId = p, CreatedByUserId = Lead, CreatedAt = DateTime.UtcNow },
+                new ProjectDependency { Id = neededBy, PredecessorProjectId = p, SuccessorProjectId = FeedC, CreatedByUserId = Lead, CreatedAt = DateTime.UtcNow });
+        }
+        db.SaveChanges();
+        db.ChangeTracker.Clear();
+        return c;
+    }
+
+    private static ActionTracker.Application.Features.ProjectDependencies.Services.ProjectDependencyService DependencySvc(AppDbContext db)
+    {
+        var calendars = new Mock<IWorkCalendarService>();
+        calendars.Setup(x => x.GetForWorkspaceAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ActionTracker.Tests.Unit.ProjectDependencies.ProjectDependencyServiceTests.MonToFri());
+        return new(db, calendars.Object, Mock.Of<IWorkspaceAccessResolver>(),
+            new ActionTracker.Infrastructure.Services.ProjectDependencyWriteLock(db),
+            NullLogger<ActionTracker.Application.Features.ProjectDependencies.Services.ProjectDependencyService>.Instance);
+    }
+
+    [Fact]
+    public async Task F4_dependency_flags_equal_the_real_add_and_delete_for_everyone_in_every_status()
+    {
+        var mismatches = new List<string>();
+        var compared = 0;
+        foreach (var user in People)
+        {
+            using var ctx = DependencyWorld();
+            var projects = (await ctx.As(user).Projects.AsNoTracking().Select(p => p.Id).ToListAsync())
+                .Where(F4Projects.Contains).ToList();
+            foreach (var projectId in projects)
+            {
+                var list = await DependencySvc(ctx.As(user)).GetListAsync(projectId);
+                var rows = list.Needs.Concat(list.NeededBy).Concat(list.Inside).ToList();
+                if (rows.Select(r => r.Id).OrderBy(x => x).SequenceEqual(new[] { F4[projectId].Needs, F4[projectId].NeededBy }.OrderBy(x => x)) is false)
+                    mismatches.Add($"{user} {Name(projectId)}: rows {string.Join(",", rows.Select(r => r.Id))}");
+
+                async Task Compare(string what, bool flag, Func<AppDbContext, Task> act)
+                {
+                    using var copy = DependencyWorld();
+                    var did = await Succeeds(() => act(copy.As(user)));
+                    compared++;
+                    if (flag != did) mismatches.Add($"{user} {what} {Name(projectId)}: flag {flag}, server {did}");
+                }
+
+                await Compare("add", list.CanAdd, db => DependencySvc(db).CreateAsync(projectId,
+                    new() { PredecessorProjectId = FeedA }, user));
+                foreach (var row in rows)
+                    await Compare(row.Successor.ProjectId == projectId ? "delete needs" : "delete needed-by", row.CanDelete,
+                        db => DependencySvc(db).DeleteAsync(projectId, row.Id, user));
+            }
+        }
+        mismatches.Should().BeEmpty();
+        compared.Should().BeGreaterThan(250);
+
+        // The approved table on the Active project (owner's carry-over: like milestones — managers, open project).
+        using var check = DependencyWorld();
+        async Task<bool> CanAdd(string u, Guid p) => (await DependencySvc(check.As(u)).GetListAsync(p)).CanAdd;
+        foreach (var u in new[] { Lead, AddPm, WsAdmin, AdminRole, PmoHead }) (await CanAdd(u, DraftProject)).Should().BeTrue(u);
+        foreach (var u in new[] { Lead, WsAdmin, AdminRole, PmoHead })
+        {
+            (await CanAdd(u, ActiveProject)).Should().BeTrue(u);
+            (await CanAdd(u, OnHoldProject)).Should().BeTrue(u);
+            foreach (var closed in new[] { PendingProject, CompletedProject, CancelledProject }) (await CanAdd(u, closed)).Should().BeFalse(u);
+        }
+        foreach (var u in new[] { Team, Viewer, Sponsor, Member, Creator, Assignee, Outsider, PmoAnalyst, PrivLead, PrivAdmin })
+            (await CanAdd(u, DraftProject)).Should().BeFalse(u);
+        // Creator leads FeedC: may delete "FeedC needs Draft" from Draft's page, not "Draft needs FeedB".
+        var fromDraft = await DependencySvc(check.As(Creator)).GetListAsync(DraftProject);
+        fromDraft.NeededBy.Single().CanDelete.Should().BeTrue();
+        fromDraft.Needs.Single().CanDelete.Should().BeFalse();
+    }
 }

@@ -1,0 +1,238 @@
+// Admin Panel → Calendars → Planning periods (WO-2026-12 F-4). The table vocabulary of the
+// Calendars tab; theme tokens only, so it renders in dark and light mode. Text on a tint stays
+// --t1; the tone is carried by the border and the icon.
+
+:host { display: block; }
+
+.pp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 0.75rem;
+
+  > div { flex: 1 1 24rem; min-width: 0; }
+}
+
+.pp-title {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--th);
+  &:focus { outline: none; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+
+.pp-intro { margin: 0; max-width: 52rem; font-size: 0.85rem; color: var(--t2); }
+
+.pp-card {
+  border-radius: 0.75rem;
+  border: 1px solid var(--bd);
+  background: var(--sf);
+  overflow: hidden;
+}
+
+.pp-table {
+  thead th {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--t3);
+    font-weight: 700;
+    border-bottom: 1px solid var(--bd);
+    padding: 0.7rem 1rem;
+    background: transparent;
+    white-space: nowrap;
+  }
+
+  tbody td {
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+    color: var(--t1);
+    border-color: var(--bd);
+    background: transparent;
+  }
+
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:focus { outline: none; }
+  tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  tbody tr[aria-busy='true'] { opacity: 0.7; }
+}
+
+.pp-row-inactive td { color: var(--t2); }
+.pp-name { font-weight: 700; color: var(--th); overflow-wrap: anywhere; }
+.pp-sub { font-size: 0.78rem; color: var(--t3); margin-top: 0.15rem; }
+
+.pp-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0 0.55rem;
+  border: 1px solid var(--bd);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.7;
+  color: var(--t1);
+  white-space: nowrap;
+  i { color: var(--t2); }
+
+  // The Gantt draws Freeze periods in the --a2r hatch.
+  &--freeze {
+    background: rgba(var(--a2r), 0.14);
+    border-color: rgba(var(--a2r), 0.6);
+  }
+}
+
+.pp-actions {
+  white-space: nowrap;
+  .btn + .btn { margin-left: 0.35rem; }
+}
+
+.pp-section-title {
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--t3);
+  margin-bottom: 0.6rem;
+}
+
+.pp-deleted li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  color: var(--t1);
+  & + li { border-top: 1px solid var(--bd); }
+  &:focus { outline: none; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+}
+
+.pp-state {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  border: 1px dashed var(--bd);
+  border-radius: 0.75rem;
+  color: var(--t2);
+
+  i {
+    display: block;
+    font-size: 2rem;
+    color: var(--t3);
+    margin-bottom: 0.5rem;
+  }
+}
+
+// ── Drawer ──────────────────────────────────────────────────────────────────
+.pp-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--ov, rgba(0, 0, 0, 0.4));
+  z-index: 1040;
+}
+
+.pp-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 480px;
+  max-width: 100vw;
+  z-index: 1045;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border-left: 1px solid var(--bd);
+  box-shadow: var(--sh-modal);
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--bd);
+  }
+
+  &__title { margin: 0; font-size: 1rem; font-weight: 800; color: var(--t1); overflow-wrap: anywhere; }
+  &__body { flex: 1 1 auto; overflow-y: auto; padding: 1rem 1.25rem; }
+  &__buttons { display: flex; justify-content: flex-end; gap: 0.4rem; margin-top: 0.5rem; }
+}
+
+.pp-close {
+  background: none;
+  border: none;
+  font-size: 1rem;
+  color: var(--t2);
+  cursor: pointer;
+  padding: 0.25rem;
+  line-height: 1;
+  &:hover:not(:disabled) { color: var(--t1); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+}
+
+.pp-field {
+  margin-bottom: 0.8rem;
+  border: 0;
+  padding: 0;
+  &__top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+}
+
+.pp-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  .pp-field { flex: 1 1 10rem; margin-bottom: 0; }
+}
+
+.pp-label { font-size: 12px; font-weight: 600; margin-bottom: 0.2rem; color: var(--t1); }
+.pp-check-label { font-size: 13px; color: var(--t1); }
+.pp-help { margin: 0.25rem 0 0.8rem; font-size: 12px; color: var(--t2); }
+.pp-check-label .pp-help { margin: 0; }
+.pp-counter { color: var(--t2); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.pp-callout {
+  margin-bottom: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--bd);
+  border-left: 3px solid var(--err);
+  border-radius: 0.5rem;
+  background: rgba(var(--errr), 0.12);
+  color: var(--t1);
+  font-size: 13px;
+  &:focus { outline: none; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+
+@media (max-width: 767.98px) {
+  .pp-table {
+    thead { display: none; }
+    tbody tr { display: block; padding: 0.85rem 1rem; border-bottom: 1px solid var(--bd); }
+    tbody tr:last-child { border-bottom: 0; }
+    tbody td {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 1rem;
+      padding: 0.2rem 0;
+      border: 0;
+      text-align: right;
+    }
+    tbody td[data-label]::before {
+      content: attr(data-label);
+      flex: 0 0 auto;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--t3);
+      font-weight: 700;
+      text-align: left;
+    }
+    tbody td.pp-name-cell { display: block; text-align: left; &::before { display: none; } }
+    tbody td.pp-actions { justify-content: flex-start; padding-top: 0.6rem; }
+  }
+}

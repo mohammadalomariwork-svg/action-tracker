@@ -2302,12 +2302,72 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ActionTracker.Domain.Entities.PlanningPeriod", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<Guid?>("WorkCalendarId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkCalendarId");
+
+                    b.HasIndex("StartDate", "EndDate");
+
+                    b.ToTable("PlanningPeriods", (string)null);
+                });
+
             modelBuilder.Entity("ActionTracker.Domain.Entities.Project", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
                         .HasDefaultValueSql("NEWID()");
+
+                    b.Property<DateTime?>("ActualEndDate")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("ActualStartDate")
                         .HasColumnType("datetime2");
@@ -2612,6 +2672,74 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                     b.HasIndex("ProjectId", "Status");
 
                     b.ToTable("ProjectDecisions", (string)null);
+                });
+
+            modelBuilder.Entity("ActionTracker.Domain.Entities.ProjectDependency", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("IsDeleted")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid?>("PredecessorMilestoneId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PredecessorProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("SuccessorMilestoneId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("SuccessorProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("PredecessorMilestoneId");
+
+                    b.HasIndex("PredecessorProjectId")
+                        .HasDatabaseName("IX_ProjectDependencies_PredecessorProjectId");
+
+                    b.HasIndex("SuccessorMilestoneId");
+
+                    b.HasIndex("SuccessorProjectId")
+                        .HasDatabaseName("IX_ProjectDependencies_SuccessorProjectId");
+
+                    b.HasIndex("PredecessorProjectId", "PredecessorMilestoneId", "SuccessorProjectId", "SuccessorMilestoneId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ProjectDependencies_Ends_Live")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("ProjectDependencies", (string)null);
                 });
 
             modelBuilder.Entity("ActionTracker.Domain.Entities.ProjectMember", b =>
@@ -4266,6 +4394,16 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                     b.Navigation("Parent");
                 });
 
+            modelBuilder.Entity("ActionTracker.Domain.Entities.PlanningPeriod", b =>
+                {
+                    b.HasOne("ActionTracker.Domain.Entities.WorkCalendar", "WorkCalendar")
+                        .WithMany()
+                        .HasForeignKey("WorkCalendarId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("WorkCalendar");
+                });
+
             modelBuilder.Entity("ActionTracker.Domain.Entities.Project", b =>
                 {
                     b.HasOne("ActionTracker.Domain.Entities.WorkspaceProjectClassification", "InternalClassification")
@@ -4363,6 +4501,47 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                     b.Navigation("RaisedBy");
 
                     b.Navigation("WithdrawnBy");
+                });
+
+            modelBuilder.Entity("ActionTracker.Domain.Entities.ProjectDependency", b =>
+                {
+                    b.HasOne("ActionTracker.Domain.Entities.ApplicationUser", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ActionTracker.Domain.Entities.Milestone", "PredecessorMilestone")
+                        .WithMany()
+                        .HasForeignKey("PredecessorMilestoneId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ActionTracker.Domain.Entities.Project", "PredecessorProject")
+                        .WithMany()
+                        .HasForeignKey("PredecessorProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ActionTracker.Domain.Entities.Milestone", "SuccessorMilestone")
+                        .WithMany()
+                        .HasForeignKey("SuccessorMilestoneId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ActionTracker.Domain.Entities.Project", "SuccessorProject")
+                        .WithMany()
+                        .HasForeignKey("SuccessorProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("PredecessorMilestone");
+
+                    b.Navigation("PredecessorProject");
+
+                    b.Navigation("SuccessorMilestone");
+
+                    b.Navigation("SuccessorProject");
                 });
 
             modelBuilder.Entity("ActionTracker.Domain.Entities.ProjectMember", b =>

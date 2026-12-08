@@ -168,6 +168,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
     public DbSet<ProjectStatusUpdate>        ProjectStatusUpdates        => Set<ProjectStatusUpdate>();          // WO-2026-12 F-2
     public DbSet<ProjectStatusUpdateRequest> ProjectStatusUpdateRequests => Set<ProjectStatusUpdateRequest>();   // WO-2026-12 F-2
     public DbSet<ProjectDecision>            ProjectDecisions            => Set<ProjectDecision>();              // WO-2026-12 F-3
+    public DbSet<ProjectDependency>          ProjectDependencies         => Set<ProjectDependency>();            // WO-2026-12 F-4
 
     // ── Email feature sets ───────────────────────────────────────────────────
     public DbSet<EmailTemplate>     EmailTemplates       => Set<EmailTemplate>();
@@ -182,6 +183,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
     public DbSet<WorkCalendar>          WorkCalendars          => Set<WorkCalendar>();
     public DbSet<WorkCalendarDay>       WorkCalendarDays       => Set<WorkCalendarDay>();
     public DbSet<WorkCalendarException> WorkCalendarExceptions => Set<WorkCalendarException>();
+    public DbSet<PlanningPeriod>        PlanningPeriods        => Set<PlanningPeriod>();   // WO-2026-12 F-4
 
     // ── Dashboards (WO-2026-11 D-1) ──────────────────────────────────────────
     public DbSet<Dashboard>                Dashboards                => Set<Dashboard>();
@@ -385,6 +387,25 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
                 || d.Project.Workspace.Admins.Any(a => a.AdminUserId == CurrentUserId)
                 || d.Project.Workspace.Members.Any(wm => wm.UserId == CurrentUserId)
                 || ProjectRoleProjectIds.Contains(d.ProjectId)));
+        // Project dependencies (WO-2026-12 F-4) are read only by someone who sees BOTH ends: each
+        // project is spelled out with the ProjectRisk rule (Project → Workspace only), and a milestone
+        // end must be live. A dependency with a hidden or deleted end is not found by any query — no
+        // placeholder, no count. CurrentUserId == null (system context) sees every live one.
+        modelBuilder.Entity<ProjectDependency>().HasQueryFilter(d => !d.IsDeleted
+            && !d.PredecessorProject.IsDeleted
+            && !d.SuccessorProject.IsDeleted
+            && (d.PredecessorMilestoneId == null || !d.PredecessorMilestone!.IsDeleted)
+            && (d.SuccessorMilestoneId == null || !d.SuccessorMilestone!.IsDeleted)
+            && (CurrentUserId == null || !d.PredecessorProject.Workspace.IsPrivate
+                || d.PredecessorProject.Workspace.Admins.Any(a => a.AdminUserId == CurrentUserId)
+                || d.PredecessorProject.Workspace.Members.Any(wm => wm.UserId == CurrentUserId)
+                || ProjectRoleProjectIds.Contains(d.PredecessorProjectId))
+            && (CurrentUserId == null || !d.SuccessorProject.Workspace.IsPrivate
+                || d.SuccessorProject.Workspace.Admins.Any(a => a.AdminUserId == CurrentUserId)
+                || d.SuccessorProject.Workspace.Members.Any(wm => wm.UserId == CurrentUserId)
+                || ProjectRoleProjectIds.Contains(d.SuccessorProjectId)));
+        // Planning periods (F-4) hang off no workspace: soft delete only.
+        modelBuilder.Entity<PlanningPeriod>().HasQueryFilter(p => !p.IsDeleted);
         modelBuilder.Entity<ProjectApprovalRequest>().HasQueryFilter(r => !r.IsDeleted);
         modelBuilder.Entity<StrategicPlanApprovalRequest>().HasQueryFilter(r => !r.IsDeleted);
         modelBuilder.Entity<KpiActual>().HasQueryFilter(a => !a.IsDeleted);
@@ -646,6 +667,16 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
         }
 
         foreach (var entry in ChangeTracker.Entries<ProjectRisk>())
+        {
+            if (entry.State == EntityState.Modified)
+            {
+                entry.Entity.UpdatedAt = utcNow;
+            }
+        }
+
+        // WO-2026-12 F-4: a dependency deleted with its project carries the project's stamp, which is
+        // how a project restore finds exactly the dependencies deleted with it.
+        foreach (var entry in ChangeTracker.Entries<ProjectDependency>())
         {
             if (entry.State == EntityState.Modified)
             {

@@ -1,0 +1,254 @@
+// Project dependencies (WO-2026-12 F-4) — a card in the project page's view chain, like
+// "Schedule changes" below it. Theme tokens only — works in dark and light. Text on a tint
+// stays --t1 (the plain tones fall under 4.5:1 on a tint); the tone is carried by the border
+// and the icon.
+
+:host { display: block; }
+
+.pdep {
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.25rem;
+  background: var(--sf);
+  border: 1px solid var(--bd);
+  border-radius: var(--r-lg, 0.5rem);
+  box-shadow: var(--csh);
+}
+
+// ── Header ──────────────────────────────────────────────────────────────────
+.pdep-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.5rem;
+
+  &__main { min-width: 0; flex: 1 1 18rem; }
+}
+
+.pdep-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--th);
+  &:focus { outline: none; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm, 0.25rem); }
+}
+
+.pdep-count { color: var(--t2); font-weight: 500; }
+.pdep-summary { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--t1); }
+
+.pdep-note {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.8rem;
+  border-left: 3px solid var(--warn);
+  border-radius: var(--r-md);
+  background: rgba(var(--warnr), 0.14);
+  color: var(--t1);
+  font-size: 13px;
+  i { color: var(--t1); flex-shrink: 0; }
+}
+
+.pdep-muted { color: var(--t2); font-size: 0.875rem; }
+.pdep-empty, .pdep-intro { margin: 0; }
+.pdep-intro { margin-bottom: 0.25rem; font-size: 12px; }
+
+.pdep-callout {
+  margin-bottom: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--bd);
+  border-left: 3px solid var(--err);
+  border-radius: var(--r-md);
+  background: rgba(var(--errr), 0.12);
+  color: var(--t1);
+  font-size: 13px;
+  &:focus { outline: none; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+
+// ── Groups and rows ─────────────────────────────────────────────────────────
+.pdep-group { margin-top: 1rem; }
+
+.pdep-subheading { margin: 0; font-size: 0.9rem; font-weight: 700; color: var(--th); }
+
+.pdep-help { margin: 0.15rem 0 0.5rem; font-size: 12px; color: var(--t2); }
+
+.pdep-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.pdep-row {
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--bd);
+  border-left: 3px solid var(--bd);
+  border-radius: var(--r-md);
+  background: var(--el);
+
+  &--conflict { border-left-color: var(--err); }
+  &[aria-busy='true'] { opacity: 0.7; }
+  &:focus { outline: none; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+
+.pdep-sentence {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--t1);
+  overflow-wrap: anywhere;
+}
+
+.pdep-verb { color: var(--t2); }
+.pdep-link {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+  &:hover, &:focus-visible { text-decoration: underline; }
+}
+.pdep-status, .pdep-date { color: var(--t2); }
+
+.pdep-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.9rem;
+  margin-top: 0.35rem;
+  font-size: 12px;
+}
+
+.pdep-slack {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--bd);
+  border-radius: 999px;
+  font-weight: 700;
+  line-height: 1.7;
+  color: var(--t1);
+  white-space: nowrap;
+  i { color: var(--t2); font-size: 0.72rem; }
+
+  &--conflict {
+    background: rgba(var(--errr), 0.16);
+    border-color: var(--err);
+    i { color: var(--err); }
+  }
+}
+
+.pdep-by { color: var(--t2); }
+
+.pdep-text {
+  margin: 0.35rem 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--t1);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pdep-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: auto;
+  border: 1px solid var(--bd);
+  background: var(--sf);
+  color: var(--t1);
+  font-size: 12px;
+
+  &:hover:not(:disabled), &:focus-visible { border-color: var(--accent); color: var(--accent); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  &:disabled { opacity: 0.5; }
+
+  &--danger:hover:not(:disabled), &--danger:focus-visible {
+    border-color: var(--err); color: var(--t1); background: rgba(var(--errr), 0.16);
+  }
+}
+
+// ── Drawer ──────────────────────────────────────────────────────────────────
+.pdep-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--ov, rgba(0, 0, 0, 0.4));
+  z-index: 1040;
+}
+
+.pdep-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 560px;
+  max-width: 100vw;
+  z-index: 1045;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);   // opaque raised surface (--sf is a translucent card tint in dark)
+  border-left: 1px solid var(--bd);
+  box-shadow: var(--sh-modal);
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--bd);
+  }
+
+  &__title { margin: 0; font-size: 1rem; font-weight: 800; color: var(--t1); }
+
+  &__body { flex: 1 1 auto; overflow-y: auto; padding: 1rem 1.25rem; }
+
+  &__buttons { display: flex; justify-content: flex-end; gap: 0.4rem; margin-top: 0.5rem; }
+}
+
+.pdep-close {
+  background: none;
+  border: none;
+  font-size: 1rem;
+  color: var(--t2);
+  cursor: pointer;
+  padding: 0.25rem;
+  line-height: 1;
+  &:hover:not(:disabled) { color: var(--t1); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+}
+
+.pdep-field {
+  margin-bottom: 0.8rem;
+  &__top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+  .pdep-help { margin-bottom: 0; }
+}
+
+.pdep-label { font-size: 12px; font-weight: 600; margin-bottom: 0.2rem; color: var(--t1); }
+.pdep-input { font-size: 13px; resize: vertical; }
+
+.pdep-counter {
+  color: var(--t2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  &--full { color: var(--t1); font-weight: 700; }
+}
+
+// ── Print, mobile ───────────────────────────────────────────────────────────
+@media print {
+  .pdep-btn, #pdep-add-btn { display: none !important; }
+  .pdep-slack--conflict { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+@media (max-width: 575.98px) {
+  .pdep { padding: 1rem; }
+  .pdep-head > .btn { width: 100%; justify-content: center; }
+  .pdep-btn { margin-left: 0; }
+  .pdep-drawer__buttons .btn { flex: 1 1 0; justify-content: center; }
+}

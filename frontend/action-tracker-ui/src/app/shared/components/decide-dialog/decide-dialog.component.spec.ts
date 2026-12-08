@@ -1,8 +1,11 @@
+import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 
 import { DecideDialogComponent } from './decide-dialog.component';
+import { DocumentsSectionComponent } from '../documents-section/documents-section.component';
 import { ProjectDecisionService } from '../../../services/project-decision.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { isShownHere } from '../../../core/http/server-reason';
@@ -31,6 +34,19 @@ class FakeModal {
 }
 
 const clone = <T>(v: unknown): T => JSON.parse(JSON.stringify(v)) as T;
+
+/** Stand-in for the files panel (the real one loads through `DocumentService`). */
+@Component({ selector: 'app-documents-section', standalone: true, template: '' })
+class StubDocumentsSectionComponent {
+  readonly entityType = input('');
+  readonly entityId = input('');
+  readonly canUpload = input(true);
+  readonly canDelete = input(true);
+  readonly lockedNote = input<string | null>(null);
+  readonly maxFiles = input<number | null>(null);
+  readonly compact = input(false);
+  readonly countChange = output<number>();
+}
 
 // WO-2026-12 F-3: the shared Decide dialog (project page Decisions view, My Approvals).
 describe('DecideDialogComponent (WO-2026-12 F-3)', () => {
@@ -65,6 +81,9 @@ describe('DecideDialogComponent (WO-2026-12 F-3)', () => {
         { provide: ProjectDecisionService, useValue: svc },
         { provide: ToastService, useValue: toast },
       ],
+    }).overrideComponent(DecideDialogComponent, {
+      remove: { imports: [DocumentsSectionComponent] },
+      add: { imports: [StubDocumentsSectionComponent] },
     }).compileComponents();
     fixture = TestBed.createComponent(DecideDialogComponent);
     decided = [];
@@ -167,5 +186,22 @@ describe('DecideDialogComponent (WO-2026-12 F-3)', () => {
     fixture.detectChanges();
     expect(text(q('.dd-error'))).toBe('Only the decision owner, a sponsor of the project or an Admin can decide.');
     expect(refused).toEqual([]);
+  });
+
+  it('lists the decision\'s files read-only when it has any (2026-12-08)', () => {
+    const d = decision();
+    expect(d.documentCount).toBe(1);
+    fixture.componentInstance.open(d);
+    fixture.detectChanges();
+    const files = fixture.debugElement.query(By.directive(StubDocumentsSectionComponent))
+      .componentInstance as StubDocumentsSectionComponent;
+    expect([files.entityType(), files.entityId(), files.canUpload(), files.canDelete(), files.compact()])
+      .toEqual(['ProjectDecision', d.id, false, false, true]);
+
+    const none = clone<ProjectDecision>(F3.managerList.items[1]);
+    expect(none.documentCount).toBe(0);
+    fixture.componentInstance.open(none);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(StubDocumentsSectionComponent))).toBeNull();
   });
 });

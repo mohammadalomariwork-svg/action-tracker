@@ -259,7 +259,7 @@
             <div class="row">
               <div class="col-md-6 mb-3">
                 <label for="pfStatus" class="form-label">Project Status</label>
-                <select id="pfStatus" class="form-select" formControlName="status" (change)="errorMessage = null"
+                <select id="pfStatus" class="form-select" formControlName="status" (change)="onStatusChange()"
                         [attr.aria-describedby]="statusHint ? 'pfStatusHint' : null">
                   @for (opt of statusOptions; track opt.value) {
                     <option [ngValue]="opt.value">{{ opt.label }}</option>
@@ -272,6 +272,19 @@
               <div class="col-md-6 mb-3">
                 <label for="pfActualStart" class="form-label">Actual Start Date</label>
                 <input id="pfActualStart" type="date" class="form-control" formControlName="actualStartDate" />
+              </div>
+            </div>
+            <!-- Actual End (2026-12-08): only a Completed project has one -->
+            <div class="row">
+              <div class="col-md-6 mb-3">
+                <label for="pfActualEnd" class="form-label">Actual End Date</label>
+                <input id="pfActualEnd" type="date" class="form-control" formControlName="actualEndDate"
+                       [max]="today()" aria-describedby="pfActualEndHint" (input)="errorMessage = null" />
+              </div>
+              <div class="col-md-6 mb-3 d-flex align-items-end">
+                <small id="pfActualEndHint" class="pf-field-hint">
+                  {{ actualEndEnabled ? actualEndHint : actualEndLockedHint }}
+                </small>
               </div>
             </div>
           </div>

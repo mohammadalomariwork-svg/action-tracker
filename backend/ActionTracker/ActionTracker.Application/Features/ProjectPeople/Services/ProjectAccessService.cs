@@ -88,6 +88,14 @@ public class ProjectAccessService : IProjectAccessService
     }
 
     /// <inheritdoc />
+    public async Task<ProjectAccess> EnsureCanManageDependencyAsync(Guid successorProjectId)
+    {
+        var access = await EnsureCanManageAsync(successorProjectId);   // 404 hidden, 403 not a manager
+        ActionTracker.Application.Features.ProjectDependencies.ProjectDependencyRules.EnsureOpen(access.Status);   // 409 closed
+        return access;
+    }
+
+    /// <inheritdoc />
     public async Task<ProjectAccess> EnsureCanRequestStatusUpdateAsync(Guid projectId)
     {
         var access = await GetAsync(projectId)

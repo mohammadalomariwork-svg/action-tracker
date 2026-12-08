@@ -83,6 +83,26 @@ public class ProjectDecisionsIntegrationTests
     private Task<string> EmailOfAsync(Session s) =>
         InDbAsync(db => db.Users.AsNoTracking().Where(u => u.Id == s.UserId).Select(u => u.Email!).FirstAsync());
 
+    // ── Files (2026-12-08) ────────────────────────────────────────────────────
+
+    private async Task<HttpResponseMessage> UploadAsync(Session as_, string type, Guid id)
+    {
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent(type), "entityType" },
+            { new StringContent(id.ToString()), "entityId" },
+            { new StringContent("Evidence"), "name" },
+        };
+        var file = new ByteArrayContent(System.Text.Encoding.ASCII.GetBytes("%PDF-1.4 files"));
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf");
+        form.Add(file, "file", "evidence.pdf");
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/documents") { Content = form };
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", as_.Token);
+        return await Client.SendAsync(request);
+    }
+
+    private static string Files(string type, Guid id) => $"/api/documents?entityType={type}&entityId={id}";
+
     // ── Acceptance 1: the decision owner must already see the project ─────────
 
     [Fact]
@@ -334,6 +354,39 @@ public class ProjectDecisionsIntegrationTests
     }
 
     // ── Policies, mine, Swagger ───────────────────────────────────────────────
+
+    [Fact]
+    public async Task Decision_files_are_added_by_the_managers_while_pending_and_read_only_after()
+    {
+        var w = await BuildWorldAsync();
+        var id = await RaiseAsync(w, w.Lead, w.Viewer.UserId);
+
+        foreach (var manager in new[] { w.Lead, w.AdditionalPm, w.WsAdmin })
+            (await UploadAsync(manager, "ProjectDecision", id)).StatusCode.Should().Be(HttpStatusCode.Created);
+        // Sponsor, viewer (the owner) and team member hold no Projects.Edit: 403 by permission.
+        foreach (var reader in new[] { w.Sponsor, w.Viewer, w.Team })
+            (await UploadAsync(reader, "ProjectDecision", id)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await UploadAsync(w.Outsider, "ProjectDecision", id)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var asLead = (await DataAsync(await SendAsync(HttpMethod.Get, Files("ProjectDecision", id), w.Lead))).AsArray();
+        asLead.Should().HaveCount(3);
+        asLead.Should().OnlyContain(f => f!["canDelete"]!.GetValue<bool>(), "a manager deletes any file of a pending decision");
+        var asOwner = (await DataAsync(await SendAsync(HttpMethod.Get, Files("ProjectDecision", id), w.Viewer))).AsArray();
+        asOwner.Should().HaveCount(3).And.OnlyContain(f => !f!["canDelete"]!.GetValue<bool>());
+        var first = asLead[0]!["id"]!.GetValue<Guid>();
+        (await StatusAsync(HttpMethod.Delete, $"/api/documents/{first}", w.AdditionalPm)).Should().Be(HttpStatusCode.NoContent);
+        (await DataAsync(await SendAsync(HttpMethod.Get, Url(w.ProjectId, $"/{id}"), w.Viewer)))["documentCount"]!.GetValue<int>().Should().Be(2);
+
+        // Decided: read-only for everyone.
+        (await StatusAsync(HttpMethod.Post, Url(w.ProjectId, $"/{id}/decide"), w.Viewer, new { decisionText = "Vendor A" })).Should().Be(HttpStatusCode.OK);
+        var locked = await UploadAsync(w.Lead, "ProjectDecision", id);
+        locked.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await MessageAsync(locked)).Should().NotBeNullOrWhiteSpace();
+        var left = (await DataAsync(await SendAsync(HttpMethod.Get, Files("ProjectDecision", id), w.Lead))).AsArray();
+        left.Should().HaveCount(2).And.OnlyContain(f => !f!["canDelete"]!.GetValue<bool>());
+        (await StatusAsync(HttpMethod.Delete, $"/api/documents/{left[0]!["id"]!.GetValue<Guid>()}", w.Lead)).Should().Be(HttpStatusCode.Conflict);
+        (await StatusAsync(HttpMethod.Get, $"/api/documents/{left[0]!["id"]!.GetValue<Guid>()}/download", w.Sponsor)).Should().Be(HttpStatusCode.OK);
+    }
 
     [Fact]
     public async Task Policies_answer_401_and_403()

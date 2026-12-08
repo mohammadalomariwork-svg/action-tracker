@@ -1,0 +1,650 @@
+{
+  "managerList": {
+    "projectId": "f4000000-0000-4000-8000-000000000001",
+    "needs": [
+      {
+        "id": "f4000000-1111-4000-8000-000000000001",
+        "predecessor": {
+          "projectId": "f4000000-0000-4000-8000-000000000002",
+          "projectCode": "PRJ-2026-044",
+          "projectName": "Identity platform",
+          "projectStatus": "active",
+          "date": "2027-02-03T00:00:00.000Z"
+        },
+        "successor": {
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "projectCode": "PRJ-2026-051",
+          "projectName": "Student portal renewal",
+          "projectStatus": "active",
+          "date": "2027-01-29T00:00:00.000Z"
+        },
+        "note": "SSO must be live before the portal opens.",
+        "slackWorkingDays": -3,
+        "isConflict": true,
+        "createdByUserId": "u-lead",
+        "createdByName": "Layla Lead",
+        "createdAt": "2026-12-05T09:30:00.000Z",
+        "canDelete": true
+      },
+      {
+        "id": "f4000000-1111-4000-8000-000000000002",
+        "predecessor": {
+          "projectId": "f4000000-0000-4000-8000-000000000004",
+          "projectCode": "PRJ-2026-047",
+          "projectName": "Vendor framework",
+          "projectStatus": "completed",
+          "milestoneId": "f4000000-0000-4000-8000-0000000000b1",
+          "milestoneCode": "MS-010",
+          "milestoneName": "Vendor contract signed",
+          "milestoneIsGate": true,
+          "milestoneIsKey": false,
+          "date": "2027-03-01T00:00:00.000Z"
+        },
+        "successor": {
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "projectCode": "PRJ-2026-051",
+          "projectName": "Student portal renewal",
+          "projectStatus": "active",
+          "milestoneId": "f4000000-0000-4000-8000-0000000000a3",
+          "milestoneCode": "MS-003",
+          "milestoneName": "Build \u003Cphase\u003E",
+          "milestoneIsGate": false,
+          "milestoneIsKey": false,
+          "date": "2027-03-09T00:00:00.000Z"
+        },
+        "slackWorkingDays": 5,
+        "isConflict": false,
+        "createdByUserId": "u-lead",
+        "createdByName": "Layla Lead",
+        "createdAt": "2026-12-05T09:30:00.000Z",
+        "canDelete": true
+      }
+    ],
+    "neededBy": [
+      {
+        "id": "f4000000-1111-4000-8000-000000000003",
+        "predecessor": {
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "projectCode": "PRJ-2026-051",
+          "projectName": "Student portal renewal",
+          "projectStatus": "active",
+          "milestoneId": "f4000000-0000-4000-8000-0000000000a2",
+          "milestoneCode": "MS-002",
+          "milestoneName": "Design sign-off",
+          "milestoneIsGate": false,
+          "milestoneIsKey": true,
+          "date": "2027-02-26T00:00:00.000Z"
+        },
+        "successor": {
+          "projectId": "f4000000-0000-4000-8000-000000000007",
+          "projectCode": "PRJ-2026-060",
+          "projectName": "Campus app",
+          "projectStatus": "draft",
+          "date": "2027-03-01T00:00:00.000Z"
+        },
+        "slackWorkingDays": 0,
+        "isConflict": false,
+        "createdByUserId": "u-lead",
+        "createdByName": "Layla Lead",
+        "createdAt": "2026-12-05T09:30:00.000Z",
+        "canDelete": false
+      }
+    ],
+    "inside": [
+      {
+        "id": "f4000000-1111-4000-8000-000000000004",
+        "predecessor": {
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "projectCode": "PRJ-2026-051",
+          "projectName": "Student portal renewal",
+          "projectStatus": "active",
+          "milestoneId": "f4000000-0000-4000-8000-0000000000a2",
+          "milestoneCode": "MS-002",
+          "milestoneName": "Design sign-off",
+          "milestoneIsGate": false,
+          "milestoneIsKey": true,
+          "date": "2027-02-26T00:00:00.000Z"
+        },
+        "successor": {
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "projectCode": "PRJ-2026-051",
+          "projectName": "Student portal renewal",
+          "projectStatus": "active",
+          "milestoneId": "f4000000-0000-4000-8000-0000000000a3",
+          "milestoneCode": "MS-003",
+          "milestoneName": "Build \u003Cphase\u003E",
+          "milestoneIsGate": false,
+          "milestoneIsKey": false,
+          "date": "2027-03-09T00:00:00.000Z"
+        },
+        "slackWorkingDays": 6,
+        "isConflict": false,
+        "createdByUserId": "u-lead",
+        "createdByName": "Layla Lead",
+        "createdAt": "2026-12-05T09:30:00.000Z",
+        "canDelete": true
+      }
+    ],
+    "canAdd": true
+  },
+  "viewerList": {
+    "projectId": "f4000000-0000-4000-8000-000000000001",
+    "needs": [
+      {
+        "id": "f4000000-1111-4000-8000-000000000001",
+        "predecessor": {
+          "projectId": "f4000000-0000-4000-8000-000000000002",
+          "projectCode": "PRJ-2026-044",
+          "projectName": "Identity platform",
+          "projectStatus": "active",
+          "date": "2027-02-03T00:00:00.000Z"
+        },
+        "successor": {
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "projectCode": "PRJ-2026-051",
+          "projectName": "Student portal renewal",
+          "projectStatus": "active",
+          "date": "2027-01-29T00:00:00.000Z"
+        },
+        "note": "SSO must be live before the portal opens.",
+        "slackWorkingDays": -3,
+        "isConflict": true,
+        "createdByUserId": "u-lead",
+        "createdByName": "Layla Lead",
+        "createdAt": "2026-12-05T09:30:00.000Z",
+        "canDelete": false
+      },
+      {
+        "id": "f4000000-1111-4000-8000-000000000002",
+        "predecessor": {
+          "projectId": "f4000000-0000-4000-8000-000000000004",
+          "projectCode": "PRJ-2026-047",
+          "projectName": "Vendor framework",
+          "projectStatus": "completed",
+          "milestoneId": "f4000000-0000-4000-8000-0000000000b1",
+          "milestoneCode": "MS-010",
+          "milestoneName": "Vendor contract signed",
+          "milestoneIsGate": true,
+          "milestoneIsKey": false,
+          "date": "2027-03-01T00:00:00.000Z"
+        },
+        "successor": {
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "projectCode": "PRJ-2026-051",
+          "projectName": "Student portal renewal",
+          "projectStatus": "active",
+          "milestoneId": "f4000000-0000-4000-8000-0000000000a3",
+          "milestoneCode": "MS-003",
+          "milestoneName": "Build \u003Cphase\u003E",
+          "milestoneIsGate": false,
+          "milestoneIsKey": false,
+          "date": "2027-03-09T00:00:00.000Z"
+        },
+        "slackWorkingDays": 5,
+        "isConflict": false,
+        "createdByUserId": "u-lead",
+        "createdByName": "Layla Lead",
+        "createdAt": "2026-12-05T09:30:00.000Z",
+        "canDelete": false
+      }
+    ],
+    "neededBy": [
+      {
+        "id": "f4000000-1111-4000-8000-000000000003",
+        "predecessor": {
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "projectCode": "PRJ-2026-051",
+          "projectName": "Student portal renewal",
+          "projectStatus": "active",
+          "milestoneId": "f4000000-0000-4000-8000-0000000000a2",
+          "milestoneCode": "MS-002",
+          "milestoneName": "Design sign-off",
+          "milestoneIsGate": false,
+          "milestoneIsKey": true,
+          "date": "2027-02-26T00:00:00.000Z"
+        },
+        "successor": {
+          "projectId": "f4000000-0000-4000-8000-000000000007",
+          "projectCode": "PRJ-2026-060",
+          "projectName": "Campus app",
+          "projectStatus": "draft",
+          "date": "2027-03-01T00:00:00.000Z"
+        },
+        "slackWorkingDays": 0,
+        "isConflict": false,
+        "createdByUserId": "u-lead",
+        "createdByName": "Layla Lead",
+        "createdAt": "2026-12-05T09:30:00.000Z",
+        "canDelete": false
+      }
+    ],
+    "inside": [
+      {
+        "id": "f4000000-1111-4000-8000-000000000004",
+        "predecessor": {
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "projectCode": "PRJ-2026-051",
+          "projectName": "Student portal renewal",
+          "projectStatus": "active",
+          "milestoneId": "f4000000-0000-4000-8000-0000000000a2",
+          "milestoneCode": "MS-002",
+          "milestoneName": "Design sign-off",
+          "milestoneIsGate": false,
+          "milestoneIsKey": true,
+          "date": "2027-02-26T00:00:00.000Z"
+        },
+        "successor": {
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "projectCode": "PRJ-2026-051",
+          "projectName": "Student portal renewal",
+          "projectStatus": "active",
+          "milestoneId": "f4000000-0000-4000-8000-0000000000a3",
+          "milestoneCode": "MS-003",
+          "milestoneName": "Build \u003Cphase\u003E",
+          "milestoneIsGate": false,
+          "milestoneIsKey": false,
+          "date": "2027-03-09T00:00:00.000Z"
+        },
+        "slackWorkingDays": 6,
+        "isConflict": false,
+        "createdByUserId": "u-lead",
+        "createdByName": "Layla Lead",
+        "createdAt": "2026-12-05T09:30:00.000Z",
+        "canDelete": false
+      }
+    ],
+    "canAdd": false
+  },
+  "closedList": {
+    "projectId": "f4000000-0000-4000-8000-000000000001",
+    "needs": [
+      {
+        "id": "f4000000-1111-4000-8000-000000000001",
+        "predecessor": {
+          "projectId": "f4000000-0000-4000-8000-000000000002",
+          "projectCode": "PRJ-2026-044",
+          "projectName": "Identity platform",
+          "projectStatus": "active",
+          "date": "2027-02-03T00:00:00.000Z"
+        },
+        "successor": {
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "projectCode": "PRJ-2026-051",
+          "projectName": "Student portal renewal",
+          "projectStatus": "active",
+          "date": "2027-01-29T00:00:00.000Z"
+        },
+        "note": "SSO must be live before the portal opens.",
+        "slackWorkingDays": -3,
+        "isConflict": true,
+        "createdByUserId": "u-lead",
+        "createdByName": "Layla Lead",
+        "createdAt": "2026-12-05T09:30:00.000Z",
+        "canDelete": false
+      },
+      {
+        "id": "f4000000-1111-4000-8000-000000000002",
+        "predecessor": {
+          "projectId": "f4000000-0000-4000-8000-000000000004",
+          "projectCode": "PRJ-2026-047",
+          "projectName": "Vendor framework",
+          "projectStatus": "completed",
+          "milestoneId": "f4000000-0000-4000-8000-0000000000b1",
+          "milestoneCode": "MS-010",
+          "milestoneName": "Vendor contract signed",
+          "milestoneIsGate": true,
+          "milestoneIsKey": false,
+          "date": "2027-03-01T00:00:00.000Z"
+        },
+        "successor": {
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "projectCode": "PRJ-2026-051",
+          "projectName": "Student portal renewal",
+          "projectStatus": "active",
+          "milestoneId": "f4000000-0000-4000-8000-0000000000a3",
+          "milestoneCode": "MS-003",
+          "milestoneName": "Build \u003Cphase\u003E",
+          "milestoneIsGate": false,
+          "milestoneIsKey": false,
+          "date": "2027-03-09T00:00:00.000Z"
+        },
+        "slackWorkingDays": 5,
+        "isConflict": false,
+        "createdByUserId": "u-lead",
+        "createdByName": "Layla Lead",
+        "createdAt": "2026-12-05T09:30:00.000Z",
+        "canDelete": false
+      }
+    ],
+    "neededBy": [
+      {
+        "id": "f4000000-1111-4000-8000-000000000003",
+        "predecessor": {
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "projectCode": "PRJ-2026-051",
+          "projectName": "Student portal renewal",
+          "projectStatus": "active",
+          "milestoneId": "f4000000-0000-4000-8000-0000000000a2",
+          "milestoneCode": "MS-002",
+          "milestoneName": "Design sign-off",
+          "milestoneIsGate": false,
+          "milestoneIsKey": true,
+          "date": "2027-02-26T00:00:00.000Z"
+        },
+        "successor": {
+          "projectId": "f4000000-0000-4000-8000-000000000007",
+          "projectCode": "PRJ-2026-060",
+          "projectName": "Campus app",
+          "projectStatus": "draft",
+          "date": "2027-03-01T00:00:00.000Z"
+        },
+        "slackWorkingDays": 0,
+        "isConflict": false,
+        "createdByUserId": "u-lead",
+        "createdByName": "Layla Lead",
+        "createdAt": "2026-12-05T09:30:00.000Z",
+        "canDelete": false
+      }
+    ],
+    "inside": [
+      {
+        "id": "f4000000-1111-4000-8000-000000000004",
+        "predecessor": {
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "projectCode": "PRJ-2026-051",
+          "projectName": "Student portal renewal",
+          "projectStatus": "active",
+          "milestoneId": "f4000000-0000-4000-8000-0000000000a2",
+          "milestoneCode": "MS-002",
+          "milestoneName": "Design sign-off",
+          "milestoneIsGate": false,
+          "milestoneIsKey": true,
+          "date": "2027-02-26T00:00:00.000Z"
+        },
+        "successor": {
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "projectCode": "PRJ-2026-051",
+          "projectName": "Student portal renewal",
+          "projectStatus": "active",
+          "milestoneId": "f4000000-0000-4000-8000-0000000000a3",
+          "milestoneCode": "MS-003",
+          "milestoneName": "Build \u003Cphase\u003E",
+          "milestoneIsGate": false,
+          "milestoneIsKey": false,
+          "date": "2027-03-09T00:00:00.000Z"
+        },
+        "slackWorkingDays": 6,
+        "isConflict": false,
+        "createdByUserId": "u-lead",
+        "createdByName": "Layla Lead",
+        "createdAt": "2026-12-05T09:30:00.000Z",
+        "canDelete": false
+      }
+    ],
+    "canAdd": false,
+    "closedReason": "This project is completed: dependencies cannot be added or removed."
+  },
+  "emptyList": {
+    "projectId": "f4000000-0000-4000-8000-000000000001",
+    "needs": [],
+    "neededBy": [],
+    "inside": [],
+    "canAdd": true
+  },
+  "candidates": {
+    "items": [
+      {
+        "projectId": "f4000000-0000-4000-8000-000000000001",
+        "projectCode": "PRJ-2026-051",
+        "projectName": "Student portal renewal",
+        "status": "active",
+        "plannedStartDate": "2027-01-29T00:00:00.000Z",
+        "plannedEndDate": "2027-06-30T00:00:00.000Z",
+        "isThisProject": true,
+        "milestones": [
+          {
+            "id": "f4000000-0000-4000-8000-0000000000a2",
+            "code": "MS-002",
+            "name": "Design sign-off",
+            "plannedStartDate": "2027-01-29T00:00:00.000Z",
+            "plannedDueDate": "2027-02-26T00:00:00.000Z",
+            "isGate": false,
+            "isKeyMilestone": true
+          },
+          {
+            "id": "f4000000-0000-4000-8000-0000000000a3",
+            "code": "MS-003",
+            "name": "Build \u003Cphase\u003E",
+            "plannedStartDate": "2027-03-09T00:00:00.000Z",
+            "plannedDueDate": "2027-05-28T00:00:00.000Z",
+            "isGate": false,
+            "isKeyMilestone": false
+          }
+        ]
+      },
+      {
+        "projectId": "f4000000-0000-4000-8000-000000000002",
+        "projectCode": "PRJ-2026-044",
+        "projectName": "Identity platform",
+        "status": "active",
+        "plannedStartDate": "2026-09-01T00:00:00.000Z",
+        "plannedEndDate": "2027-02-03T00:00:00.000Z",
+        "isThisProject": false,
+        "milestones": []
+      },
+      {
+        "projectId": "f4000000-0000-4000-8000-000000000004",
+        "projectCode": "PRJ-2026-047",
+        "projectName": "Vendor framework",
+        "status": "completed",
+        "plannedStartDate": "2026-10-01T00:00:00.000Z",
+        "plannedEndDate": "2027-03-31T00:00:00.000Z",
+        "isThisProject": false,
+        "milestones": [
+          {
+            "id": "f4000000-0000-4000-8000-0000000000b1",
+            "code": "MS-010",
+            "name": "Vendor contract signed",
+            "plannedStartDate": "2027-02-01T00:00:00.000Z",
+            "plannedDueDate": "2027-03-01T00:00:00.000Z",
+            "isGate": true,
+            "isKeyMilestone": false
+          }
+        ]
+      }
+    ],
+    "hasMore": false
+  },
+  "candidatesMore": {
+    "items": [
+      {
+        "projectId": "f4000000-0000-4000-8000-000000000001",
+        "projectCode": "PRJ-2026-051",
+        "projectName": "Student portal renewal",
+        "status": "active",
+        "plannedStartDate": "2027-01-29T00:00:00.000Z",
+        "plannedEndDate": "2027-06-30T00:00:00.000Z",
+        "isThisProject": true,
+        "milestones": [
+          {
+            "id": "f4000000-0000-4000-8000-0000000000a2",
+            "code": "MS-002",
+            "name": "Design sign-off",
+            "plannedStartDate": "2027-01-29T00:00:00.000Z",
+            "plannedDueDate": "2027-02-26T00:00:00.000Z",
+            "isGate": false,
+            "isKeyMilestone": true
+          },
+          {
+            "id": "f4000000-0000-4000-8000-0000000000a3",
+            "code": "MS-003",
+            "name": "Build \u003Cphase\u003E",
+            "plannedStartDate": "2027-03-09T00:00:00.000Z",
+            "plannedDueDate": "2027-05-28T00:00:00.000Z",
+            "isGate": false,
+            "isKeyMilestone": false
+          }
+        ]
+      },
+      {
+        "projectId": "f4000000-0000-4000-8000-000000000002",
+        "projectCode": "PRJ-2026-044",
+        "projectName": "Identity platform",
+        "status": "active",
+        "plannedStartDate": "2026-09-01T00:00:00.000Z",
+        "plannedEndDate": "2027-02-03T00:00:00.000Z",
+        "isThisProject": false,
+        "milestones": []
+      },
+      {
+        "projectId": "f4000000-0000-4000-8000-000000000004",
+        "projectCode": "PRJ-2026-047",
+        "projectName": "Vendor framework",
+        "status": "completed",
+        "plannedStartDate": "2026-10-01T00:00:00.000Z",
+        "plannedEndDate": "2027-03-31T00:00:00.000Z",
+        "isThisProject": false,
+        "milestones": [
+          {
+            "id": "f4000000-0000-4000-8000-0000000000b1",
+            "code": "MS-010",
+            "name": "Vendor contract signed",
+            "plannedStartDate": "2027-02-01T00:00:00.000Z",
+            "plannedDueDate": "2027-03-01T00:00:00.000Z",
+            "isGate": true,
+            "isKeyMilestone": false
+          }
+        ]
+      }
+    ],
+    "hasMore": true
+  },
+  "created": {
+    "id": "f4000000-1111-4000-8000-000000000005",
+    "predecessor": {
+      "projectId": "f4000000-0000-4000-8000-000000000007",
+      "projectCode": "PRJ-2026-060",
+      "projectName": "Campus app",
+      "projectStatus": "draft",
+      "date": "2027-04-30T00:00:00.000Z"
+    },
+    "successor": {
+      "projectId": "f4000000-0000-4000-8000-000000000001",
+      "projectCode": "PRJ-2026-051",
+      "projectName": "Student portal renewal",
+      "projectStatus": "active",
+      "date": "2027-01-29T00:00:00.000Z"
+    },
+    "slackWorkingDays": -64,
+    "isConflict": true,
+    "createdByUserId": "u-lead",
+    "createdByName": "Layla Lead",
+    "createdAt": "2026-12-05T09:30:00.000Z",
+    "canDelete": true
+  },
+  "projectPeriods": [
+    {
+      "id": "f4000000-2222-4000-8000-000000000001",
+      "name": "Year-end freeze",
+      "startDate": "2026-12-20",
+      "endDate": "2027-01-03",
+      "kind": "freeze"
+    },
+    {
+      "id": "f4000000-2222-4000-8000-000000000002",
+      "name": "Registration week",
+      "startDate": "2027-01-10",
+      "endDate": "2027-01-14",
+      "kind": "information"
+    },
+    {
+      "id": "f4000000-2222-4000-8000-000000000003",
+      "name": "Exams \u003Cfreeze\u003E",
+      "startDate": "2027-05-16",
+      "endDate": "2027-05-27",
+      "kind": "freeze"
+    }
+  ],
+  "adminPeriods": [
+    {
+      "id": "f4000000-2222-4000-8000-000000000001",
+      "name": "Year-end freeze",
+      "startDate": "2026-12-20",
+      "endDate": "2027-01-03",
+      "kind": "freeze",
+      "workCalendarId": "f4000000-3333-4000-8000-000000000001",
+      "workCalendarName": "KU Standard",
+      "workCalendarDeleted": false,
+      "isActive": true,
+      "isDeleted": false,
+      "createdAt": "2026-11-28T09:30:00.000Z",
+      "createdBy": "u-admin"
+    },
+    {
+      "id": "f4000000-2222-4000-8000-000000000002",
+      "name": "Registration week",
+      "startDate": "2027-01-10",
+      "endDate": "2027-01-14",
+      "kind": "information",
+      "workCalendarDeleted": false,
+      "isActive": true,
+      "isDeleted": false,
+      "createdAt": "2026-11-28T09:30:00.000Z",
+      "createdBy": "u-admin"
+    },
+    {
+      "id": "f4000000-2222-4000-8000-000000000004",
+      "name": "Old freeze",
+      "startDate": "2027-02-01",
+      "endDate": "2027-02-05",
+      "kind": "freeze",
+      "workCalendarId": "f4000000-3333-4000-8000-000000000002",
+      "workCalendarName": "Ramadan hours",
+      "workCalendarDeleted": true,
+      "isActive": true,
+      "isDeleted": false,
+      "createdAt": "2026-11-28T09:30:00.000Z",
+      "createdBy": "u-admin"
+    },
+    {
+      "id": "f4000000-2222-4000-8000-000000000005",
+      "name": "Paused window",
+      "startDate": "2027-04-01",
+      "endDate": "2027-04-07",
+      "kind": "freeze",
+      "workCalendarDeleted": false,
+      "isActive": false,
+      "isDeleted": false,
+      "createdAt": "2026-11-28T09:30:00.000Z",
+      "createdBy": "u-admin"
+    }
+  ],
+  "deletedPeriod": {
+    "id": "f4000000-2222-4000-8000-000000000006",
+    "name": "Deleted window",
+    "startDate": "2027-06-01",
+    "endDate": "2027-06-03",
+    "kind": "freeze",
+    "workCalendarDeleted": false,
+    "isActive": true,
+    "isDeleted": true,
+    "createdAt": "2026-11-28T09:30:00.000Z",
+    "createdBy": "u-admin",
+    "updatedAt": "2026-12-07T09:30:00.000Z",
+    "updatedBy": "u-admin"
+  },
+  "createdPeriod": {
+    "id": "f4000000-2222-4000-8000-000000000007",
+    "name": "New freeze",
+    "startDate": "2027-08-01",
+    "endDate": "2027-08-10",
+    "kind": "freeze",
+    "workCalendarId": "f4000000-3333-4000-8000-000000000001",
+    "workCalendarName": "KU Standard",
+    "workCalendarDeleted": false,
+    "isActive": true,
+    "isDeleted": false,
+    "createdAt": "2026-11-28T09:30:00.000Z",
+    "createdBy": "u-admin"
+  }
+}

@@ -406,6 +406,30 @@
   z-index: 2;
 }
 
+// WO-2026-12 F-4: the name of a Freeze period over its band, in a thin row under the header.
+.gantt-row--freeze {
+  min-height: 1.3rem;
+  .gantt-label-col { font-size: 0.7rem; color: var(--t2); }
+  &:hover { background: transparent; }
+}
+
+.gantt-freeze-flag {
+  position: absolute;
+  top: 0.2rem;
+  height: 0.9rem;
+  padding: 0 0.3rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.6rem;
+  line-height: 0.9rem;
+  color: var(--t1);
+  background: rgba(var(--a2r), 0.18);
+  border-left: 1px dashed rgba(var(--a2r), 0.7);
+  border-right: 1px dashed rgba(var(--a2r), 0.7);
+  z-index: 1;
+}
+
 // One layer behind every row: non-working days, today, the drop preview.
 .gantt-overlay {
   position: absolute;
@@ -424,6 +448,45 @@
   background: rgba(var(--ar), 0.07);
 
   &--holiday { background: rgba(var(--warnr), 0.13); }
+}
+
+.gantt-freeze {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(135deg, rgba(var(--a2r), 0.16) 0 4px, transparent 4px 9px);
+  border-left: 1px dashed rgba(var(--a2r), 0.6);
+  border-right: 1px dashed rgba(var(--a2r), 0.6);
+}
+
+// F-4: arrows between two milestones of the project — behind the rows like the overlay (the bars
+// and the sticky label column stay on top), never catching the pointer.
+.gantt-arrows {
+  position: absolute;
+  top: 0;
+  left: var(--pg-label-w);
+  width: calc(100% - var(--pg-label-w));
+  height: 100%;
+  overflow: visible;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.gantt-arrow {
+  line { stroke: var(--t2); stroke-width: 1.5; }
+  polygon { fill: var(--t2); }
+
+  &--conflict {
+    line { stroke: var(--err); stroke-dasharray: 4 3; }
+    polygon { fill: var(--err); }
+  }
+}
+
+.gantt-periods {
+  margin: 0.4rem 0.25rem 0;
+  font-size: 0.75rem;
+  color: var(--t2);
+  strong { color: var(--t1); font-weight: 600; }
 }
 
 .gantt-today {
@@ -666,9 +729,32 @@
     &--baseline { height: 5px; border: 1px dashed var(--t2); background: rgba(var(--ar), 0.12); }
     &--actual { height: 4px; background: var(--th); opacity: 0.75; }
     &--nonworking { height: 0.9rem; background: rgba(var(--ar), 0.14); border: 1px solid rgba(var(--ar), 0.2); }
+    &--freeze {
+      height: 0.9rem;
+      background: repeating-linear-gradient(135deg, rgba(var(--a2r), 0.35) 0 3px, transparent 3px 6px);
+      border: 1px dashed rgba(var(--a2r), 0.7);
+    }
 
     :host-context([data-theme="light"]) &--inreview { background: rgba(var(--warnr), 0.22); }
     :host-context([data-theme="light"]) &--todo { background: rgba(100, 116, 139, 0.22); }
+  }
+
+  &__arrow {
+    position: relative;
+    display: inline-block;
+    width: 1.1rem;
+    height: 1.5px;
+    background: var(--t2);
+
+    &::after {
+      content: '';
+      position: absolute;
+      right: -1px;
+      top: -3.5px;
+      border-left: 6px solid var(--t2);
+      border-top: 4px solid transparent;
+      border-bottom: 4px solid transparent;
+    }
   }
 
   &__today-line {
@@ -749,9 +835,13 @@
   .gantt-gate span, .gantt-legend__gate { background: #222; border-color: #fff; }
   .gantt-chip--gate i { color: #222; }
 
+  // F-4: the arrows' rows are measured on screen — they would not fit the printed rows.
+  .gantt-arrows, .gantt-legend__item:has(.gantt-legend__arrow) { display: none !important; }
+  .gantt-periods, .gantt-freeze-flag { color: #222; }
+
   .gantt-bar, .gantt-today, .gantt-today-flag, .gantt-nonworking, .gantt-baseline, .gantt-actual,
   .gantt-milestone-done span, .gantt-legend__swatch, .gantt-legend__today-line, .gantt-chip,
-  .gantt-gate span, .gantt-legend__gate {
+  .gantt-gate span, .gantt-legend__gate, .gantt-freeze, .gantt-freeze-flag {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

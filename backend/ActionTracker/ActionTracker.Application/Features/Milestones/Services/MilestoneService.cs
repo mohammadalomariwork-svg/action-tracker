@@ -1,5 +1,6 @@
 using ActionTracker.Application.Common;
 using ActionTracker.Application.Common.Interfaces;
+using ActionTracker.Application.Features.ProjectDependencies;
 using ActionTracker.Application.Features.Calendars;
 using ActionTracker.Application.Features.Calendars.Interfaces;
 using ActionTracker.Application.Features.Calendars.Services;
@@ -397,6 +398,8 @@ public class MilestoneService : IMilestoneService
         }
 
         milestone.IsDeleted = true;
+        // WO-2026-12 F-4: its dependencies go with it, in the same save.
+        await ProjectDependencyCascade.DeleteWithMilestoneAsync(_db, milestoneId, _db.CurrentUserId, ct);
         await _db.SaveChangesAsync(ct);
     }
 

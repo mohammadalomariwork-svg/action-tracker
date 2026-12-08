@@ -26,6 +26,13 @@
               <p class="dd-impact"><span class="dd-label">Impact if late:</span> {{ d.impactIfLate }}</p>
             }
           </div>
+          <!-- The decision's files, read-only (2026-12-08). -->
+          @if (d.documentCount > 0) {
+            <div class="dd-files">
+              <app-documents-section entityType="ProjectDecision" [entityId]="d.id" [compact]="true"
+                                     [canUpload]="false" [canDelete]="false" />
+            </div>
+          }
         }
 
         <div class="dd-field">

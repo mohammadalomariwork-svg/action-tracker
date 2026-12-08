@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Text;
 using ActionTracker.Application.Features.ActionItems;
 using ActionTracker.Application.Features.ActionItems.DTOs;
+using ActionTracker.Application.Features.Comments.Services;
+using ActionTracker.Application.Features.Documents;
 using ActionTracker.Application.Features.Documents.DTOs;
 using ActionTracker.Application.Features.ProjectPeople;
 using ActionTracker.Application.Features.Projects;
@@ -156,15 +158,12 @@ public class OwnershipRuleIntegrationTests
         yield return ("status request", s => SendAsync(HttpMethod.Post, "/api/action-items/workflow/status-change-request", s, new { actionItemId = w.ItemOtherId, newStatus = "done", reason = "x" }));
         yield return ("escalate", s => SendAsync(HttpMethod.Post, "/api/action-items/workflow/escalate", s, new { actionItemId = w.ItemOtherId, reason = "x" }));
         yield return ("give direction", s => SendAsync(HttpMethod.Post, "/api/action-items/workflow/give-direction", s, new { actionItemId = w.ItemOtherId, directionText = "x" }));
-        yield return ("comment on project", s => SendAsync(HttpMethod.Post, $"/api/comments?entityType=Project&entityId={pid}", s, new { content = "x" }));
         yield return ("comment on milestone", s => SendAsync(HttpMethod.Post, $"/api/comments?entityType=Milestone&entityId={w.MilestoneId}", s, new { content = "x" }));
         yield return ("comment on risk", s => SendAsync(HttpMethod.Post, $"/api/comments?entityType=ProjectRisk&entityId={w.RiskId}", s, new { content = "x" }));
-        yield return ("file on project", s => UploadAsync(s, "Project", pid));
         yield return ("file on milestone", s => UploadAsync(s, "Milestone", w.MilestoneId));
         yield return ("file on risk", s => UploadAsync(s, "ProjectRisk", w.RiskId));
         yield return ("file on item", s => UploadAsync(s, "ActionItem", w.ItemOtherId));
         yield return ("file on sub-item", s => UploadAsync(s, "ActionItemSubItem", w.SubOtherId));
-        yield return ("project file DELETE", s => SendAsync(HttpMethod.Delete, $"/api/documents/{w.ProjectDocId}", s));
         yield return ("milestone file DELETE", s => SendAsync(HttpMethod.Delete, $"/api/documents/{p.MilestoneDocId}", s));
         yield return ("risk file DELETE", s => SendAsync(HttpMethod.Delete, $"/api/documents/{p.RiskDocId}", s));
         yield return ("item file DELETE", s => SendAsync(HttpMethod.Delete, $"/api/documents/{w.ItemDocId}", s));
@@ -240,7 +239,10 @@ public class OwnershipRuleIntegrationTests
         (await Reason(HttpMethod.Put, $"/api/projects/{w.ProjectId}/milestones/{w.MilestoneId}", MilestoneBody("x"))).Should().Be(ProjectAccessDeniedException.ManagersOnly);
         (await Reason(HttpMethod.Put, $"/api/action-items/{w.ItemOtherId}", new { title = "x" })).Should().Be(ProjectAccessDeniedException.ItemWorkersOnly);
         (await Reason(HttpMethod.Put, $"/api/action-items/{p.StandaloneId}", new { title = "x" })).Should().Be(ProjectAccessDeniedException.StandaloneWorkersOnly);
-        (await Reason(HttpMethod.Delete, $"/api/documents/{w.ProjectDocId}")).Should().Be(ProjectAccessDeniedException.FileDeleteOnly);
+        (await Reason(HttpMethod.Delete, $"/api/documents/{p.MilestoneDocId}")).Should().Be(ProjectAccessDeniedException.FileDeleteOnly);
+        // Project comments and files are read-only for everyone (2026-12-08): the reason says so, not who may.
+        (await Reason(HttpMethod.Delete, $"/api/documents/{w.ProjectDocId}")).Should().Be(DocumentEntityTypes.ProjectFilesClosedMessage);
+        (await Reason(HttpMethod.Post, $"/api/comments?entityType=Project&entityId={w.ProjectId}", new { content = "x" })).Should().Be(CommentService.ProjectWritesRefusedMessage);
         (await MessageAsync(await SendAsync(HttpMethod.Delete, $"/api/action-items/{p.StandaloneId}", p.Assignee))).Should().Be(ProjectAccessDeniedException.StandaloneDeleteOnly);
     }
 
@@ -294,13 +296,19 @@ public class OwnershipRuleIntegrationTests
         (await StatusAsync(HttpMethod.Post, $"/api/projects/{w.ProjectId}/risks", me, RiskBody(w.ProjectId, "Added risk"))).Should().Be(HttpStatusCode.Created);
         (await StatusAsync(HttpMethod.Put, $"/api/action-items/{w.ItemOtherId}", me, new { title = "Edited by a manager" })).Should().Be(HttpStatusCode.OK);
         (await StatusAsync(HttpMethod.Post, "/api/action-items", me, ItemBody(w.WorkspaceId, w.ProjectId, w.Team.UserId))).Should().Be(HttpStatusCode.Created);
-        (await StatusAsync(HttpMethod.Post, $"/api/comments?entityType=Project&entityId={w.ProjectId}", me, new { content = "From a manager" })).Should().Be(HttpStatusCode.Created);
+        (await StatusAsync(HttpMethod.Post, $"/api/comments?entityType=Milestone&entityId={w.MilestoneId}", me, new { content = "From a manager" })).Should().Be(HttpStatusCode.Created);
+        // Project comments and files are read-only, also for a manager (2026-12-08).
+        (await StatusAsync(HttpMethod.Post, $"/api/comments?entityType=Project&entityId={w.ProjectId}", me, new { content = "From a manager" })).Should().Be(HttpStatusCode.BadRequest);
+        (await UploadAsync(me, "Project", w.ProjectId)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await UploadAsync(me, "Milestone", w.MilestoneId)).StatusCode.Should().Be(HttpStatusCode.Created);
 
-        // A manager deletes anyone's project / milestone / risk file (B6), and sees that on the list.
-        var files = await ReadAsync<List<DocumentResponseDto>>(await SendAsync(HttpMethod.Get, $"/api/documents?entityType=Project&entityId={w.ProjectId}", me));
-        files.Should().Contain(d => d.Id == w.ProjectDocId && d.CanDelete);
-        (await StatusAsync(HttpMethod.Delete, $"/api/documents/{w.ProjectDocId}", me)).Should().Be(HttpStatusCode.NoContent);
+        // A manager deletes anyone's milestone / risk file (B6), and sees that on the list; project files are read-only.
+        var files = await ReadAsync<List<DocumentResponseDto>>(await SendAsync(HttpMethod.Get, $"/api/documents?entityType=Milestone&entityId={w.MilestoneId}", me));
+        files.Should().Contain(d => d.Id == p.MilestoneDocId && d.CanDelete);
+        (await StatusAsync(HttpMethod.Delete, $"/api/documents/{p.MilestoneDocId}", me)).Should().Be(HttpStatusCode.NoContent);
+        var projectFiles = await ReadAsync<List<DocumentResponseDto>>(await SendAsync(HttpMethod.Get, $"/api/documents?entityType=Project&entityId={w.ProjectId}", me));
+        projectFiles.Should().Contain(d => d.Id == w.ProjectDocId && !d.CanDelete);
+        (await StatusAsync(HttpMethod.Delete, $"/api/documents/{w.ProjectDocId}", me)).Should().Be(HttpStatusCode.BadRequest);
 
         var item = await ReadAsync<ActionItemResponseDto>(await SendAsync(HttpMethod.Get, $"/api/action-items/{w.ItemOtherId}", me));
         item.CanWork.Should().BeTrue();
@@ -425,27 +433,28 @@ public class OwnershipRuleIntegrationTests
     // ── Comments and files (B6) ─────────────────────────────────────────────
 
     [Fact]
-    public async Task Authors_edit_their_own_comments_and_uploaders_delete_their_own_project_files_after_losing_the_manage_right()
+    public async Task Authors_edit_their_own_comments_and_uploaders_delete_their_own_milestone_files_after_losing_the_manage_right()
     {
+        // On a milestone since 2026-12-08: project comments and files are read-only for everyone.
         var p = await BuildPublicAsync();
         var w = p.W;
         var pm = w.AdditionalPm;
 
         var comment = await ReadAsync<ActionTracker.Application.Features.Comments.DTOs.CommentResponseDto>(
-            await SendAsync(HttpMethod.Post, $"/api/comments?entityType=Project&entityId={w.ProjectId}", pm, new { content = "Mine" }));
-        var file = await ReadAsync<DocumentResponseDto>(await UploadAsync(pm, "Project", w.ProjectId));
+            await SendAsync(HttpMethod.Post, $"/api/comments?entityType=Milestone&entityId={w.MilestoneId}", pm, new { content = "Mine" }));
+        var file = await ReadAsync<DocumentResponseDto>(await UploadAsync(pm, "Milestone", w.MilestoneId));
         (await StatusAsync(HttpMethod.Delete, $"/api/projects/{w.ProjectId}/people/projectManager/{pm.UserId}", w.WsAdmin)).Should().Be(HttpStatusCode.OK);
 
         // No longer a manager: no new comment or file ...
-        (await StatusAsync(HttpMethod.Post, $"/api/comments?entityType=Project&entityId={w.ProjectId}", pm, new { content = "New" })).Should().Be(HttpStatusCode.Forbidden);
-        (await UploadAsync(pm, "Project", w.ProjectId)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await StatusAsync(HttpMethod.Post, $"/api/comments?entityType=Milestone&entityId={w.MilestoneId}", pm, new { content = "New" })).Should().Be(HttpStatusCode.Forbidden);
+        (await UploadAsync(pm, "Milestone", w.MilestoneId)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         // ... but their own comment and file stay theirs; someone else's do not.
         (await StatusAsync(HttpMethod.Put, $"/api/comments/{comment.Id}", pm, new { content = "Mine, edited" })).Should().Be(HttpStatusCode.OK);
-        (await StatusAsync(HttpMethod.Put, $"/api/comments/{w.CommentId}", pm, new { content = "Not mine" })).Should().Be(HttpStatusCode.Forbidden);
-        var files = await ReadAsync<List<DocumentResponseDto>>(await SendAsync(HttpMethod.Get, $"/api/documents?entityType=Project&entityId={w.ProjectId}", pm));
+        (await StatusAsync(HttpMethod.Put, $"/api/comments/{p.MilestoneCommentId}", pm, new { content = "Not mine" })).Should().Be(HttpStatusCode.Forbidden);
+        var files = await ReadAsync<List<DocumentResponseDto>>(await SendAsync(HttpMethod.Get, $"/api/documents?entityType=Milestone&entityId={w.MilestoneId}", pm));
         files.Single(d => d.Id == file.Id).CanDelete.Should().BeTrue();
-        files.Single(d => d.Id == w.ProjectDocId).CanDelete.Should().BeFalse();
-        (await StatusAsync(HttpMethod.Delete, $"/api/documents/{w.ProjectDocId}", pm)).Should().Be(HttpStatusCode.Forbidden);
+        files.Single(d => d.Id == p.MilestoneDocId).CanDelete.Should().BeFalse();
+        (await StatusAsync(HttpMethod.Delete, $"/api/documents/{p.MilestoneDocId}", pm)).Should().Be(HttpStatusCode.Forbidden);
         (await StatusAsync(HttpMethod.Delete, $"/api/documents/{file.Id}", pm)).Should().Be(HttpStatusCode.NoContent);
         (await StatusAsync(HttpMethod.Delete, $"/api/comments/{comment.Id}", pm)).Should().Be(HttpStatusCode.NoContent);
     }

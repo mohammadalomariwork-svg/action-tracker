@@ -161,8 +161,10 @@ public class ProjectPeopleAccessIntegrationTests
         (await StatusAsync(HttpMethod.Post, $"/api/action-items/{w.ItemOtherId}/sub-items", t, new { title = "S", endDate = "2030-06-28", assigneeIds = Array.Empty<string>() })).Should().Be(HttpStatusCode.Forbidden);
         (await StatusAsync(HttpMethod.Patch, $"/api/action-items/{w.ItemOtherId}/sub-items/{w.SubOtherId}/done", t, new { isDone = true })).Should().Be(HttpStatusCode.Forbidden);
         (await StatusAsync(HttpMethod.Post, $"/api/action-items/{w.ItemOtherId}/updates", t, new { content = "x", submit = true })).Should().Be(HttpStatusCode.Forbidden);
-        (await StatusAsync(HttpMethod.Post, $"/api/comments?entityType=Project&entityId={w.ProjectId}", t, new { content = "x" })).Should().Be(HttpStatusCode.Forbidden);
-        (await StatusAsync(HttpMethod.Delete, $"/api/documents/{w.ProjectDocId}", t)).Should().Be(HttpStatusCode.Forbidden);
+        (await StatusAsync(HttpMethod.Post, $"/api/comments?entityType=Milestone&entityId={w.MilestoneId}", t, new { content = "x" })).Should().Be(HttpStatusCode.Forbidden);
+        // Project comments and files are read-only for everyone since 2026-12-08.
+        (await StatusAsync(HttpMethod.Post, $"/api/comments?entityType=Project&entityId={w.ProjectId}", t, new { content = "x" })).Should().Be(HttpStatusCode.BadRequest);
+        (await StatusAsync(HttpMethod.Delete, $"/api/documents/{w.ProjectDocId}", t)).Should().Be(HttpStatusCode.BadRequest);
         (await StatusAsync(HttpMethod.Post, "/api/action-items", t, new { title = "New", workspaceId = w.WorkspaceId, projectId = w.ProjectId, assigneeIds = new[] { t.UserId }, priority = "medium", dueDate = End })).Should().Be(HttpStatusCode.Forbidden);
         (await StatusAsync(HttpMethod.Post, $"/api/projects/{w.ProjectId}/people", t, new { userId = w.Outsider.UserId, role = "viewer" })).Should().Be(HttpStatusCode.Forbidden);
 
@@ -188,7 +190,7 @@ public class ProjectPeopleAccessIntegrationTests
         (await StatusAsync(HttpMethod.Put, $"/api/action-items/{w.ItemTeamId}", me, new { title = "x" })).Should().Be(HttpStatusCode.Forbidden);
         (await StatusAsync(HttpMethod.Patch, $"/api/action-items/{w.ItemTeamId}/sub-items/{w.SubTeamId}/done", me, new { isDone = true })).Should().Be(HttpStatusCode.Forbidden);
         (await StatusAsync(HttpMethod.Post, $"/api/action-items/{w.ItemTeamId}/updates", me, new { content = "x" })).Should().Be(HttpStatusCode.Forbidden);
-        (await StatusAsync(HttpMethod.Post, $"/api/comments?entityType=Project&entityId={w.ProjectId}", me, new { content = "x" })).Should().Be(HttpStatusCode.Forbidden);
+        (await StatusAsync(HttpMethod.Post, $"/api/comments?entityType=Milestone&entityId={w.MilestoneId}", me, new { content = "x" })).Should().Be(HttpStatusCode.Forbidden);
         (await StatusAsync(HttpMethod.Post, "/api/action-items/workflow/date-change-request", me, new { actionItemId = w.ItemTeamId, newDueDate = End, reason = "x" })).Should().Be(HttpStatusCode.Forbidden);
     }
 

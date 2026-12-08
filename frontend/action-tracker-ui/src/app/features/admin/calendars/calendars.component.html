@@ -11,6 +11,7 @@
       subtitle="Working days, working hours and holidays. Workspaces use the default calendar unless another is chosen."
       icon="bi bi-calendar-week"
     />
+    @if (tab() === 'calendars') {
     <div class="d-flex gap-2 mt-1 mb-3">
       <button
         type="button"
@@ -35,7 +36,24 @@
         <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New calendar
       </button>
     </div>
+    }
   </div>
+
+  <!-- WO-2026-12 F-4: Calendars | Planning periods (?tab=periods) -->
+  <nav class="cal-tabs mb-3" aria-label="Calendar settings">
+    <a class="cal-tab" [routerLink]="[]" [queryParams]="{ tab: null }" queryParamsHandling="merge"
+       [class.is-active]="tab() === 'calendars'" [attr.aria-current]="tab() === 'calendars' ? 'page' : null">
+      <i class="bi bi-calendar-week me-1" aria-hidden="true"></i>Calendars
+    </a>
+    <a id="cal-tab-periods" class="cal-tab" [routerLink]="[]" [queryParams]="{ tab: 'periods' }" queryParamsHandling="merge"
+       [class.is-active]="tab() === 'periods'" [attr.aria-current]="tab() === 'periods' ? 'page' : null">
+      <i class="bi bi-calendar-range me-1" aria-hidden="true"></i>Planning periods
+    </a>
+  </nav>
+
+  @if (tab() === 'periods') {
+    <app-planning-periods [calendars]="active()" />
+  } @else {
 
   @if (actionError(); as message) {
     <div class="alert alert-danger d-flex align-items-start gap-2" role="alert">
@@ -293,6 +311,8 @@
         </div>
       }
     }
+  }
+
   }
 
   <!-- ── Editor drawer ─────────────────────────────────────────────────────── -->

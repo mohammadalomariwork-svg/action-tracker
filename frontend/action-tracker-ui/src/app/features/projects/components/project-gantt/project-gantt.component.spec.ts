@@ -1,4 +1,5 @@
-import { Component, input, output } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { BehaviorSubject, of, throwError } from 'rxjs';
@@ -15,6 +16,10 @@ import { ProjectResponse } from '../../models/project.models';
 import { MilestoneResponse } from '../../models/milestone.models';
 import { milestoneMarks } from './project-gantt.component';
 import { ActionItem, ActionItemFilter, ActionStatus } from '../../../../core/models/action-item.model';
+import { PlanningPeriodService } from '../../../../services/planning-period.service';
+import { ProjectDependencyService } from '../../../../services/project-dependency.service';
+import { ProjectPlanningPeriod } from '../../../../models/planning-period.model';
+import { ProjectDependency, ProjectDependencyList } from '../../../../models/project-dependency.model';
 
 @Component({ selector: 'app-confirm-dialog', standalone: true, template: '' })
 class StubConfirmDialogComponent {
@@ -55,10 +60,14 @@ describe('ProjectGanttComponent (WO-2026-11 P-3)', () => {
   let fixture: ComponentFixture<ProjectGanttComponent>;
   let actionSvc: jasmine.SpyObj<ActionItemService>;
   let calendarSvc: jasmine.SpyObj<WorkspaceCalendarService>;
+  let periodSvc: jasmine.SpyObj<PlanningPeriodService>;
+  let latestDependencies: ReturnType<typeof signal<ProjectDependencyList | null>>;
   let host: HTMLElement;
 
   async function render(opts: {
     project?: ProjectResponse; milestones?: MilestoneResponse[]; pages?: ActionItem[][]; total?: number; fail?: boolean; denied?: string[];
+    /** WO-2026-12 F-4 */
+    periods?: ProjectPlanningPeriod[] | HttpErrorResponse; dependencies?: ProjectDependencyList | null;
   } = {}): Promise<void> {
     const pages = opts.pages ?? [[]];
     const ms = jasmine.createSpyObj<MilestoneService>('MilestoneService', ['getByProject', 'create', 'update']);
@@ -70,6 +79,11 @@ describe('ProjectGanttComponent (WO-2026-11 P-3)', () => {
     calendarSvc = jasmine.createSpyObj<WorkspaceCalendarService>('WorkspaceCalendarService', ['getViaProject', 'get']);
     calendarSvc.getViaProject.and.returnValue(of(calendar));
     const denied = new Set(opts.denied ?? []);
+    periodSvc = jasmine.createSpyObj<PlanningPeriodService>('PlanningPeriodService', ['forProject']);
+    periodSvc.forProject.and.returnValue(opts.periods instanceof HttpErrorResponse
+      ? throwError(() => opts.periods)
+      : of({ success: true, data: opts.periods ?? [] } as any));
+    latestDependencies = signal<ProjectDependencyList | null>(opts.dependencies ?? null);
 
     await TestBed.configureTestingModule({
       imports: [ProjectGanttComponent],
@@ -78,6 +92,8 @@ describe('ProjectGanttComponent (WO-2026-11 P-3)', () => {
         { provide: MilestoneService, useValue: ms },
         { provide: ActionItemService, useValue: actionSvc },
         { provide: WorkspaceCalendarService, useValue: calendarSvc },
+        { provide: PlanningPeriodService, useValue: periodSvc },
+        { provide: ProjectDependencyService, useValue: { latest: latestDependencies.asReadonly() } },
         { provide: ProjectPeopleService, useValue: { assignableUsers: () => of({ success: true, data: [] }) } },
         { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error', 'warning', 'info']) },
         { provide: PermissionStateService, useValue: {
@@ -210,4 +226,110 @@ describe('ProjectGanttComponent (WO-2026-11 P-3)', () => {
     expect(milestoneMarks({ isGate: false, isKeyMilestone: false })).toBeNull();
   });
 
+
+  // ── WO-2026-12 F-4: Freeze planning periods and dependency arrows ──────────
+  describe('planning periods and dependency arrows (WO-2026-12 F-4)', () => {
+    const periods: ProjectPlanningPeriod[] = [
+      { id: 'F1', name: 'Mid-year <freeze>', startDate: '2030-06-10', endDate: '2030-06-12', kind: 'freeze' },
+      { id: 'I1', name: 'Registration week', startDate: '2030-06-17', endDate: '2030-06-21', kind: 'information' },
+      { id: 'F2', name: 'Far away', startDate: '2033-01-01', endDate: '2033-01-05', kind: 'freeze' },
+    ];
+    const end = (milestoneId: string | null, date: string) => ({
+      projectId: 'P1', projectCode: 'PRJ-2030-001', projectName: 'Campus network', projectStatus: 'active',
+      ...(milestoneId ? { milestoneId, milestoneCode: 'MS-' + milestoneId, milestoneName: milestoneId } : {}), date,
+    });
+    const link = (id: string, pred: string, succ: string, conflict = false) => ({
+      id, predecessor: end(pred, '2030-06-14T00:00:00.000Z'), successor: end(succ, '2030-06-17T00:00:00.000Z'),
+      slackWorkingDays: conflict ? -1 : 0, isConflict: conflict, createdByUserId: 'u', createdByName: 'U', createdAt: '2030-01-01T00:00:00.000Z', canDelete: true,
+    } as unknown as ProjectDependency);
+    const list = (inside: ProjectDependency[], projectId = 'P1') =>
+      ({ projectId, needs: [], neededBy: [], inside, canAdd: true } as ProjectDependencyList);
+    const twoMilestones = [
+      milestone({}),
+      milestone({ id: 'M2', milestoneCode: 'MS-2', name: 'Build', sequenceOrder: 2, plannedStartDate: '2030-06-17T00:00:00', plannedDueDate: '2030-06-28T00:00:00' }),
+    ];
+
+    async function settle(): Promise<void> {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await new Promise(r => requestAnimationFrame(() => r(null)));
+      fixture.detectChanges();
+    }
+
+    it('asks for the periods through the project, for the calendar\u2019s window', async () => {
+      await render({ milestones: [milestone({})], periods });
+      expect(periodSvc.forProject).toHaveBeenCalledOnceWith('P1', calendarSvc.getViaProject.calls.mostRecent().args[1] as any);
+    });
+
+    it('shades and names the Freeze periods in view only; Information periods are not drawn', async () => {
+      await render({ milestones: [milestone({})], periods });
+      await settle();
+      expect(host.querySelectorAll('.gantt-freeze').length).toBe(1);
+      expect(host.querySelectorAll('.gantt-freeze-flag').length).toBe(1);
+      expect(text('.gantt-freeze-flag')).toBe('Mid-year <freeze>');
+      expect(host.querySelector('.gantt-freeze-flag freeze')).toBeNull();   // text only
+      expect(host.querySelector('.gantt-row--freeze')?.getAttribute('aria-hidden')).toBe('true');
+      expect(text('.gantt-periods')).toBe('Freeze period: Mid-year <freeze> (Mon 10 Jun 2030 – Wed 12 Jun 2030)');
+      expect(text('.gantt-legend')).toContain('Freeze period');
+    });
+
+    it('without Freeze periods the chart is as before: no row, no band, no legend entry', async () => {
+      await render({ milestones: [milestone({})], periods: [periods[1]] });
+      await settle();
+      expect(host.querySelector('.gantt-row--freeze')).toBeNull();
+      expect(host.querySelector('.gantt-freeze')).toBeNull();
+      expect(host.querySelector('.gantt-periods')).toBeNull();
+      expect(text('.gantt-legend')).not.toContain('Freeze');
+    });
+
+    it('needs Projects.View for the periods (the route\u2019s policy)', async () => {
+      await render({ milestones: [milestone({})], periods, denied: ['Projects.View'] });
+      expect(periodSvc.forProject).not.toHaveBeenCalled();
+    });
+
+    it('says when the periods could not be loaded, with the server\u2019s reason', async () => {
+      const err = new HttpErrorResponse({ status: 503, error: { success: false, message: 'Planning periods are not available yet.' } });
+      await render({ milestones: [milestone({})], periods: err });
+      await settle();
+      expect(text('.pg-notice--error')).toBe('Planning periods are not available yet.');
+    });
+
+    it('draws an arrow for each link between two of its milestones, hidden from screen readers', async () => {
+      await render({ milestones: twoMilestones, dependencies: list([link('D1', 'M1', 'M2')]) });
+      await settle();
+      const svg = host.querySelector('svg.gantt-arrows');
+      expect(svg?.getAttribute('aria-hidden')).toBe('true');
+      const arrows = host.querySelectorAll('.gantt-arrow');
+      expect(arrows.length).toBe(1);
+      expect(arrows[0].classList).not.toContain('gantt-arrow--conflict');
+      const lines = Array.from(arrows[0].querySelectorAll('line'));
+      expect(lines.length).toBe(3);
+      // From below M1's bar to M2's bar: the rows are measured, so y grows.
+      expect(Number(lines[1].getAttribute('y2'))).toBeGreaterThan(Number(lines[1].getAttribute('y1')));
+      expect(text('.gantt-legend')).toContain('Dependency between milestones');
+    });
+
+    it('a conflict is drawn apart and loops back', async () => {
+      await render({ milestones: twoMilestones.map(m => m.id === 'M2' ? { ...m, plannedStartDate: '2030-06-14T00:00:00' } : m),
+                     dependencies: list([link('D1', 'M1', 'M2', true)]) });
+      await settle();
+      const arrow = host.querySelector('.gantt-arrow')!;
+      expect(arrow.classList).toContain('gantt-arrow--conflict');
+      expect(arrow.querySelectorAll('line').length).toBe(5);
+    });
+
+    it('no arrows from another project\u2019s list, a missing milestone, or links outside the project', async () => {
+      await render({ milestones: twoMilestones, dependencies: list([link('D1', 'M1', 'M2')], 'OTHER') });
+      await settle();
+      expect(host.querySelector('svg.gantt-arrows')).toBeNull();
+      latestDependencies.set(list([link('D2', 'M1', 'GONE')]));
+      await settle();
+      expect(host.querySelector('svg.gantt-arrows')).toBeNull();
+      expect(text('.gantt-legend')).not.toContain('Dependency');
+      latestDependencies.set(list([link('D3', 'M1', 'M2')]));
+      await settle();
+      expect(host.querySelectorAll('.gantt-arrow').length).toBe(1);
+    });
+  });
 });

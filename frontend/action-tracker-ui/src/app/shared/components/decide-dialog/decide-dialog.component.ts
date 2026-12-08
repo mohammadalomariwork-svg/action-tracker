@@ -10,6 +10,7 @@ import { showErrorHere } from '../../../core/http/server-reason';
 import { ProjectDecisionService } from '../../../services/project-decision.service';
 import { DECISION_TEXT_MAX, ProjectDecision } from '../../../models/project-decision.model';
 import { decideProblem } from '../../utils/project-decision-rules.util';
+import { DocumentsSectionComponent } from '../documents-section/documents-section.component';
 
 // Bootstrap's JS is loaded globally via angular.json scripts (also in the tests).
 declare const bootstrap: {
@@ -29,6 +30,9 @@ let nextId = 0;
  * is also handed to the host through `refused` so it can reload. On success the dialog closes,
  * toasts and emits `decided`; the host moves focus. Cancelled, it returns focus to the trigger.
  *
+ * The decision's files (2026-12-08) are listed read-only when it has any — they are added
+ * and removed by the project's managers on the Decisions view, never here.
+ *
  * Like `ConfirmDialogComponent` it moves its modal to `<body>`, so it is not trapped under
  * Bootstrap's backdrop. Every value is shown as text.
  */
@@ -36,7 +40,7 @@ let nextId = 0;
   selector: 'app-decide-dialog',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe],
+  imports: [DatePipe, DocumentsSectionComponent],
   templateUrl: './decide-dialog.component.html',
   styleUrl: './decide-dialog.component.scss',
 })

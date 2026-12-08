@@ -23,11 +23,17 @@ import { loadAllActionItems } from '../../../../shared/utils/load-all-pages.util
 import { userListOptions } from '../../../../shared/utils/project-people.util';
 import { SubItemCountComponent } from '../../../../shared/components/sub-item-count/sub-item-count.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { PlanningPeriodService } from '../../../../services/planning-period.service';
+import { ProjectDependencyService } from '../../../../services/project-dependency.service';
+import { ProjectPlanningPeriod } from '../../../../models/planning-period.model';
+import { isShadedOnGantt } from '../../../../shared/utils/planning-period-rules.util';
+import { showErrorHere } from '../../../../core/http/server-reason';
 import { addDays } from '../../../../shared/utils/work-calendar.util';
 import {
   DaySpan, DragBounds, EVERY_DAY_WORKS, GANTT_ZOOMS, GanttScale, GanttZoom, NEW_ITEM_WORKING_DAYS, NEW_MILESTONE_WORKING_DAYS,
   PlannedSpan, barGeometry, barStyle, dayAtFraction, dayLabel, dragDays, dragMove, dragResizeEnd, dragResizeStart, ganttScale,
   headerTicks, nonWorkingBands, pinsOf, placeNew, shortDayLabel, toDay, todayPosition,
+  ArrowSegment, arrowPath, arrowSegments, periodBands,
 } from './gantt-layout.util';
 import { BarKey, GanttDrag, GanttDropTarget, GanttPanelTarget, GanttTooltip, GanttTooltipExtra } from './gantt.model';
 import { GanttPanelComponent, GanttPanelSaved } from './gantt-panel/gantt-panel.component';
@@ -57,6 +63,13 @@ interface NewBar {
  * shows the planned dates, the baseline as a thin ghost when there is one, the actual dates
  * as an overlay, and a mark for records added after approval.
  *
+ * WO-2026-12 F-4: Freeze planning periods that apply to the project are shaded (hatched) and
+ * named under the legend (`GET /projects/:id/planning-periods`, the calendar's window); the
+ * dependencies between two of the project's milestones are drawn as arrows (from the list the
+ * Dependencies block loaded — `ProjectDependencyService.latest`; aria-hidden: the block lists
+ * them in words). The arrows' x comes from `arrowPath` (pure); their y is measured from the
+ * milestone bars, so they are not printed.
+ *
  * Changes (each offered only where the server would accept it — every control follows a flag):
  *  - a palette (Milestone, Action item — CDK drag and drop, or press it) adds a draft;
  *  - a bar is moved by dragging it and resized by its ends (pointer events), snapped to working
@@ -77,6 +90,8 @@ export class ProjectGanttComponent implements OnInit, AfterViewInit {
   private readonly actionService = inject(ActionItemService);
   private readonly peopleSvc = inject(ProjectPeopleService);
   private readonly calendarSvc = inject(WorkspaceCalendarService);
+  private readonly periodSvc = inject(PlanningPeriodService);
+  private readonly dependencySvc = inject(ProjectDependencyService);
   private readonly permState = inject(PermissionStateService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
@@ -96,6 +111,7 @@ export class ProjectGanttComponent implements OnInit, AfterViewInit {
 
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private readonly trackRef = viewChild<ElementRef<HTMLElement>>('trackRef');
+  private readonly bodyRef = viewChild<ElementRef<HTMLElement>>('bodyRef');
   private readonly panelRef = viewChild(GanttPanelComponent);
   private readonly discardDialog = viewChild<ConfirmDialogComponent>('discardDialog');
 
@@ -107,6 +123,9 @@ export class ProjectGanttComponent implements OnInit, AfterViewInit {
   readonly actionTotal = signal(0);
   readonly calendar = signal<WorkspaceCalendarRules | null>(null);
   readonly assignableUsers = signal<PersonOption[] | null>(null);
+  /** F-4: the planning periods that apply to the project (the calendar's window). */
+  readonly periods = signal<ProjectPlanningPeriod[]>([]);
+  readonly periodsFailed = signal<string | null>(null);
   readonly missingActionCount = computed(() => Math.max(0, this.actionTotal() - this.actions().length));
 
   // ── Permissions and flags (each control follows the server) ──
@@ -159,6 +178,45 @@ export class ProjectGanttComponent implements OnInit, AfterViewInit {
       d => cal?.rules.resolve(d).exception?.name ?? null);
   });
   readonly todayLeft = computed(() => todayPosition(this.scale(), this.today()));
+
+  // ── F-4: freeze periods, dependency arrows ──────────────
+  /** Freeze periods only (Information periods are for the roadmap). */
+  private readonly freezePeriods = computed(() => this.periods().filter(p => isShadedOnGantt(p.kind)));
+  readonly freezeBands = computed(() => periodBands(this.scale(), this.freezePeriods()));
+  /** The freeze periods in view, in words (under the legend; the bands themselves are aria-hidden). */
+  readonly freezeInView = computed(() => {
+    const first = fromDay(this.scale().startDay);
+    const last = fromDay(this.scale().endDay);
+    return this.freezePeriods().filter(p => p.startDate <= last && p.endDate >= first)
+      .map(p => `${p.name} (${p.startDate === p.endDate ? dayLabel(p.startDate) : `${dayLabel(p.startDate)} – ${dayLabel(p.endDate)}`})`);
+  });
+  /** Links between two of this project's milestones, from the list the Dependencies block loaded. */
+  readonly insideLinks = computed(() => {
+    const l = this.dependencySvc.latest();
+    return l && l.projectId === this.project().id ? l.inside : [];
+  });
+  /** The vertical centre of each milestone bar in the chart body (px), measured after layout. */
+  private readonly barCentres = signal<ReadonlyMap<string, number>>(new Map());
+  readonly arrows = computed(() => {
+    const centres = this.barCentres();
+    const byId = new Map(this.milestones().map(m => [m.id, m]));
+    const out: { id: string; segments: ArrowSegment[]; toX: number; y2: number; conflict: boolean }[] = [];
+    for (const d of this.insideLinks()) {
+      const pId = d.predecessor.milestoneId;
+      const sId = d.successor.milestoneId;
+      const p = pId ? byId.get(pId) : undefined;
+      const s = sId ? byId.get(sId) : undefined;
+      const y1 = pId ? centres.get(pId) : undefined;
+      const y2 = sId ? centres.get(sId) : undefined;
+      if (!p || !s || y1 === undefined || y2 === undefined) continue;
+      const pSpan = this.spanOf('m:' + p.id, p.plannedStartDate, p.plannedDueDate);
+      const sSpan = this.spanOf('m:' + s.id, s.plannedStartDate, s.plannedDueDate);
+      const path = arrowPath(this.scale(), pSpan?.end, sSpan ? (sSpan.start ?? sSpan.end) : null);
+      if (!path) continue;
+      out.push({ id: d.id, segments: arrowSegments(path, y1, y2), toX: path.toX, y2, conflict: d.isConflict });
+    }
+    return out;
+  });
 
   // ── Rows ────────────────────────────────────────────────
   readonly orderedMilestones = computed(() =>
@@ -219,6 +277,19 @@ export class ProjectGanttComponent implements OnInit, AfterViewInit {
   readonly ActionStatus = ActionStatus;
 
   constructor() {
+    // F-4: measure the milestone bars for the arrows when rows, zoom or links change, and when
+    // the chart body changes size (rows load, wrap, collapse).
+    effect(() => {
+      this.insideLinks(); this.milestones(); this.actions(); this.collapsed(); this.zoom();
+      untracked(() => afterNextRender(() => this.measureBars(), { injector: this.injector }));
+    });
+    effect(onCleanup => {
+      const body = this.bodyRef()?.nativeElement;
+      if (!body || typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(() => this.measureBars());
+      observer.observe(body);
+      onCleanup(() => observer.disconnect());
+    });
     // The page's Edit drawer closed (saved or cancelled): the project bar shows the project again.
     effect(() => {
       const open = this.projectEditOpen();
@@ -283,6 +354,33 @@ export class ProjectGanttComponent implements OnInit, AfterViewInit {
     this.calendarSvc.getViaProject(this.project().id, { from, to })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(rules => this.calendar.set(rules));
+    this.loadPeriods(from, to);
+  }
+
+  /** F-4: the planning periods for the same window (the route's policy is Projects.View). */
+  private loadPeriods(from: string, to: string): void {
+    if (!this.can('Projects', 'View')) return;
+    this.periodSvc.forProject(this.project().id, { from, to })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: r => { this.periods.set(r.data ?? []); this.periodsFailed.set(null); },
+        error: err => this.periodsFailed.set(showErrorHere(err) ?? 'The planning periods could not be loaded.'),
+      });
+  }
+
+  /** F-4: the vertical centre of each milestone bar, relative to the chart body. */
+  private measureBars(): void {
+    const body = this.bodyRef()?.nativeElement;
+    if (!body || this.insideLinks().length === 0) return;
+    const top = body.getBoundingClientRect().top;
+    const next = new Map<string, number>();
+    body.querySelectorAll<HTMLElement>('[data-bar-key^="m:"]').forEach(el => {
+      const r = el.getBoundingClientRect();
+      next.set((el.dataset['barKey'] ?? '').slice(2), Math.round((r.top - top + r.height / 2) * 10) / 10);
+    });
+    const cur = this.barCentres();
+    if (cur.size === next.size && [...next].every(([k, v]) => cur.get(k) === v)) return;
+    this.barCentres.set(next);
   }
 
   private loadAssignees(): void {

@@ -63,6 +63,8 @@ export interface ProjectDecision {
   canDecide: boolean;
   /** On a deleted decision: may restore it (manages the project, project open). */
   canRestore: boolean;
+  /** Files attached to it (2026-12-08): added by whoever may edit it (`canManage`), read-only once decided or withdrawn. */
+  documentCount: number;
 }
 
 export interface ProjectDecisionList {

@@ -66,6 +66,12 @@ public class ProjectDecisionDto
 
     /// <summary>On a deleted decision: the caller may restore it (manages the project, project open).</summary>
     public bool CanRestore { get; set; }
+
+    /// <summary>
+    /// Files attached to the decision (2026-12-08; <c>/api/documents?entityType=ProjectDecision</c>).
+    /// Added and removed when <see cref="CanManage"/> is true; read-only once decided or withdrawn.
+    /// </summary>
+    public int DocumentCount { get; set; }
 }
 
 /// <summary>A project's decisions for the caller (WO-2026-12 F-3).</summary>

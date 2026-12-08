@@ -1,0 +1,74 @@
+// "Attach files" before the record exists — same look as the action updates' (A-4).
+:host { display: block; }
+
+.sf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin-top: 0.5rem;
+  position: relative;
+
+  &__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin: 0;
+    cursor: pointer;
+    border: 1px solid var(--bd);
+    background: var(--sf);
+    color: var(--t1);
+    font-size: 12px;
+    &:hover { border-color: var(--accent); color: var(--accent); }
+  }
+  &__btn.disabled { opacity: 0.5; pointer-events: none; }
+
+  // Visually hidden but focusable: the label is the visible button.
+  &__input {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+    clip: rect(0 0 0 0); border: 0;
+  }
+
+  &__muted { color: var(--t2); font-size: 12px; }
+
+  &__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--bd);
+    border-radius: var(--r-sm);
+    background: var(--sf);
+    font-size: 12px;
+    color: var(--t1);
+  }
+  &__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  &__remove {
+    border: 0; background: transparent; color: var(--t2); border-radius: 50%;
+    width: 1.5rem; height: 1.5rem; display: inline-flex; align-items: center; justify-content: center;
+    &:hover, &:focus-visible { background: var(--sfh); color: var(--t1); }
+    &:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  }
+
+  &__error {
+    width: 100%;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid var(--bd);
+    border-left: 3px solid var(--err);
+    border-radius: var(--r-md);
+    background: rgba(var(--errr), 0.12);
+    color: var(--t1);
+    font-size: 13px;
+  }
+}
+// The focus ring shows on the visible button while the hidden input has focus.
+.sf:has(> .sf__input:focus) .sf__btn { outline: 2px solid var(--accent); outline-offset: 1px; }

@@ -1,5 +1,6 @@
 import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 
@@ -10,6 +11,9 @@ import { PermissionStateService } from '../../../permissions/services/permission
 import { ToastService } from '../../../../core/services/toast.service';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { DecideDialogComponent } from '../../../../shared/components/decide-dialog/decide-dialog.component';
+import { DocumentsSectionComponent } from '../../../../shared/components/documents-section/documents-section.component';
+import { StagedFilesComponent } from '../../../../shared/components/staged-files/staged-files.component';
+import { DocumentService } from '../../../../core/services/document.service';
 import { isShownHere } from '../../../../core/http/server-reason';
 import { toWorkspaceCalendarRules } from '../../../../services/workspace-calendar.service';
 import {
@@ -41,6 +45,19 @@ class StubDecideDialogComponent {
   open(d: ProjectDecision): void { this.opened.push(d); }
 }
 
+/** Stand-in for the files panel (the real one loads through `DocumentService`). */
+@Component({ selector: 'app-documents-section', standalone: true, template: '' })
+class StubDocumentsSectionComponent {
+  readonly entityType = input('');
+  readonly entityId = input('');
+  readonly canUpload = input(true);
+  readonly canDelete = input(true);
+  readonly lockedNote = input<string | null>(null);
+  readonly maxFiles = input<number | null>(null);
+  readonly compact = input(false);
+  readonly countChange = output<number>();
+}
+
 const day = (dow: string, working: boolean) => ({ dayOfWeek: dow, isWorkingDay: working, startTime: working ? '08:00:00' : null, endTime: working ? '17:00:00' : null });
 const calendar = toWorkspaceCalendarRules({
   workspaceId: 'W1', workCalendarId: null, calendarId: 'K1', calendarName: 'KU Standard', timeZoneId: 'Asia/Dubai', isDefault: true,
@@ -64,6 +81,7 @@ describe('ProjectDecisionsComponent (WO-2026-12 F-3)', () => {
   let svc: jasmine.SpyObj<ProjectDecisionService>;
   let milestones: jasmine.SpyObj<MilestoneService>;
   let toast: jasmine.SpyObj<ToastService>;
+  let docSvc: jasmine.SpyObj<DocumentService>;
   let granted: Set<string>;
   let changed: number;
   let el: HTMLElement;
@@ -78,6 +96,7 @@ describe('ProjectDecisionsComponent (WO-2026-12 F-3)', () => {
       providers: [
         { provide: ProjectDecisionService, useValue: svc },
         { provide: MilestoneService, useValue: milestones },
+        { provide: DocumentService, useValue: docSvc },
         { provide: ToastService, useValue: toast },
         {
           provide: PermissionStateService,
@@ -89,8 +108,8 @@ describe('ProjectDecisionsComponent (WO-2026-12 F-3)', () => {
       ],
     })
       .overrideComponent(ProjectDecisionsComponent, {
-        remove: { imports: [ConfirmDialogComponent, DecideDialogComponent] },
-        add: { imports: [StubConfirmDialogComponent, StubDecideDialogComponent] },
+        remove: { imports: [ConfirmDialogComponent, DecideDialogComponent, DocumentsSectionComponent] },
+        add: { imports: [StubConfirmDialogComponent, StubDecideDialogComponent, StubDocumentsSectionComponent] },
       })
       .compileComponents();
     fixture = TestBed.createComponent(ProjectDecisionsComponent);
@@ -155,6 +174,7 @@ describe('ProjectDecisionsComponent (WO-2026-12 F-3)', () => {
              { id: 'ms-1', milestoneCode: 'MS-001', name: 'Kick-off', sequenceOrder: 1 }],
     } as any));
     toast = jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error', 'info', 'warning']);
+    docSvc = jasmine.createSpyObj<DocumentService>('DocumentService', ['getByEntity', 'upload', 'download', 'delete']);
   });
 
   afterEach(() => {
@@ -469,4 +489,120 @@ describe('ProjectDecisionsComponent (WO-2026-12 F-3)', () => {
     await settle();
     expect(svc.list).toHaveBeenCalledTimes(3);
   });
+  // ── Files (2026-12-08: they replace the project's own files) ─────────────
+  describe('files', () => {
+    const [D1, D2, D3, D4] = F3.managerList.items.map(i => i.id);
+    const pdf = new File(['%PDF-1.4'], 'minutes.pdf', { type: 'application/pdf' });
+    const docx = new File(['x'], 'plan.v2.docx');
+
+    const toggle = (id: string) => el.querySelector<HTMLButtonElement>(`#dec-filesbtn-${id}`);
+    const panel = (id: string) => fixture.debugElement.query(By.css(`#dec-files-${id} app-documents-section`))
+      ?.componentInstance as StubDocumentsSectionComponent | undefined;
+    const staged = () => fixture.debugElement.query(By.directive(StagedFilesComponent))?.componentInstance as StagedFilesComponent | undefined;
+    async function settleAll(): Promise<void> {
+      for (let i = 0; i < 3; i++) { await settle(); await new Promise(r => setTimeout(r)); }
+    }
+    async function openRaiseFilled(): Promise<void> {
+      byId<HTMLButtonElement>('dec-raise-btn').click();
+      await settle();
+      type('dec-f-title', 'Pick the vendor');
+      choose('dec-f-owner', 'u-sponsor');
+    }
+    const save = () => (el.querySelector('form.dec-drawer__body button[type="submit"]') as HTMLButtonElement).click();
+
+    it('shows "Files (n)" where a decision has files or a manager may add some; the panel follows canManage', async () => {
+      await render(managerList());
+      expect(text(toggle(D1))).toBe('Files of DEC-001 (1)');
+      expect(text(toggle(D2))).toBe('Files of DEC-002 (0)');
+      expect(toggle(D3)).toBeNull();   // decided, no files
+      expect(toggle(D4)).toBeNull();   // withdrawn, no files
+
+      toggle(D1)!.click();
+      fixture.detectChanges();
+      expect(toggle(D1)!.getAttribute('aria-expanded')).toBe('true');
+      const p = panel(D1)!;
+      expect([p.entityType(), p.entityId(), p.canUpload(), p.canDelete(), p.maxFiles(), p.compact()])
+        .toEqual(['ProjectDecision', D1, true, true, 10, true]);
+      p.countChange.emit(2);
+      fixture.detectChanges();
+      expect(text(toggle(D1))).toBe('Files of DEC-001 (2)');
+    });
+
+    it('gives readers and holders of no Projects.Edit read-only files, and no toggle where there are none', async () => {
+      await render(managerList(), ['Projects.View', 'Milestones.View']);
+      expect(toggle(D2)).toBeNull();
+      toggle(D1)!.click();
+      fixture.detectChanges();
+      expect([panel(D1)!.canUpload(), panel(D1)!.canDelete()]).toEqual([false, false]);
+
+      TestBed.resetTestingModule();
+      await render(sponsorList());
+      toggle(D1)!.click();
+      fixture.detectChanges();
+      expect([panel(D1)!.canUpload(), panel(D1)!.canDelete()]).toEqual([false, false]);
+    });
+
+    it('raises with staged files: one POST, then each file under the new decision', async () => {
+      await render(managerList());
+      await openRaiseFilled();
+      staged()!.files.set([pdf, docx]);
+      fixture.detectChanges();
+      const order: string[] = [];
+      svc.create.and.callFake(() => { order.push('create'); return of({ success: true, data: clone(F3.raised) } as any); });
+      docSvc.upload.and.callFake((_t, _i, name) => { order.push('upload ' + name); return of({ success: true, data: {} } as any); });
+      save();
+      await settleAll();
+
+      expect(order).toEqual(['create', 'upload minutes', 'upload plan.v2']);
+      expect(docSvc.upload.calls.allArgs()).toEqual([
+        ['ProjectDecision', F3.raised.id, 'minutes', pdf], ['ProjectDecision', F3.raised.id, 'plan.v2', docx],
+      ]);
+      expect(toast.success).toHaveBeenCalledWith('DEC-005 raised with its files. The decision owner has been told.');
+      expect(el.querySelector('[role="dialog"]')).toBeNull();
+      expect(svc.list).toHaveBeenCalledTimes(2);
+      expect(changed).toBe(1);
+    });
+
+    it('raises, then says which file did not arrive when an upload fails', async () => {
+      await render(managerList());
+      await openRaiseFilled();
+      staged()!.files.set([pdf, docx]);
+      fixture.detectChanges();
+      const err = httpError(409, 'Files can no longer be added to or removed from a decided decision.');
+      svc.create.and.returnValue(of({ success: true, data: clone(F3.raised) } as any));
+      docSvc.upload.and.returnValues(of({ success: true, data: {} } as any), throwError(() => err));
+      save();
+      await settleAll();
+
+      expect(toast.error).toHaveBeenCalledOnceWith(`DEC-005 was raised, but “plan.v2.docx” could not be attached: ${err.error.message} ` +
+        'Add it from the decision’s files.');
+      expect(isShownHere(err)).toBeTrue();
+      expect(el.querySelector('[role="dialog"]')).toBeNull();
+      expect(svc.list).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the drawer when the raise is refused, and uploads nothing', async () => {
+      await render(managerList());
+      await openRaiseFilled();
+      staged()!.files.set([pdf]);
+      fixture.detectChanges();
+      const err = httpError(409, 'This project is Completed: decisions can no longer be raised, edited or deleted.');
+      svc.create.and.returnValue(throwError(() => err));
+      save();
+      await settleAll();
+
+      expect(docSvc.upload).not.toHaveBeenCalled();
+      expect(text(byId('dec-form-error'))).toBe(err.error.message);
+      expect(staged()!.files()).toEqual([pdf]);
+    });
+
+    it('stages files only when raising; the edit drawer points to the files on the decision', async () => {
+      await render(managerList());
+      byId<HTMLButtonElement>(`dec-edit-${D1}`).click();
+      await settle();
+      expect(staged()).toBeUndefined();
+      expect(text(el.querySelector('form.dec-drawer__body'))).toContain('Add or remove files with “Files” on the decision.');
+    });
+  });
+
 });

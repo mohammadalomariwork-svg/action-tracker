@@ -54,6 +54,50 @@
   flex-wrap: wrap;
 }
 
+// ── Header facts (2026-12-08): people, classifications, planned and actual dates ──
+// Four columns: the people and classifications on the first row, the four dates on the second.
+.pd-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1.5rem;
+  margin: 1rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--bd);
+}
+
+.pd-facts__item { min-width: 0; }
+
+@media (min-width: 768px) {
+  .pd-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.pd-facts dt {
+  margin-bottom: 0.2rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--t2);
+}
+
+.pd-facts dd {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--t1);
+  overflow-wrap: anywhere;
+}
+
+.pd-facts__none { color: var(--t2); }
+
+@media print {
+  .pd-facts { border-top-color: #ccc; }
+  .pd-facts dt, .pd-facts dd, .pd-facts__none { color: #222 !important; }
+}
+
 // ── Header card (legacy) ────────────────────────────────────────────────────
 .wd-header-card {
   border: none;
@@ -426,7 +470,7 @@ $stat-purple:  var(--accent2, #7C5CFC);
 
 // ── Print / PDF styles ────────────────────────────────────────────────────────
 @media print {
-  // WO-2026-11 P-3: the active view (Gantt or List) prints; the switch itself does not.
+  // WO-2026-11 P-3: the active view prints (since 2026-12-08 also Details or People); the switch itself does not.
   app-breadcrumb,
   .wd-merged-header__actions,
   .pd-view-bar,
@@ -562,9 +606,11 @@ $stat-purple:  var(--accent2, #7C5CFC);
   }
 }
 
-// WO-2026-12 F-2: four views — at phone width the switch wraps instead of overflowing.
-@media (max-width: 575.98px) {
-  .pd-view-switch { flex-wrap: wrap; }
+// WO-2026-12 F-2: at phone width the switch wraps instead of overflowing. 2026-12-08: with seven
+// views it wraps at any width it does not fit (tablets, narrow windows); one line wherever it fits.
+.pd-view-switch {
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 // WO-2026-12 F-2: the stale badge by the project title — text on an amber tint stays --t1
@@ -590,4 +636,17 @@ $stat-purple:  var(--accent2, #7C5CFC);
 
 @media print {
   .pd-stale-badge { border-color: #222; background: #fff; color: #222; }
+}
+
+// ── Earlier project comments and files, read-only (2026-12-08) ─────────────
+.pd-earlier {
+  &__heading { margin: 0 0 0.25rem; font-size: 1rem; font-weight: 600; color: var(--t1); }
+  &__note {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    margin: 0 0 0.75rem;
+    font-size: 12px;
+    color: var(--t2);
+  }
 }

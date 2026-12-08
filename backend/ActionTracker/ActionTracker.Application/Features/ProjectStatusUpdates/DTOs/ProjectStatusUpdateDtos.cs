@@ -29,6 +29,12 @@ public class ProjectStatusUpdateDto
 
     /// <summary>The caller may edit, submit and delete it: only the author's own draft. Always false once submitted.</summary>
     public bool CanEdit { get; set; }
+
+    /// <summary>
+    /// Files attached to the update (2026-12-08; <c>/api/documents?entityType=ProjectStatusUpdate</c>).
+    /// Added and removed by the author while it is a draft (<see cref="CanEdit"/>), read-only once submitted.
+    /// </summary>
+    public int DocumentCount { get; set; }
 }
 
 /// <summary>The last "Request status update" of a project (WO-2026-12 F-2).</summary>

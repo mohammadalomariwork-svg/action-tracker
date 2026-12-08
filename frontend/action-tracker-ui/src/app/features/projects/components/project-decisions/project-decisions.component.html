@@ -74,6 +74,22 @@
           <li class="dec-card" [id]="'dec-' + d.id" tabindex="-1" [attr.aria-busy]="busyId() === d.id"
               [class.dec-card--pending]="d.status === 'pending'" [class.dec-card--overdue]="d.isOverdue">
             <ng-container *ngTemplateOutlet="cardTpl; context: { $implicit: d }"></ng-container>
+            <!-- Files (2026-12-08): the managers add and remove while the decision is pending. -->
+            @if (fileCount(d) > 0 || canAttach(d)) {
+              <button type="button" class="btn btn-link btn-sm dec-files-toggle" [id]="'dec-filesbtn-' + d.id"
+                      [attr.aria-expanded]="filesOpen(d.id)" [attr.aria-controls]="'dec-files-' + d.id"
+                      (click)="toggleFiles(d.id)">
+                <i class="bi bi-paperclip" aria-hidden="true"></i>
+                Files<span class="visually-hidden"> of {{ d.decisionCode }}</span> ({{ fileCount(d) }})
+              </button>
+            }
+            @if (filesOpen(d.id)) {
+              <div class="dec-files" [id]="'dec-files-' + d.id">
+                <app-documents-section entityType="ProjectDecision" [entityId]="d.id" [compact]="true"
+                                       [canUpload]="canAttach(d)" [canDelete]="canAttach(d)" [maxFiles]="maxFiles"
+                                       (countChange)="setFileCount(d.id, $event)" />
+              </div>
+            }
             <div class="dec-card__actions">
               @if (d.canDecide) {
                 <button *appHasPermission="'Projects'; action: 'View'" type="button" class="btn btn-sm dec-btn dec-btn--primary"
@@ -278,6 +294,17 @@
         <textarea id="dec-f-description" class="form-control dec-input" rows="5" [attr.maxlength]="textMax"
                   [value]="form().description" [disabled]="saving()" aria-describedby="dec-c-description"
                   (input)="setField('description', $event)"></textarea>
+      </div>
+
+      <div class="dec-field">
+        <span class="form-label dec-label">Files</span>
+        @if (mode === 'new') {
+          <!-- Staged here, uploaded once the decision is raised (2026-12-08). -->
+          <app-staged-files idPrefix="dec-new" perWhat="decision" [max]="maxFiles"
+                            [disabled]="saving()" [(files)]="staged" />
+        } @else {
+          <p class="dec-help mb-0">Add or remove files with “Files” on the decision. They become read-only once it is decided or withdrawn.</p>
+        }
       </div>
 
       @if (shownProblems().length > 0) {

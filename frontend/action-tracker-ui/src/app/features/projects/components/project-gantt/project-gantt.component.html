@@ -97,11 +97,14 @@
           </div>
         </div>
 
-        <div class="gantt-body">
+        <div class="gantt-body" #bodyRef>
           <!-- Non-working days, today, the drop preview: one layer behind every row -->
           <div class="gantt-overlay" aria-hidden="true">
             @for (b of bands(); track b.left) {
               <div class="gantt-nonworking" [class.gantt-nonworking--holiday]="b.holiday" [style.left.%]="b.left" [style.width.%]="b.width" [title]="b.title"></div>
+            }
+            @for (f of freezeBands(); track $index) {
+              <div class="gantt-freeze" [style.left.%]="f.left" [style.width.%]="f.width" [title]="f.title"></div>
             }
             @if (todayLeft() !== null) {
               <div class="gantt-today" [style.left.%]="todayLeft()"></div>
@@ -110,6 +113,18 @@
               <div class="gantt-drop-preview" [ngStyle]="styleOf(s.start, s.end)"></div>
             }
           </div>
+
+          <!-- WO-2026-12 F-4: the names of the Freeze periods over their bands (only when there are any in view) -->
+          @if (freezeBands().length > 0) {
+            <div class="gantt-row gantt-row--freeze" aria-hidden="true">
+              <div class="gantt-label-col">Freeze</div>
+              <div class="gantt-track-col">
+                @for (f of freezeBands(); track $index) {
+                  <div class="gantt-freeze-flag" [style.left.%]="f.left" [style.width.%]="f.width" [title]="f.title">{{ f.name }}</div>
+                }
+              </div>
+            </div>
+          }
 
           <!-- ── Project ── -->
           @let pSpan = spanOf(pKey, prj.plannedStartDate, prj.plannedEndDate);
@@ -252,6 +267,22 @@
               @if (canAddMilestone() || canAddItem()) { Drag a chip from “Add” onto the timeline, or press it. }
             </div>
           }
+
+          <!-- WO-2026-12 F-4: dependencies between two milestones of the project (listed in words under Dependencies) -->
+          @if (arrows().length > 0) {
+            <svg class="gantt-arrows" aria-hidden="true" focusable="false">
+              @for (a of arrows(); track a.id) {
+                <g class="gantt-arrow" [class.gantt-arrow--conflict]="a.conflict">
+                  @for (l of a.segments; track $index) {
+                    <line [attr.x1]="l.x1 + '%'" [attr.y1]="l.y1" [attr.x2]="l.x2 + '%'" [attr.y2]="l.y2" />
+                  }
+                  <svg [attr.x]="a.toX + '%'" [attr.y]="a.y2" overflow="visible">
+                    <polygon points="0,0 -7,-4 -7,4" />
+                  </svg>
+                </g>
+              }
+            </svg>
+          }
         </div>
       </div>
     </div>
@@ -272,7 +303,21 @@
       <span class="gantt-legend__item"><span class="gantt-legend__gate" aria-hidden="true"></span>Gate (on its planned due day)</span>
       <span class="gantt-legend__item"><span class="gantt-chip gantt-chip--key"><i class="bi bi-star-fill" aria-hidden="true"></i>Key</span>Key milestone</span>
       <span class="gantt-legend__item gantt-legend__item--today"><span class="gantt-legend__today-line"></span>Today</span>
+      @if (freezeBands().length > 0) {
+        <span class="gantt-legend__item"><span class="gantt-legend__swatch gantt-legend__swatch--freeze"></span>Freeze period</span>
+      }
+      @if (arrows().length > 0) {
+        <span class="gantt-legend__item"><span class="gantt-legend__arrow" aria-hidden="true"></span>Dependency between milestones (listed under Dependencies)</span>
+      }
     </div>
+    @if (freezeInView().length > 0) {
+      <p class="gantt-periods"><strong>Freeze {{ freezeInView().length === 1 ? 'period' : 'periods' }}:</strong> {{ freezeInView().join('; ') }}</p>
+    }
+    @if (periodsFailed(); as e) {
+      <p class="pg-notice pg-notice--error mt-2 mb-0" role="alert">
+        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{{ e }}
+      </p>
+    }
   }
 </section>
 

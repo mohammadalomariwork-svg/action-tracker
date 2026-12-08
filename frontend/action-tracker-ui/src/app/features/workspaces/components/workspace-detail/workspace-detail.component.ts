@@ -35,6 +35,9 @@ import {
   actualDatesPatch, actualDatesProblem, actualEndEditableFor, todayInTimeZone, toDateInput,
 } from '../../../../shared/utils/actual-dates.util';
 import { ActionStatusOption, withCurrentStatus } from '../../../../shared/utils/action-enum.util';
+import {
+  PROJECT_ACTUAL_END_HINT, PROJECT_ACTUAL_END_LOCKED_HINT, projectActualEndPatch, projectActualEndProblem, toDay,
+} from '../../../../shared/utils/project-actual-dates.util';
 import { actionDueDateClass } from '../../../../shared/utils/action-due.util';
 import { toActionItemUpdate } from '../../../../shared/utils/action-item-payload.util';
 import { SubItemCountComponent } from '../../../../shared/components/sub-item-count/sub-item-count.component';
@@ -773,7 +776,23 @@ export class WorkspaceDetailComponent implements OnInit {
       approvedBudget: null,
       status: ProjectStatus.Draft,
       actualStartDate: '',
+      actualEndDate: '',
     };
+  }
+
+  /** Actual dates the edited project holds now, `yyyy-MM-dd` or '' (2026-12-08: the actual end rule). */
+  private originalProjectActual = { start: '', end: '' };
+  readonly projectActualEndHint = PROJECT_ACTUAL_END_HINT;
+  readonly projectActualEndLockedHint = PROJECT_ACTUAL_END_LOCKED_HINT;
+
+  get projectActualEndEnabled(): boolean {
+    return this.projectForm.status === ProjectStatus.Completed;
+  }
+
+  /** The status select: a status other than Completed puts the stored actual end back (the field is disabled then). */
+  onProjectStatusChange(): void {
+    this.projectFormError = null;
+    if (!this.projectActualEndEnabled) this.projectForm.actualEndDate = this.originalProjectActual.end;
   }
 
   openNewProjectForm(): void {
@@ -787,6 +806,7 @@ export class WorkspaceDetailComponent implements OnInit {
     this.editingProjectClassification = null;
     this.editingProjectOriginalClassificationId = null;
     this.originalProjectDates = { start: null, end: null };
+    this.originalProjectActual = { start: '', end: '' };
     this.projectPeople = emptyPeopleValue();
     this.originalProjectPeople = null;
     this.projectPeopleLoading = false;
@@ -820,7 +840,9 @@ export class WorkspaceDetailComponent implements OnInit {
       approvedBudget: prj.approvedBudget ?? null,
       status: prj.status,
       actualStartDate: prj.actualStartDate ? String(prj.actualStartDate).substring(0, 10) : '',
+      actualEndDate: toDay(prj.actualEndDate),
     };
+    this.originalProjectActual = { start: toDay(prj.actualStartDate), end: toDay(prj.actualEndDate) };
     this.originalProjectDates = {
       start: this.projectForm.plannedStartDate || null,
       end:   this.projectForm.plannedEndDate || null,
@@ -926,6 +948,17 @@ export class WorkspaceDetailComponent implements OnInit {
       this.projectFormError = dateProblem;
       return;
     }
+    // The actual end (2026-12-08) — the server's rule, same wording. Edit only.
+    const actualEndProblem = this.editingProjectId ? projectActualEndProblem({
+      status: this.projectForm.status, previousStatus: this.editingProjectOriginalStatus,
+      end: this.projectForm.actualEndDate, storedEnd: this.originalProjectActual.end,
+      start: this.projectForm.actualStartDate, storedStart: this.originalProjectActual.start,
+      today: this.today(),
+    }) : null;
+    if (actualEndProblem) {
+      this.projectFormError = actualEndProblem;
+      return;
+    }
 
     this.projectFormError = null;
 
@@ -961,6 +994,7 @@ export class WorkspaceDetailComponent implements OnInit {
         plannedStartDate: this.projectForm.plannedStartDate,
         plannedEndDate: this.projectForm.plannedEndDate,
         actualStartDate: this.projectForm.actualStartDate || undefined,
+        ...projectActualEndPatch(this.projectForm.status, this.originalProjectActual.end, this.projectForm.actualEndDate),
         approvedBudget: this.projectForm.approvedBudget ? +this.projectForm.approvedBudget : undefined,
         scheduleChangeReason: this.projectDatesRecorded() ? scheduleReasonValue(this.projectScheduleReason) : undefined,   // P-4b
       }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -1211,4 +1245,6 @@ interface ProjectFormData {
   approvedBudget: number | null;
   status: ProjectStatus;
   actualStartDate: string;
+  /** 2026-12-08: only on Completed; the stored value or '' (the server sets today on the move into Completed). */
+  actualEndDate: string;
 }

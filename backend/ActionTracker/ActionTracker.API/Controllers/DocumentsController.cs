@@ -12,14 +12,16 @@ namespace ActionTracker.API.Controllers;
 /// <summary>
 /// Polymorphic documents for <c>ActionItem</c>, <c>ActionItemSubItem</c>,
 /// <c>ActionItemUpdate</c>, <c>Project</c>, <c>Milestone</c>, <c>ProjectRisk</c>,
-/// <c>KpiTarget</c> and <c>KpiActual</c> (any other type 400). Since WO-2026-11 A-4
-/// every route checks that the caller can see the owning record — 404 when it
-/// is hidden, also for a download or delete by document id. The three
-/// action-item types also need <c>ActionItems.View</c> to read and
-/// <c>ActionItems.Edit</c> to write (403); because one route serves every type,
-/// those two policies are evaluated here and passed on rather than declared
-/// with <c>[Authorize(Policy = …)]</c>. 409 when the record is locked (Done /
-/// Cancelled action item, its sub-items, a submitted action update).
+/// <c>KpiTarget</c>, <c>KpiActual</c>, <c>ProjectStatusUpdate</c> and <c>ProjectDecision</c>
+/// (any other type 400). Since WO-2026-11 A-4 every route checks that the caller can see
+/// the owning record — 404 when it is hidden, also for a download or delete by document id.
+/// The three action-item types also need <c>ActionItems.View</c> to read and
+/// <c>ActionItems.Edit</c> to write, status updates and decisions <c>Projects.View</c> /
+/// <c>Projects.Edit</c> (403); because one route serves every type, those policies are
+/// evaluated here and passed on rather than declared with <c>[Authorize(Policy = …)]</c>.
+/// 409 when the record is locked (Done / Cancelled action item, its sub-items, a submitted
+/// action or status update, a decided or withdrawn decision, a decision of a closed project).
+/// Files on the project itself are read-only since 2026-12-08 (upload and delete 400).
 /// </summary>
 [ApiController]
 [Route("api/documents")]
@@ -40,11 +42,16 @@ public class DocumentsController : ControllerBase
 
     private string CurrentUserId => User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
 
-    /// <summary>The caller with the two action-item permissions resolved (used only for the action-item types).</summary>
+    /// <summary>
+    /// The caller with the action-item permissions (used only for the action-item types) and the
+    /// project permissions (only for status updates and decisions, 2026-12-08) resolved.
+    /// </summary>
     private async Task<DocumentCaller> CallerAsync() => new(
         CurrentUserId,
         (await _authorization.AuthorizeAsync(User, PermissionPolicies.ActionItemsView)).Succeeded,
-        (await _authorization.AuthorizeAsync(User, PermissionPolicies.ActionItemsEdit)).Succeeded);
+        (await _authorization.AuthorizeAsync(User, PermissionPolicies.ActionItemsEdit)).Succeeded,
+        (await _authorization.AuthorizeAsync(User, PermissionPolicies.ProjectsView)).Succeeded,
+        (await _authorization.AuthorizeAsync(User, PermissionPolicies.ProjectsEdit)).Succeeded);
 
     // -------------------------------------------------------------------------
     // GET api/documents?entityType=ActionItem&entityId={guid}

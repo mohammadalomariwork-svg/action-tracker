@@ -29,7 +29,8 @@
         "canManage": true,
         "canWithdraw": true,
         "canDecide": true,
-        "canRestore": false
+        "canRestore": false,
+        "documentCount": 1
       },
       {
         "id": "f3000002-aaaa-4bbb-8ccc-dddddddddddd",
@@ -53,7 +54,8 @@
         "canManage": true,
         "canWithdraw": true,
         "canDecide": false,
-        "canRestore": false
+        "canRestore": false,
+        "documentCount": 0
       },
       {
         "id": "f3000003-aaaa-4bbb-8ccc-dddddddddddd",
@@ -81,7 +83,8 @@
         "canManage": false,
         "canWithdraw": false,
         "canDecide": false,
-        "canRestore": false
+        "canRestore": false,
+        "documentCount": 0
       },
       {
         "id": "f3000004-aaaa-4bbb-8ccc-dddddddddddd",
@@ -107,7 +110,8 @@
         "canManage": false,
         "canWithdraw": false,
         "canDecide": false,
-        "canRestore": false
+        "canRestore": false,
+        "documentCount": 0
       }
     ],
     "canRaise": true,
@@ -143,7 +147,8 @@
         "canManage": false,
         "canWithdraw": false,
         "canDecide": true,
-        "canRestore": false
+        "canRestore": false,
+        "documentCount": 1
       },
       {
         "id": "f3000002-aaaa-4bbb-8ccc-dddddddddddd",
@@ -167,7 +172,8 @@
         "canManage": false,
         "canWithdraw": false,
         "canDecide": true,
-        "canRestore": false
+        "canRestore": false,
+        "documentCount": 0
       },
       {
         "id": "f3000003-aaaa-4bbb-8ccc-dddddddddddd",
@@ -195,7 +201,8 @@
         "canManage": false,
         "canWithdraw": false,
         "canDecide": false,
-        "canRestore": false
+        "canRestore": false,
+        "documentCount": 0
       },
       {
         "id": "f3000004-aaaa-4bbb-8ccc-dddddddddddd",
@@ -221,7 +228,8 @@
         "canManage": false,
         "canWithdraw": false,
         "canDecide": false,
-        "canRestore": false
+        "canRestore": false,
+        "documentCount": 0
       }
     ],
     "canRaise": false,
@@ -257,7 +265,8 @@
         "canManage": false,
         "canWithdraw": true,
         "canDecide": true,
-        "canRestore": false
+        "canRestore": false,
+        "documentCount": 1
       },
       {
         "id": "f3000003-aaaa-4bbb-8ccc-dddddddddddd",
@@ -285,7 +294,8 @@
         "canManage": false,
         "canWithdraw": false,
         "canDecide": false,
-        "canRestore": false
+        "canRestore": false,
+        "documentCount": 0
       }
     ],
     "canRaise": false,
@@ -323,7 +333,8 @@
         "canManage": false,
         "canWithdraw": false,
         "canDecide": false,
-        "canRestore": true
+        "canRestore": true,
+        "documentCount": 0
       }
     ],
     "canRaise": true,
@@ -395,7 +406,8 @@
     "canManage": true,
     "canWithdraw": true,
     "canDecide": true,
-    "canRestore": false
+    "canRestore": false,
+    "documentCount": 0
   },
   "decidedNow": {
     "id": "f3000001-aaaa-4bbb-8ccc-dddddddddddd",
@@ -428,7 +440,8 @@
     "canManage": false,
     "canWithdraw": false,
     "canDecide": false,
-    "canRestore": false
+    "canRestore": false,
+    "documentCount": 0
   },
   "mine": [
     {
@@ -458,7 +471,8 @@
       "canManage": false,
       "canWithdraw": false,
       "canDecide": true,
-      "canRestore": false
+      "canRestore": false,
+      "documentCount": 1
     },
     {
       "id": "f3000007-aaaa-4bbb-8ccc-dddddddddddd",
@@ -482,7 +496,8 @@
       "canManage": false,
       "canWithdraw": false,
       "canDecide": true,
-      "canRestore": false
+      "canRestore": false,
+      "documentCount": 0
     }
   ]
 }

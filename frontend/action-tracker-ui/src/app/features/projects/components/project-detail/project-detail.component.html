@@ -33,7 +33,7 @@
             </h1>
             <span class="wa-project-code">{{ project.projectCode }}</span>
             <div class="d-flex align-items-center gap-2 flex-wrap mt-2">
-              <span [class]="typeClass(project.projectType)">{{ project.projectTypeLabel }}</span>
+              <!-- The type (global classification) is in the facts below (2026-12-08). -->
               <span [class]="priorityClass(project.priority)">{{ project.priorityLabel }}</span>
               <span [class]="statusClass(project.status)">{{ project.statusLabel }}</span>
               @if (project.isBaselined) {
@@ -87,6 +87,76 @@
           }
         </div>
       </div>
+
+      <!-- Key facts (2026-12-08): who runs the project, how it is classified, and its dates. -->
+      <dl id="pd-facts" class="pd-facts">
+        <div class="pd-facts__item">
+          <dt>Project manager</dt>
+          <dd id="pd-fact-pm">
+            <span class="wa-avatar-sm" aria-hidden="true">{{ (project.projectManagerName || '?').charAt(0).toUpperCase() }}</span>
+            <span>{{ project.projectManagerName }}</span>
+          </dd>
+        </div>
+        <div class="pd-facts__item">
+          <dt>{{ project.sponsors.length === 1 ? 'Sponsor' : 'Sponsors' }}</dt>
+          <dd id="pd-fact-sponsors">
+            @if (sponsorNames) {
+              <span>{{ sponsorNames }}</span>
+            } @else {
+              <span class="pd-facts__none">None</span>
+            }
+          </dd>
+        </div>
+        <div class="pd-facts__item">
+          <dt>Classification (global)</dt>
+          <dd id="pd-fact-type"><span [class]="typeClass(project.projectType)">{{ project.projectTypeLabel }}</span></dd>
+        </div>
+        <div class="pd-facts__item">
+          <dt>Internal classification</dt>
+          <dd id="pd-fact-classification">
+            @if (project.internalClassificationName) {
+              <span>{{ project.internalClassificationName }}</span>
+              @if (project.internalClassificationIsActive === false) {
+                <span class="pd-facts__none">(inactive)</span>
+              }
+            } @else {
+              <span class="pd-facts__none">None</span>
+            }
+          </dd>
+        </div>
+        <div class="pd-facts__item">
+          <dt>Planned start</dt>
+          <dd id="pd-fact-planned-start">{{ project.plannedStartDate | date:'mediumDate' }}</dd>
+        </div>
+        <div class="pd-facts__item">
+          <dt>Planned end</dt>
+          <dd id="pd-fact-planned-end">{{ project.plannedEndDate | date:'mediumDate' }}</dd>
+        </div>
+        <div class="pd-facts__item">
+          <dt>Actual start</dt>
+          <dd id="pd-fact-actual-start">
+            @if (project.actualStartDate) {
+              {{ project.actualStartDate | date:'mediumDate' }}
+            } @else {
+              <span class="pd-facts__none">Not started</span>
+            }
+          </dd>
+        </div>
+        <div class="pd-facts__item">
+          <dt>Actual end</dt>
+          <dd id="pd-fact-actual-end">
+            @if (project.actualEndDate) {
+              {{ project.actualEndDate | date:'mediumDate' }}
+            } @else if (project.status === ProjectStatus.Completed) {
+              <span class="pd-facts__none">Not recorded</span>
+            } @else if (project.status === ProjectStatus.Cancelled) {
+              <span class="pd-facts__none">None</span>
+            } @else {
+              <span class="pd-facts__none">Not finished</span>
+            }
+          </dd>
+        </div>
+      </dl>
     </div>
 
     <!-- ── Submit Validation Errors ───────────────────── -->
@@ -183,239 +253,6 @@
       </div>
     }
 
-    <!-- ── Project's Details Section ─────────────────── -->
-    <div class="wd-section mb-4">
-      <div class="wd-section-header">
-        <h5 class="mb-0"><i class="bi bi-folder me-2 text-primary"></i>Project's Details</h5>
-      </div>
-
-      <!-- General -->
-      <div class="wd-details-grid">
-        <div class="wd-detail-item">
-          <span class="wd-detail-label">Workspace</span>
-          <span class="wd-detail-value">
-            @if (canOpenWorkspace) {
-              <a [routerLink]="['/workspaces', project.workspaceId]" class="wa-link">{{ project.workspaceTitle }}</a>
-            } @else {
-              <!-- WO-2026-11 P-2 (D7): the name is shown, the workspace itself cannot be opened -->
-              <span>{{ project.workspaceTitle }}</span>
-            }
-          </span>
-        </div>
-
-        <div class="wd-detail-item">
-          <span class="wd-detail-label">Classification (global)</span>
-          <span class="wd-detail-value">
-            <span [class]="typeClass(project.projectType)">{{ project.projectTypeLabel }}</span>
-          </span>
-        </div>
-
-        <div class="wd-detail-item">
-          <span class="wd-detail-label">Internal classification</span>
-          <span class="wd-detail-value">
-            @if (project.internalClassificationName) {
-              <span class="pd-classification">
-                <i class="bi bi-bookmark me-1" aria-hidden="true"></i>{{ project.internalClassificationName }}
-                @if (project.internalClassificationIsActive === false) {
-                  <span class="pd-classification__inactive">(inactive)</span>
-                }
-              </span>
-            } @else {
-              <span class="text-muted">None</span>
-            }
-          </span>
-        </div>
-
-        <div class="wd-detail-item">
-          <span class="wd-detail-label">Priority</span>
-          <span class="wd-detail-value">
-            <span [class]="priorityClass(project.priority)">{{ project.priorityLabel }}</span>
-          </span>
-        </div>
-
-        <div class="wd-detail-item">
-          <span class="wd-detail-label">Status</span>
-          <span class="wd-detail-value">
-            <span [class]="statusClass(project.status)">{{ project.statusLabel }}</span>
-          </span>
-        </div>
-
-        @if (project.projectType === ProjectType.Strategic && project.strategicObjectiveStatement) {
-          <div class="wd-detail-item--full wd-detail-item--stacked">
-            <span class="wd-detail-label">Strategic Objective</span>
-            <span class="wd-detail-value text-pre-wrap">{{ project.strategicObjectiveStatement }}</span>
-          </div>
-        }
-
-        @if (project.description) {
-          <div class="wd-detail-item--full wd-detail-item--stacked">
-            <span class="wd-detail-label">Description</span>
-            <span class="wd-detail-value text-pre-wrap">{{ project.description }}</span>
-          </div>
-        }
-      </div>
-
-      <!-- Team -->
-      <div class="wd-grid-divider"></div>
-      <div class="wd-details-grid">
-        <div class="wd-detail-item--half wd-detail-item--stacked">
-          <span class="wd-detail-label">Project Manager</span>
-          <span class="wd-detail-value">
-            <span class="d-inline-flex align-items-center gap-1">
-              <span class="wa-avatar-sm">{{ project.projectManagerName?.charAt(0)?.toUpperCase() ?? '?' }}</span>
-              <span class="small">{{ project.projectManagerName }}</span>
-            </span>
-          </span>
-        </div>
-
-        <div class="wd-detail-item--half">
-          <span class="wd-detail-label">Sponsors</span>
-          <span class="wd-detail-value">
-            <div class="d-flex flex-wrap gap-2">
-              @if (project.sponsors && project.sponsors.length > 0) {
-                @for (sponsor of project.sponsors; track sponsor.userId) {
-                  <span class="d-inline-flex align-items-center gap-1">
-                    <span class="wa-avatar-sm">{{ sponsor.fullName?.charAt(0)?.toUpperCase() ?? '?' }}</span>
-                    <span class="small">{{ sponsor.fullName }}</span>
-                  </span>
-                }
-              } @else {
-                <span class="text-muted">No sponsors assigned.</span>
-              }
-            </div>
-          </span>
-        </div>
-      </div>
-
-      <!-- Schedule & Budget -->
-      <div class="wd-grid-divider"></div>
-      <div class="wd-details-grid">
-        <div class="wd-detail-item">
-          <span class="wd-detail-label">Planned Start</span>
-          <span class="wd-detail-value">{{ project.plannedStartDate | date:'mediumDate' }}</span>
-        </div>
-
-        <div class="wd-detail-item">
-          <span class="wd-detail-label">Planned End</span>
-          <span class="wd-detail-value">{{ project.plannedEndDate | date:'mediumDate' }}</span>
-        </div>
-
-        <!-- WO-2026-11 P-4b (rule 7): the approved baseline and the planned dates against it -->
-        @if (project.hasBaseline) {
-          <div class="wd-detail-item">
-            <span class="wd-detail-label">Baseline Start</span>
-            <span class="wd-detail-value">
-              {{ project.baselinePlannedStartDate | date:'mediumDate' }}
-              <app-baseline-variance prefix="Planned: " [days]="project.plannedStartBaselineVarianceDays" />
-            </span>
-          </div>
-          <div class="wd-detail-item">
-            <span class="wd-detail-label">Baseline End</span>
-            <span class="wd-detail-value" id="pd-baseline-end">
-              {{ project.baselinePlannedEndDate | date:'mediumDate' }}
-              <app-baseline-variance prefix="Planned: " [days]="project.plannedEndBaselineVarianceDays" />
-            </span>
-          </div>
-        }
-
-        <div class="wd-detail-item">
-          <span class="wd-detail-label">Actual Start</span>
-          <span class="wd-detail-value">
-            @if (project.actualStartDate) {
-              {{ project.actualStartDate | date:'mediumDate' }}
-            } @else {
-              <span class="text-muted">—</span>
-            }
-          </span>
-        </div>
-
-        <div class="wd-detail-item">
-          <span class="wd-detail-label">Budget</span>
-          <span class="wd-detail-value">
-            @if (project.approvedBudget != null) {
-              {{ project.approvedBudget | number:'1.2-2' }} {{ project.currency }}
-            } @else {
-              <span class="text-muted">—</span>
-            }
-          </span>
-        </div>
-
-        @if (project.isBaselined) {
-          <div class="wd-detail-item">
-            <span class="wd-detail-label">Baselined</span>
-            <span class="wd-detail-value">
-              <span class="badge bg-success"><i class="bi bi-bookmark-check me-1" aria-hidden="true"></i>Yes</span>
-              <span class="pd-baselined-note">Later changes are listed under Schedule changes.</span>
-            </span>
-          </div>
-        }
-
-        <div class="wd-detail-item">
-          <span class="wd-detail-label">Created</span>
-          <span class="wd-detail-value text-muted">{{ project.createdAt | date:'MMM d, y, h:mm a' }}</span>
-        </div>
-
-        <div class="wd-detail-item">
-          <span class="wd-detail-label">Last Updated</span>
-          <span class="wd-detail-value text-muted">
-            @if (project.updatedAt) {
-              {{ project.updatedAt | date:'MMM d, y, h:mm a' }}
-            } @else {
-              <span class="text-muted">—</span>
-            }
-          </span>
-        </div>
-      </div>
-    </div>
-
-    <!-- ── People (WO-2026-11 P-2) ──────────────────────── -->
-    <app-project-people-panel class="d-block mb-4"
-                              [projectId]="project.id"
-                              [workspaceId]="canOpenWorkspace ? project.workspaceId : null"
-                              (changed)="onPeopleChanged()" />
-
-    <!-- ── Approval History ──────────────────────────────── -->
-    @if (approvalRequests.length > 0) {
-      <div class="card mb-4">
-        <div class="card-header d-flex align-items-center justify-content-between cursor-pointer" (click)="showApprovalHistory = !showApprovalHistory">
-          <span><i class="bi bi-clock-history me-2"></i>Approval History</span>
-          <i [class]="showApprovalHistory ? 'bi bi-chevron-up' : 'bi bi-chevron-down'"></i>
-        </div>
-        @if (showApprovalHistory) {
-          <div class="card-body p-0">
-            <div class="table-responsive">
-              <table class="table table-sm mb-0">
-                <thead>
-                  <tr>
-                    <th>Status</th>
-                    <th>Requested By</th>
-                    <th>Reason</th>
-                    <th>Reviewed By</th>
-                    <th>Comment</th>
-                    <th>Submitted</th>
-                    <th>Reviewed</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (req of approvalRequests; track req.id) {
-                    <tr>
-                      <td><span [class]="approvalStatusClass(req.status)">{{ req.status }}</span></td>
-                      <td>{{ req.requestedByDisplayName }}</td>
-                      <td class="text-truncate" style="max-width: 200px;" [title]="req.reason">{{ req.reason }}</td>
-                      <td>{{ req.reviewedByDisplayName ?? '—' }}</td>
-                      <td class="text-truncate" style="max-width: 200px;" [title]="req.reviewComment ?? ''">{{ req.reviewComment ?? '—' }}</td>
-                      <td>{{ req.createdAt | date:'mediumDate' }}</td>
-                      <td>{{ req.reviewedAt ? (req.reviewedAt | date:'mediumDate') : '—' }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
-        }
-      </div>
-    }
-
     <!-- ── Submit for Approval Modal ─────────────────── -->
     @if (showSubmitModal) {
       <div class="modal d-block" tabindex="-1" style="background: rgba(0,0,0,.5)">
@@ -485,7 +322,9 @@
       </div>
     }
 
-    <!-- ── Views: Gantt (default) or List (WO-2026-11 P-3), Risks (P-5), Status updates (WO-2026-12 F-2), Decisions (F-3) ── -->
+    <!-- ── Views: Gantt (default) or List (WO-2026-11 P-3), Details and People (2026-12-08),
+         Risks (P-5), Status updates (WO-2026-12 F-2), Decisions (F-3). Above the switch: only the
+         header, warnings and the stats cards. ── -->
     <div class="pd-view-bar mb-3">
       <div class="pd-view-switch" role="group" aria-label="Project view">
         <button type="button" id="pd-view-gantt" class="pd-view-switch__btn" [class.is-active]="view() === 'gantt'"
@@ -495,6 +334,14 @@
         <button type="button" id="pd-view-list" class="pd-view-switch__btn" [class.is-active]="view() === 'list'"
                 [attr.aria-pressed]="view() === 'list'" (click)="setView('list')">
           <i class="bi bi-list-ul" aria-hidden="true"></i>List
+        </button>
+        <button type="button" id="pd-view-details" class="pd-view-switch__btn" [class.is-active]="view() === 'details'"
+                [attr.aria-pressed]="view() === 'details'" (click)="setView('details')">
+          <i class="bi bi-info-circle" aria-hidden="true"></i>Details
+        </button>
+        <button type="button" id="pd-view-people" class="pd-view-switch__btn" [class.is-active]="view() === 'people'"
+                [attr.aria-pressed]="view() === 'people'" (click)="setView('people')">
+          <i class="bi bi-people" aria-hidden="true"></i>People
         </button>
         <button type="button" id="pd-view-risks" class="pd-view-switch__btn" [class.is-active]="view() === 'risks'"
                 [attr.aria-pressed]="view() === 'risks'" (click)="setView('risks')">
@@ -533,6 +380,275 @@
       <app-project-gantt class="mb-4" [project]="project" [completionRate]="stats?.completionRate"
                          [projectEditOpen]="showEditForm"
                          (changed)="onGanttChanged()" (editProject)="openEditFromGantt($event)" />
+    } @else if (view() === 'details') {
+      <!-- 2026-12-08: the project's fields and its approval history (they sat above the switch) -->
+      <div class="pd-details-view">
+        <div class="wd-section mb-4">
+          <div class="wd-section-header">
+            <h5 class="mb-0"><i class="bi bi-folder me-2 text-primary"></i>Project's Details</h5>
+          </div>
+
+          <!-- General -->
+          <div class="wd-details-grid">
+            <div class="wd-detail-item">
+              <span class="wd-detail-label">Workspace</span>
+              <span class="wd-detail-value">
+                @if (canOpenWorkspace) {
+                  <a [routerLink]="['/workspaces', project.workspaceId]" class="wa-link">{{ project.workspaceTitle }}</a>
+                } @else {
+                  <!-- WO-2026-11 P-2 (D7): the name is shown, the workspace itself cannot be opened -->
+                  <span>{{ project.workspaceTitle }}</span>
+                }
+              </span>
+            </div>
+
+            <div class="wd-detail-item">
+              <span class="wd-detail-label">Classification (global)</span>
+              <span class="wd-detail-value">
+                <span [class]="typeClass(project.projectType)">{{ project.projectTypeLabel }}</span>
+              </span>
+            </div>
+
+            <div class="wd-detail-item">
+              <span class="wd-detail-label">Internal classification</span>
+              <span class="wd-detail-value">
+                @if (project.internalClassificationName) {
+                  <span class="pd-classification">
+                    <i class="bi bi-bookmark me-1" aria-hidden="true"></i>{{ project.internalClassificationName }}
+                    @if (project.internalClassificationIsActive === false) {
+                      <span class="pd-classification__inactive">(inactive)</span>
+                    }
+                  </span>
+                } @else {
+                  <span class="text-muted">None</span>
+                }
+              </span>
+            </div>
+
+            <div class="wd-detail-item">
+              <span class="wd-detail-label">Priority</span>
+              <span class="wd-detail-value">
+                <span [class]="priorityClass(project.priority)">{{ project.priorityLabel }}</span>
+              </span>
+            </div>
+
+            <div class="wd-detail-item">
+              <span class="wd-detail-label">Status</span>
+              <span class="wd-detail-value">
+                <span [class]="statusClass(project.status)">{{ project.statusLabel }}</span>
+              </span>
+            </div>
+
+            @if (project.projectType === ProjectType.Strategic && project.strategicObjectiveStatement) {
+              <div class="wd-detail-item--full wd-detail-item--stacked">
+                <span class="wd-detail-label">Strategic Objective</span>
+                <span class="wd-detail-value text-pre-wrap">{{ project.strategicObjectiveStatement }}</span>
+              </div>
+            }
+
+            @if (project.description) {
+              <div class="wd-detail-item--full wd-detail-item--stacked">
+                <span class="wd-detail-label">Description</span>
+                <span class="wd-detail-value text-pre-wrap">{{ project.description }}</span>
+              </div>
+            }
+          </div>
+
+          <!-- Team -->
+          <div class="wd-grid-divider"></div>
+          <div class="wd-details-grid">
+            <div class="wd-detail-item--half wd-detail-item--stacked">
+              <span class="wd-detail-label">Project Manager</span>
+              <span class="wd-detail-value">
+                <span class="d-inline-flex align-items-center gap-1">
+                  <span class="wa-avatar-sm">{{ project.projectManagerName?.charAt(0)?.toUpperCase() ?? '?' }}</span>
+                  <span class="small">{{ project.projectManagerName }}</span>
+                </span>
+              </span>
+            </div>
+
+            <div class="wd-detail-item--half">
+              <span class="wd-detail-label">Sponsors</span>
+              <span class="wd-detail-value">
+                <div class="d-flex flex-wrap gap-2">
+                  @if (project.sponsors && project.sponsors.length > 0) {
+                    @for (sponsor of project.sponsors; track sponsor.userId) {
+                      <span class="d-inline-flex align-items-center gap-1">
+                        <span class="wa-avatar-sm">{{ sponsor.fullName?.charAt(0)?.toUpperCase() ?? '?' }}</span>
+                        <span class="small">{{ sponsor.fullName }}</span>
+                      </span>
+                    }
+                  } @else {
+                    <span class="text-muted">No sponsors assigned.</span>
+                  }
+                </div>
+              </span>
+            </div>
+          </div>
+
+          <!-- Schedule & Budget -->
+          <div class="wd-grid-divider"></div>
+          <div class="wd-details-grid">
+            <div class="wd-detail-item">
+              <span class="wd-detail-label">Planned Start</span>
+              <span class="wd-detail-value">{{ project.plannedStartDate | date:'mediumDate' }}</span>
+            </div>
+
+            <div class="wd-detail-item">
+              <span class="wd-detail-label">Planned End</span>
+              <span class="wd-detail-value">{{ project.plannedEndDate | date:'mediumDate' }}</span>
+            </div>
+
+            <!-- WO-2026-11 P-4b (rule 7): the approved baseline and the planned dates against it -->
+            @if (project.hasBaseline) {
+              <div class="wd-detail-item">
+                <span class="wd-detail-label">Baseline Start</span>
+                <span class="wd-detail-value">
+                  {{ project.baselinePlannedStartDate | date:'mediumDate' }}
+                  <app-baseline-variance prefix="Planned: " [days]="project.plannedStartBaselineVarianceDays" />
+                </span>
+              </div>
+              <div class="wd-detail-item">
+                <span class="wd-detail-label">Baseline End</span>
+                <span class="wd-detail-value" id="pd-baseline-end">
+                  {{ project.baselinePlannedEndDate | date:'mediumDate' }}
+                  <app-baseline-variance prefix="Planned: " [days]="project.plannedEndBaselineVarianceDays" />
+                </span>
+              </div>
+            }
+
+            <div class="wd-detail-item">
+              <span class="wd-detail-label">Actual Start</span>
+              <span class="wd-detail-value">
+                @if (project.actualStartDate) {
+                  {{ project.actualStartDate | date:'mediumDate' }}
+                } @else {
+                  <span class="text-muted">—</span>
+                }
+              </span>
+            </div>
+
+            <div class="wd-detail-item">
+              <span class="wd-detail-label">Actual End</span>
+              <span class="wd-detail-value" id="pd-actual-end">
+                @if (project.actualEndDate) {
+                  {{ project.actualEndDate | date:'mediumDate' }}
+                } @else {
+                  <span class="text-muted">—</span>
+                }
+              </span>
+            </div>
+
+            <div class="wd-detail-item">
+              <span class="wd-detail-label">Budget</span>
+              <span class="wd-detail-value">
+                @if (project.approvedBudget != null) {
+                  {{ project.approvedBudget | number:'1.2-2' }} {{ project.currency }}
+                } @else {
+                  <span class="text-muted">—</span>
+                }
+              </span>
+            </div>
+
+            @if (project.isBaselined) {
+              <div class="wd-detail-item">
+                <span class="wd-detail-label">Baselined</span>
+                <span class="wd-detail-value">
+                  <span class="badge bg-success"><i class="bi bi-bookmark-check me-1" aria-hidden="true"></i>Yes</span>
+                  <span class="pd-baselined-note">Later changes are listed under Schedule changes.</span>
+                </span>
+              </div>
+            }
+
+            <div class="wd-detail-item">
+              <span class="wd-detail-label">Created</span>
+              <span class="wd-detail-value text-muted">{{ project.createdAt | date:'MMM d, y, h:mm a' }}</span>
+            </div>
+
+            <div class="wd-detail-item">
+              <span class="wd-detail-label">Last Updated</span>
+              <span class="wd-detail-value text-muted">
+                @if (project.updatedAt) {
+                  {{ project.updatedAt | date:'MMM d, y, h:mm a' }}
+                } @else {
+                  <span class="text-muted">—</span>
+                }
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── Approval History ──────────────────────────────── -->
+        @if (approvalRequests.length > 0) {
+          <div class="card mb-4">
+            <div class="card-header d-flex align-items-center justify-content-between cursor-pointer" (click)="showApprovalHistory = !showApprovalHistory">
+              <span><i class="bi bi-clock-history me-2"></i>Approval History</span>
+              <i [class]="showApprovalHistory ? 'bi bi-chevron-up' : 'bi bi-chevron-down'"></i>
+            </div>
+            @if (showApprovalHistory) {
+              <div class="card-body p-0">
+                <div class="table-responsive">
+                  <table class="table table-sm mb-0">
+                    <thead>
+                      <tr>
+                        <th>Status</th>
+                        <th>Requested By</th>
+                        <th>Reason</th>
+                        <th>Reviewed By</th>
+                        <th>Comment</th>
+                        <th>Submitted</th>
+                        <th>Reviewed</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (req of approvalRequests; track req.id) {
+                        <tr>
+                          <td><span [class]="approvalStatusClass(req.status)">{{ req.status }}</span></td>
+                          <td>{{ req.requestedByDisplayName }}</td>
+                          <td class="text-truncate" style="max-width: 200px;" [title]="req.reason">{{ req.reason }}</td>
+                          <td>{{ req.reviewedByDisplayName ?? '—' }}</td>
+                          <td class="text-truncate" style="max-width: 200px;" [title]="req.reviewComment ?? ''">{{ req.reviewComment ?? '—' }}</td>
+                          <td>{{ req.createdAt | date:'mediumDate' }}</td>
+                          <td>{{ req.reviewedAt ? (req.reviewedAt | date:'mediumDate') : '—' }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- ── Earlier project comments and files (2026-12-08) ───────────
+             Read-only: new notes and files go on a status update or a decision. The block
+             shows only when the project has any (each section reports its count). -->
+        @for (id of [project.id]; track id) {
+          <section id="pd-earlier" class="pd-earlier mb-4" aria-labelledby="pd-earlier-heading" [hidden]="!hasEarlier()">
+            <h2 id="pd-earlier-heading" class="pd-earlier__heading">Earlier project comments and files</h2>
+            <p class="pd-earlier__note">
+              <i class="bi bi-lock" aria-hidden="true"></i>
+              Added to the project itself before status updates and decisions took their place. They stay readable
+              but cannot be changed; add new notes and files to a status update or a decision.
+            </p>
+            <div [hidden]="earlierComments() === 0">
+              <app-comments-section entityType="Project" [entityId]="id" [canPost]="false" [canEditOwn]="false"
+                                    readOnlyNote="Read-only."
+                                    (countChange)="earlierComments.set($event)" />
+            </div>
+            <div class="mt-3" [hidden]="earlierFiles() === 0">
+              <app-documents-section entityType="Project" [entityId]="id" [canUpload]="false" [canDelete]="false"
+                                     (countChange)="earlierFiles.set($event)" />
+            </div>
+          </section>
+        }
+      </div>
+    } @else if (view() === 'people') {
+      <!-- 2026-12-08: the People panel (WO-2026-11 P-2; it sat above the switch) -->
+      <app-project-people-panel class="d-block mb-4"
+                                [projectId]="project.id"
+                                [workspaceId]="canOpenWorkspace ? project.workspaceId : null"
+                                (changed)="onPeopleChanged()" />
     } @else if (view() === 'risks') {
       <!-- WO-2026-11 P-5: the risk register is the Risks view (it used to sit below Schedule changes) -->
       <div class="mb-4 pd-risks-view">
@@ -565,30 +681,13 @@
       </div>
     }
 
+    <!-- ── Dependencies (WO-2026-12 F-4) — whatever view is open ─────── -->
+    <app-project-dependencies [projectId]="project.id"
+                              [reloadToken]="dateConflictsToken + ':' + (project.updatedAt ?? '')" />
+
     <!-- ── Schedule changes (WO-2026-11 P-4b, rule 6) ─────── -->
     <app-project-schedule-changes [projectId]="project.id"
                                   [reloadToken]="dateConflictsToken + ':' + (project.updatedAt ?? '')" />
-
-    <!-- ── Comments Section ───────────────────────────── -->
-    <div class="mb-4">
-      <app-comments-section
-        entityType="Project"
-        [entityId]="project.id"
-        [canPost]="canManage"
-        [canEditOwn]="canEditOwnComments"
-        readOnlyNote="Only the project's managers can comment on the project."
-      />
-    </div>
-
-    <!-- ── Documents Section ──────────────────────────── -->
-    <div class="mb-4">
-      <app-documents-section
-        entityType="Project"
-        [entityId]="project.id"
-        [canUpload]="canManage"
-        [lockedNote]="canManage ? null : filesLockedNote"
-      />
-    </div>
 
   }
 
@@ -775,7 +874,7 @@
       <div class="row mb-3">
         <div class="col-6">
           <label class="form-label" for="editPrjStatus">Status</label>
-          <select id="editPrjStatus" class="form-select" [(ngModel)]="editForm.status" (ngModelChange)="saveEditError = null"
+          <select id="editPrjStatus" class="form-select" [(ngModel)]="editForm.status" (ngModelChange)="onEditStatusChange()"
                   [attr.aria-describedby]="editStatusHint ? 'editPrjStatusHint' : null">
             @for (opt of editStatusOptions; track opt.value) {
               <option [ngValue]="opt.value">{{ opt.label }}</option>
@@ -786,8 +885,24 @@
           }
         </div>
         <div class="col-6">
-          <label class="form-label">Actual Start</label>
-          <input type="date" class="form-control" [(ngModel)]="editForm.actualStartDate" />
+          <label class="form-label" for="editPrjActualStart">Actual Start</label>
+          <input id="editPrjActualStart" type="date" class="form-control" [(ngModel)]="editForm.actualStartDate"
+                 (ngModelChange)="saveEditError = null" />
+        </div>
+      </div>
+
+      <!-- Actual End (2026-12-08): only a Completed project has one -->
+      <div class="row mb-3">
+        <div class="col-6">
+          <label class="form-label" for="editPrjActualEnd">Actual End</label>
+          <input id="editPrjActualEnd" type="date" class="form-control" [(ngModel)]="editForm.actualEndDate"
+                 [disabled]="!editActualEndEnabled" [max]="editToday()" aria-describedby="editPrjActualEndHint"
+                 (ngModelChange)="saveEditError = null" />
+        </div>
+        <div class="col-6 d-flex align-items-end">
+          <small id="editPrjActualEndHint" class="pd-field-hint">
+            {{ editActualEndEnabled ? actualEndHint : actualEndLockedHint }}
+          </small>
         </div>
       </div>
 

@@ -1,4 +1,4 @@
-import { Component, OnInit, DestroyRef, inject, signal, effect, untracked } from '@angular/core';
+import { Component, OnInit, DestroyRef, inject, signal, effect, untracked, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   ReactiveFormsModule,
@@ -54,6 +54,10 @@ function dateRangeValidator(group: AbstractControl): ValidationErrors | null {
 }
 
 import { ScheduleReasonComponent } from '../../../../shared/components/schedule-reason/schedule-reason.component';
+import {
+  PROJECT_ACTUAL_END_HINT, PROJECT_ACTUAL_END_LOCKED_HINT, projectActualEndPatch, projectActualEndProblem, toDay,
+} from '../../../../shared/utils/project-actual-dates.util';
+import { todayInTimeZone } from '../../../../shared/utils/actual-dates.util';
 import { dayOf, plannedDatesChanged, reasonRequiredForProjectEnd, scheduleReasonProblem, scheduleReasonValue } from '../../../../shared/utils/schedule-baseline.util';
 
 @Component({
@@ -154,6 +158,12 @@ export class ProjectFormComponent implements OnInit {
   readonly calendar = injectWorkspaceCalendar(() => this.calendarWorkspaceId(), () => this.calendarViaProject());
   /** Planned dates the edited project holds now; unchanged dates are never flagged (Q8). */
   originalDates: { start: string | null; end: string | null } = { start: null, end: null };
+  /** Actual dates the edited project holds now, `yyyy-MM-dd` or '' (2026-12-08: the actual end rule). */
+  private originalActual = { start: '', end: '' };
+  /** Today in the project's calendar — the last day an actual end may take. */
+  readonly today = computed(() => todayInTimeZone(this.calendar()?.calendar.timeZoneId));
+  readonly actualEndHint = PROJECT_ACTUAL_END_HINT;
+  readonly actualEndLockedHint = PROJECT_ACTUAL_END_LOCKED_HINT;
   /** Re-runs the date validators when the calendar finishes loading. */
   private readonly revalidateDates = effect(() => {
     this.calendar();
@@ -244,6 +254,17 @@ export class ProjectFormComponent implements OnInit {
       this.errorMessage = dateProblem;
       return;
     }
+    // The actual end (2026-12-08) — the server's rule, same wording. Edit only.
+    const actualEndProblem = this.isEditMode ? projectActualEndProblem({
+      status: v.status, previousStatus: this.originalStatus,
+      end: v.actualEndDate ?? '', storedEnd: this.originalActual.end,
+      start: v.actualStartDate ?? '', storedStart: this.originalActual.start,
+      today: this.today(),
+    }) : null;
+    if (actualEndProblem) {
+      this.errorMessage = actualEndProblem;
+      return;
+    }
 
     if (this.form.invalid || this.people.sponsors.length === 0 || this.peopleLoading) {
       this.form.markAllAsTouched();
@@ -298,6 +319,26 @@ export class ProjectFormComponent implements OnInit {
     }
   }
 
+  /** The status select: the actual end opens on Completed only, and goes back to the stored value otherwise. */
+  onStatusChange(): void {
+    this.errorMessage = null;
+    this.syncActualEnd();
+  }
+
+  get actualEndEnabled(): boolean {
+    return this.form.get('status')?.value === ProjectStatus.Completed;
+  }
+
+  private syncActualEnd(): void {
+    const ctl = this.form.get('actualEndDate');
+    if (!ctl) return;
+    if (this.actualEndEnabled) ctl.enable({ emitEvent: false });
+    else {
+      ctl.setValue(this.originalActual.end, { emitEvent: false });
+      ctl.disable({ emitEvent: false });
+    }
+  }
+
   private doUpdate(v: any): void {
     this.projectSvc.update(this.projectId!, {
       name: v.name,
@@ -312,6 +353,7 @@ export class ProjectFormComponent implements OnInit {
       plannedStartDate: v.plannedStartDate,
       plannedEndDate: v.plannedEndDate,
       actualStartDate: v.actualStartDate || undefined,
+      ...projectActualEndPatch(v.status, this.originalActual.end, v.actualEndDate ?? ''),
       approvedBudget: v.approvedBudget ? +v.approvedBudget : undefined,
       scheduleChangeReason: this.datesRecorded() ? scheduleReasonValue(this.scheduleReason) : undefined,   // P-4b
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -397,6 +439,7 @@ export class ProjectFormComponent implements OnInit {
       approvedBudget: [null as number | null],
       status: [ProjectStatus.Draft],
       actualStartDate: [''],
+      actualEndDate: [{ value: '', disabled: true }],   // 2026-12-08: Completed only (edit)
     };
 
     if (this.needsWorkspaceSelector) {
@@ -571,7 +614,10 @@ export class ProjectFormComponent implements OnInit {
             approvedBudget: p.approvedBudget ?? null,
             status: p.status,
             actualStartDate: p.actualStartDate ? String(p.actualStartDate).substring(0, 10) : '',
+            actualEndDate: toDay(p.actualEndDate),
           });
+          this.originalActual = { start: toDay(p.actualStartDate), end: toDay(p.actualEndDate) };
+          this.syncActualEnd();
 
           // P-4b: planned dates are read-only where this caller cannot change them (per-caller flag).
           if (this.datesFrozen) {

@@ -5,8 +5,10 @@ import {
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { firstValueFrom } from 'rxjs';
 
 import { ToastService } from '../../../../core/services/toast.service';
+import { DocumentService } from '../../../../core/services/document.service';
 import { PermissionStateService } from '../../../permissions/services/permission-state.service';
 import { ProjectStatusUpdateService } from '../../../../services/project-status-update.service';
 import {
@@ -14,6 +16,9 @@ import {
 } from '../../../../models/project-status-update.model';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { DocumentsSectionComponent } from '../../../../shared/components/documents-section/documents-section.component';
+import { StagedFilesComponent } from '../../../../shared/components/staged-files/staged-files.component';
+import { MAX_FILES_PER_RECORD, fileBaseName } from '../../../../shared/utils/staged-files.util';
 import { showErrorHere } from '../../../../core/http/server-reason';
 import { todayInTimeZone } from '../../../../shared/utils/actual-dates.util';
 import {
@@ -36,12 +41,19 @@ const EMPTY_TEXTS: Texts = { done: '', next: '', blockers: '', headlineIssue: ''
  * buttons `canWrite` + `Projects.Edit`; "Request status update" `canRequestStatusUpdate` +
  * `Projects.View`, disabled until `nextRequestAllowedAt`. Texts are shown as text only.
  * `stateChange` hands the page the project's new state (stale badge) after a submit or a request.
+ *
+ * Files (2026-12-08 — they replace the project's own files): "Attach files" in the new-update
+ * form stages up to 10 files; Save draft / Submit creates the update as a draft, uploads them,
+ * then submits when asked (files cannot be added once submitted). An upload failure leaves the
+ * draft with the files that arrived. Each update has a "Files (n)" panel: the author adds and
+ * removes files while it is their draft (`canEdit` + `canWrite` + `Projects.Edit`), everyone
+ * else — and everyone once submitted — only reads them.
  */
 @Component({
   selector: 'app-project-status-updates',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, NgTemplateOutlet, HasPermissionDirective, ConfirmDialogComponent],
+  imports: [DatePipe, NgTemplateOutlet, HasPermissionDirective, ConfirmDialogComponent, DocumentsSectionComponent, StagedFilesComponent],
   templateUrl: './project-status-updates.component.html',
   styleUrl: './project-status-updates.component.scss',
 })
@@ -54,6 +66,7 @@ export class ProjectStatusUpdatesComponent {
   readonly stateChange = output<ProjectStatusUpdateState>();
 
   private readonly service    = inject(ProjectStatusUpdateService);
+  private readonly docSvc     = inject(DocumentService);
   private readonly toast      = inject(ToastService);
   private readonly permState  = inject(PermissionStateService);
   private readonly injector   = inject(Injector);
@@ -64,6 +77,7 @@ export class ProjectStatusUpdatesComponent {
   private readonly requestDialog = viewChild<ConfirmDialogComponent>('requestDialog');
 
   readonly fields = STATUS_UPDATE_FIELDS;
+  readonly maxFiles = MAX_FILES_PER_RECORD;
 
   // ── State ───────────────────────────────────────────────────────────────
   readonly list       = signal<ProjectStatusUpdateList | null>(null);
@@ -85,6 +99,11 @@ export class ProjectStatusUpdatesComponent {
   readonly requestError = signal<string | null>(null);
   /** The draft being edited in place of its text; null = the new-update form. */
   readonly editingId  = signal<string | null>(null);
+  /** Files picked in the new-update form, uploaded when it is saved. */
+  readonly staged     = signal<File[]>([]);
+  /** Updates whose files panel is open, and counts reported by open panels. */
+  readonly openFiles  = signal<ReadonlySet<string>>(new Set());
+  readonly fileCounts = signal<ReadonlyMap<string, number>>(new Map());
 
   readonly pendingSubmit = signal<'new' | ProjectStatusUpdate | null>(null);
   readonly pendingDelete = signal<ProjectStatusUpdate | null>(null);
@@ -100,6 +119,7 @@ export class ProjectStatusUpdatesComponent {
 
   private readonly permissions = toSignal(this.permState.permissions$, { initialValue: [] });
   readonly canView = computed(() => { this.permissions(); return this.permState.hasPermission('Projects', 'View'); });
+  readonly canEditPerm = computed(() => { this.permissions(); return this.permState.hasPermission('Projects', 'Edit'); });
 
   readonly today = computed(() => todayInTimeZone(this.timeZoneId()));
   readonly effectiveDate = computed(() => this.reportDate() || this.today());
@@ -114,8 +134,13 @@ export class ProjectStatusUpdatesComponent {
   });
   readonly lastUpdateAgo = computed(() => daysAgoLabel(this.list()?.daysSinceStatusUpdate));
 
-  readonly submitMessage = 'Submit this status update? Everyone who can see this project will see it, ' +
-    'and it cannot be changed or deleted afterwards — by anyone.';
+  readonly submitMessage = computed(() => {
+    const pending = this.pendingSubmit();
+    const files = pending === 'new' ? this.staged().length : (pending ? this.fileCount(pending) : 0);
+    const withFiles = files === 0 ? '' : ` with its ${files === 1 ? 'file' : files + ' files'}`;
+    return `Submit this status update${withFiles}? Everyone who can see this project will see it, ` +
+      'and it cannot be changed or deleted afterwards — by anyone.';
+  });
   readonly requestMessage = 'Ask the project managers for a status update? They get a notification in the app ' +
     'and an e-mail. A project can be asked once in 24 hours.';
 
@@ -173,6 +198,7 @@ export class ProjectStatusUpdatesComponent {
     this.texts.set({ ...EMPTY_TEXTS });
     this.triedSave.set(false);
     this.formError.set(null);
+    this.staged.set([]);
   }
 
   /** True when the form may be sent; otherwise shows the problems and focuses them. */
@@ -197,6 +223,7 @@ export class ProjectStatusUpdatesComponent {
   }
 
   private create(submit: boolean): void {
+    if (this.staged().length > 0) { void this.createWithFiles(submit); return; }
     this.saving.set(submit ? 'submit' : 'draft');
     this.formError.set(null);
     this.service.create(this.projectId(), { ...toStatusUpdateInput(this.effectiveDate(), this.texts()), submit })
@@ -216,6 +243,82 @@ export class ProjectStatusUpdatesComponent {
           this.restoreFocus();
         },
       });
+  }
+
+  /**
+   * New update with staged files: create it as a draft, upload the files, then submit when
+   * asked — files cannot be added once an update is submitted. An upload failure leaves the
+   * draft (with the files that arrived) for the author to finish.
+   */
+  private async createWithFiles(submit: boolean): Promise<void> {
+    const files = [...this.staged()];
+    this.saving.set(submit ? 'submit' : 'draft');
+    this.formError.set(null);
+    let created: ProjectStatusUpdate | null = null;
+    let failedFile: string | null = null;
+    try {
+      created = (await firstValueFrom(this.service.create(this.projectId(),
+        { ...toStatusUpdateInput(this.effectiveDate(), this.texts()), submit: false }))).data;
+      for (const file of files) {
+        failedFile = file.name;
+        await firstValueFrom(this.docSvc.upload('ProjectStatusUpdate', created.id, fileBaseName(file.name), file));
+      }
+      failedFile = null;
+      if (submit) await firstValueFrom(this.service.submit(this.projectId(), created.id));
+
+      this.saving.set(null);
+      this.resetForm();
+      this.returnFocusTo = null;
+      this.toast.success(submit ? 'Status update submitted with its files.' : 'Draft saved with its files. Only you can see it.');
+      this.load();
+      this.focusAfterLoad(submit ? 'psu-latest' : `psu-entry-${created.id}`);
+    } catch (err) {
+      this.saving.set(null);
+      if (!created) {
+        this.formFailed(err as HttpErrorResponse, submit ? 'The status update could not be submitted.' : 'The draft could not be saved.');
+        this.restoreFocus();
+        return;
+      }
+      // The draft exists: keep it, say what did not happen, and show it.
+      this.resetForm();
+      this.returnFocusTo = null;
+      // This toast carries the server's reason, so the error interceptor stays silent.
+      const reason = showErrorHere(err);
+      const because = reason ? ': ' + reason : '.';
+      this.toast.error(failedFile
+        ? `The status update was saved as a draft, but “${failedFile}” could not be attached${because}` +
+          (submit ? ' It was not submitted.' : '')
+        : `The status update and its files were saved as a draft, but it could not be submitted${because}`);
+      this.load();
+      this.focusAfterLoad(`psu-entry-${created.id}`, 'psu-heading');
+    }
+  }
+
+  // ── Files of an existing update ─────────────────────────────────────────
+  /** The author's own draft, with the right to write here: may add and remove its files. */
+  canAttach(u: ProjectStatusUpdate): boolean {
+    return u.isDraft && u.canEdit && !!this.list()?.canWrite && this.canEditPerm();
+  }
+
+  fileCount(u: ProjectStatusUpdate): number {
+    return this.fileCounts().get(u.id) ?? u.documentCount ?? 0;
+  }
+
+  filesOpen(updateId: string): boolean {
+    return this.openFiles().has(updateId);
+  }
+
+  toggleFiles(updateId: string): void {
+    const next = new Set(this.openFiles());
+    if (next.has(updateId)) next.delete(updateId); else next.add(updateId);
+    this.openFiles.set(next);
+  }
+
+  setFileCount(updateId: string, count: number): void {
+    if (this.fileCounts().get(updateId) === count) return;
+    const next = new Map(this.fileCounts());
+    next.set(updateId, count);
+    this.fileCounts.set(next);
   }
 
   // ── Draft ───────────────────────────────────────────────────────────────

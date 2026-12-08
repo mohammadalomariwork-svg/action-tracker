@@ -348,6 +348,28 @@ public class ProjectStatusUpdateServiceTests : IDisposable
         list.CanWrite.Should().BeTrue();
     }
 
+    [Fact]
+    public async Task Every_update_carries_the_number_of_its_own_files()
+    {
+        // 2026-12-08: files on status updates. The count is of the update's own files only.
+        var submitted = await As(Lead, s => s.CreateAsync(ActivePub, Body(submit: true, done: "with files"), Lead));
+        _clock.Now = _clock.Now.AddHours(1);
+        var draft = await As(Lead, s => s.CreateAsync(ActivePub, Body(done: "draft"), Lead));
+        foreach (var (type, id, n) in new[] { ("ProjectStatusUpdate", submitted.Id, 2), ("ProjectStatusUpdate", draft.Id, 1), ("ProjectDecision", draft.Id, 3) })
+            for (var i = 0; i < n; i++)
+                _db.Documents.Add(new Document { Id = Guid.NewGuid(), Name = "f", FileName = "f.pdf", ContentType = "application/pdf", RelatedEntityType = type, RelatedEntityId = id, UploadedByUserId = Lead });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        var list = await As(Lead, s => s.GetAsync(ActivePub));
+        list.Items.Single(i => i.Id == submitted.Id).DocumentCount.Should().Be(2);
+        list.Items.Single(i => i.Id == draft.Id).DocumentCount.Should().Be(1, "a decision's files with the same id are not the update's");
+        (await As(Lead, s => s.GetLatestAsync(ActivePub))).Latest!.DocumentCount.Should().Be(2);
+        (await As(Lead, s => s.EditAsync(ActivePub, draft.Id, EditBody(), Lead)))
+            .DocumentCount.Should().Be(1);
+        (await As(Lead, s => s.SubmitAsync(ActivePub, draft.Id, Lead))).DocumentCount.Should().Be(1);
+    }
+
     // ── Field rules (400) ─────────────────────────────────────────────────────
 
     [Fact]

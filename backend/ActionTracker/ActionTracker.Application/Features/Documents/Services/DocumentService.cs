@@ -4,6 +4,7 @@ using ActionTracker.Application.Features.ProjectPeople.Interfaces;
 using ActionTracker.Application.Features.ProjectPeople.Services;
 using ActionTracker.Application.Features.Documents.DTOs;
 using ActionTracker.Application.Features.Documents.Interfaces;
+using ActionTracker.Application.Features.ProjectDecisions;
 using ActionTracker.Application.Helpers;
 using ActionTracker.Domain.Constants;
 using ActionTracker.Domain.Entities;
@@ -30,7 +31,16 @@ namespace ActionTracker.Application.Features.Documents.Services;
 /// a file on an item / sub-item can be deleted by its uploader, the item's creator
 /// or assignees, the sub-item's assignees, or an Admin; at most 10 files per record.</item>
 /// <item><b>Project / Milestone / ProjectRisk</b> — visibility through the query filters,
-/// as <c>/api/comments</c>; no permission policy (unchanged).</item>
+/// as <c>/api/comments</c>; no permission policy (unchanged). Since 2026-12-08 files on the
+/// project itself are read-only: listed and downloaded as before, upload and delete refused
+/// (400, <see cref="DocumentEntityTypes.ProjectFilesClosedMessage"/>).</item>
+/// <item><b>ProjectStatusUpdate / ProjectDecision</b> (2026-12-08) — visibility through their query
+/// filters (deleted, the project's; someone else's draft update is not found, Admin included);
+/// <c>Projects.View</c> to read, <c>Projects.Edit</c> plus the right to manage the project to write.
+/// A status update's files: added and removed by its author while it is a draft, locked (409) once
+/// submitted. A decision's files: added and removed by whoever manages the project while the
+/// decision is pending and the project open — the decision's own <c>canManage</c> —, locked (409)
+/// once decided or withdrawn and while the project is closed. At most 10 files per record.</item>
 /// <item><b>KpiTarget / KpiActual</b> — the record must exist (draft targets included) and be in
 /// the caller's strategic read scope (only a Strategy Editor is limited to an
 /// org-unit subtree), else 404 on read; writes keep the org-unit check (403).
@@ -61,6 +71,9 @@ public class DocumentService : IDocumentService
             [DocumentEntityTypes.ActionItem]        = 10,
             [DocumentEntityTypes.ActionItemSubItem] = 10,
             [DocumentEntityTypes.ActionItemUpdate]  = 10,
+            // 2026-12-08
+            [DocumentEntityTypes.ProjectStatusUpdate] = 10,
+            [DocumentEntityTypes.ProjectDecision]     = 10,
         };
 
     /// <summary>How the cap message names the new types (the KPI messages keep the type name, as before).</summary>
@@ -69,6 +82,8 @@ public class DocumentService : IDocumentService
         [DocumentEntityTypes.ActionItem]        = "action item",
         [DocumentEntityTypes.ActionItemSubItem] = "sub-item",
         [DocumentEntityTypes.ActionItemUpdate]  = "action update",
+        [DocumentEntityTypes.ProjectStatusUpdate] = "status update",
+        [DocumentEntityTypes.ProjectDecision]     = "decision",
     };
 
     private static readonly HashSet<string> AllowedContentTypes = new(StringComparer.OrdinalIgnoreCase)
@@ -123,6 +138,7 @@ public class DocumentService : IDocumentService
         IFormFile file, DocumentCaller caller, CancellationToken ct)
     {
         var parent = await ResolveVisibleParentAsync(RequireType(entityType), entityId, caller, ct);
+        RefuseProjectFileWrite(parent);                  // 2026-12-08
         EnsureCanWrite(parent, caller);
         await EnsureProjectRoleWriteAsync(parent, ct);   // WO-2026-11 P-2
         EnsureNotLocked(parent);
@@ -208,21 +224,29 @@ public class DocumentService : IDocumentService
             ?? throw new KeyNotFoundException($"Document {documentId} not found.");
 
         var parent = await ResolveVisibleParentOfDocumentAsync(doc, caller, ct);
+        RefuseProjectFileWrite(parent);                  // 2026-12-08
         EnsureCanWrite(parent, caller);
-        // WO-2026-11 P-2; project, milestone and risk files: the delete rule below (P-2b, fix 3).
-        if (parent.ProjectAccess is null)
+        // WO-2026-11 P-2; milestone and risk files: the delete rule below (P-2b, fix 3).
+        // Status update and decision files (2026-12-08): the manage right first, as their uploads.
+        if (parent.ProjectAccess is null || DocumentEntityTypes.IsProjectRecordType(parent.Type))
             await EnsureProjectRoleWriteAsync(parent, ct);
         EnsureNotLocked(parent);
         await EnsureKpiScopedWriteAsync(parent, caller.UserId, ct);
 
         if (!CanDelete(parent, doc, caller, await IsAdminIfNeededAsync(parent, caller, ct)))
-            throw parent.ProjectAccess is not null
-                ? new ProjectAccessDeniedException(ProjectAccessDeniedException.FileDeleteOnly)
-                : new UnauthorizedAccessException(parent.Type == DocumentEntityTypes.ActionItemUpdate
-                ? "Only the author of a draft action update can remove its files."
-                : "Only the person who uploaded this file, the action item's creator or assignees"
-                  + (parent.Type == DocumentEntityTypes.ActionItemSubItem ? ", the sub-item's assignees" : string.Empty)
-                  + " or an Admin can delete it.");
+            throw parent.Type switch
+            {
+                DocumentEntityTypes.ProjectStatusUpdate =>
+                    new UnauthorizedAccessException("Only the author of a draft status update can remove its files."),
+                _ when parent.ProjectAccess is not null =>
+                    new ProjectAccessDeniedException(ProjectAccessDeniedException.FileDeleteOnly),
+                DocumentEntityTypes.ActionItemUpdate =>
+                    new UnauthorizedAccessException("Only the author of a draft action update can remove its files."),
+                _ => new UnauthorizedAccessException(
+                    "Only the person who uploaded this file, the action item's creator or assignees"
+                    + (parent.Type == DocumentEntityTypes.ActionItemSubItem ? ", the sub-item's assignees" : string.Empty)
+                    + " or an Admin can delete it."),
+            };
 
         _dbContext.Documents.Remove(doc);
         await _dbContext.SaveChangesAsync(ct);
@@ -249,9 +273,18 @@ public class DocumentService : IDocumentService
 
         /// <summary>
         /// Project, milestone and risk files (WO-2026-11 P-2b): the caller's access to the
-        /// owning project, for the delete rule (uploader or manager). Null for other types.
+        /// owning project, for the delete rule (uploader or manager). Since 2026-12-08 also
+        /// status update and decision files (manage right, decision rights, the open-project
+        /// rule). Null for other types.
         /// </summary>
         public ProjectAccess? ProjectAccess { get; init; }
+
+        /// <summary>A status update's state and author (2026-12-08).</summary>
+        public ProjectStatusUpdateStatus? StatusUpdateStatus { get; init; }
+        public string? StatusUpdateAuthorId { get; init; }
+
+        /// <summary>A decision's state (2026-12-08).</summary>
+        public ProjectDecisionStatus? DecisionStatus { get; init; }
     }
 
     private static string RequireType(string? entityType) =>
@@ -289,6 +322,9 @@ public class DocumentService : IDocumentService
 
             DocumentEntityTypes.KpiTarget or DocumentEntityTypes.KpiActual => await LoadKpiParentAsync(type, id, ct),
 
+            DocumentEntityTypes.ProjectStatusUpdate => await LoadStatusUpdateParentAsync(id, ct),
+            DocumentEntityTypes.ProjectDecision     => await LoadDecisionParentAsync(id, ct),
+
             _ => null,
         };
 
@@ -307,6 +343,39 @@ public class DocumentService : IDocumentService
         if (projectId is null) return null;
         var access = await _access.GetAsync(projectId.Value);
         return access is null ? null : new Parent(type, id) { ProjectAccess = access };
+    }
+
+    /// <summary>
+    /// 2026-12-08: through the status-update query filter — deleted drafts, the project's own
+    /// visibility, and someone else's draft (not found, Admin included).
+    /// </summary>
+    private async Task<Parent?> LoadStatusUpdateParentAsync(Guid id, CancellationToken ct)
+    {
+        var row = await _dbContext.ProjectStatusUpdates
+            .Where(u => u.Id == id)
+            .Select(u => new { u.ProjectId, u.Status, u.AuthorUserId })
+            .FirstOrDefaultAsync(ct);
+        if (row is null) return null;
+        var access = await _access.GetAsync(row.ProjectId);
+        return access is null ? null : new Parent(DocumentEntityTypes.ProjectStatusUpdate, id)
+        {
+            ProjectAccess = access, StatusUpdateStatus = row.Status, StatusUpdateAuthorId = row.AuthorUserId,
+        };
+    }
+
+    /// <summary>2026-12-08: through the decision query filter — deleted decisions and the project's own visibility.</summary>
+    private async Task<Parent?> LoadDecisionParentAsync(Guid id, CancellationToken ct)
+    {
+        var row = await _dbContext.ProjectDecisions
+            .Where(d => d.Id == id)
+            .Select(d => new { d.ProjectId, d.Status })
+            .FirstOrDefaultAsync(ct);
+        if (row is null) return null;
+        var access = await _access.GetAsync(row.ProjectId);
+        return access is null ? null : new Parent(DocumentEntityTypes.ProjectDecision, id)
+        {
+            ProjectAccess = access, DecisionStatus = row.Status,
+        };
     }
 
     /// <summary>Through the action-item query filter (deleted, private workspace).</summary>
@@ -392,6 +461,11 @@ public class DocumentService : IDocumentService
                 await _access.EnsureCanManageAsync(await _dbContext.ProjectRisks.Where(r => r.Id == parent.Id)
                     .Select(r => r.ProjectId).FirstAsync(ct));
                 break;
+            // 2026-12-08: the routes' own rule — whoever manages the project (an author who no longer does: 403).
+            case DocumentEntityTypes.ProjectStatusUpdate:
+            case DocumentEntityTypes.ProjectDecision:
+                await _access.EnsureCanManageAsync(parent.ProjectAccess!.ProjectId);
+                break;
         }
     }
 
@@ -428,12 +502,26 @@ public class DocumentService : IDocumentService
     {
         if (DocumentEntityTypes.IsActionItemType(parent.Type) && !caller.CanViewActionItems)
             throw new UnauthorizedAccessException("You need the ActionItems.View permission to see these files.");
+        if (DocumentEntityTypes.IsProjectRecordType(parent.Type) && !caller.CanViewProjects)
+            throw new UnauthorizedAccessException("You need the Projects.View permission to see these files.");
     }
 
     private static void EnsureCanWrite(Parent parent, DocumentCaller caller)
     {
         if (DocumentEntityTypes.IsActionItemType(parent.Type) && !caller.CanEditActionItems)
             throw new UnauthorizedAccessException("You need the ActionItems.Edit permission to add or remove these files.");
+        if (DocumentEntityTypes.IsProjectRecordType(parent.Type) && !caller.CanEditProjects)
+            throw new UnauthorizedAccessException("You need the Projects.Edit permission to add or remove these files.");
+    }
+
+    /// <summary>
+    /// 2026-12-08: files on the project itself are read-only for everyone — the type is closed
+    /// for writes (400, as the action-item comments of A-3), checked right after visibility.
+    /// </summary>
+    private static void RefuseProjectFileWrite(Parent parent)
+    {
+        if (parent.Type == DocumentEntityTypes.Project)
+            throw new ArgumentException(DocumentEntityTypes.ProjectFilesClosedMessage);
     }
 
     /// <summary>The 409 rules (WO-2026-11 A-4, D1 and Q11).</summary>
@@ -454,7 +542,30 @@ public class DocumentService : IDocumentService
             $"Files on sub-items cannot be added or removed while the action item is {Label(s)}.",
         DocumentEntityTypes.ActionItemUpdate when parent.UpdateStatus == ActionItemUpdateStatus.Submitted =>
             "This action update has been submitted. Its files cannot be changed.",
+        // 2026-12-08: the records' own locks — a submitted update and a decided / withdrawn
+        // decision are read-only for every role; a decision's files also follow the open-project rule.
+        DocumentEntityTypes.ProjectStatusUpdate when parent.StatusUpdateStatus == ProjectStatusUpdateStatus.Submitted =>
+            StatusUpdateSubmittedFilesMessage,
+        DocumentEntityTypes.ProjectDecision when parent.DecisionStatus == ProjectDecisionStatus.Decided =>
+            DecisionDecidedFilesMessage,
+        DocumentEntityTypes.ProjectDecision when parent.DecisionStatus == ProjectDecisionStatus.Withdrawn =>
+            DecisionWithdrawnFilesMessage,
+        DocumentEntityTypes.ProjectDecision when parent.ProjectAccess is { } access
+                                                 && !ProjectDecisionRules.IsOpenForChanges(access.Status) =>
+            DecisionFilesClosedMessage(access.Status),
         _ => null,
+    };
+
+    public const string StatusUpdateSubmittedFilesMessage = "This status update has been submitted. Its files cannot be changed.";
+    public const string DecisionDecidedFilesMessage = "This decision has been decided. Its files cannot be changed.";
+    public const string DecisionWithdrawnFilesMessage = "This decision has been withdrawn. Its files cannot be changed.";
+
+    /// <summary>The decisions' closed-project reasons (<see cref="ProjectDecisionRules.ClosedReason"/>), worded for files.</summary>
+    public static string DecisionFilesClosedMessage(ProjectStatus status) => status switch
+    {
+        ProjectStatus.PendingApproval => "This project is waiting for approval: files of its decisions cannot be added or removed until the request is approved or rejected.",
+        ProjectStatus.Completed       => "This project is completed: files of its decisions cannot be added or removed.",
+        _                             => "This project is cancelled: files of its decisions cannot be added or removed.",
     };
 
     private static string Label(ActionStatus status) => status == ActionStatus.Done ? "Done" : "Cancelled";
@@ -481,10 +592,21 @@ public class DocumentService : IDocumentService
     private static bool CanDelete(Parent parent, Document doc, DocumentCaller caller, bool isAdmin)
     {
         if (DocumentEntityTypes.IsActionItemType(parent.Type) && !caller.CanEditActionItems) return false;
+        if (DocumentEntityTypes.IsProjectRecordType(parent.Type) && !caller.CanEditProjects) return false;
         if (LockReason(parent) is not null) return false;
 
         return parent.Type switch
         {
+            // 2026-12-08: read-only.
+            DocumentEntityTypes.Project => false,
+            // 2026-12-08: the author of a draft who still manages the project (the update's own canEdit).
+            DocumentEntityTypes.ProjectStatusUpdate =>
+                parent.ProjectAccess is { CanManage: true }
+                && string.Equals(parent.StatusUpdateAuthorId, caller.UserId, StringComparison.Ordinal),
+            // 2026-12-08: the decision's canManage (manages, pending, project open — the locks above).
+            DocumentEntityTypes.ProjectDecision =>
+                parent.ProjectAccess is { } decisionAccess
+                && ProjectDecisionRules.RightsOf(decisionAccess, decides: false, parent.DecisionStatus!.Value, isDeleted: false).CanManage,
             DocumentEntityTypes.ActionItem or DocumentEntityTypes.ActionItemSubItem =>
                 isAdmin
                 || string.Equals(doc.UploadedByUserId, caller.UserId, StringComparison.Ordinal)
@@ -493,7 +615,7 @@ public class DocumentService : IDocumentService
                 string.Equals(parent.UpdateAuthorId, caller.UserId, StringComparison.Ordinal),
             // P-2b (fix 3, B6): whoever manages the project, or the uploader — through a
             // project role only the uploader must also be a manager (P-2 ceiling).
-            DocumentEntityTypes.Project or DocumentEntityTypes.Milestone or DocumentEntityTypes.ProjectRisk =>
+            DocumentEntityTypes.Milestone or DocumentEntityTypes.ProjectRisk =>
                 parent.ProjectAccess is { } access
                 && (access.CanManage
                     || (access.WorkspaceLevel && string.Equals(doc.UploadedByUserId, caller.UserId, StringComparison.OrdinalIgnoreCase))),

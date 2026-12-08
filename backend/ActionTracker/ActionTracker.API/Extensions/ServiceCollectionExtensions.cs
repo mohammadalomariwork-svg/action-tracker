@@ -161,6 +161,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ActionTracker.Application.Features.ProjectStatusUpdates.Interfaces.IStatusUpdateRequestRecorder, ActionTracker.Infrastructure.Services.StatusUpdateRequestRecorder>();
         // WO-2026-12 F-3: project decisions
         services.AddScoped<ActionTracker.Application.Features.ProjectDecisions.Interfaces.IProjectDecisionService, ActionTracker.Application.Features.ProjectDecisions.Services.ProjectDecisionService>();
+        // WO-2026-12 F-4: dependencies (display only; creations serialised by an application lock) and planning periods
+        services.AddScoped<ActionTracker.Application.Features.ProjectDependencies.Interfaces.IProjectDependencyService, ActionTracker.Application.Features.ProjectDependencies.Services.ProjectDependencyService>();
+        services.AddScoped<ActionTracker.Application.Features.ProjectDependencies.Interfaces.IProjectDependencyWriteLock, ActionTracker.Infrastructure.Services.ProjectDependencyWriteLock>();
+        services.AddScoped<ActionTracker.Application.Features.PlanningPeriods.Interfaces.IPlanningPeriodService, ActionTracker.Application.Features.PlanningPeriods.Services.PlanningPeriodService>();
 
         // Work calendars — the cache is process-wide, the service per request
         services.AddSingleton<WorkCalendarCache>();

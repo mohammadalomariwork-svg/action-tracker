@@ -1209,7 +1209,7 @@
         <div class="row mb-3">
           <div class="col-6">
             <label class="form-label" for="wdPrjStatus">Status</label>
-            <select id="wdPrjStatus" class="form-select" [(ngModel)]="projectForm.status"
+            <select id="wdPrjStatus" class="form-select" [(ngModel)]="projectForm.status" (ngModelChange)="onProjectStatusChange()"
                     [attr.aria-describedby]="projectStatusHint ? 'wdPrjStatusHint' : null">
               @for (opt of projectStatusOptions; track opt.value) {
                 <option [ngValue]="opt.value">{{ opt.label }}</option>
@@ -1220,8 +1220,23 @@
             }
           </div>
           <div class="col-6">
-            <label class="form-label">Actual Start</label>
-            <input type="date" class="form-control" [(ngModel)]="projectForm.actualStartDate" />
+            <label class="form-label" for="wdPrjActualStart">Actual Start</label>
+            <input id="wdPrjActualStart" type="date" class="form-control" [(ngModel)]="projectForm.actualStartDate" />
+          </div>
+        </div>
+
+        <!-- Actual End (2026-12-08): only a Completed project has one -->
+        <div class="row mb-3">
+          <div class="col-6">
+            <label class="form-label" for="wdPrjActualEnd">Actual End</label>
+            <input id="wdPrjActualEnd" type="date" class="form-control" [(ngModel)]="projectForm.actualEndDate"
+                   [disabled]="!projectActualEndEnabled" [max]="today()" aria-describedby="wdPrjActualEndHint"
+                   (ngModelChange)="projectFormError = null" />
+          </div>
+          <div class="col-6 d-flex align-items-end">
+            <small id="wdPrjActualEndHint" class="wd-field-hint">
+              {{ projectActualEndEnabled ? projectActualEndHint : projectActualEndLockedHint }}
+            </small>
           </div>
         </div>
       }

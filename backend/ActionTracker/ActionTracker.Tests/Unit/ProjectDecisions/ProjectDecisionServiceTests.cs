@@ -429,6 +429,25 @@ public class ProjectDecisionServiceTests : IDisposable
             (await Refusal(Lead, s => s.GetListAsync(ActivePub, bad, false))).Should().BeOfType<ArgumentException>(bad);
     }
 
+    [Fact]
+    public async Task Every_decision_carries_the_number_of_its_own_files()
+    {
+        // 2026-12-08: files on decisions. The count is of the decision's own files only.
+        var a = Add(ActivePub, "DEC-001");
+        var b = Add(ActivePub, "DEC-002", ProjectDecisionStatus.Decided);
+        foreach (var (type, id, n) in new[] { ("ProjectDecision", a, 2), ("ProjectDecision", b, 1), ("ProjectStatusUpdate", a, 4) })
+            for (var i = 0; i < n; i++)
+                _db.Documents.Add(new Document { Id = Guid.NewGuid(), Name = "f", FileName = "f.pdf", ContentType = "application/pdf", RelatedEntityType = type, RelatedEntityId = id, UploadedByUserId = Lead });
+        _db.SaveChanges();
+        _db.ChangeTracker.Clear();
+
+        var list = (await As(Lead, s => s.GetListAsync(ActivePub, null, false))).Items;
+        list.Single(d => d.Id == a).DocumentCount.Should().Be(2, "a status update's files with the same id are not the decision's");
+        list.Single(d => d.Id == b).DocumentCount.Should().Be(1);
+        (await As(Lead, s => s.GetAsync(ActivePub, a))).DocumentCount.Should().Be(2);
+        (await As(Member, s => s.GetMineAsync(Member))).Single(d => d.Id == a).DocumentCount.Should().Be(2);
+    }
+
     // ── Owner's change 2: the open-project rule ───────────────────────────────
 
     [Fact]

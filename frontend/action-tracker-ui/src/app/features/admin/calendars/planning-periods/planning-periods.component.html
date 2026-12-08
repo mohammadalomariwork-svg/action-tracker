@@ -1,0 +1,230 @@
+<section class="pp" aria-labelledby="pp-heading">
+  <div class="pp-head">
+    <div>
+      <h2 id="pp-heading" class="pp-title" tabindex="-1">Planning periods</h2>
+      <p class="pp-intro">
+        Named ranges of days on one calendar or on every calendar. A <strong>Freeze</strong> period is shaded on the
+        Gantt of every project whose workspace uses that calendar; an <strong>Information</strong> period is not drawn
+        there. Periods do not change working days.
+      </p>
+    </div>
+    <button *appHasPermission="'Calendars'; action: 'Create'" id="pp-new" type="button"
+            class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1"
+            (click)="openNew($any($event.currentTarget))">
+      <i class="bi bi-plus-lg" aria-hidden="true"></i>New period
+    </button>
+  </div>
+
+  <div class="d-flex justify-content-end mb-2">
+    <div class="form-check form-switch mb-0">
+      <input id="pp-show-deleted" class="form-check-input" type="checkbox" role="switch"
+             [checked]="showDeleted()" (change)="toggleDeleted($event)" />
+      <label class="form-check-label small" for="pp-show-deleted">Show deleted</label>
+    </div>
+  </div>
+
+  @if (loading() && periods().length === 0) {
+    <div class="text-center py-4">
+      <div class="spinner-border spinner-border-sm text-primary" role="status">
+        <span class="visually-hidden">Loading planning periods…</span>
+      </div>
+    </div>
+  } @else if (loadFailed()) {
+    <div class="pp-state">
+      <i class="bi bi-cloud-slash" aria-hidden="true"></i>
+      <p class="mb-2">The planning periods could not be loaded.</p>
+      <button type="button" class="btn btn-outline-primary btn-sm" (click)="load()">Try again</button>
+    </div>
+  } @else if (live().length === 0) {
+    <div class="pp-state">
+      <i class="bi bi-calendar-range" aria-hidden="true"></i>
+      <p class="mb-0">No planning periods yet.</p>
+    </div>
+  } @else {
+    <div class="card pp-card">
+      <div class="table-responsive">
+        <table class="table align-middle mb-0 pp-table">
+          <caption class="visually-hidden">Planning periods, earliest first</caption>
+          <thead>
+            <tr>
+              <th scope="col">Period</th>
+              <th scope="col">Dates</th>
+              <th scope="col">Kind</th>
+              <th scope="col">Calendar</th>
+              <th scope="col" class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of live(); track p.id) {
+              <tr [id]="'pp-' + p.id" tabindex="-1" [class.pp-row-inactive]="!p.isActive" [attr.aria-busy]="busyId() === p.id">
+                <td data-label="Period" class="pp-name-cell">
+                  <span class="pp-name">{{ p.name }}</span>
+                  @if (!p.isActive) { &ngsp;<span class="badge bg-secondary ms-1">Inactive</span> }
+                </td>
+                <td data-label="Dates" class="text-nowrap">
+                  {{ range(p) }}
+                  <div class="pp-sub">{{ days(p) }} {{ days(p) === 1 ? 'day' : 'days' }}</div>
+                </td>
+                <td data-label="Kind">
+                  <span class="pp-kind" [class.pp-kind--freeze]="p.kind === 'freeze'">
+                    <i class="bi" [class.bi-snow]="p.kind === 'freeze'" [class.bi-info-circle]="p.kind !== 'freeze'" aria-hidden="true"></i>
+                    {{ kindLabels[p.kind] }}
+                  </span>
+                </td>
+                <td data-label="Calendar">
+                  @if (!p.workCalendarId) {
+                    Every calendar
+                  } @else {
+                    {{ p.workCalendarName ?? 'Calendar' }}
+                    @if (p.workCalendarDeleted) {
+                      <div class="pp-sub"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Calendar deleted — applies to nothing</div>
+                    }
+                  }
+                </td>
+                <td class="text-end pp-actions">
+                  <button *appHasPermission="'Calendars'; action: 'Edit'" type="button" class="btn btn-sm btn-outline-primary"
+                          [id]="'pp-edit-' + p.id" [disabled]="busyId() === p.id"
+                          (click)="openEdit(p, $any($event.currentTarget))">
+                    <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit<span class="visually-hidden"> {{ p.name }}</span>
+                  </button>
+                  <button *appHasPermission="'Calendars'; action: 'Delete'" type="button" class="btn btn-sm btn-outline-danger"
+                          [id]="'pp-delete-' + p.id" [disabled]="busyId() === p.id"
+                          (click)="askDelete(p, $any($event.currentTarget))">
+                    <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete<span class="visually-hidden"> {{ p.name }}</span>
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  @if (showDeleted() && deleted().length > 0) {
+    <div class="mt-4">
+      <h3 class="pp-section-title">Deleted</h3>
+      <div class="card pp-card">
+        <ul class="list-unstyled mb-0 pp-deleted">
+          @for (p of deleted(); track p.id) {
+            <li [id]="'pp-' + p.id" tabindex="-1">
+              <span><span class="pp-name">{{ p.name }}</span> <span class="pp-sub d-inline">{{ range(p) }} · {{ kindLabels[p.kind] }}</span></span>
+              <button *appHasPermission="'Calendars'; action: 'Edit'" type="button" class="btn btn-sm btn-outline-secondary"
+                      [disabled]="busyId() === p.id" (click)="restore(p)">
+                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Restore<span class="visually-hidden"> {{ p.name }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
+    </div>
+  }
+</section>
+
+<!-- ── Drawer ─────────────────────────────────────────────────────────── -->
+@if (drawer(); as mode) {
+  <div class="pp-backdrop" (click)="closeDrawer()"></div>
+  <div #panel class="pp-drawer" role="dialog" aria-modal="true" aria-labelledby="pp-drawer-title"
+       (keydown)="trapTab($event, panel)">
+    <div class="pp-drawer__header">
+      <h2 id="pp-drawer-title" class="pp-drawer__title">
+        @if (editing(); as e) { Edit "{{ e.name }}" } @else { New planning period }
+      </h2>
+      <button type="button" class="pp-close" aria-label="Close" [disabled]="saving()" (click)="closeDrawer()">&#x2715;</button>
+    </div>
+
+    <form class="pp-drawer__body" novalidate (submit)="$event.preventDefault(); save()">
+      <div class="pp-field">
+        <div class="pp-field__top">
+          <label class="form-label pp-label" for="pp-f-name">Name <span aria-hidden="true">*</span></label>
+          <span class="pp-counter" id="pp-c-name">{{ nameLength() }} / {{ nameMax }}<span class="visually-hidden"> characters</span></span>
+        </div>
+        <input id="pp-f-name" type="text" class="form-control form-control-sm" aria-required="true"
+               [attr.maxlength]="nameMax" [value]="form().name" [disabled]="saving()"
+               aria-describedby="pp-c-name" (input)="setText('name', $event)" />
+      </div>
+
+      <div class="pp-dates">
+        <div class="pp-field">
+          <label class="form-label pp-label" for="pp-f-start">Start <span aria-hidden="true">*</span></label>
+          <input id="pp-f-start" type="date" class="form-control form-control-sm" aria-required="true"
+                 [value]="form().startDate" [disabled]="saving()" (change)="setText('startDate', $event)" />
+        </div>
+        <div class="pp-field">
+          <label class="form-label pp-label" for="pp-f-end">End <span aria-hidden="true">*</span></label>
+          <input id="pp-f-end" type="date" class="form-control form-control-sm" aria-required="true"
+                 [value]="form().endDate" [disabled]="saving()" (change)="setText('endDate', $event)" />
+        </div>
+      </div>
+      <p class="pp-help">Both days count. Any day may be chosen — a period need not start or end on a working day.</p>
+
+      <fieldset class="pp-field">
+        <legend class="form-label pp-label">Kind</legend>
+        @for (k of kinds; track k) {
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="pp-kind" [id]="'pp-f-kind-' + k"
+                   [checked]="form().kind === k" [disabled]="saving()" (change)="setKind(k)" />
+            <label class="form-check-label pp-check-label" [for]="'pp-f-kind-' + k">
+              {{ kindLabels[k] }}
+              <span class="pp-help d-block">
+                @if (k === 'freeze') { Shaded on the project Gantt (a change freeze). } @else { Not drawn on the project Gantt (for the roadmap). }
+              </span>
+            </label>
+          </div>
+        }
+      </fieldset>
+
+      <div class="pp-field">
+        <label class="form-label pp-label" for="pp-f-calendar">Calendar</label>
+        <select id="pp-f-calendar" class="form-select form-select-sm" [disabled]="saving()"
+                aria-describedby="pp-calendar-help" (change)="setText('workCalendarId', $event)">
+          <option value="" [selected]="!form().workCalendarId">Every calendar</option>
+          @for (c of calendarChoices(); track c.id) {
+            <option [value]="c.id" [selected]="c.id === form().workCalendarId">{{ c.name }}@if (c.note) { — {{ c.note }} }</option>
+          }
+        </select>
+        <p id="pp-calendar-help" class="pp-help">It applies to the projects of every workspace that uses this calendar (a workspace without its own uses the default).</p>
+      </div>
+
+      <div class="form-check form-switch pp-field">
+        <input id="pp-f-active" class="form-check-input" type="checkbox" role="switch"
+               [checked]="form().isActive" [disabled]="saving()" (change)="setActive($event)" />
+        <label class="form-check-label pp-check-label" for="pp-f-active">Active — an inactive period is kept but shown nowhere</label>
+      </div>
+
+      @if (shownProblems().length > 0) {
+        <div id="pp-problems" class="pp-callout" role="alert" tabindex="-1">
+          @if (shownProblems().length === 1) {
+            {{ shownProblems()[0] }}
+          } @else {
+            <ul class="mb-0 ps-3">
+              @for (p of shownProblems(); track p) { <li>{{ p }}</li> }
+            </ul>
+          }
+        </div>
+      }
+      @if (formError(); as e) {
+        <div id="pp-form-error" class="pp-callout" role="alert" tabindex="-1">{{ e }}</div>
+      }
+
+      <div class="pp-drawer__buttons">
+        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="saving()" (click)="closeDrawer()">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1" [disabled]="saving()">
+          @if (saving()) {
+            <span class="spinner-border spinner-border-sm" role="status"></span>Saving…
+          } @else if (mode === 'new') {
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>Add
+          } @else {
+            <i class="bi bi-floppy" aria-hidden="true"></i>Save
+          }
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+<app-confirm-dialog #deleteDialog
+                    title="Delete planning period"
+                    [message]="deleteMessage()"
+                    confirmLabel="Delete" [danger]="true"
+                    (confirmed)="onDeleteConfirmed($event)" />

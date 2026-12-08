@@ -15,7 +15,8 @@
         "authorName": "Layla Lead",
         "createdAt": "2026-12-07T08:30:00.000Z",
         "updatedAt": "2026-12-07T09:30:00.000Z",
-        "canEdit": true
+        "canEdit": true,
+        "documentCount": 1
       },
       {
         "id": "f2000002-aaaa-4bbb-8ccc-dddddddddddd",
@@ -31,7 +32,8 @@
         "authorUserId": "u-lead",
         "authorName": "Layla Lead",
         "createdAt": "2026-12-03T11:15:00.000Z",
-        "canEdit": false
+        "canEdit": false,
+        "documentCount": 2
       },
       {
         "id": "f2000003-aaaa-4bbb-8ccc-dddddddddddd",
@@ -44,7 +46,8 @@
         "authorUserId": "u-addpm",
         "authorName": "Omar Deputy",
         "createdAt": "2026-11-19T14:00:00.000Z",
-        "canEdit": false
+        "canEdit": false,
+        "documentCount": 0
       }
     ],
     "projectId": "f2000000-1111-4222-8333-444444444444",
@@ -78,7 +81,8 @@
         "authorUserId": "u-lead",
         "authorName": "Layla Lead",
         "createdAt": "2026-12-03T11:15:00.000Z",
-        "canEdit": false
+        "canEdit": false,
+        "documentCount": 2
       },
       {
         "id": "f2000003-aaaa-4bbb-8ccc-dddddddddddd",
@@ -91,7 +95,8 @@
         "authorUserId": "u-addpm",
         "authorName": "Omar Deputy",
         "createdAt": "2026-11-19T14:00:00.000Z",
-        "canEdit": false
+        "canEdit": false,
+        "documentCount": 0
       }
     ],
     "projectId": "f2000000-1111-4222-8333-444444444444",
@@ -144,7 +149,8 @@
     "authorName": "Layla Lead",
     "createdAt": "2026-12-07T08:30:00.000Z",
     "updatedAt": "2026-12-07T09:30:00.000Z",
-    "canEdit": true
+    "canEdit": true,
+    "documentCount": 0
   },
   "submittedNow": {
     "id": "f2000001-aaaa-4bbb-8ccc-dddddddddddd",
@@ -158,7 +164,8 @@
     "authorUserId": "u-lead",
     "authorName": "Layla Lead",
     "createdAt": "2026-12-07T08:35:00.000Z",
-    "canEdit": false
+    "canEdit": false,
+    "documentCount": 0
   },
   "latest": {
     "latest": {
@@ -175,7 +182,8 @@
       "authorUserId": "u-lead",
       "authorName": "Layla Lead",
       "createdAt": "2026-12-03T11:15:00.000Z",
-      "canEdit": false
+      "canEdit": false,
+      "documentCount": 2
     },
     "projectId": "f2000000-1111-4222-8333-444444444444",
     "lastStatusUpdateAt": "2026-12-03T12:15:00.000Z",

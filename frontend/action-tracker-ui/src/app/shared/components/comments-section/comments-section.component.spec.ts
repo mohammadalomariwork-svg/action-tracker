@@ -61,4 +61,25 @@ describe('CommentsSectionComponent (WO-2026-11 P-2b)', () => {
     const el = await render({ canPost: false, canEditOwn: false });
     expect(el.querySelectorAll('.comment-actions').length).toBe(0);
   });
+
+  // 2026-12-08: the project page shows the earlier project comments only when there are any.
+  it('reports the number of comments once they are loaded', async () => {
+    const counts: number[] = [];
+    const comments = jasmine.createSpyObj<CommentService>('CommentService', ['getByEntity']);
+    comments.getByEntity.and.returnValue(of({ success: true, data: [mine, theirs] } as any));
+    await TestBed.configureTestingModule({
+      imports: [CommentsSectionComponent],
+      providers: [
+        { provide: CommentService, useValue: comments },
+        { provide: ToastService, useValue: jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error']) },
+        { provide: AuthService, useValue: { currentUser$: new BehaviorSubject({ userId: 'u-me' }) } },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(CommentsSectionComponent);
+    fixture.componentInstance.countChange.subscribe(n => counts.push(n));
+    fixture.componentRef.setInput('entityType', 'Project');
+    fixture.componentRef.setInput('entityId', 'p1');
+    fixture.detectChanges();
+    expect(counts).toEqual([2]);
+  });
 });

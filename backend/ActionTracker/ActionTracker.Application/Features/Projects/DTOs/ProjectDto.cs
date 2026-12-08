@@ -44,6 +44,9 @@ public class ProjectResponseDto
     public DateTime PlannedEndDate { get; set; }
     public DateTime? ActualStartDate { get; set; }
 
+    /// <summary>2026-12-08: set when the project moved to Completed (or typed since); null otherwise.</summary>
+    public DateTime? ActualEndDate { get; set; }
+
     public decimal? ApprovedBudget { get; set; }
     public string Currency { get; set; } = "AED";
     public bool IsBaselined { get; set; }
@@ -205,6 +208,15 @@ public class ProjectUpdateDto
     public DateTime PlannedStartDate { get; set; }
     public DateTime PlannedEndDate { get; set; }
     public DateTime? ActualStartDate { get; set; }
+
+    /// <summary>
+    /// 2026-12-08: the actual end. <b>Missing (null) keeps the stored value</b> — the screens that
+    /// do not show it never send it. Accepted only when the project is (or becomes) Completed;
+    /// not after today in the workspace calendar's time zone, not before the actual start.
+    /// Moving to Completed without it sets today. See <c>ProjectActualDates</c>.
+    /// </summary>
+    public DateTime? ActualEndDate { get; set; }
+
     public decimal? ApprovedBudget { get; set; }
 
     /// <summary>

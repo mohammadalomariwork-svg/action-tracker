@@ -8,6 +8,7 @@ using ActionTracker.Application.Features.ActionItems.DTOs;
 using ActionTracker.Application.Features.ActionItemUpdates.DTOs;
 using ActionTracker.Application.Features.Auth.DTOs;
 using ActionTracker.Application.Features.Comments.DTOs;
+using ActionTracker.Application.Features.Comments.Services;
 using ActionTracker.Domain.Constants;
 using ActionTracker.Domain.Entities;
 using ActionTracker.Domain.Enums;
@@ -409,7 +410,7 @@ public class ActionItemUpdatesControllerIntegrationTests
         var publicItem = await AddItemAsync(new[] { owner.UserId }, Array.Empty<string>());
         var privateItem = await AddItemAsync(new[] { owner.UserId }, Array.Empty<string>(), isPrivate: true);
 
-        Guid projectId, oldCommentId;
+        Guid projectId, oldCommentId, oldProjectCommentId;
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -429,9 +430,17 @@ public class ActionItemUpdatesControllerIntegrationTests
                 Content = "written before A-3", AuthorUserId = owner.UserId, CreatedAt = DateTime.UtcNow,
             };
             db.Comments.Add(old);
+            // 2026-12-08: a project comment written before project comments became read-only.
+            var oldOnProject = new Comment
+            {
+                Id = Guid.NewGuid(), RelatedEntityType = "Project", RelatedEntityId = project.Id,
+                Content = "written before 2026-12-08", AuthorUserId = owner.UserId, CreatedAt = DateTime.UtcNow,
+            };
+            db.Comments.Add(oldOnProject);
             await db.SaveChangesAsync();
             projectId = project.Id;
             oldCommentId = old.Id;
+            oldProjectCommentId = oldOnProject.Id;
         }
 
         // Action items: reads still work, writes are refused with the reason.
@@ -455,13 +464,21 @@ public class ActionItemUpdatesControllerIntegrationTests
         (await SendAsync(HttpMethod.Post, $"/api/comments?entityType=Project&entityId={projectId}", stranger, Body("x")))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
 
-        var created = await SendAsync(HttpMethod.Post, $"/api/comments?entityType=Project&entityId={projectId}", owner, Body("member note"));
-        created.StatusCode.Should().Be(HttpStatusCode.Created);
-        var comment = await ReadAsync<CommentResponseDto>(created);
-        (await SendAsync(HttpMethod.Put, $"/api/comments/{comment.Id}", stranger, Body("x"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await SendAsync(HttpMethod.Delete, $"/api/comments/{comment.Id}", stranger)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await SendAsync(HttpMethod.Put, $"/api/comments/{comment.Id}", owner, Body("member note, edited"))).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await SendAsync(HttpMethod.Delete, $"/api/comments/{comment.Id}", owner)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        // 2026-12-08: project comments are read-only — the member reads the earlier one; new comments,
+        // edits and deletes are refused with the reason (the stranger still gets 404 first).
+        var listed = await ReadAsync<List<CommentResponseDto>>(
+            await SendAsync(HttpMethod.Get, $"/api/comments?entityType=Project&entityId={projectId}", owner));
+        listed.Should().ContainSingle().Which.Content.Should().Be("written before 2026-12-08");
+        var refused = await SendAsync(HttpMethod.Post, $"/api/comments?entityType=Project&entityId={projectId}", owner, Body("member note"));
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await MessageAsync(refused)).Should().Be(CommentService.ProjectWritesRefusedMessage);
+        (await SendAsync(HttpMethod.Put, $"/api/comments/{oldProjectCommentId}", stranger, Body("x"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await SendAsync(HttpMethod.Delete, $"/api/comments/{oldProjectCommentId}", stranger)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await SendAsync(HttpMethod.Put, $"/api/comments/{oldProjectCommentId}", owner, Body("edited"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await SendAsync(HttpMethod.Delete, $"/api/comments/{oldProjectCommentId}", owner)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadAsync<List<CommentResponseDto>>(
+            await SendAsync(HttpMethod.Get, $"/api/comments?entityType=Project&entityId={projectId}", owner)))
+            .Should().ContainSingle().Which.Content.Should().Be("written before 2026-12-08");
     }
 
     // ── Swagger ───────────────────────────────────────────────────────────────

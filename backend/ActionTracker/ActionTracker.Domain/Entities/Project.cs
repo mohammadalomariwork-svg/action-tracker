@@ -43,6 +43,13 @@ public class Project
     /// <summary>Set when project goes Active.</summary>
     public DateTime? ActualStartDate { get; set; }
 
+    /// <summary>
+    /// 2026-12-08: the day the project actually ended. Set to today when it moves to Completed
+    /// (unless the same save supplies it), editable while Completed; null on every other status
+    /// and on projects completed before the column existed. See <c>ProjectActualDates</c>.
+    /// </summary>
+    public DateTime? ActualEndDate { get; set; }
+
     /// <summary>Decimal, nullable at creation. Currency is always AED.</summary>
     public decimal? ApprovedBudget { get; set; }
 

@@ -1,5 +1,7 @@
 import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
@@ -13,6 +15,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
 import { HasPermissionDirective } from '../../../shared';
 import { todayIso } from '../../../shared/utils/work-calendar.util';
 import { CalendarEditorComponent } from './calendar-editor/calendar-editor.component';
+import { PlanningPeriodsComponent } from './planning-periods/planning-periods.component';
 import {
   apiErrorMessage,
   formatDateRange,
@@ -35,6 +38,8 @@ type PendingAction =
  * Lists the working calendars with their week, hours, exceptions and the
  * workspaces using them; create / edit in a drawer; set default; soft delete and restore.
  * Page pattern copied from `DataSyncComponent`.
+ * WO-2026-12 F-4: a second tab, Planning periods (`?tab=periods`, `PlanningPeriodsComponent`);
+ * the calendars are loaded on either tab (the period form names them).
  */
 @Component({
   selector: 'app-calendars',
@@ -48,6 +53,8 @@ type PendingAction =
     ConfirmDialogComponent,
     HasPermissionDirective,
     CalendarEditorComponent,
+    RouterLink,
+    PlanningPeriodsComponent,
   ],
   templateUrl: './calendars.component.html',
   styleUrl: './calendars.component.scss',
@@ -56,6 +63,11 @@ export class CalendarsComponent implements OnInit {
   private readonly service     = inject(WorkCalendarService);
   private readonly toast       = inject(ToastService);
   private readonly permissions = inject(PermissionStateService);
+  private readonly route       = inject(ActivatedRoute);
+
+  /** F-4: the open tab — `?tab=periods`, else the calendars. */
+  private readonly queryParams = toSignal(this.route.queryParamMap);
+  readonly tab = computed<'calendars' | 'periods'>(() => this.queryParams()?.get('tab') === 'periods' ? 'periods' : 'calendars');
 
   private readonly confirmDialog = viewChild.required(ConfirmDialogComponent);
 

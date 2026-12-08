@@ -1,5 +1,6 @@
 import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 
@@ -8,6 +9,9 @@ import { ProjectStatusUpdateService } from '../../../../services/project-status-
 import { PermissionStateService } from '../../../permissions/services/permission-state.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { DocumentsSectionComponent } from '../../../../shared/components/documents-section/documents-section.component';
+import { StagedFilesComponent } from '../../../../shared/components/staged-files/staged-files.component';
+import { DocumentService } from '../../../../core/services/document.service';
 import { isShownHere } from '../../../../core/http/server-reason';
 import {
   ProjectStatusUpdate, ProjectStatusUpdateList, ProjectStatusUpdateState,
@@ -30,6 +34,19 @@ class StubConfirmDialogComponent {
   open(): void { this.opened++; }
 }
 
+/** Stand-in for the files panel (the real one loads through `DocumentService`). */
+@Component({ selector: 'app-documents-section', standalone: true, template: '' })
+class StubDocumentsSectionComponent {
+  readonly entityType = input('');
+  readonly entityId = input('');
+  readonly canUpload = input(true);
+  readonly canDelete = input(true);
+  readonly lockedNote = input<string | null>(null);
+  readonly maxFiles = input<number | null>(null);
+  readonly compact = input(false);
+  readonly countChange = output<number>();
+}
+
 const PROJECT = F2.managerList.projectId;
 const clone = <T>(v: unknown): T => JSON.parse(JSON.stringify(v)) as T;
 const managerList = () => clone<ProjectStatusUpdateList>(F2.managerList);
@@ -42,6 +59,7 @@ const staleEmpty = () => clone<ProjectStatusUpdateList>(F2.staleEmptyList);
 describe('ProjectStatusUpdatesComponent (WO-2026-12 F-2)', () => {
   let fixture: ComponentFixture<ProjectStatusUpdatesComponent>;
   let svc: jasmine.SpyObj<ProjectStatusUpdateService>;
+  let docSvc: jasmine.SpyObj<DocumentService>;
   let toast: jasmine.SpyObj<ToastService>;
   let granted: Set<string>;
   let states: ProjectStatusUpdateState[];
@@ -54,6 +72,7 @@ describe('ProjectStatusUpdatesComponent (WO-2026-12 F-2)', () => {
       imports: [ProjectStatusUpdatesComponent],
       providers: [
         { provide: ProjectStatusUpdateService, useValue: svc },
+        { provide: DocumentService, useValue: docSvc },
         { provide: ToastService, useValue: toast },
         {
           provide: PermissionStateService,
@@ -65,8 +84,8 @@ describe('ProjectStatusUpdatesComponent (WO-2026-12 F-2)', () => {
       ],
     })
       .overrideComponent(ProjectStatusUpdatesComponent, {
-        remove: { imports: [ConfirmDialogComponent] },
-        add: { imports: [StubConfirmDialogComponent] },
+        remove: { imports: [ConfirmDialogComponent, DocumentsSectionComponent] },
+        add: { imports: [StubConfirmDialogComponent, StubDocumentsSectionComponent] },
       })
       .compileComponents();
     fixture = TestBed.createComponent(ProjectStatusUpdatesComponent);
@@ -109,6 +128,7 @@ describe('ProjectStatusUpdatesComponent (WO-2026-12 F-2)', () => {
     svc = jasmine.createSpyObj<ProjectStatusUpdateService>('ProjectStatusUpdateService',
       ['list', 'latest', 'create', 'update', 'submit', 'delete', 'request']);
     toast = jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error', 'info', 'warning']);
+    docSvc = jasmine.createSpyObj<DocumentService>('DocumentService', ['getByEntity', 'upload', 'download', 'delete']);
   });
 
   it('shows the latest update on top, the history below, and the own draft with its buttons', async () => {
@@ -125,7 +145,8 @@ describe('ProjectStatusUpdatesComponent (WO-2026-12 F-2)', () => {
     const rows = Array.from(latest.querySelectorAll('.psu-dl__row')).map(r => text(r.querySelector('dt')));
     expect(rows).toEqual(['Done', 'Next', 'Ask of the sponsor']);
     expect(latest.querySelector('dd')!.textContent).toBe('Design signed off.\nTwo of three sites surveyed.');
-    expect(latest.querySelectorAll('button').length).toBe(0);
+    // No write button on a submitted update — only its files toggle (2026-12-08).
+    expect(Array.from(latest.querySelectorAll('button')).map(b => b.id)).toEqual(['psu-filesbtn-f2000002-aaaa-4bbb-8ccc-dddddddddddd']);
 
     const history = el.querySelectorAll('.psu-list > .psu-entry');
     expect(history.length).toBe(1);
@@ -406,6 +427,7 @@ describe('ProjectStatusUpdatesComponent (WO-2026-12 F-2)', () => {
       imports: [ProjectStatusUpdatesComponent],
       providers: [
         { provide: ProjectStatusUpdateService, useValue: svc },
+        { provide: DocumentService, useValue: docSvc },
         { provide: ToastService, useValue: toast },
         { provide: PermissionStateService, useValue: { permissions$: new BehaviorSubject<unknown[]>([]), hasPermission: () => true } },
       ],
@@ -422,4 +444,165 @@ describe('ProjectStatusUpdatesComponent (WO-2026-12 F-2)', () => {
     fixture.detectChanges();
     expect(el.querySelector('#psu-latest')).not.toBeNull();
   });
+  // ── Files (2026-12-08: they replace the project's own files) ─────────────
+  describe('files', () => {
+    const DRAFT = F2.draft.id;
+    const LATEST = 'f2000002-aaaa-4bbb-8ccc-dddddddddddd';
+    const OLDER = 'f2000003-aaaa-4bbb-8ccc-dddddddddddd';
+    const pdf = new File(['%PDF-1.4'], 'minutes.pdf', { type: 'application/pdf' });
+    const docx = new File(['x'], 'plan.v2.docx');
+
+    const toggle = (id: string) => el.querySelector<HTMLButtonElement>(`#psu-filesbtn-${id}`);
+    const panel = (id: string) => fixture.debugElement.query(By.css(`#psu-files-${id} app-documents-section`))
+      ?.componentInstance as StubDocumentsSectionComponent | undefined;
+    const staged = () => fixture.debugElement.query(By.directive(StagedFilesComponent)).componentInstance as StagedFilesComponent;
+    async function settle(): Promise<void> {
+      for (let i = 0; i < 3; i++) { await fixture.whenStable(); await new Promise(r => setTimeout(r)); fixture.detectChanges(); }
+    }
+
+    it('shows "Files (n)" where an update has files or its author may still attach some', async () => {
+      await render(managerList());
+      expect(text(toggle(DRAFT))).toBe('Files of this update (1)');
+      expect(text(toggle(LATEST))).toBe('Files of this update (2)');
+      expect(toggle(OLDER)).toBeNull();
+      expect(panel(DRAFT)).toBeUndefined();
+
+      toggle(DRAFT)!.click();
+      toggle(LATEST)!.click();
+      fixture.detectChanges();
+      expect(toggle(DRAFT)!.getAttribute('aria-expanded')).toBe('true');
+      const own = panel(DRAFT)!;
+      expect([own.entityType(), own.entityId(), own.canUpload(), own.canDelete(), own.maxFiles(), own.compact()])
+        .toEqual(['ProjectStatusUpdate', DRAFT, true, true, 10, true]);
+      const submitted = panel(LATEST)!;
+      expect([submitted.entityType(), submitted.canUpload(), submitted.canDelete()]).toEqual(['ProjectStatusUpdate', false, false]);
+
+      // The open panel's count wins over the list's.
+      own.countChange.emit(3);
+      fixture.detectChanges();
+      expect(text(toggle(DRAFT))).toBe('Files of this update (3)');
+      toggle(DRAFT)!.click();
+      fixture.detectChanges();
+      expect(panel(DRAFT)).toBeUndefined();
+    });
+
+    it('makes the own draft\'s files read-only without Projects.Edit or once the author may no longer write', async () => {
+      await render(managerList(), ['Projects.View']);
+      toggle(DRAFT)!.click();
+      fixture.detectChanges();
+      expect([panel(DRAFT)!.canUpload(), panel(DRAFT)!.canDelete()]).toEqual([false, false]);
+
+      TestBed.resetTestingModule();
+      const list = managerList();
+      list.canWrite = false;
+      await render(list);
+      toggle(DRAFT)!.click();
+      fixture.detectChanges();
+      expect([panel(DRAFT)!.canUpload(), panel(DRAFT)!.canDelete()]).toEqual([false, false]);
+    });
+
+    it('offers "Attach files" only in the new-update form', async () => {
+      await render(staleEmpty());
+      expect(form()!.querySelector('app-staged-files')).not.toBeNull();
+      TestBed.resetTestingModule();
+      await render(managerList());
+      button(el.querySelector('.psu-entry--draft')!, 'Edit')!.click();
+      fixture.detectChanges();
+      expect(form()!.querySelector('app-staged-files')).toBeNull();
+    });
+
+    it('Save draft with staged files creates the draft, then uploads each file, and submits nothing', async () => {
+      await render(staleEmpty());
+      type('psu-f-done', 'Vendor demo held.');
+      staged().files.set([pdf, docx]);
+      fixture.detectChanges();
+      const order: string[] = [];
+      svc.create.and.callFake(() => { order.push('create'); return of({ success: true, data: clone<ProjectStatusUpdate>(F2.draft) } as any); });
+      docSvc.upload.and.callFake((_t, _i, name) => { order.push('upload ' + name); return of({ success: true, data: {} } as any); });
+      svc.list.and.returnValue(of({ success: true, data: managerList() } as any));
+
+      button(form()!, 'Save draft')!.click();
+      await settle();
+
+      expect(order).toEqual(['create', 'upload minutes', 'upload plan.v2']);
+      expect(svc.create).toHaveBeenCalledOnceWith(PROJECT, jasmine.objectContaining({ done: 'Vendor demo held.', submit: false }));
+      expect(docSvc.upload.calls.allArgs()).toEqual([
+        ['ProjectStatusUpdate', DRAFT, 'minutes', pdf], ['ProjectStatusUpdate', DRAFT, 'plan.v2', docx],
+      ]);
+      expect(svc.submit).not.toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalledWith('Draft saved with its files. Only you can see it.');
+      expect(fixture.componentInstance.staged()).toEqual([]);
+    });
+
+    it('Submit with staged files names them in the question, then creates a draft, uploads, and submits', async () => {
+      await render(staleEmpty());
+      type('psu-f-headlineIssue', 'Switch delivery may slip');
+      staged().files.set([pdf]);
+      fixture.detectChanges();
+      button(form()!, 'Submit')!.click();
+      fixture.detectChanges();
+      const d = dialog('Submit status update');
+      expect(d.message()).toBe('Submit this status update with its file? Everyone who can see this project will see it, ' +
+        'and it cannot be changed or deleted afterwards — by anyone.');
+
+      const order: string[] = [];
+      svc.create.and.callFake(() => { order.push('create'); return of({ success: true, data: clone<ProjectStatusUpdate>(F2.draft) } as any); });
+      docSvc.upload.and.callFake(() => { order.push('upload'); return of({ success: true, data: {} } as any); });
+      svc.submit.and.callFake(() => { order.push('submit'); return of({ success: true, data: clone<ProjectStatusUpdate>(F2.submittedNow) } as any); });
+      svc.list.and.returnValue(of({ success: true, data: managerList() } as any));
+      d.confirmed.emit(true);
+      await settle();
+
+      expect(order).toEqual(['create', 'upload', 'submit']);
+      expect(svc.create).toHaveBeenCalledOnceWith(PROJECT, jasmine.objectContaining({ headlineIssue: 'Switch delivery may slip', submit: false }));
+      expect(svc.submit).toHaveBeenCalledOnceWith(PROJECT, DRAFT);
+      expect(toast.success).toHaveBeenCalledWith('Status update submitted with its files.');
+    });
+
+    it('names the files of a draft in the submit question', async () => {
+      await render(managerList());
+      button(el.querySelector('.psu-entry--draft')!, 'Submit')!.click();
+      fixture.detectChanges();
+      expect(dialog('Submit status update').message()).toBe('Submit this status update with its file? Everyone who can see ' +
+        'this project will see it, and it cannot be changed or deleted afterwards — by anyone.');
+    });
+
+    it('keeps the draft when an upload fails, says which file and that it was not submitted', async () => {
+      await render(staleEmpty());
+      type('psu-f-done', 'Vendor demo held.');
+      staged().files.set([pdf, docx]);
+      fixture.detectChanges();
+      const err = httpError(409, 'Files can no longer be added to or removed from a submitted status update.');
+      svc.create.and.returnValue(of({ success: true, data: clone<ProjectStatusUpdate>(F2.draft) } as any));
+      docSvc.upload.and.returnValues(of({ success: true, data: {} } as any), throwError(() => err));
+      svc.list.and.returnValue(of({ success: true, data: managerList() } as any));
+      button(form()!, 'Submit')!.click();
+      fixture.detectChanges();
+      dialog('Submit status update').confirmed.emit(true);
+      await settle();
+
+      expect(svc.submit).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledOnceWith('The status update was saved as a draft, but “plan.v2.docx” could not be ' +
+        `attached: ${err.error.message} It was not submitted.`);
+      expect(isShownHere(err)).toBeTrue();
+      expect(svc.list).toHaveBeenCalledTimes(2);
+      expect(fixture.componentInstance.staged()).toEqual([]);
+    });
+
+    it('keeps the form when the draft itself is refused and uploads nothing', async () => {
+      await render(staleEmpty());
+      type('psu-f-done', 'Vendor demo held.');
+      staged().files.set([pdf]);
+      fixture.detectChanges();
+      const err = httpError(409, 'You already have a draft status update for this project.');
+      svc.create.and.returnValue(throwError(() => err));
+      button(form()!, 'Save draft')!.click();
+      await settle();
+
+      expect(docSvc.upload).not.toHaveBeenCalled();
+      expect(text(el.querySelector('#psu-form-error'))).toBe(err.error.message);
+      expect(fixture.componentInstance.staged()).toEqual([pdf]);
+    });
+  });
+
 });

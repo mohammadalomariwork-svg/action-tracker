@@ -15,7 +15,9 @@ namespace ActionTracker.API.Controllers;
 /// the caller is not part of → 404). Any other entity type is 400.
 /// <c>ActionItem</c> comments are read-only here since WO-2026-11 A-3: posting,
 /// editing or deleting one is 400 — action items use Action Updates
-/// (<c>/api/action-items/{id}/updates</c>).
+/// (<c>/api/action-items/{id}/updates</c>). <c>Project</c> comments are read-only the same
+/// way since 2026-12-08 (status updates and decisions took their place); milestone and risk
+/// comments are unchanged.
 /// </summary>
 [ApiController]
 [Route("api/comments")]

@@ -295,3 +295,19 @@
   .psu-dl__row { grid-template-columns: 1fr; gap: 0.1rem; }
   .psu-form__buttons { width: 100%; .btn { flex: 1 1 0; justify-content: center; } }
 }
+
+// ── Files of an update (2026-12-08) ─────────────────────────────────────────
+.psu-files-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.35rem;
+  padding: 0.1rem 0.25rem;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+  &:hover { text-decoration: underline; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+}
+.psu-files { margin-top: 0.5rem; }

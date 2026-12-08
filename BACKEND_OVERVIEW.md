@@ -1,6 +1,6 @@
 # KU Action Tracker - Backend Overview
 
-> Last updated: 2026-12-07 (WO-2026-12 F-3 — project decisions: new `ProjectDecisionsController` (`/api/projects/{projectId}/decisions`) and `DecisionsController` (`GET /api/decisions/mine`), entity `ProjectDecision`, enum `ProjectDecisionStatus`, `IProjectDecisionService`, `DecisionPeople`, `DecisionRules`, `IProjectAccessService.EnsureCanDecideAsync` / `GetDecisionRightsAsync`, three notifications, templates `Project.DecisionRaised` / `Project.DecisionDecided`, config `Portfolio:DecisionOldAfterDays`, migration `Add_ProjectDecisions` (applied to ActionsCenter 2026-12-07). Before: WO-2026-12 F-2 — project status updates, the stale rule and "Request status update")
+> Last updated: 2026-12-08 (Project actual end date: new nullable `Projects.ActualEndDate` (migration `Add_Project_ActualEndDate`, applied to ActionsCenter 2026-12-08 ~11:41 UTC+4), set to today when a project moves to Completed unless the same PUT sends it, `actualEndDate` on every project response and on the PUT (missing keeps; only on Completed, not after today, not before the actual start — `ProjectActualDates`, 400 with the reason). Earlier the same day: WO-2026-12 F-4 — cross-project dependencies (display only) and planning periods: new `ProjectDependenciesController` (`/api/projects/{projectId}/dependencies`: list, candidates, create, delete — `Projects.View` / `Projects.Edit` + the manage right on the successor's open project; no self-link, duplicate or loop; slack and conflict by `DependencyRules`), `PlanningPeriodsController` (`/api/planning-periods`, `Calendars.*`) and `ProjectPlanningPeriodsController` (`GET /api/projects/{projectId}/planning-periods`, `Projects.View`); entities `ProjectDependency` (read only by someone who sees both ends; cascade with project / milestone delete and project restore — `ProjectDependencyCascade`) and `PlanningPeriod`; `IProjectAccessService.EnsureCanManageDependencyAsync`; `IProjectDependencyWriteLock`; migration `Add_ProjectDependencies_PlanningPeriods` (two new tables), applied to ActionsCenter 2026-12-08 (~11:27 UTC+4). Earlier the same day: Comments and files on the project itself are read-only — `/api/comments` and `/api/documents` refuse new, changed or deleted `Project` comments and files with 400 and a reason, earlier ones stay readable; files on status updates and decisions instead — `DocumentEntityTypes` gains `ProjectStatusUpdate` / `ProjectDecision` (`Projects.View` / `Projects.Edit`, the author's draft / a pending decision of an open project, 10 per record), `documentCount` on `ProjectStatusUpdateDto` / `ProjectDecisionDto`; no migration. Before that, 2026-12-07: WO-2026-12 F-3 — project decisions: new `ProjectDecisionsController` (`/api/projects/{projectId}/decisions`) and `DecisionsController` (`GET /api/decisions/mine`), entity `ProjectDecision`, enum `ProjectDecisionStatus`, `IProjectDecisionService`, `DecisionPeople`, `DecisionRules`, `IProjectAccessService.EnsureCanDecideAsync` / `GetDecisionRightsAsync`, three notifications, templates `Project.DecisionRaised` / `Project.DecisionDecided`, config `Portfolio:DecisionOldAfterDays`, migration `Add_ProjectDecisions` (applied to ActionsCenter 2026-12-07). Before: WO-2026-12 F-2 — project status updates, the stale rule and "Request status update")
 
 ## Tech Stack
 
@@ -89,7 +89,7 @@ ActionTracker.Domain/         -> Entities, Enums, Constants
 
 ---
 
-## API Controllers & Endpoints (38 Controllers)
+## API Controllers & Endpoints (41 Controllers)
 
 ### AuthController (`/api/auth`)
 | Method | Endpoint | Description |
@@ -235,7 +235,7 @@ inactive."); an empty `userName` is filled from the user.
 | POST | `/` | Create objective. The DTO now accepts an optional `StrategicPlanId`: when supplied, the service validates the plan exists, isn't archived, isn't locked, and the request's `OrgUnitId` is inside the plan's subtree (via `IOrgUnitScopeResolver.GetDescendantOrgUnitIdsAsync`) — then attaches the objective to that plan directly. Lets the Strategy page create objectives in sub-units that don't have their own plan while keeping them linked to the parent plan. When `StrategicPlanId` is omitted (admin / legacy flow) the service falls back to auto-linking the new row to the org unit's newest non-archived plan, or `null` if none exists. |
 | GET | `/{id}` | Single project. **`Projects.View`** (P-2) |
 | POST | `/` | Create project (status=Draft). **`Projects.Create`** (P-2). The workspace must be one the caller sees at workspace level (404 otherwise, D12). P-2: `additionalManagerUserIds`, `viewerUserIds`, `teamMemberUserIds`; sponsors any active user. Planned start / end: Refused with 400 when a created or changed date is not a working day in the workspace calendar (WO-2026-11 C-3, see "Working-day rule" below). Optional `internalClassificationId` (WO-2026-11 P-1): an active, live classification of the project's workspace, else 400 |
-| PUT | `/{id}` | Update project. **`Projects.Edit`** (P-2) and the manage right (403 for a sponsor, viewer or team member reaching it only through their role). P-2: the three people lists (missing keeps), sponsors as before (full list); a project-only PM cannot change the lead (403, checked before the PM-list rule). Changed planned start / end: Refused with 400 when a created or changed date is not a working day in the workspace calendar (WO-2026-11 C-3, see "Working-day rule" below); the actual start date is not checked. WO-2026-11 P-1: `internalClassificationId` sets the internal classification (the one the project already has is accepted even when inactive), `clearInternalClassification: true` removes it, leaving both out keeps it; both at once 400. Accepted in every status this update accepts — a label outside the date freeze and the approval workflows |
+| PUT | `/{id}` | Update project. **`Projects.Edit`** (P-2) and the manage right (403 for a sponsor, viewer or team member reaching it only through their role). P-2: the three people lists (missing keeps), sponsors as before (full list); a project-only PM cannot change the lead (403, checked before the PM-list rule). Changed planned start / end: Refused with 400 when a created or changed date is not a working day in the workspace calendar (WO-2026-11 C-3, see "Working-day rule" below); the actual start date is not checked. WO-2026-11 P-1: `internalClassificationId` sets the internal classification (the one the project already has is accepted even when inactive), `clearInternalClassification: true` removes it, leaving both out keeps it; both at once 400. Accepted in every status this update accepts — a label outside the date freeze and the approval workflows. **Actual end (2026-12-08):** `actualEndDate` — missing keeps the stored value; only on a project that is or becomes Completed in this save; not after today (the workspace calendar's time zone), not before the actual start; a move into Completed without it records today (`ProjectActualDates`, 400 `ProjectRuleViolationException` with the reason; see the Project entity) |
 | GET | `/{id}/stats` | Project statistics (milestones, action items, rates). **`Projects.View`** (P-2) |
 | GET | `/{id}/schedule-changes` | WO-2026-11 P-4b (AM-6 rule 6). **`Projects.View`**; 404 for a hidden project (read through the query filters — a private project's list follows the project's visibility). `ProjectScheduleChangesDto`: `hasBaseline`, the project's baseline dates and `changes` newest first (`ProjectScheduleChangeDto`: record type / id / code / name, `recordAvailable` — the record is still live and visible —, old / new start and end, `startShiftDays` / `endShiftDays`, `changedByUserId` / `changedByName`, `changedAt`, `cause` Direct / ApprovedRequest / FollowsProject / WidenedForItem / FollowsMilestone (WO-2026-11 P-3), `reason`, `workflowRequestId`) |
 | GET | `/{id}/date-conflicts` | WO-2026-11 P-4 (rule 6). **`Projects.View`**; 404 for a hidden project. Read-only report (`ProjectDateConflictsDto`): the project's planned dates, `plannedDatesFrozen` (per caller since P-4b), `milestonesOutsideProject` (`startsBeforeProject` / `endsAfterProject`), `itemsOutsideMilestone` (the milestone's dates and which side: `startBeforeMilestone` / `startAfterMilestone` / `endBeforeMilestone` / `endAfterMilestone`), `itemsWithoutMilestone` (live project items with none), `conflictCount` (the first two lists). Changes nothing — legacy conflicts are only reported |
@@ -456,6 +456,11 @@ the same rules; client copy `shared/utils/project-status-update-rules.util.ts` �
 like actual dates); it is stored as the day. Writes follow the manage right on every project status (no open-project rule, like risks);
 an author who no longer manages the project still sees their draft (`canEdit` false) and gets 403 on writes.
 
+**Files (2026-12-08).** Through `/api/documents` with `entityType=ProjectStatusUpdate` (see DocumentsController): the author adds and
+removes them while the update is a draft (the update's `canEdit`), read-only for everyone once submitted (409); 10 per update. Every
+update in the list, `latest` and the write answers carries **`documentCount`** (one grouped query). A new update with files is saved as
+a draft, the files uploaded, then submitted — the client does that; the routes are unchanged.
+
 **Drafts and submitted updates (as action updates, A-3).** A draft is visible to its author only — **in the `ProjectStatusUpdate` query
 filter** (`Status == Submitted || AuthorUserId == CurrentUserId`; null user = system context), so every route answers 404 for someone else's
 draft, Admin included; do not reach the table with `IgnoreQueryFilters()` in request code. One live draft per author and project (filtered
@@ -515,7 +520,13 @@ the next number (LocalDB: 5 parallel raises → 5 codes).
 
 **Rights and flags** (`IProjectAccessService`; `ProjectDecisionRules.RightsOf`; `OwnershipRuleTests` checks flag = guard per persona and
 project status): each decision carries `canManage` (edit and delete succeed), `canWithdraw`, `canDecide`, `canRestore` (on a deleted one)
-from `GetDecisionRightsAsync`; the list carries `canRaise`. Plus `isOld`, `isOverdue`, `daysPending`.
+from `GetDecisionRightsAsync`; the list carries `canRaise`. Plus `isOld`, `isOverdue`, `daysPending`, and since 2026-12-08
+**`documentCount`** (one grouped query, also on `/api/decisions/mine`).
+
+**Files (2026-12-08).** Through `/api/documents` with `entityType=ProjectDecision` (see DocumentsController): whoever manages the
+project adds and removes them while the decision is pending and the project open — the decision's `canManage`; read-only for everyone
+once decided or withdrawn and while the project is Pending Approval / Completed / Cancelled (409); 10 per decision. The decision owner
+and the sponsors read them (the Decide dialog lists them).
 
 **Old and overdue** — `DecisionRules` in `Features/Dashboard/DashboardRules.cs` (function + predicate, **change both together**;
 `DecisionRulesTests` holds them equal over a status × date matrix): **old** = pending for more than `Portfolio:DecisionOldAfterDays`
@@ -537,6 +548,68 @@ Links `/projects/{id}?view=decisions`; every e-mail placeholder HTML-encoded (`B
 the four acceptance points — an owner who does not see the project refused, a team member cannot raise, a sponsor decides, stats =
 the list's rows — plus a private project 404 on every route, the working-day rule, the open-project rule, the notifications, 401 / 403,
 "mine", Swagger).
+
+### ProjectDependenciesController (`/api/projects/{projectId}/dependencies`) — WO-2026-12 F-4
+Cross-project dependencies, **display only**: a dependency never moves, checks or refuses a date.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/` | The project's dependencies that the caller sees at **both** ends (`ProjectDependencyListDto`: `needs` — this project or one of its milestones is the successor, the other end another project; `neededBy` — the other way round; `inside` — milestone to milestone within this project; `canAdd`; `closedReason` — only for a caller who manages the project while it is closed). Each row (`ProjectDependencyDto`): `predecessor` / `successor` (`DependencyEndDto`: project id / code / name / status, milestone id / code / name / gate / key when the end is a milestone, `date` — the predecessor's planned finish or the successor's planned start), `note`, `slackWorkingDays`, `isConflict`, `createdByUserId` / `createdByName` / `createdAt`, `canDelete`. **`Projects.View`**; 404 for a hidden project |
+| GET | `/candidates?search=` | The projects a dependency can point at — the caller's project list (workspace membership plus project roles; every project for the privileged roles), code or name containing `search` (any case), this project first (`isThisProject`), then by code, at most 50 others (`hasMore`), each with its live milestones except the General one. **`Projects.Edit`** + the manage right |
+| POST | `/` | Adds a dependency whose successor is this project (`predecessorProjectId`, `predecessorMilestoneId?`, `successorMilestoneId?`, `note?` ≤ 500). 201 with the row. **`Projects.Edit`** + the manage right on this project (403 with the reason) while it is **Draft / Active / On Hold** (409 with the reason otherwise); 404 for a hidden project; 400 for the values (note, no predecessor, a self-link, a predecessor project the caller cannot see — answered like one that does not exist —, a milestone of another project, a General milestone); 409 for a duplicate or a loop (the message names it) |
+| DELETE | `/{dependencyId}` | Soft-deletes a dependency of this project (either end). 204. **`Projects.Edit`** + the manage right on the **successor's** project while it is open (403 / 409 as above); 404 for a hidden project or dependency, and when someone else deleted it first (`IsDeleted` is a concurrency token) |
+
+**Rules** (`Features/ProjectDependencies/ProjectDependencyRules.cs`; client copy of the field rules and messages
+`shared/utils/project-dependency.util.ts` — **change both together**). The ends differ: inside one project only one milestone to another
+(a project to itself or to one of its own milestones is refused); the General milestone is never an end. No duplicate (one live row per
+pair of ends — also the filtered unique index `IX_ProjectDependencies_Ends_Live`). **No loop** (`FindCycle`): worked on start / finish
+events — a dependency means the predecessor finishes before the successor starts, and every milestone lies inside its project — so A → B → A
+is a loop, and so is A → B plus B's milestone → A; interleaved hand-offs (A.m1 → B.m1 and B.m2 → A.m2) are not. The check runs over what
+the caller sees (the query filter): a loop through a project they cannot see is not found, so a refusal never hints at it (Section 6.4); a
+two-project loop is always found. The loop check and the insert see the same graph: `IProjectDependencyWriteLock`
+(Infrastructure `ProjectDependencyWriteLock`) opens the create's transaction and takes `sp_getapplock` on
+`ActionTracker.ProjectDependencies` (exclusive, transaction-owned, 15 s) on SQL Server; InMemory does nothing. Order of the answers on a
+create: 404 → 403 → 409 closed → 400 values → 409 duplicate / loop.
+
+**Slack** (`DependencyRules` in `Features/Dashboard/DashboardRules.cs`, the successor's workspace calendar): predecessor date = its
+milestone's planned due day, else the project's planned end; successor date = its milestone's planned start, else the project's planned
+start; the successor later → the working days strictly between (Mon → Tue = 0); on or before → minus the working days from the
+successor's day through the predecessor's, at least −1. **Conflict = negative slack** = the successor starts on or before the day the
+predecessor finishes. Nothing reads it but these responses (the dashboards do not yet — W-2 / W-5).
+
+**Rights** (`IProjectAccessService.EnsureCanManageDependencyAsync(successorProjectId)`: the manage right + `ProjectDependencyRules.EnsureOpen`;
+the flags `canAdd` / `canDelete` = `ProjectDependencyRules.CanChange(successorAccess)`; `OwnershipRuleTests` checks flag = guard).
+
+**Visibility.** The `ProjectDependency` query filter needs **both ends** live and visible (`!IsDeleted`, both projects not deleted, a
+milestone end not deleted, the private-workspace clause of each project with the project-role parameters — written out per end, Project →
+Workspace only): a dependency with a hidden or deleted end is not found by any query — no placeholder, no count. **Cascade**
+(`ProjectDependencyCascade`, called in the same save): `ProjectService.DeleteAsync` soft-deletes every live dependency touching the project,
+`MilestoneService.DeleteAsync` those touching the milestone — past the query filter, also those whose other end the caller cannot see —;
+`ProjectService.RestoreAsync` brings back exactly those with the project's delete stamp (`UpdatedAt`, stamped by the save). **Code that
+soft-deletes or restores projects or milestones must call it.** No notification (none in F-4). Tests: `DependencyRulesTests`,
+`ProjectDependencyServiceTests`, `ProjectDependenciesControllerPolicyTests` (every action's policy, nothing anonymous), `OwnershipRuleTests`,
+`ProjectDependenciesIntegrationTests` (HTTP: A → B → A refused naming the loop; a user who cannot see B gets no sign of A → B from any
+route in a private workspace; rights / closed / values; project and milestone delete / restore; 401; Swagger).
+
+### PlanningPeriodsController (`/api/planning-periods`) and ProjectPlanningPeriodsController (`/api/projects/{projectId}/planning-periods`) — WO-2026-12 F-4
+Named periods of the planning calendar — a **Freeze**, or for **Information** (`PlanningPeriodKind`, JSON `"freeze"` / `"information"`).
+**They change no working-day maths** (working days stay with the calendar's week and exceptions) and their own dates are not held to the
+working-day rule.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/planning-periods?from=&to=&includeDeleted=` | Every period (with `includeDeleted` the deleted ones too), optionally those overlapping the window; `PlanningPeriodDto` (`id`, `name`, `startDate`, `endDate`, `kind`, `workCalendarId`, `workCalendarName`, `workCalendarDeleted`, `isActive`, `isDeleted`, audit). **`Calendars.View`** |
+| GET | `/api/planning-periods/{id}` | One period. **`Calendars.View`**; 404 |
+| POST | `/api/planning-periods` | Creates one (`name` ≤ 100 required, `startDate`, `endDate` ≥ start, `kind`, `workCalendarId?` — a live calendar, null = every calendar —, `isActive`). 201. **`Calendars.Create`**; 400 with the reason |
+| PUT | `/api/planning-periods/{id}` | Replaces the fields (the calendar it already has is kept even if deleted since; another must be live). **`Calendars.Edit`** |
+| DELETE | `/api/planning-periods/{id}` | Soft delete. 204. **`Calendars.Delete`** |
+| PATCH | `/api/planning-periods/{id}/restore` | Restores. **`Calendars.Edit`** |
+| GET | `/api/projects/{projectId}/planning-periods?from=&to=` | The **active** periods of the project's calendar (its workspace's, else the default) or of every calendar that overlap the window — the window and its limits are those of `GET /api/projects/{id}/calendar`; `ProjectPlanningPeriodDto` (`id`, `name`, `startDate`, `endDate`, `kind`). **`Projects.View`**; 404 for a hidden project — a project-only user never needs a workspace route |
+
+Rules: `Features/PlanningPeriods/PlanningPeriodRules.cs` (`EnsureValid`, `Overlaps` / `OverlapsPredicate`, `AppliesTo` /
+`AppliesToPredicate` — function + predicate, change both together); client copy of the field rules `shared/utils/planning-period-rules.util.ts`
+(**change both together**). Service `IPlanningPeriodService` / `PlanningPeriodService`. Tests: `PlanningPeriodServiceTests`,
+`ProjectDependenciesControllerPolicyTests`, `ProjectDependenciesIntegrationTests` (managed under Calendars, read through the project).
 
 ### DashboardController (`/api/dashboard`)
 | Method | Endpoint | Description |
@@ -1012,11 +1085,14 @@ Controller error mapping for KPIs and Strategic Objectives: `UnauthorizedAccessE
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/` | Comments by entity (entityType + entityId query params) |
-| POST | `/` | Add comment to entity. Refused (400) for `ActionItem` since WO-2026-11 A-3 |
-| PUT | `/{id}` | Update own comment (403 for someone else's). Refused (400) for an `ActionItem` comment |
-| DELETE | `/{id}` | Delete own comment (hard delete; 403 for someone else's). Refused (400) for an `ActionItem` comment |
+| POST | `/` | Add comment to entity. Refused (400) for `ActionItem` since WO-2026-11 A-3 and for `Project` since 2026-12-08 |
+| PUT | `/{id}` | Update own comment (403 for someone else's). Refused (400) for an `ActionItem` or `Project` comment |
+| DELETE | `/{id}` | Delete own comment (hard delete; 403 for someone else's). Refused (400) for an `ActionItem` or `Project` comment |
 
-No permission policy (a signed-in user). **Project, milestone and risk comments (WO-2026-11 P-2b, B6):** POST needs the manage
+No permission policy (a signed-in user). **Project comments are read-only since 2026-12-08** — status updates and decisions took
+their place: GET lists the earlier ones as before; POST, PUT and DELETE answer 400 with `CommentService.ProjectWritesRefusedMessage`
+for every caller, Admin included, right after the visibility check (a hidden project is still 404) — the same refusal as the
+action-item comments of A-3 (`RefuseClosedTypeWrite`). Nothing is deleted. **Milestone and risk comments (WO-2026-11 P-2b, B6), unchanged:** POST needs the manage
 right on the project (403 `ManagersOnly`); PUT / DELETE need the author (as before) — a former manager keeps their own comments,
 except through a project role only, where the P-2 ceiling (a manager) still applies. **Parent visibility (WO-2026-11 A-3, fix 3):** entity types
 `ActionItem`, `Project`, `Milestone`, `ProjectRisk` only (case-insensitive; anything else 400). Every
@@ -1035,26 +1111,37 @@ Updates.
 | DELETE | `/{id}` | Delete document (hard delete, as before). 204 |
 
 **Access (WO-2026-11 A-4) — every route, every type.** Types: `ActionItem`, `ActionItemSubItem`, `ActionItemUpdate`, `Project`,
-`Milestone`, `ProjectRisk`, `KpiTarget`, `KpiActual` (case-insensitive; anything else 400). The service resolves the owning record
+`Milestone`, `ProjectRisk`, `KpiTarget`, `KpiActual`, and since 2026-12-08 `ProjectStatusUpdate`, `ProjectDecision`
+(`DocumentEntityTypes`; case-insensitive; anything else 400). The service resolves the owning record
 first — for a download or delete by id, the document's own record — and answers **404** when the caller cannot see it. Order:
-400 (type) → 404 (parent hidden) → 403 (permission / delete right / KPI write scope) → 409 (locked) → 400 (file rules, cap).
+400 (type) → 404 (parent hidden) → 400 (a write on a `Project` file, 2026-12-08) → 403 (permission / manage right / delete right /
+KPI write scope) → 409 (locked) → 400 (file rules, cap).
 
 | Type | Visible when | Permission | Locks (409) | Delete right |
 |---|---|---|---|---|
 | `ActionItem` | action-item query filter (not deleted, private workspace member) | `ActionItems.View` read, `ActionItems.Edit` write | item Done / Cancelled | uploader, item creator, item assignees, Admin |
 | `ActionItemSubItem` | sub-item query filter (sub-item and parent not deleted, private workspace) | as above | parent Done / Cancelled | as above + the sub-item's assignees |
 | `ActionItemUpdate` | update query filter — someone else's draft is not found, Admin included | as above | update submitted (everyone, Admin included) | the draft's author |
-| `Project`, `Milestone`, `ProjectRisk` | their query filters (as `/api/comments`) | none (as before) | — | upload: the manage right on the project; delete (WO-2026-11 P-2b fix 3, B6): the uploader or whoever manages the project (through a project role only the uploader must be a manager); 403 `FileDeleteOnly`; `canDelete` on each file follows it |
+| `Project` | the project query filter (as `/api/comments`) | none (as before) | — | **read-only since 2026-12-08:** list and download as before; upload and delete answer 400 with `DocumentEntityTypes.ProjectFilesClosedMessage` for every caller, Admin included; `canDelete` is always false. Nothing is deleted |
+| `Milestone`, `ProjectRisk` | their query filters (as `/api/comments`) | none (as before) | — | upload: the manage right on the project; delete (WO-2026-11 P-2b fix 3, B6): the uploader or whoever manages the project (through a project role only the uploader must be a manager); 403 `FileDeleteOnly`; `canDelete` on each file follows it |
+| `ProjectStatusUpdate` (2026-12-08) | the status-update query filter — someone else's draft is not found, Admin included; the project's visibility | `Projects.View` read, `Projects.Edit` write | update submitted (everyone, Admin included; `StatusUpdateSubmittedFilesMessage`) | upload and delete: the draft's author while they manage the project (`EnsureCanManageAsync`, as the update's own routes — 403 otherwise); `canDelete` = the update's `canEdit` |
+| `ProjectDecision` (2026-12-08) | the decision query filter (not deleted, the project's visibility) | `Projects.View` read, `Projects.Edit` write | decided / withdrawn (everyone, Admin included); the project Pending Approval / Completed / Cancelled (`DecisionFilesClosedMessage(status)`, the decisions' open-project rule) | upload and delete: whoever manages the project (`EnsureCanManageAsync`) while the decision is pending and the project open — exactly the decision's `canManage` (`ProjectDecisionRules.RightsOf`); the decision owner or a sponsor who does not manage reads only |
 | `KpiTarget`, `KpiActual` | record exists (draft targets included) and its org unit is in `IStrategicScopeService.GetVisibleOrgUnitIdsAsync` (only a Strategy Editor is limited) | none | — | `EnsureCanWriteAsync` org-unit check on upload / delete (403, unchanged) |
 
-The two `ActionItems.*` policies are evaluated in the controller (one route serves every type) and passed as `DocumentCaller`.
-`canDelete` on each `DocumentResponseDto` is true exactly when a delete would succeed for the action-item types (locks and
-Edit included); Admin comes from the database (`IUserRoleService`), not from token claims.
+The two `ActionItems.*` policies and, since 2026-12-08, `Projects.View` / `Projects.Edit` are evaluated in the controller (one
+route serves every type) and passed as `DocumentCaller` (`CanViewProjects` / `CanEditProjects` matter only for status updates and
+decisions). `canDelete` on each `DocumentResponseDto` is true exactly when a delete would succeed for the action-item, status-update
+and decision types (locks and Edit included); Admin comes from the database (`IUserRoleService`), not from token claims.
 
-**Per-entity-type document caps:** 10 per `KpiTarget`, `KpiActual` (CR-001-G / CR-001-F) and, since A-4, per `ActionItem`,
-`ActionItemSubItem`, `ActionItemUpdate` (`MaxDocumentsPerEntity` in `DocumentService`; the KPI messages are unchanged).
-A soft-deleted parent (an item, a sub-item, a deleted draft update) keeps its document rows; they are simply unreachable (404) —
-restoring the item brings them back. The sub-item and update responses carry `documentCount` (paperclip counts).
+**Per-entity-type document caps:** 10 per `KpiTarget`, `KpiActual` (CR-001-G / CR-001-F), since A-4 per `ActionItem`,
+`ActionItemSubItem`, `ActionItemUpdate`, and since 2026-12-08 per `ProjectStatusUpdate`, `ProjectDecision` (`MaxDocumentsPerEntity`
+in `DocumentService`; the KPI messages are unchanged). A soft-deleted parent (an item, a sub-item, a deleted draft update, a deleted
+decision) keeps its document rows; they are simply unreachable (404) — restoring the record brings them back. The sub-item, action
+update, status update and decision responses carry `documentCount` (paperclip counts; one grouped query per list).
+Tests (2026-12-08): `DocumentAccessTests` (project files read-only, both new types: rights, locks, caps, 404s),
+`ProjectStatusUpdatesIntegrationTests` / `ProjectDecisionsIntegrationTests` (HTTP: files on a draft / pending decision, read-only after),
+`OwnershipRuleIntegrationTests` / `ProjectPeopleAccessIntegrationTests` (project comments and files 400 for every persona, milestone
+ones unchanged).
 
 ### TagsController — WO-2026-11 A-5
 Look-ups only; tags are saved with the action item (POST / PUT `/api/action-items`, `tags`).
@@ -1220,7 +1307,7 @@ CR-001-F. The actual itself is the workflow record — no separate request entit
 
 ---
 
-## Database Entities (41 Entities)
+## Database Entities (43 Entities)
 
 ### Core Entities
 
@@ -1360,6 +1447,7 @@ the old columns of existing rows unchanged, a re-run copies 0, `Down()` + up kee
 | PlannedStartDate | DateTime | Planned start |
 | PlannedEndDate | DateTime | Planned end |
 | ActualStartDate | DateTime? | Set when status changes to Active |
+| ActualEndDate | DateTime? | Actual end (2026-12-08): set to today (workspace calendar's time zone) when the project moves to Completed, unless the same PUT sends it; while Completed the PUT can correct it (missing keeps). Only a Completed project has one; not after today, not before the actual start (`ProjectActualDates`). Calendar day at midnight. Completed projects from before the column have none |
 | ApprovedBudget | decimal? | Budget amount (AED) |
 | Currency | string | Always "AED" |
 | BaselinePlannedStartDate | DateTime? | Baseline planned start (WO-2026-11 P-4b): taken on the final approval (operational: submit), never changed afterwards |
@@ -1367,6 +1455,13 @@ the old columns of existing rows unchanged, a re-run copies 0, `Down()` + up kee
 | IsBaselined | bool | Set with the baseline on approval / operational submit. `Add_ScheduleBaseline` sets it where the backfill gives a project a baseline (D5). Who may change planned dates is keyed on the status and the caller (`ProjectContentRules.PlannedDatesEditable`), not on this flag |
 | IsDeleted | bool | Soft delete (cascades to milestones/items) |
 | **Nav:** | | Workspace, StrategicObjective, InternalClassification (P-1), ProjectManager (the **lead** PM — WO-2026-11 P-2), OwnerOrgUnit, Sponsors, People (P-2: additional PMs, viewers, team members), Risks |
+
+Migration `Add_Project_ActualEndDate` (2026-12-08) — one nullable `datetime2` column on `Projects`, no backfill (existing Completed
+projects keep an empty actual end). Verified on LocalDB: Up adds only that column, 0 pending, Down gives back an identical schema.
+**Applied to ActionsCenter 2026-12-08 07:41 UTC (~11:41 UTC+4)** under AM-7 with a before / after comparison: migration history 37 → 38,
+one column more, the column empty, the `Projects` rows' checksum and every other table's unchanged. **While pending** (this code on a
+database without the column) every project read fails with SQL 207 — project lists, My Projects, the project page and every query
+that loads projects: migrate first, then start (older code ignores the column).
 
 #### ProjectMember (`ProjectMembers`) — WO-2026-11 P-2
 | Field | Type | Description |
@@ -1562,6 +1657,28 @@ unchanged. The templates `Project.DecisionRaised` / `Project.DecisionDecided` we
 (35 → 37 templates). **While pending** (this code on a database without the table) only the decision routes fail with SQL 208 — every
 project page load shows a 500 toast from the Decisions count, the Decisions view and My Approvals → Decisions fail; project responses
 and everything else work. **Migrate first, then start**; older code ignores the new table. Down drops it.
+
+#### ProjectDependency (`ProjectDependencies`) — WO-2026-12 F-4
+The successor (a project, or one of its milestones) needs the predecessor (a project, or one of its milestones) to finish first —
+**display only**. Query filter: not deleted, both projects not deleted, a milestone end not deleted, and the private-workspace clause of
+**each** project (with the project-role parameters) — read only by someone who sees both ends. Soft-deleted with either project or
+milestone and restored with the project (`ProjectDependencyCascade`).
+
+| Field | Type | Description |
+|-------|------|-------------|
+| Id | Guid | PK (`NEWID()`) |
+| PredecessorProjectId | Guid | FK → Project (`Restrict`) |
+| PredecessorMilestoneId | Guid? | FK → Milestone (`Restrict`); null = the project itself (its planned end) |
+| SuccessorProjectId | Guid | FK → Project (`Restrict`) — the project whose managers add and remove it |
+| SuccessorMilestoneId | Guid? | FK → Milestone (`Restrict`); null = the project itself (its planned start) |
+| Note | nvarchar(500)? | Trimmed |
+| CreatedByUserId / CreatedAt | string(450) / datetime2 | FK → AspNetUsers (`Restrict`); UTC (`GETUTCDATE()`) |
+| UpdatedAt | datetime2? | Stamped by every save that changes the row — the delete stamp a project restore matches |
+| DeletedByUserId | string(450)? | Who deleted it (directly or with a project / milestone) |
+| IsDeleted | bool | Soft delete — **concurrency token** |
+
+Indexes: unique `IX_ProjectDependencies_Ends_Live` (`PredecessorProjectId`, `PredecessorMilestoneId`, `SuccessorProjectId`,
+`SuccessorMilestoneId`) filtered `[IsDeleted] = 0`, and one per foreign key.
 
 #### ProjectRisk
 | Field | Type | Description |
@@ -1866,6 +1983,36 @@ Period-aware measured value. Acts as its own workflow record (Status / Submitted
 
 Exception rows have no `IsDeleted` — removing one from a calendar deletes the row; the calendar itself is soft-deleted.
 
+#### PlanningPeriod (`PlanningPeriods`) — WO-2026-12 F-4
+A named period of the planning calendar; **changes no working-day maths**. Query filter: `!IsDeleted`.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| Id | Guid | PK (`NEWID()`) |
+| Name | nvarchar(100) | Required, trimmed |
+| StartDate / EndDate | `date` (`DateOnly`) | Inclusive; end ≥ start; not held to the working-day rule |
+| Kind | `PlanningPeriodKind` (int) | Freeze (0) — the project Gantt shades it; Information (1) — for the roadmap (W-5) |
+| WorkCalendarId | Guid? | FK → WorkCalendars (`Restrict`); applies to the projects whose workspace uses that calendar; null = every calendar |
+| IsActive | bool | An inactive period is kept but applies to nothing |
+| IsDeleted | bool | Soft delete (restore = `Calendars.Edit`) |
+| CreatedAt / CreatedBy / UpdatedAt / UpdatedBy | | Audit |
+
+Indexes: `(StartDate, EndDate)`, `WorkCalendarId`.
+
+Migration `Add_ProjectDependencies_PlanningPeriods` (WO-2026-12 F-4) — the two tables above, no change to an existing table, no backfill.
+Verified on LocalDB at SQL Server 2016's level (130): empty database — migrated, 0 pending, 11 / 12 columns, 8 indexes (the filtered
+unique one as planned), 6 trusted foreign keys; one migration behind with data — the 65 existing tables' hashes equal after Up and after
+Down, the new tables empty; on SQL Server the filter, list, candidates, cascade (one delete stamp, a hidden row included) and periods run;
+10 crossing creations (A → C and C → A) → 1 + 9 × 409 with the lock (without it both directions can get in — negative control); 8
+unlocked duplicates → 1 + 7 × 409 (the index); 6 parallel deletes → 1 + 5 × 404. **While pending** (this code on a database without the
+tables) the new routes fail with SQL 208, and so do project delete / restore and milestone delete (the cascade reads the table); the
+project page's Dependencies block and the Gantt's periods request fail (the page itself and every other project / milestone read work);
+Admin Panel → Calendars → Planning periods fails. **Migrate first, then start**; older code ignores the new tables. Down drops them.
+**Applied to ActionsCenter 2026-12-08 (~11:27 UTC+4)** under AM-7: exactly one pending, before / after snapshot — history 36 → 37 rows
+(29 of ours), tables 158 → 160, columns 1,666 → 1,689; both new tables empty, `ProjectDependencies` with the filtered unique index
+`IX_ProjectDependencies_Ends_Live` (`[IsDeleted]=(0)`) and five trusted foreign keys (no cascade), `PlanningPeriods` with one; every
+other table's rows, checksums and schema hashes unchanged, templates unchanged (37).
+
 #### Document
 | Field | Type | Description |
 |-------|------|-------------|
@@ -1875,7 +2022,7 @@ Exception rows have no `IsDeleted` — removing one from a calendar deletes the 
 | ContentType | string | MIME type |
 | FileSize | long | Max 10 MB |
 | Content | byte[] | Binary stored in DB |
-| RelatedEntityType | string | Polymorphic: "ActionItem", "Project", "Kpi" |
+| RelatedEntityType | string | Polymorphic — one of `DocumentEntityTypes.All`: "ActionItem", "ActionItemSubItem", "ActionItemUpdate", "Project" (read-only since 2026-12-08), "Milestone", "ProjectRisk", "KpiTarget", "KpiActual", "ProjectStatusUpdate", "ProjectDecision" (2026-12-08) |
 | RelatedEntityId | Guid | Owning entity ID |
 | UploadedByUserId | string (FK) | Uploader |
 
@@ -1999,6 +2146,7 @@ workspace from being hard-deleted (the application only archives workspaces): a 
 |-------------------|------------------|
 | `IActionItemService` | CRUD, filtering, stats, overdue processing (comment methods removed in A-3), approved date/status change bypass. WO-2026-11 D-5: every list filter lives in one step (`FilterAsync`) shared by `GetAllAsync`, `GetAllAsync(filter, also)` (a server-built condition on top — never one from a request), `CountByStatusAsync` and `CountByMilestoneAsync`, so a count equals the rows of the same list; sort `statusDue` (status, planned end, id). Applies the actual-date rule (`ActionItemActualDates`) on create, update, status change and the approved-status bypass; `RequiresStatusApproval` decides (for both PUT and PATCH `/status`) when a standalone item's move needs a request |
 | `ActionItemActualDates` (static, `Application/Features/ActionItems`) | WO-2026-11 A-1 rule: `Resolve(previous, requested, resulting, current…, supplied…, today)` returns the actual start / end an item keeps after a save and throws `ArgumentException` for a refused value; `ApplyStatusChange(item, previous, requested, today)`; `Today(timeZoneId, utcNow)` / `TodayForWorkspaceAsync(calendars, workspaceId)` — the calendar day in the workspace calendar's time zone, UTC without a calendar |
+| `ProjectActualDates` (static, `Application/Features/Projects`) | 2026-12-08 rule for a project's actual end: `ResolveEnd(previousStatus, resultingStatus, currentEnd, suppliedEnd, actualStart, actualStartChanged, today)` — a supplied end needs Completed (`OnlyWhenCompleted`) and may not be after today; not Completed → null; a move into Completed without one → today; while Completed missing keeps; end before the actual start refused when the save touches either date (a stored inconsistent pair never blocks an unrelated save). Refusals are `ProjectRuleViolationException` (400, message kept). Called by `ProjectService.UpdateAsync`; client copy `shared/utils/project-actual-dates.util.ts` — change both together |
 | `ActionItemStandalone` (static, `Application/Features/ActionItems`) | WO-2026-11 A-1b rule: `ForProject(projectId)` (create) and `AfterUpdate(stored, previousProjectId, newProjectId)` (update) — `IsStandalone` follows the project link and changes only when a save changes it; the client's value is ignored |
 | `IActionItemWorkflowService` | Date change requests, status change requests, review/approve/reject, escalation handling, direction giving, pending summary. An approved status change applies the actual-date rule (A-1). WO-2026-11 P-4b: a project item's requests are reviewed by the project's managers, never the requester (`GetReviewablePendingRequestIdsAsync` feeds pending reviews and the summary; `CanUserReviewAsync`); approving a date request re-checks the project is open and the dates nest, and records the change (`ScheduleChangeLog`); a request is accepted while the item is not Done / Deferred / Cancelled (`DateChangeRequestRules.ItemStatusAccepts`) |
 | `IWorkflowNotificationHelper` | Workflow-specific notification creation (in-app + SignalR + email) with manager resolution and deduplication. WO-2026-11 A-2 added `NotifySubItemAssignedAsync(subItemId, newAssigneeIds, actorUserId)` and `NotifySubItemCompletedAsync(subItemId, actorUserId)` — their first callers (the action-item workflow service sends its own notifications); they load by id, skip the actor and inactive users, and use the seeded `ActionItem.SubItemAssigned` / `ActionItem.SubItemCompleted` templates. WO-2026-11 A-3 added `NotifyActionUpdateSubmittedAsync(updateId, actorUserId)`: only for a submitted update (a draft, deleted update or deleted parent sends nothing); in-app type `ActionItem`, action type `UpdateSubmitted`, title "High-importance action update" when flagged; e-mail `ActionItem.UpdateSubmitted` with every body value HTML-encoded (`BuildActionUpdatePlaceholders`); recipients: the item's creator and assignees, plus the sub-item's assignees for a sub-item update — never the submitter, never inactive users. The two sub-item e-mails also HTML-encode every value since 2026-11-25 (`BuildSubItemPlaceholders`), as does the direction e-mail (`ActionItemWorkflowService.BuildDirectionGivenPlaceholders`, title included). (The older helper methods use e-mail keys such as `WorkflowDateChangeRequested` that the seeder never created, so those e-mails are skipped as "template not found" — unchanged.) WO-2026-11 P-2 added `NotifyProjectPeopleAddedAsync(projectId, added, actorUserId)`: in-app (type `Project`, action type `PersonAdded`, link `/projects/{id}`) and e-mail `Project.PersonAdded` (`BuildProjectPersonAddedPlaceholders`, every value HTML-encoded) to each person given a role, never the actor, inactive users skipped. WO-2026-11 P-4b added `NotifyProjectPlannedEndChangedAsync(projectId, oldEnd, newEnd, reason, actorUserId)`: in-app (type `Project`, action type `PlannedEndChanged`) and e-mail `Project.PlannedEndChanged` (`BuildProjectPlannedEndChangedPlaceholders`, every value HTML-encoded: old / new / baseline end, variance, reason, actor) to the lead PM, additional PMs and sponsors — never the actor, inactive users skipped. WO-2026-12 F-2 added `NotifyStatusUpdateRequestedAsync(requestId)` (in-app + e-mail `Project.StatusUpdateRequested` to the lead and additional PMs) and `NotifyStatusUpdateSubmittedAsync(updateId)` (in-app only to the sponsors and the requesters since the previous submitted update) — recipients from `StatusUpdateRecipients`, never the actor, inactive users skipped. WO-2026-12 F-3 added `NotifyDecisionRaisedAsync(decisionId, actorUserId)` (in-app + e-mail `Project.DecisionRaised` to the decision owner — also on a new owner), `NotifyDecisionDecidedAsync(decisionId)` (in-app + e-mail `Project.DecisionDecided` to the raiser, the lead and additional PMs) and `NotifyDecisionWithdrawnAsync(decisionId)` (in-app only to the owner) — recipients from `DecisionPeople`, never the actor, inactive users and people who no longer see the project skipped, values HTML-encoded, link `/projects/{id}?view=decisions` |

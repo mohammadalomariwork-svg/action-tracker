@@ -241,13 +241,227 @@ public class DocumentAccessTests : IDisposable
                 .Should().ThrowAsync<KeyNotFoundException>(type);
             await FluentActions.Awaiting(() => As(Outsider, s => s.DownloadAsync(doc.Id, Can(Outsider, false, false), default)))
                 .Should().ThrowAsync<KeyNotFoundException>(type);
+            await FluentActions.Awaiting(() => As(Outsider, s => s.DeleteAsync(doc.Id, Can(Outsider, false, false), default)))
+                .Should().ThrowAsync<KeyNotFoundException>(type + ": hidden comes before the read-only rule");
+            (await As(Creator, s => s.DownloadAsync(doc.Id, Can(Creator, false, false), default))).Content.Should().Equal(1, 2, 3);
 
-            // Members: as before — no permission policy, and anyone who sees the parent may delete.
+            if (type == "Project")
+            {
+                // 2026-12-08: files on the project itself are read-only — listed and downloaded, never added or removed.
+                var listed = await As(Creator, s => s.GetByEntityAsync(type, id, Can(Creator, false, false), default));
+                listed.Should().ContainSingle().Which.CanDelete.Should().BeFalse();
+                await FluentActions.Awaiting(() => As(Creator, s => s.DeleteAsync(doc.Id, Can(Creator, false, false), default)))
+                    .Should().ThrowAsync<ArgumentException>().WithMessage(DocumentEntityTypes.ProjectFilesClosedMessage);
+                await FluentActions.Awaiting(() => As(Creator, s => s.UploadAsync(type, id, "new", Pdf(), Can(Creator, false, false), default)))
+                    .Should().ThrowAsync<ArgumentException>().WithMessage(DocumentEntityTypes.ProjectFilesClosedMessage);
+                DocExists(doc.Id).Should().BeTrue();
+                _db.Documents.Count(d => d.RelatedEntityType == "Project").Should().Be(1);
+                continue;
+            }
+
+            // Milestones and risks: as before — no permission policy, and anyone who manages the project may delete.
             var list = await As(Creator, s => s.GetByEntityAsync(type, id, Can(Creator, false, false), default));
             list.Should().ContainSingle().Which.CanDelete.Should().BeTrue();
             await As(Creator, s => s.DeleteAsync(doc.Id, Can(Creator, false, false), default));
             DocExists(doc.Id).Should().BeFalse(type);
         }
+    }
+
+    // ── Status updates and decisions (2026-12-08) ────────────────────────────
+
+    /// <summary>Projects.View / Projects.Edit (the two new types ignore the action-item flags).</summary>
+    private static DocumentCaller Prj(string user, bool view = true, bool edit = true) => new(user, false, false, view, edit);
+
+    private async Task<Project> AddProjectAsync(ProjectStatus status = ProjectStatus.Active, bool isPrivate = false)
+    {
+        var project = new Project
+        {
+            Id = Guid.NewGuid(), ProjectCode = "PRJ-" + Guid.NewGuid().ToString("N")[..5], Name = "P",
+            WorkspaceId = isPrivate ? _privateWorkspaceId : _workspaceId,
+            ProjectManagerUserId = Creator, Status = status,
+            PlannedStartDate = DateTime.UtcNow, PlannedEndDate = DateTime.UtcNow.AddDays(30),
+        };
+        _db.Projects.Add(project);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        return project;
+    }
+
+    private async Task<ProjectStatusUpdate> AddStatusUpdateAsync(Guid projectId, string author, ProjectStatusUpdateStatus status, bool deleted = false)
+    {
+        var u = new ProjectStatusUpdate
+        {
+            Id = Guid.NewGuid(), ProjectId = projectId, ReportDate = DateTime.UtcNow.Date, Done = "d", AuthorUserId = author,
+            Status = status, SubmittedAt = status == ProjectStatusUpdateStatus.Submitted ? DateTime.UtcNow : null, IsDeleted = deleted,
+        };
+        _db.ProjectStatusUpdates.Add(u);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        return u;
+    }
+
+    private async Task<ProjectDecision> AddDecisionAsync(Guid projectId, ProjectDecisionStatus status = ProjectDecisionStatus.Pending, bool deleted = false)
+    {
+        var d = new ProjectDecision
+        {
+            Id = Guid.NewGuid(), ProjectId = projectId, DecisionCode = "DEC-" + Guid.NewGuid().ToString("N")[..3], Title = "Pick",
+            DecisionOwnerUserId = Assignee, Status = status, RaisedByUserId = Creator, RaisedAt = DateTime.UtcNow, IsDeleted = deleted,
+            DecisionText = status == ProjectDecisionStatus.Decided ? "Yes" : null,
+        };
+        _db.ProjectDecisions.Add(d);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        return d;
+    }
+
+    [Fact]
+    public async Task A_draft_status_update_takes_files_from_its_author_only_and_a_submitted_one_is_read_only()
+    {
+        var project = await AddProjectAsync();
+        var draft = await AddStatusUpdateAsync(project.Id, Creator, ProjectStatusUpdateStatus.Draft);
+
+        var up = await As(Creator, s => s.UploadAsync("projectStatusUpdate", draft.Id, "Plan", Pdf(), Prj(Creator), default));
+        up.RelatedEntityType.Should().Be(DocumentEntityTypes.ProjectStatusUpdate);
+        up.CanDelete.Should().BeTrue();
+
+        // Someone else's draft is not found — another manager and Admin included.
+        foreach (var other in new[] { Editor, AdminId, Assignee, Outsider })
+        {
+            await FluentActions.Awaiting(() => As(other, s => s.GetByEntityAsync("ProjectStatusUpdate", draft.Id, Prj(other), default)))
+                .Should().ThrowAsync<KeyNotFoundException>(other);
+            await FluentActions.Awaiting(() => As(other, s => s.UploadAsync("ProjectStatusUpdate", draft.Id, "x", Pdf(), Prj(other), default)))
+                .Should().ThrowAsync<KeyNotFoundException>(other);
+            await FluentActions.Awaiting(() => As(other, s => s.DownloadAsync(up.Id, Prj(other), default)))
+                .Should().ThrowAsync<KeyNotFoundException>(other);
+        }
+
+        // The author needs Projects.View to read and Projects.Edit to write.
+        await FluentActions.Awaiting(() => As(Creator, s => s.GetByEntityAsync("ProjectStatusUpdate", draft.Id, Prj(Creator, view: false), default)))
+            .Should().ThrowAsync<UnauthorizedAccessException>().WithMessage("*Projects.View*");
+        await FluentActions.Awaiting(() => As(Creator, s => s.UploadAsync("ProjectStatusUpdate", draft.Id, "x", Pdf(), Prj(Creator, edit: false), default)))
+            .Should().ThrowAsync<UnauthorizedAccessException>().WithMessage("*Projects.Edit*");
+        (await As(Creator, s => s.GetByEntityAsync("ProjectStatusUpdate", draft.Id, Prj(Creator, edit: false), default)))
+            .Should().ContainSingle().Which.CanDelete.Should().BeFalse("no Projects.Edit");
+
+        await As(Creator, s => s.DeleteAsync(up.Id, Prj(Creator), default));
+        DocExists(up.Id).Should().BeFalse();
+
+        // Submitted: everyone who sees the project reads; nobody adds or removes (409), the author and Admin included.
+        var submitted = await AddStatusUpdateAsync(project.Id, Creator, ProjectStatusUpdateStatus.Submitted);
+        var doc = await AddDocAsync(DocumentEntityTypes.ProjectStatusUpdate, submitted.Id, Creator);
+        foreach (var reader in new[] { Creator, Editor, Assignee, AdminId })
+            (await As(reader, s => s.GetByEntityAsync("ProjectStatusUpdate", submitted.Id, Prj(reader), default)))
+                .Should().ContainSingle().Which.CanDelete.Should().BeFalse(reader);
+        foreach (var writer in new[] { Creator, Editor, AdminId })
+        {
+            await FluentActions.Awaiting(() => As(writer, s => s.UploadAsync("ProjectStatusUpdate", submitted.Id, "x", Pdf(), Prj(writer), default)))
+                .Should().ThrowAsync<DocumentLockedException>().WithMessage(DocumentService.StatusUpdateSubmittedFilesMessage);
+            await FluentActions.Awaiting(() => As(writer, s => s.DeleteAsync(doc.Id, Prj(writer), default)))
+                .Should().ThrowAsync<DocumentLockedException>();
+        }
+        // A hidden project hides its updates' files (private workspace, outsider).
+        var privateUpdate = await AddStatusUpdateAsync((await AddProjectAsync(isPrivate: true)).Id, Creator, ProjectStatusUpdateStatus.Submitted);
+        var privateDoc = await AddDocAsync(DocumentEntityTypes.ProjectStatusUpdate, privateUpdate.Id, Creator);
+        (await As(Creator, s => s.GetByEntityAsync("ProjectStatusUpdate", privateUpdate.Id, Prj(Creator), default))).Should().ContainSingle();
+        await FluentActions.Awaiting(() => As(Outsider, s => s.GetByEntityAsync("ProjectStatusUpdate", privateUpdate.Id, Prj(Outsider), default)))
+            .Should().ThrowAsync<KeyNotFoundException>();
+        await FluentActions.Awaiting(() => As(Outsider, s => s.DownloadAsync(privateDoc.Id, Prj(Outsider), default)))
+            .Should().ThrowAsync<KeyNotFoundException>();
+
+        // A deleted draft's files stay but cannot be reached.
+        var gone = await AddStatusUpdateAsync(project.Id, Creator, ProjectStatusUpdateStatus.Draft, deleted: true);
+        var orphan = await AddDocAsync(DocumentEntityTypes.ProjectStatusUpdate, gone.Id, Creator);
+        await FluentActions.Awaiting(() => As(Creator, s => s.DownloadAsync(orphan.Id, Prj(Creator), default)))
+            .Should().ThrowAsync<KeyNotFoundException>();
+    }
+
+    [Fact]
+    public async Task A_status_update_author_who_no_longer_manages_the_project_cannot_change_its_files()
+    {
+        var project = await AddProjectAsync();
+        // A draft by a workspace member (who sees the project but does not manage it).
+        var draft = await AddStatusUpdateAsync(project.Id, Assignee, ProjectStatusUpdateStatus.Draft);
+        var doc = await AddDocAsync(DocumentEntityTypes.ProjectStatusUpdate, draft.Id, Assignee);
+
+        (await As(Assignee, s => s.GetByEntityAsync("ProjectStatusUpdate", draft.Id, Prj(Assignee), default)))
+            .Should().ContainSingle().Which.CanDelete.Should().BeFalse();
+        await FluentActions.Awaiting(() => As(Assignee, s => s.UploadAsync("ProjectStatusUpdate", draft.Id, "x", Pdf(), Prj(Assignee), default)))
+            .Should().ThrowAsync<ActionTracker.Application.Features.ProjectPeople.ProjectAccessDeniedException>();
+        await FluentActions.Awaiting(() => As(Assignee, s => s.DeleteAsync(doc.Id, Prj(Assignee), default)))
+            .Should().ThrowAsync<ActionTracker.Application.Features.ProjectPeople.ProjectAccessDeniedException>();
+    }
+
+    [Fact]
+    public async Task Decision_files_follow_the_decisions_own_manage_right()
+    {
+        var project = await AddProjectAsync();
+        var pending = await AddDecisionAsync(project.Id);
+
+        // Whoever manages the project adds and removes, any of them (not only the uploader).
+        var up = await As(Creator, s => s.UploadAsync("ProjectDecision", pending.Id, "Options", Pdf(), Prj(Creator), default));
+        up.CanDelete.Should().BeTrue();
+        (await As(Editor, s => s.GetByEntityAsync("ProjectDecision", pending.Id, Prj(Editor), default)))
+            .Should().ContainSingle().Which.CanDelete.Should().BeTrue();
+
+        // The decision owner (a workspace member) reads but does not manage: 403, canDelete false.
+        (await As(Assignee, s => s.GetByEntityAsync("ProjectDecision", pending.Id, Prj(Assignee), default)))
+            .Should().ContainSingle().Which.CanDelete.Should().BeFalse();
+        await FluentActions.Awaiting(() => As(Assignee, s => s.UploadAsync("ProjectDecision", pending.Id, "x", Pdf(), Prj(Assignee), default)))
+            .Should().ThrowAsync<ActionTracker.Application.Features.ProjectPeople.ProjectAccessDeniedException>();
+        await FluentActions.Awaiting(() => As(Assignee, s => s.DeleteAsync(up.Id, Prj(Assignee), default)))
+            .Should().ThrowAsync<ActionTracker.Application.Features.ProjectPeople.ProjectAccessDeniedException>();
+        var hidden = await AddDecisionAsync((await AddProjectAsync(isPrivate: true)).Id);
+        await FluentActions.Awaiting(() => As(Outsider, s => s.GetByEntityAsync("ProjectDecision", hidden.Id, Prj(Outsider), default)))
+            .Should().ThrowAsync<KeyNotFoundException>("a decision of a hidden project is hidden");
+        await FluentActions.Awaiting(() => As(Creator, s => s.UploadAsync("ProjectDecision", pending.Id, "x", Pdf(), Prj(Creator, edit: false), default)))
+            .Should().ThrowAsync<UnauthorizedAccessException>().WithMessage("*Projects.Edit*");
+
+        await As(Editor, s => s.DeleteAsync(up.Id, Prj(Editor), default));
+        DocExists(up.Id).Should().BeFalse("another manager may remove it");
+
+        // At most 10 files per decision.
+        for (var i = 0; i < 10; i++)
+            await AddDocAsync(DocumentEntityTypes.ProjectDecision, pending.Id, Creator);
+        await FluentActions.Awaiting(() => As(Creator, s => s.UploadAsync("ProjectDecision", pending.Id, "x", Pdf(), Prj(Creator), default)))
+            .Should().ThrowAsync<ArgumentException>().WithMessage("Maximum of 10 files per decision reached.*");
+    }
+
+    [Fact]
+    public async Task Decided_and_withdrawn_decisions_and_decisions_of_a_closed_project_have_read_only_files()
+    {
+        var open = await AddProjectAsync();
+        var decided = await AddDecisionAsync(open.Id, ProjectDecisionStatus.Decided);
+        var withdrawn = await AddDecisionAsync(open.Id, ProjectDecisionStatus.Withdrawn);
+        var completed = await AddProjectAsync(ProjectStatus.Completed);
+        var pendingOfClosed = await AddDecisionAsync(completed.Id);
+        var deleted = await AddDecisionAsync(open.Id, deleted: true);
+
+        foreach (var (decision, message) in new[]
+                 {
+                     (decided, DocumentService.DecisionDecidedFilesMessage),
+                     (withdrawn, DocumentService.DecisionWithdrawnFilesMessage),
+                     (pendingOfClosed, DocumentService.DecisionFilesClosedMessage(ProjectStatus.Completed)),
+                 })
+        {
+            var doc = await AddDocAsync(DocumentEntityTypes.ProjectDecision, decision.Id, Creator);
+            foreach (var who in new[] { Creator, AdminId })
+            {
+                (await As(who, s => s.GetByEntityAsync("ProjectDecision", decision.Id, Prj(who), default)))
+                    .Should().ContainSingle().Which.CanDelete.Should().BeFalse(message);
+                await FluentActions.Awaiting(() => As(who, s => s.UploadAsync("ProjectDecision", decision.Id, "x", Pdf(), Prj(who), default)))
+                    .Should().ThrowAsync<DocumentLockedException>().WithMessage(message);
+                await FluentActions.Awaiting(() => As(who, s => s.DeleteAsync(doc.Id, Prj(who), default)))
+                    .Should().ThrowAsync<DocumentLockedException>().WithMessage(message);
+            }
+            (await As(Assignee, s => s.DownloadAsync(doc.Id, Prj(Assignee), default))).Content.Should().Equal(1, 2, 3);
+        }
+
+        // A deleted decision is hidden, its files with it.
+        var hidden = await AddDocAsync(DocumentEntityTypes.ProjectDecision, deleted.Id, Creator);
+        await FluentActions.Awaiting(() => As(Creator, s => s.GetByEntityAsync("ProjectDecision", deleted.Id, Prj(Creator), default)))
+            .Should().ThrowAsync<KeyNotFoundException>();
+        await FluentActions.Awaiting(() => As(Creator, s => s.DownloadAsync(hidden.Id, Prj(Creator), default)))
+            .Should().ThrowAsync<KeyNotFoundException>();
     }
 
     // ── Permissions on the action-item types ─────────────────────────────────

@@ -3,6 +3,7 @@ import {
   EVERY_DAY_WORKS, barGeometry, barStyle, dayAtFraction, dayPosition, dragDays, dragMove, dragResizeEnd,
   dragResizeStart, firstWorkingDayIn, ganttScale, headerTicks, lastWorkingDayIn, moveSpan, nonWorkingBands,
   pinsOf, placeNew, pureShift, signedWorkingDays, toDay, todayPosition, unitEnd, unitStart, WorkingDays,
+  arrowPath, arrowSegments, periodBands,
 } from './gantt-layout.util';
 
 /**
@@ -217,6 +218,97 @@ describe('gantt-layout.util (WO-2026-11 P-3)', () => {
       expect(dragResizeEnd(rules, item, -30, { parent: june })).toEqual({ start: '2030-06-10', end: '2030-06-10' });
       expect(dragResizeEnd(rules, item, -30, { parent: june, pinEnd: '2030-06-13' })).toEqual({ start: '2030-06-10', end: '2030-06-13' });
       expect(dragResizeEnd(rules, item, -2, { parent: june })).toEqual({ start: '2030-06-10', end: '2030-06-11' });   // skips the holiday
+    });
+  });
+});
+
+/**
+ * WO-2026-12 F-4: Freeze planning periods as bands, and the arrows between two milestones.
+ * Week zoom over June 2030: the scale runs Mon 27 May – Sun 7 Jul 2030 (42 days).
+ */
+describe('gantt-layout.util — planning periods and dependency arrows (WO-2026-12 F-4)', () => {
+  const scale = ganttScale('week', { start: '2030-06-03', end: '2030-06-28' }, []);
+  const pct = (days: number) => days / scale.days * 100;
+
+  it('the scale is what the cases below assume', () => {
+    expect(scale.days).toBe(42);
+    expect(dayPosition(scale, '2030-05-27')).toBe(0);
+  });
+
+  describe('periodBands', () => {
+    it('covers each period’s days, both ends counted, named in its title', () => {
+      const [b] = periodBands(scale, [{ name: 'Mid-year freeze', startDate: '2030-06-10', endDate: '2030-06-14' }]);
+      expect(b.left).toBeCloseTo(pct(14), 6);
+      expect(b.width).toBeCloseTo(pct(5), 6);
+      expect(b.name).toBe('Mid-year freeze');
+      expect(b.title).toBe('Mid-year freeze: Mon 10 Jun 2030 – Fri 14 Jun 2030');
+    });
+
+    it('a one-day period is one day wide and names the day once', () => {
+      const [b] = periodBands(scale, [{ name: 'Audit', startDate: '2030-06-12', endDate: '2030-06-12' }]);
+      expect(b.width).toBeCloseTo(pct(1), 6);
+      expect(b.title).toBe('Audit: Wed 12 Jun 2030');
+    });
+
+    it('is clipped to the scale and drops periods outside it (also on the day after the last)', () => {
+      const bands = periodBands(scale, [
+        { name: 'Starts before', startDate: '2030-05-01', endDate: '2030-05-28' },
+        { name: 'Ends after', startDate: '2030-07-06', endDate: '2030-08-30' },
+        { name: 'Before', startDate: '2030-04-01', endDate: '2030-05-26' },
+        { name: 'After', startDate: '2030-07-08', endDate: '2030-07-20' },
+      ]);
+      expect(bands.map(b => b.name)).toEqual(['Starts before', 'Ends after']);
+      expect(bands[0].left).toBe(0);
+      expect(bands[0].width).toBeCloseTo(pct(2), 6);
+      expect(bands[1].left).toBeCloseTo(pct(40), 6);
+      expect(bands[1].width).toBeCloseTo(pct(2), 6);
+      expect(bands[1].title).toBe('Ends after: Sat 6 Jul 2030 – Fri 30 Aug 2030');   // the whole period, not the clipped part
+    });
+
+    it('skips a period without dates or with the end before the start', () => {
+      expect(periodBands(scale, [
+        { name: 'No end', startDate: '2030-06-10', endDate: '' },
+        { name: 'Reversed', startDate: '2030-06-14', endDate: '2030-06-10' },
+      ])).toEqual([]);
+    });
+  });
+
+  describe('arrowPath and arrowSegments', () => {
+    it('leaves at the end of the predecessor’s day and points at the start of the successor’s, turning half-way', () => {
+      const path = arrowPath(scale, '2030-06-07T00:00:00Z', '2030-06-17')!;
+      expect(path.forward).toBeTrue();
+      expect(path.fromX).toBeCloseTo(pct(12), 6);   // end of Fri 7 Jun
+      expect(path.toX).toBeCloseTo(pct(21), 6);     // start of Mon 17 Jun
+      expect(path.turnX).toBeCloseTo(pct(16.5), 6);
+      const segs = arrowSegments(path, 40, 100);
+      expect(segs.length).toBe(3);
+      expect(segs[0]).toEqual({ x1: path.fromX, y1: 40, x2: path.turnX, y2: 40 });
+      expect(segs[1]).toEqual({ x1: path.turnX, y1: 40, x2: path.turnX, y2: 100 });
+      expect(segs[2]).toEqual({ x1: path.turnX, y1: 100, x2: path.toX, y2: 100 });
+    });
+
+    it('the next day is still forward (no slack, no conflict)', () => {
+      const path = arrowPath(scale, '2030-06-07', '2030-06-08')!;
+      expect(path.forward).toBeTrue();
+      expect(path.toX).toBeCloseTo(path.fromX, 9);
+      expect(path.turnX).toBeCloseTo(path.fromX, 9);
+    });
+
+    it('a successor starting on the predecessor’s finishing day loops back and still arrives from the left', () => {
+      const path = arrowPath(scale, '2030-06-14', '2030-06-14')!;
+      expect(path.forward).toBeFalse();
+      expect(path.turnX).toBeCloseTo(path.fromX + pct(0.5), 6);
+      expect(path.backX).toBeCloseTo(path.toX - pct(0.5), 6);
+      const segs = arrowSegments(path, 100, 40);
+      expect(segs.length).toBe(5);
+      expect(segs[2].y1).toBe(70);                       // runs back half-way between the rows
+      expect(segs[4]).toEqual({ x1: path.backX, y1: 40, x2: path.toX, y2: 40 });
+      expect(segs[4].x2).toBeGreaterThan(segs[4].x1);    // the last piece points right, at the bar's start
+    });
+
+    it('is null when a day is missing', () => {
+      expect(arrowPath(scale, null, '2030-06-10')).toBeNull();
+      expect(arrowPath(scale, '2030-06-10', undefined)).toBeNull();
     });
   });
 });

@@ -3,6 +3,7 @@ using ActionTracker.Application.Features.ActionItems;
 using ActionTracker.Application.Features.Calendars.Interfaces;
 using ActionTracker.Application.Features.Dashboard;
 using ActionTracker.Application.Features.Dashboards.Widgets;
+using ActionTracker.Application.Features.Documents;
 using ActionTracker.Application.Features.ProjectPeople.Interfaces;
 using ActionTracker.Application.Features.ProjectPeople.Services;
 using ActionTracker.Application.Features.Projects;
@@ -69,11 +70,12 @@ public class ProjectStatusUpdateService : IProjectStatusUpdateService
             .ToListAsync(ct);
 
         var me = _db.CurrentUserId;
+        var docCounts = await DocumentCountsAsync(rows.Select(u => u.Id).ToList(), ct);
         var items = rows
             .OrderBy(u => u.Status == ProjectStatusUpdateStatus.Draft ? 0 : 1)
             .ThenByDescending(u => u.Status == ProjectStatusUpdateStatus.Draft ? u.UpdatedAt ?? u.CreatedAt : u.SubmittedAt ?? u.CreatedAt)
             .ThenByDescending(u => u.CreatedAt)
-            .Select(u => ToDto(u, me))
+            .Select(u => ToDto(u, me, docCounts.GetValueOrDefault(u.Id)))
             .ToList();
 
         var list = new ProjectStatusUpdateListDto
@@ -95,7 +97,11 @@ public class ProjectStatusUpdateService : IProjectStatusUpdateService
             .Include(u => u.Author)
             .FirstOrDefaultAsync(ct);
 
-        var dto = new ProjectStatusUpdateLatestDto { Latest = latest is null ? null : ToDto(latest, _db.CurrentUserId) };
+        var dto = new ProjectStatusUpdateLatestDto
+        {
+            Latest = latest is null ? null
+                : ToDto(latest, _db.CurrentUserId, (await DocumentCountsAsync(new[] { latest.Id }, ct)).GetValueOrDefault(latest.Id)),
+        };
         await FillStateAsync(dto, access, ct);
         return dto;
     }
@@ -334,11 +340,23 @@ public class ProjectStatusUpdateService : IProjectStatusUpdateService
         var update = await _db.ProjectStatusUpdates.AsNoTracking()
             .Include(u => u.Author)
             .FirstAsync(u => u.Id == updateId, ct);
-        return ToDto(update, userId);
+        return ToDto(update, userId, (await DocumentCountsAsync(new[] { updateId }, ct)).GetValueOrDefault(updateId));
     }
 
-    private static ProjectStatusUpdateDto ToDto(ProjectStatusUpdate u, string? currentUserId) => new()
+    /// <summary>Files per update (2026-12-08), one grouped query. Only visible updates are asked for.</summary>
+    private async Task<Dictionary<Guid, int>> DocumentCountsAsync(IReadOnlyCollection<Guid> updateIds, CancellationToken ct)
     {
+        if (updateIds.Count == 0) return new Dictionary<Guid, int>();
+        return await _db.Documents
+            .Where(d => d.RelatedEntityType == DocumentEntityTypes.ProjectStatusUpdate && updateIds.Contains(d.RelatedEntityId))
+            .GroupBy(d => d.RelatedEntityId)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+    }
+
+    private static ProjectStatusUpdateDto ToDto(ProjectStatusUpdate u, string? currentUserId, int documentCount) => new()
+    {
+        DocumentCount = documentCount,
         Id            = u.Id,
         ProjectId     = u.ProjectId,
         ReportDate    = u.ReportDate,

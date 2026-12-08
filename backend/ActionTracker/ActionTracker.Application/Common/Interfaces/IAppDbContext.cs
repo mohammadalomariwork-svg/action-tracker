@@ -45,6 +45,7 @@ public interface IAppDbContext
     DbSet<ProjectStatusUpdate>        ProjectStatusUpdates        { get; }   // WO-2026-12 F-2
     DbSet<ProjectStatusUpdateRequest> ProjectStatusUpdateRequests { get; }   // WO-2026-12 F-2
     DbSet<ProjectDecision>            ProjectDecisions            { get; }   // WO-2026-12 F-3
+    DbSet<ProjectDependency>          ProjectDependencies         { get; }   // WO-2026-12 F-4
 
     DbSet<StrategicObjective> StrategicObjectives { get; }
     DbSet<StrategicPlan>      StrategicPlans      { get; }
@@ -72,6 +73,7 @@ public interface IAppDbContext
     DbSet<WorkCalendar>          WorkCalendars          { get; }
     DbSet<WorkCalendarDay>       WorkCalendarDays       { get; }
     DbSet<WorkCalendarException> WorkCalendarExceptions { get; }
+    DbSet<PlanningPeriod>        PlanningPeriods        { get; }   // WO-2026-12 F-4
 
     // ── Notification feature sets ────────────────────────────────────────────
     DbSet<AppNotification>   AppNotifications     { get; }

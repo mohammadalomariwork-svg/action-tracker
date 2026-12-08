@@ -53,6 +53,8 @@ export interface ProjectResponse {
   plannedStartDate: string;
   plannedEndDate: string;
   actualStartDate?: string;
+  /** 2026-12-08: set when the project moved to Completed (or typed since); missing otherwise. */
+  actualEndDate?: string | null;
   approvedBudget?: number;
   currency: string;
   isBaselined: boolean;
@@ -218,6 +220,11 @@ export interface ProjectUpdate {
   plannedStartDate: string;
   plannedEndDate: string;
   actualStartDate?: string;
+  /**
+   * 2026-12-08 — PUT: missing keeps the stored value; build it with `projectActualEndPatch`.
+   * Only on a Completed project, not after today, not before the actual start.
+   */
+  actualEndDate?: string;
   approvedBudget?: number;
   /**
    * WO-2026-11 P-4b: reason kept with the schedule change when the planned dates of a

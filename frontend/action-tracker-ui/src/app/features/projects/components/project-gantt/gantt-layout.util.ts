@@ -442,3 +442,88 @@ export function pinsOf(spans: Iterable<PlannedSpan>, parent: DaySpan): { pinStar
   }
   return { pinStart, pinEnd };
 }
+
+// ── WO-2026-12 F-4: planning periods and dependency arrows ──────────────────
+
+/** A Freeze planning period on the chart, clipped to the scale. */
+export interface PeriodBand {
+  /** Percent of the track. */
+  left: number;
+  width: number;
+  name: string;
+  /** "Year-end freeze: Fri 20 Dec 2030 – Fri 3 Jan 2031". */
+  title: string;
+}
+
+/**
+ * Bands of the planning periods that lie (partly) inside the scale, each clipped to it —
+ * one per period, in the order given. Days are inclusive, like a bar.
+ */
+export function periodBands(scale: GanttScale, periods: Iterable<{ name: string; startDate: string; endDate: string }>): PeriodBand[] {
+  const out: PeriodBand[] = [];
+  for (const p of periods) {
+    const s = toDay(p.startDate);
+    const e = toDay(p.endDate);
+    if (!s || !e || e < s) continue;
+    const from = Math.max(toDayNumber(s), scale.startDay);
+    const to = Math.min(toDayNumber(e), scale.endDay);
+    if (to < from) continue;
+    const range = s === e ? dayLabel(s) : `${dayLabel(s)} – ${dayLabel(e)}`;
+    out.push({
+      left: (from - scale.startDay) / scale.days * 100,
+      width: (to - from + 1) / scale.days * 100,
+      name: p.name,
+      title: `${p.name}: ${range}`,
+    });
+  }
+  return out;
+}
+
+/** The horizontal stops of a dependency arrow, in percent of the track. */
+export interface ArrowPath {
+  /** The right edge of the predecessor's finishing day (where the arrow leaves). */
+  fromX: number;
+  /** The left edge of the successor's starting day (where the arrow points, from the left). */
+  toX: number;
+  /** The successor starts after the predecessor's finishing day (not a conflict): one turn half-way. */
+  forward: boolean;
+  /** Where it turns down (forward: half-way; back: half a day right of `fromX`). */
+  turnX: number;
+  /** Back only: half a day left of `toX`, where it turns again to arrive from the left. */
+  backX: number;
+}
+
+/** One straight piece of an arrow: x in percent of the track, y in pixels of the chart body. */
+export interface ArrowSegment { x1: number; y1: number; x2: number; y2: number }
+
+/**
+ * A dependency arrow from the end of the predecessor's finishing day to the start of the
+ * successor's starting day. With room between them it turns half-way. When the successor starts
+ * on or before that day (a conflict) it leaves half a day to the right, runs back between the
+ * two rows and arrives from half a day to the left — the head always points right, beside the
+ * successor's bar. Null when a day is missing.
+ */
+export function arrowPath(scale: GanttScale, predecessorEnd: string | null | undefined, successorStart: string | null | undefined): ArrowPath | null {
+  const e = toDay(predecessorEnd);
+  const s = toDay(successorStart);
+  if (!e || !s) return null;
+  const halfDay = 0.5 / scale.days * 100;
+  const fromX = (toDayNumber(e) - scale.startDay + 1) / scale.days * 100;
+  const toX = (toDayNumber(s) - scale.startDay) / scale.days * 100;
+  // The server's conflict rule (DependencyRules): the successor starts on or before the predecessor's day.
+  const forward = toX >= fromX;
+  return { fromX, toX, forward, turnX: forward ? (fromX + toX) / 2 : fromX + halfDay, backX: toX - halfDay };
+}
+
+/** The pieces of an arrow between the rows at `y1` (predecessor) and `y2` (successor). */
+export function arrowSegments(path: ArrowPath, y1: number, y2: number): ArrowSegment[] {
+  const seg = (x1: number, ya: number, x2: number, yb: number): ArrowSegment => ({ x1, y1: ya, x2, y2: yb });
+  if (path.forward) {
+    return [seg(path.fromX, y1, path.turnX, y1), seg(path.turnX, y1, path.turnX, y2), seg(path.turnX, y2, path.toX, y2)];
+  }
+  const yMid = (y1 + y2) / 2;
+  return [
+    seg(path.fromX, y1, path.turnX, y1), seg(path.turnX, y1, path.turnX, yMid), seg(path.turnX, yMid, path.backX, yMid),
+    seg(path.backX, yMid, path.backX, y2), seg(path.backX, y2, path.toX, y2),
+  ];
+}

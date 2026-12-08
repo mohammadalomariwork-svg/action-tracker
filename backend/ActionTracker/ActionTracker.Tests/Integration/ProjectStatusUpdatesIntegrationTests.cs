@@ -77,6 +77,26 @@ public class ProjectStatusUpdatesIntegrationTests
         }
     }
 
+    // ── Files (2026-12-08) ────────────────────────────────────────────────────
+
+    private async Task<HttpResponseMessage> UploadAsync(Session as_, string type, Guid id)
+    {
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent(type), "entityType" },
+            { new StringContent(id.ToString()), "entityId" },
+            { new StringContent("Evidence"), "name" },
+        };
+        var file = new ByteArrayContent(System.Text.Encoding.ASCII.GetBytes("%PDF-1.4 files"));
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf");
+        form.Add(file, "file", "evidence.pdf");
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/documents") { Content = form };
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", as_.Token);
+        return await Client.SendAsync(request);
+    }
+
+    private static string Files(string type, Guid id) => $"/api/documents?entityType={type}&entityId={id}";
+
     // ── Acceptance 1: another user never sees a draft ─────────────────────────
 
     [Fact]
@@ -264,6 +284,44 @@ public class ProjectStatusUpdatesIntegrationTests
     }
 
     // ── Policies, rules, responses ────────────────────────────────────────────
+
+    [Fact]
+    public async Task Files_go_on_the_authors_draft_and_are_read_only_once_submitted()
+    {
+        var w = await ActiveWorldAsync();
+        var draftId = (await DataAsync(await SendAsync(HttpMethod.Post, Url(w.ProjectId), w.Lead, Body())))["id"]!.GetValue<Guid>();
+
+        var uploaded = await UploadAsync(w.Lead, "ProjectStatusUpdate", draftId);
+        uploaded.StatusCode.Should().Be(HttpStatusCode.Created, await uploaded.Content.ReadAsStringAsync());
+        var fileId = (await DataAsync(uploaded))["id"]!.GetValue<Guid>();
+
+        // Someone else's draft is hidden, its files too — managers included.
+        foreach (var other in new[] { w.AdditionalPm, w.WsAdmin, w.Viewer })
+        {
+            (await StatusAsync(HttpMethod.Get, Files("ProjectStatusUpdate", draftId), other)).Should().Be(HttpStatusCode.NotFound);
+            (await StatusAsync(HttpMethod.Get, $"/api/documents/{fileId}/download", other)).Should().Be(HttpStatusCode.NotFound);
+        }
+        (await UploadAsync(w.AdditionalPm, "ProjectStatusUpdate", draftId)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await StatusAsync(HttpMethod.Delete, $"/api/documents/{fileId}", w.AdditionalPm)).Should().Be(HttpStatusCode.NotFound);
+
+        var submitted = await DataAsync(await SendAsync(HttpMethod.Post, Url(w.ProjectId, $"/{draftId}/submit"), w.Lead));
+        submitted["documentCount"]!.GetValue<int>().Should().Be(1);
+
+        // Submitted: whoever sees the project reads the file; nobody adds or removes one.
+        foreach (var reader in new[] { w.Lead, w.AdditionalPm, w.Sponsor, w.Viewer, w.Team })
+        {
+            var files = (await DataAsync(await SendAsync(HttpMethod.Get, Files("ProjectStatusUpdate", draftId), reader))).AsArray();
+            files.Should().ContainSingle();
+            files[0]!["canDelete"]!.GetValue<bool>().Should().BeFalse();
+            (await StatusAsync(HttpMethod.Get, $"/api/documents/{fileId}/download", reader)).Should().Be(HttpStatusCode.OK);
+        }
+        var locked = await UploadAsync(w.Lead, "ProjectStatusUpdate", draftId);
+        locked.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await MessageAsync(locked)).Should().NotBeNullOrWhiteSpace();
+        (await StatusAsync(HttpMethod.Delete, $"/api/documents/{fileId}", w.Lead)).Should().Be(HttpStatusCode.Conflict);
+        (await StatusAsync(HttpMethod.Delete, $"/api/documents/{fileId}", w.Team)).Should().Be(HttpStatusCode.Forbidden, "no Projects.Edit");
+        (await StatusAsync(HttpMethod.Get, Files("ProjectStatusUpdate", draftId), w.Outsider)).Should().Be(HttpStatusCode.NotFound);
+    }
 
     [Fact]
     public async Task Policies_answer_401_and_403()

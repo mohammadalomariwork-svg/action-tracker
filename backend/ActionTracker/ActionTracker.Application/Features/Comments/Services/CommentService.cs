@@ -26,6 +26,11 @@ namespace ActionTracker.Application.Features.Comments.Services;
 /// readable, but new comments, edits and deletes for <c>ActionItem</c> are
 /// refused (400) — use <c>/api/action-items/{id}/updates</c>.
 /// </para>
+/// <para>
+/// Projects (2026-12-08): the project page has no comments any more — status updates and
+/// decisions took their place. Earlier project comments stay readable; new comments, edits and
+/// deletes for <c>Project</c> are refused (400) the same way. Milestone and risk comments are unchanged.
+/// </para>
 /// </summary>
 public class CommentService : ICommentService
 {
@@ -41,6 +46,10 @@ public class CommentService : ICommentService
     public const string ActionItemWritesRefusedMessage =
         "Comments on action items have been replaced by Action Updates. " +
         "Use /api/action-items/{id}/updates to add an update.";
+
+    public const string ProjectWritesRefusedMessage =
+        "Comments on projects have been replaced by status updates and decisions. " +
+        "Earlier project comments stay readable but cannot be added, changed or deleted.";
 
     private readonly IAppDbContext _dbContext;
     private readonly ILogger<CommentService> _logger;
@@ -83,7 +92,7 @@ public class CommentService : ICommentService
     {
         var type = RequireSupportedType(entityType);
         await EnsureParentVisibleAsync(type, entityId, ct);
-        RefuseActionItemWrite(type);
+        RefuseClosedTypeWrite(type);
         await EnsureProjectRoleWriteAsync(type, entityId, ct);   // WO-2026-11 P-2
 
         var comment = new Comment
@@ -115,7 +124,7 @@ public class CommentService : ICommentService
         Guid commentId, UpdateCommentDto dto, string userId, CancellationToken ct)
     {
         var comment = await LoadVisibleCommentAsync(commentId, ct);
-        RefuseActionItemWrite(comment.RelatedEntityType);
+        RefuseClosedTypeWrite(comment.RelatedEntityType);
         await EnsureAuthorWriteAsync(RequireSupportedType(comment.RelatedEntityType), comment.RelatedEntityId, ct);   // WO-2026-11 P-2 / P-2b
 
         if (comment.AuthorUserId != userId)
@@ -137,7 +146,7 @@ public class CommentService : ICommentService
     public async Task DeleteAsync(Guid commentId, string userId, CancellationToken ct)
     {
         var comment = await LoadVisibleCommentAsync(commentId, ct);
-        RefuseActionItemWrite(comment.RelatedEntityType);
+        RefuseClosedTypeWrite(comment.RelatedEntityType);
         await EnsureAuthorWriteAsync(RequireSupportedType(comment.RelatedEntityType), comment.RelatedEntityId, ct);   // WO-2026-11 P-2 / P-2b
 
         if (comment.AuthorUserId != userId)
@@ -160,10 +169,16 @@ public class CommentService : ICommentService
         ?? throw new ArgumentException(
             $"Comments are not available for entity type '{entityType}'. Supported types: {string.Join(", ", SupportedEntityTypes)}.");
 
-    private static void RefuseActionItemWrite(string entityType)
+    /// <summary>
+    /// Types whose comments are read-only (400 for every writer, right after the visibility check):
+    /// action items since A-3, projects since 2026-12-08.
+    /// </summary>
+    private static void RefuseClosedTypeWrite(string entityType)
     {
         if (string.Equals(entityType, ActionItemType, StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException(ActionItemWritesRefusedMessage);
+        if (string.Equals(entityType, ProjectType, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException(ProjectWritesRefusedMessage);
     }
 
     /// <summary>

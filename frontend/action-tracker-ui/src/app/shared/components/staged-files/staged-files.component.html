@@ -1,0 +1,27 @@
+<div class="sf">
+  <label class="btn btn-sm sf__btn" [class.disabled]="disabled() || full()" [attr.for]="inputId()">
+    <i class="bi bi-paperclip" aria-hidden="true"></i>Attach files
+  </label>
+  <input type="file" class="sf__input" multiple [accept]="accept" [id]="inputId()"
+         [disabled]="disabled() || full()"
+         [attr.aria-describedby]="idPrefix() + '-attach-hint'" (change)="add($event)" />
+  <span [id]="idPrefix() + '-attach-hint'" class="sf__muted">
+    {{ files().length }} / {{ max() }} · PDF, Word, Excel, PowerPoint · max 10 MB each
+  </span>
+  @if (files().length > 0) {
+    <ul class="sf__list" aria-label="Files to attach">
+      @for (f of files(); track $index) {
+        <li class="sf__item">
+          <i class="bi bi-file-earmark" aria-hidden="true"></i>
+          <span class="sf__name">{{ f.name }}</span>
+          <span class="sf__muted">{{ size(f.size) }}</span>
+          <button type="button" class="sf__remove" (click)="remove($index)" [disabled]="disabled()"
+                  [attr.aria-label]="'Remove ' + f.name"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        </li>
+      }
+    </ul>
+  }
+  @if (error(); as err) {
+    <div class="sf__error" role="alert">{{ err }}</div>
+  }
+</div>

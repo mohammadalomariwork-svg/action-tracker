@@ -1,0 +1,251 @@
+@if (canView()) {
+<section class="pdep" aria-labelledby="pdep-heading">
+
+  <!-- ── Header: counts, add ─────────────────────────────────────── -->
+  <div class="pdep-head">
+    <div class="pdep-head__main">
+      <h2 id="pdep-heading" class="pdep-title" tabindex="-1">
+        <i class="bi bi-diagram-3 me-2" aria-hidden="true"></i>Dependencies
+        @if (total() > 0) { <span class="pdep-count">({{ total() }})</span> }
+      </h2>
+      @if (conflicts() > 0) {
+        <p class="pdep-summary"><strong>{{ conflicts() }} {{ conflicts() === 1 ? 'conflict' : 'conflicts' }}</strong>
+          — a project or milestone planned to start before what it needs finishes.</p>
+      }
+    </div>
+    @if (list()?.canAdd) {
+      <button *appHasPermission="'Projects'; action: 'Edit'" type="button" id="pdep-add-btn"
+              class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
+              (click)="openAdd($any($event.currentTarget))">
+        <i class="bi bi-plus-lg" aria-hidden="true"></i>Add dependency
+      </button>
+    }
+  </div>
+
+  @if (list()?.closedReason; as reason) {
+    <p class="pdep-note" role="note"><i class="bi bi-lock" aria-hidden="true"></i><span>{{ reason }}</span></p>
+  }
+
+  @if (loading() && !list()) {
+    <p class="pdep-muted mb-0" role="status">Loading dependencies…</p>
+  }
+  @if (loadFailed()) {
+    <div class="pdep-callout" role="alert">
+      Dependencies could not be loaded.
+      <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="load()">Try again</button>
+    </div>
+  }
+
+  @if (list(); as l) {
+    @if (total() === 0) {
+      <p class="pdep-muted pdep-empty">
+        No dependencies.
+        @if (l.canAdd) { Add one when this project, or one of its milestones, needs another project or milestone to finish first. }
+      </p>
+    } @else {
+      <p class="pdep-muted pdep-intro">Shown for information only: a dependency never moves a date.</p>
+      @for (g of groups(); track g.key) {
+        @if (g.rows.length > 0) {
+          <div class="pdep-group">
+            <h3 class="pdep-subheading" [id]="'pdep-g-' + g.key">{{ g.title }} <span class="pdep-count">({{ g.rows.length }})</span></h3>
+            <p class="pdep-help">{{ g.help }}</p>
+            <ul class="pdep-list" [attr.aria-labelledby]="'pdep-g-' + g.key">
+              @for (d of g.rows; track d.id) {
+                <li class="pdep-row" [id]="'pdep-' + d.id" tabindex="-1" [attr.aria-busy]="busyId() === d.id"
+                    [class.pdep-row--conflict]="d.isConflict">
+                  <p class="pdep-sentence">
+                    <ng-container *ngTemplateOutlet="endTpl; context: { $implicit: d.successor, role: 'successor' }"></ng-container>
+                    <span class="pdep-verb"> needs </span>
+                    <ng-container *ngTemplateOutlet="endTpl; context: { $implicit: d.predecessor, role: 'predecessor' }"></ng-container>
+                    <span> to finish first.</span>
+                  </p>
+                  <div class="pdep-meta">
+                    <span class="pdep-slack" [class.pdep-slack--conflict]="d.isConflict">
+                      <i class="bi" [class.bi-exclamation-triangle-fill]="d.isConflict" [class.bi-hourglass-split]="!d.isConflict" aria-hidden="true"></i>
+                      {{ slackLabel(d.slackWorkingDays, d.isConflict) }}
+                    </span>
+                    <span class="pdep-by">Added by {{ d.createdByName }}, {{ d.createdAt | date:'MMM d, y' }}</span>
+                    @if (d.canDelete) {
+                      <button *appHasPermission="'Projects'; action: 'Edit'" type="button" class="btn btn-sm pdep-btn pdep-btn--danger"
+                              [id]="'pdep-delete-' + d.id" [disabled]="busyId() === d.id"
+                              (click)="askDelete(d, $any($event.currentTarget))">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i>Remove<span class="visually-hidden"> the dependency: {{ describe(d.successor) }} needs {{ describe(d.predecessor) }}</span>
+                      </button>
+                    }
+                  </div>
+                  @if (d.note) {
+                    <p class="pdep-text">{{ d.note }}</p>
+                  }
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      }
+    }
+  }
+</section>
+
+<!-- One end of a dependency: this project / one of its milestones, or another project / its milestone. -->
+<ng-template #endTpl let-end let-role="role">
+  <span class="pdep-end">
+    @if (isHere(end)) {
+      @if (end.milestoneId) {
+        milestone <a class="pdep-link" [routerLink]="['/projects', end.projectId, 'milestones', end.milestoneId]">{{ endName(end) }}</a>&ngsp;<app-milestone-marks [isGate]="!!end.milestoneIsGate" [isKeyMilestone]="!!end.milestoneIsKey" />
+      } @else {
+        <strong>this project</strong>
+      }
+    } @else {
+      <a class="pdep-link" [routerLink]="['/projects', end.projectId]">{{ end.projectCode }} {{ end.projectName }}</a>
+      @if (otherStatus(end); as s) { &ngsp;<span class="pdep-status">({{ s }})</span> }
+      @if (end.milestoneId) {
+        <span class="visually-hidden">, milestone</span><span aria-hidden="true"> · </span>
+        <a class="pdep-link" [routerLink]="['/projects', end.projectId, 'milestones', end.milestoneId]">{{ endName(end) }}</a>&ngsp;<app-milestone-marks [isGate]="!!end.milestoneIsGate" [isKeyMilestone]="!!end.milestoneIsKey" />
+      }
+    }
+    <span class="pdep-date">
+      @if (role === 'successor') {
+        (starts {{ end.date | date:'MMM d, y':'UTC' }})
+      } @else if (end.milestoneId) {
+        (due {{ end.date | date:'MMM d, y':'UTC' }})
+      } @else {
+        (ends {{ end.date | date:'MMM d, y':'UTC' }})
+      }
+    </span>
+  </span>
+</ng-template>
+
+<!-- ── Add drawer ─────────────────────────────────────────────────── -->
+@if (drawerOpen()) {
+  <div class="pdep-backdrop" (click)="closeDrawer()"></div>
+  <div #panel class="pdep-drawer" role="dialog" aria-modal="true" aria-labelledby="pdep-drawer-title"
+       (keydown)="trapTab($event, panel)">
+    <div class="pdep-drawer__header">
+      <h2 id="pdep-drawer-title" class="pdep-drawer__title">Add dependency</h2>
+      <button type="button" class="pdep-close" aria-label="Close" [disabled]="saving()" (click)="closeDrawer()">&#x2715;</button>
+    </div>
+
+    <form class="pdep-drawer__body" novalidate (submit)="$event.preventDefault(); save()">
+      <p class="pdep-help mb-3">
+        Record that this project, or one of its milestones, needs another project or milestone to finish first.
+        Nothing moves: the dependency is shown with its slack, and as a conflict when the dates clash.
+      </p>
+
+      <div class="pdep-field">
+        <label class="form-label pdep-label" for="pdep-f-successor">In this project</label>
+        <select id="pdep-f-successor" class="form-select form-select-sm" [disabled]="saving() || !self()"
+                aria-describedby="pdep-successor-help" (change)="setField('successorMilestoneId', $event)">
+          <option value="" [selected]="!form().successorMilestoneId">The project itself (its start)</option>
+          @for (m of ownMilestones(); track m.id) {
+            <option [value]="m.id" [selected]="m.id === form().successorMilestoneId">
+              {{ m.code }} · {{ m.name }} (starts {{ m.plannedStartDate | date:'MMM d, y':'UTC' }})
+            </option>
+          }
+        </select>
+        <p id="pdep-successor-help" class="pdep-help">What waits. The General milestone cannot be chosen — choose the project itself.</p>
+      </div>
+
+      <div class="pdep-field">
+        <label class="form-label pdep-label" for="pdep-f-search">Find the project it needs</label>
+        <input id="pdep-f-search" type="search" class="form-control form-control-sm" autocomplete="off"
+               placeholder="Code or name" [value]="search()" [disabled]="saving()"
+               aria-describedby="pdep-search-help" (input)="onSearch($event)" />
+        <p id="pdep-search-help" class="pdep-help" aria-live="polite">
+          @if (candidatesLoading()) {
+            Searching…
+          } @else if (candidates()?.hasMore) {
+            More projects match than are listed — type more of the code or name.
+          } @else if (candidates() && projectOptions().length === 0) {
+            No other project matches.
+          } @else {
+            Projects you can see, in any status.
+          }
+        </p>
+      </div>
+
+      <div class="pdep-field">
+        <label class="form-label pdep-label" for="pdep-f-project">Needs project <span aria-hidden="true">*</span></label>
+        <select id="pdep-f-project" class="form-select form-select-sm" aria-required="true"
+                [disabled]="saving() || candidates() === null" (change)="choosePredecessorProject($event)">
+          <option value="" [selected]="!form().predecessorProjectId">
+            {{ candidates() === null ? 'Loading projects…' : 'Choose the project it needs' }}
+          </option>
+          @for (c of projectOptions(); track c.projectId) {
+            <option [value]="c.projectId" [selected]="c.projectId === form().predecessorProjectId">{{ candidateLabel(c) }}</option>
+          }
+          @if (self(); as s) {
+            @if (canLinkInside()) {
+              <option [value]="s.projectId" [selected]="s.projectId === form().predecessorProjectId">
+                This project — another of its milestones
+              </option>
+            }
+          }
+        </select>
+      </div>
+
+      <div class="pdep-field">
+        <label class="form-label pdep-label" for="pdep-f-pred-ms">That must finish first</label>
+        <select id="pdep-f-pred-ms" class="form-select form-select-sm" [disabled]="saving() || !chosen()"
+                (change)="setField('predecessorMilestoneId', $event)">
+          @if (!chosen()?.isThisProject) {
+            <option value="" [selected]="!form().predecessorMilestoneId">
+              @if (chosen(); as c) { The project itself (ends {{ c.plannedEndDate | date:'MMM d, y':'UTC' }}) } @else { The project itself (its end) }
+            </option>
+          } @else {
+            <option value="" [selected]="!form().predecessorMilestoneId">Choose a milestone</option>
+          }
+          @for (m of predecessorMilestones(); track m.id) {
+            <option [value]="m.id" [selected]="m.id === form().predecessorMilestoneId">
+              {{ m.code }} · {{ m.name }} (due {{ m.plannedDueDate | date:'MMM d, y':'UTC' }})
+            </option>
+          }
+        </select>
+      </div>
+
+      <div class="pdep-field">
+        <div class="pdep-field__top">
+          <label class="form-label pdep-label" for="pdep-f-note">Note</label>
+          <span class="pdep-counter" id="pdep-c-note" [class.pdep-counter--full]="noteLength() >= noteMax">
+            {{ noteLength() }} / {{ noteMax }}<span class="visually-hidden"> characters</span>
+          </span>
+        </div>
+        <textarea id="pdep-f-note" class="form-control pdep-input" rows="3" [attr.maxlength]="noteMax"
+                  [value]="form().note" [disabled]="saving()" aria-describedby="pdep-c-note"
+                  (input)="setField('note', $event)"></textarea>
+      </div>
+
+      @if (shownProblems().length > 0) {
+        <div id="pdep-problems" class="pdep-callout" role="alert" tabindex="-1">
+          @if (shownProblems().length === 1) {
+            {{ shownProblems()[0] }}
+          } @else {
+            <ul class="mb-0 ps-3">
+              @for (p of shownProblems(); track p) { <li>{{ p }}</li> }
+            </ul>
+          }
+        </div>
+      }
+      @if (formError(); as e) {
+        <div id="pdep-form-error" class="pdep-callout" role="alert" tabindex="-1">{{ e }}</div>
+      }
+
+      <div class="pdep-drawer__buttons">
+        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="saving()" (click)="closeDrawer()">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1" [disabled]="saving()">
+          @if (saving()) {
+            <span class="spinner-border spinner-border-sm" role="status"></span>Saving…
+          } @else {
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>Add
+          }
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+<app-confirm-dialog #deleteDialog
+                    title="Remove dependency"
+                    [message]="deleteMessage()"
+                    confirmLabel="Remove" [danger]="true"
+                    (confirmed)="onDeleteConfirmed($event)" />
+}

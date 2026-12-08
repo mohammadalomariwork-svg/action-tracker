@@ -31,6 +31,8 @@ export interface ProjectStatusUpdate {
   updatedAt?: string | null;
   /** True only for the caller's own draft. */
   canEdit: boolean;
+  /** Files attached to it (2026-12-08): added by the author while a draft, read-only once submitted. */
+  documentCount: number;
 }
 
 export interface ProjectStatusUpdateRequestInfo {

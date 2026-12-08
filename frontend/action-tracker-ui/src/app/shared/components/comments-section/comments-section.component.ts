@@ -1,6 +1,6 @@
 import {
   Component, OnInit, ChangeDetectionStrategy,
-  inject, signal, input,
+  inject, signal, input, output,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
@@ -36,6 +36,9 @@ export class CommentsSectionComponent implements OnInit {
    */
   readonly canEditOwn = input(true);
 
+  /** The number of comments after the load and after every change (2026-12-08). */
+  readonly countChange = output<number>();
+
   private readonly commentSvc = inject(CommentService);
   private readonly toastSvc = inject(ToastService);
   private readonly currentUserId = toSignal(inject(AuthService).currentUser$.pipe(map(u => u?.userId ?? null)), { initialValue: null });
@@ -68,6 +71,7 @@ export class CommentsSectionComponent implements OnInit {
     this.commentSvc.getByEntity(this.entityType(), this.entityId()).subscribe({
       next: r => {
         this.comments.set(r.data ?? []);
+        this.countChange.emit(this.comments().length);
         this.loading.set(false);
       },
       error: () => this.loading.set(false),
@@ -85,6 +89,7 @@ export class CommentsSectionComponent implements OnInit {
     }).subscribe({
       next: r => {
         this.comments.update(list => [r.data, ...list]);
+        this.countChange.emit(this.comments().length);
         this.newComment.set('');
         this.newCommentImportant.set(false);
         this.submitting.set(false);
@@ -133,6 +138,7 @@ export class CommentsSectionComponent implements OnInit {
     this.commentSvc.delete(commentId).subscribe({
       next: () => {
         this.comments.update(list => list.filter(c => c.id !== commentId));
+        this.countChange.emit(this.comments().length);
         this.toastSvc.success('Comment deleted.');
       },
       error: (err) => {

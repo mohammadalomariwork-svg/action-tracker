@@ -5,6 +5,37 @@
   padding: 0.5rem 0 2rem;
 }
 
+// ── Tabs (WO-2026-12 F-4) ─────────────────────────────────────────────────────
+.cal-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--bd);
+}
+
+.cal-tab {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.45rem 0.9rem;
+  margin-bottom: -1px;
+  border: 1px solid transparent;
+  border-radius: 0.5rem 0.5rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--t2);
+  text-decoration: none;
+
+  &:hover { color: var(--t1); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  &.is-active {
+    color: var(--t1);
+    background: var(--sf);
+    border-color: var(--bd);
+    border-bottom-color: var(--sf);
+    box-shadow: inset 0 2px 0 var(--accent);
+  }
+}
+
 // ── Summary strip ─────────────────────────────────────────────────────────────
 .cal-summary {
   display: flex;

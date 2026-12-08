@@ -5,8 +5,10 @@ import {
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { firstValueFrom } from 'rxjs';
 
 import { ToastService } from '../../../../core/services/toast.service';
+import { DocumentService } from '../../../../core/services/document.service';
 import { PermissionStateService } from '../../../permissions/services/permission-state.service';
 import { ProjectDecisionService } from '../../../../services/project-decision.service';
 import { MilestoneService } from '../../services/milestone.service';
@@ -19,6 +21,9 @@ import type { WorkspaceCalendarRules } from '../../../../services/workspace-cale
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { DecideDialogComponent } from '../../../../shared/components/decide-dialog/decide-dialog.component';
+import { DocumentsSectionComponent } from '../../../../shared/components/documents-section/documents-section.component';
+import { StagedFilesComponent } from '../../../../shared/components/staged-files/staged-files.component';
+import { MAX_FILES_PER_RECORD, fileBaseName } from '../../../../shared/utils/staged-files.util';
 import { WorkingDayHintComponent } from '../../../../shared/components/working-day-hint/working-day-hint.component';
 import { showErrorHere } from '../../../../core/http/server-reason';
 import { nonWorkingDatesMessage, toIsoDateOrNull } from '../../../../shared/validators/working-day.validator';
@@ -49,12 +54,20 @@ const NEEDED_BY_FIELD = 'Needed by';
  * The owner list is the server's (`owner-candidates`: only people who already see the project);
  * the milestone list needs `Milestones.View`. The needed-by date follows the working-day rule
  * when set or changed. Texts are shown as text only. `changed` asks the page for new stats.
+ *
+ * Files (2026-12-08 — they replace the project's own files): the raise drawer stages up to 10
+ * files ("Attach files") and uploads them once the decision is raised; each live decision has
+ * a "Files (n)" panel. Adding and removing follow the decision's own `canManage` + `Projects.Edit`
+ * (the managers, while it is pending and the project open); otherwise the files are read-only.
  */
 @Component({
   selector: 'app-project-decisions',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, NgTemplateOutlet, HasPermissionDirective, ConfirmDialogComponent, DecideDialogComponent, WorkingDayHintComponent],
+  imports: [
+    DatePipe, NgTemplateOutlet, HasPermissionDirective, ConfirmDialogComponent, DecideDialogComponent, WorkingDayHintComponent,
+    DocumentsSectionComponent, StagedFilesComponent,
+  ],
   templateUrl: './project-decisions.component.html',
   styleUrl: './project-decisions.component.scss',
   host: { '(document:keydown.escape)': 'onEscape($event)' },
@@ -70,6 +83,7 @@ export class ProjectDecisionsComponent {
   readonly changed = output<void>();
 
   private readonly service    = inject(ProjectDecisionService);
+  private readonly docSvc     = inject(DocumentService);
   private readonly milestoneService = inject(MilestoneService);
   private readonly toast      = inject(ToastService);
   private readonly permState  = inject(PermissionStateService);
@@ -85,6 +99,7 @@ export class ProjectDecisionsComponent {
   readonly textMax = DECISION_TEXT_MAX;
   readonly impactMax = DECISION_IMPACT_MAX;
   readonly filters: readonly DecisionFilter[] = ['all', 'pending', 'decided', 'withdrawn'];
+  readonly maxFiles = MAX_FILES_PER_RECORD;
 
   // ── State ───────────────────────────────────────────────────────────────
   readonly list        = signal<ProjectDecisionList | null>(null);
@@ -107,6 +122,12 @@ export class ProjectDecisionsComponent {
   readonly owners       = signal<DecisionOwnerOption[] | null>(null);
   readonly ownersFailed = signal(false);
   readonly milestones   = signal<MilestoneResponse[] | null>(null);
+  /** Files picked in the raise drawer, uploaded once the decision is raised. */
+  readonly staged       = signal<File[]>([]);
+
+  /** Decisions whose files panel is open, and counts reported by open panels. */
+  readonly openFiles  = signal<ReadonlySet<string>>(new Set());
+  readonly fileCounts = signal<ReadonlyMap<string, number>>(new Map());
 
   readonly pendingWithdraw = signal<ProjectDecision | null>(null);
   readonly pendingDelete   = signal<ProjectDecision | null>(null);
@@ -115,6 +136,7 @@ export class ProjectDecisionsComponent {
   private readonly permissions = toSignal(this.permState.permissions$, { initialValue: [] });
   readonly canView = computed(() => { this.permissions(); return this.permState.hasPermission('Projects', 'View'); });
   private readonly canViewMilestones = computed(() => { this.permissions(); return this.permState.hasPermission('Milestones', 'View'); });
+  readonly canEditPerm = computed(() => { this.permissions(); return this.permState.hasPermission('Projects', 'Edit'); });
 
   readonly items = computed(() => this.list()?.items ?? []);
   /** Manages the project: may raise now, or would if it were open. */
@@ -240,6 +262,7 @@ export class ProjectDecisionsComponent {
     this.tried.set(false);
     this.formError.set(null);
     this.saving.set(false);
+    this.staged.set([]);
     this.drawer.set(mode);
     this.loadOwners();
     this.loadMilestones();
@@ -300,6 +323,7 @@ export class ProjectDecisionsComponent {
       afterNextRender(() => this.focus('dec-problems'), { injector: this.injector });
       return;
     }
+    if (mode === 'new' && this.staged().length > 0) { void this.raiseWithFiles(); return; }
     this.saving.set(true);
     this.formError.set(null);
     const body = toDecisionInput(this.form());
@@ -324,6 +348,81 @@ export class ProjectDecisionsComponent {
         afterNextRender(() => this.focus('dec-form-error'), { injector: this.injector });
       },
     });
+  }
+
+  /**
+   * Raise with staged files: the decision first, then each file. A refused raise stays in
+   * the drawer; an upload failure leaves the decision raised with the files that arrived and
+   * says which file was not attached.
+   */
+  private async raiseWithFiles(): Promise<void> {
+    const files = [...this.staged()];
+    this.saving.set(true);
+    this.formError.set(null);
+    let created: ProjectDecision | null = null;
+    let failedFile: string | null = null;
+    try {
+      created = (await firstValueFrom(this.service.create(this.projectId(), toDecisionInput(this.form())))).data;
+      for (const file of files) {
+        failedFile = file.name;
+        await firstValueFrom(this.docSvc.upload('ProjectDecision', created.id, fileBaseName(file.name), file));
+      }
+      this.saving.set(false);
+      this.drawer.set(null);
+      this.returnFocusTo = null;
+      this.toast.success(`${created.decisionCode} raised with its files. The decision owner has been told.`);
+      this.afterRaised(created.id);
+    } catch (err) {
+      this.saving.set(false);
+      if (!created) {
+        this.formError.set(showErrorHere(err) ?? 'The decision could not be saved.');
+        const status = (err as HttpErrorResponse)?.status;
+        if (status === 404 || status === 409) this.reloadAll();
+        afterNextRender(() => this.focus('dec-form-error'), { injector: this.injector });
+        return;
+      }
+      // The decision exists: close the drawer and say which file did not arrive.
+      this.drawer.set(null);
+      this.returnFocusTo = null;
+      // This toast carries the server's reason, so the error interceptor stays silent.
+      const reason = showErrorHere(err);
+      this.toast.error(`${created.decisionCode} was raised, but “${failedFile}” could not be attached` +
+        (reason ? ': ' + reason : '.') + ' Add it from the decision’s files.');
+      this.afterRaised(created.id);
+    }
+  }
+
+  private afterRaised(id: string): void {
+    if (this.filter() !== 'all' && this.filter() !== 'pending') this.filter.set('all');
+    this.reloadAll();
+    this.focusAfterLoad(`dec-${id}`, 'dec-heading');
+  }
+
+  // ── Files of a decision ─────────────────────────────────────────────────
+  /** May add and remove the decision's files: the same right as editing it. */
+  canAttach(d: ProjectDecision): boolean {
+    return d.canManage && this.canEditPerm();
+  }
+
+  fileCount(d: ProjectDecision): number {
+    return this.fileCounts().get(d.id) ?? d.documentCount ?? 0;
+  }
+
+  filesOpen(decisionId: string): boolean {
+    return this.openFiles().has(decisionId);
+  }
+
+  toggleFiles(decisionId: string): void {
+    const next = new Set(this.openFiles());
+    if (next.has(decisionId)) next.delete(decisionId); else next.add(decisionId);
+    this.openFiles.set(next);
+  }
+
+  setFileCount(decisionId: string, count: number): void {
+    if (this.fileCounts().get(decisionId) === count) return;
+    const next = new Map(this.fileCounts());
+    next.set(decisionId, count);
+    this.fileCounts.set(next);
   }
 
   /** Esc closes the drawer (the dialogs handle their own). */

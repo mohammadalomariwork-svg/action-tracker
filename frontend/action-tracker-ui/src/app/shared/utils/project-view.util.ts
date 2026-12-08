@@ -6,10 +6,13 @@
  * WO-2026-11 P-5: a third view, Risks (the project's risk register).
  * WO-2026-12 F-2: a fourth, Status updates (`?view=updates` — the notifications link there).
  * WO-2026-12 F-3: a fifth, Decisions (`?view=decisions` — the decision notifications link there).
+ * 2026-12-08: Details (the project's fields and approval history) and People (the People panel)
+ * after List — they used to sit above the switch, which now has only the stats cards above it.
  */
-export type ProjectView = 'gantt' | 'list' | 'risks' | 'updates' | 'decisions';
+export type ProjectView = 'gantt' | 'list' | 'details' | 'people' | 'risks' | 'updates' | 'decisions';
 
-export const PROJECT_VIEWS: readonly ProjectView[] = ['gantt', 'list', 'risks', 'updates', 'decisions'];
+/** In the order of the switch's buttons. */
+export const PROJECT_VIEWS: readonly ProjectView[] = ['gantt', 'list', 'details', 'people', 'risks', 'updates', 'decisions'];
 
 export const DEFAULT_PROJECT_VIEW: ProjectView = 'gantt';
 export const PROJECT_VIEW_STORAGE_KEY = 'ku-project-view';

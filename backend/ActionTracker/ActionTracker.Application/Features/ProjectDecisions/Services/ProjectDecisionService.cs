@@ -3,6 +3,7 @@ using ActionTracker.Application.Features.Calendars;
 using ActionTracker.Application.Features.Calendars.Interfaces;
 using ActionTracker.Application.Features.Dashboard;
 using ActionTracker.Application.Features.Dashboards.Widgets;
+using ActionTracker.Application.Features.Documents;
 using ActionTracker.Application.Features.ProjectDecisions.DTOs;
 using ActionTracker.Application.Features.ProjectDecisions.Interfaces;
 using ActionTracker.Application.Features.ProjectPeople.Interfaces;
@@ -443,6 +444,14 @@ public class ProjectDecisionService : IProjectDecisionService
 
         var names = await NamesAsync(rows.SelectMany(r => new[]
             { r.DecisionOwnerUserId, r.RaisedByUserId, r.DecidedByUserId, r.WithdrawnByUserId }), ct);
+
+        // 2026-12-08: files per decision, one grouped query (only visible decisions are asked for).
+        var decisionIds = rows.Select(r => r.Id).ToList();
+        var docCounts = await _db.Documents.AsNoTracking()
+            .Where(d => d.RelatedEntityType == DocumentEntityTypes.ProjectDecision && decisionIds.Contains(d.RelatedEntityId))
+            .GroupBy(d => d.RelatedEntityId)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
         string NameOf(string? id) => id is not null && names.TryGetValue(id, out var n) ? n : string.Empty;
 
         var rights = await _access.GetDecisionRightsAsync(rows.Select(r =>
@@ -496,6 +505,7 @@ public class ProjectDecisionService : IProjectDecisionService
                 CanWithdraw         = right.CanWithdraw,
                 CanDecide           = right.CanDecide,
                 CanRestore          = right.CanRestore,
+                DocumentCount       = docCounts.GetValueOrDefault(r.Id),
             };
         }).ToList();
     }

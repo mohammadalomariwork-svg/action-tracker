@@ -191,6 +191,16 @@ public interface IProjectAccessService
     /// </summary>
     Task<ProjectAccess> EnsureCanDecideAsync(Guid projectId, string decisionOwnerUserId);
 
+    /// <summary>
+    /// WO-2026-12 F-4: add or delete a dependency whose successor is <paramref name="successorProjectId"/> —
+    /// whoever manages that project (<see cref="ProjectAccess.CanManage"/>) while it is open (Draft, Active,
+    /// On Hold). 404 when the project is hidden, 403 (<see cref="ProjectAccessDeniedException"/>) without the
+    /// manage right, 409 (<see cref="ProjectClosedForChangesException"/>) when it is closed. Seeing the
+    /// predecessor is the caller's check (a hidden one is answered like one that does not exist). The flags
+    /// <c>canAdd</c> / <c>canDelete</c> are <see cref="ActionTracker.Application.Features.ProjectDependencies.ProjectDependencyRules.CanChange"/>
+    /// over <see cref="GetManyAsync"/>.
+    /// </summary>
+    Task<ProjectAccess> EnsureCanManageDependencyAsync(Guid successorProjectId);
     /// <summary>The caller's rights on each decision, for the decision response flags (same rules as the writes).</summary>
     Task<IReadOnlyDictionary<Guid, DecisionRights>> GetDecisionRightsAsync(IReadOnlyCollection<DecisionFacts> decisions);
 

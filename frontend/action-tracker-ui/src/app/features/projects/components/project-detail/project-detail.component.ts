@@ -32,6 +32,10 @@ import { HasPermissionDirective } from '../../../../shared/directives/has-permis
 import { WorkingDayHintComponent } from '../../../../shared/components/working-day-hint/working-day-hint.component';
 import { WorkingDaysComponent } from '../../../../shared/components/working-days/working-days.component';
 import { nonWorkingDatesMessage } from '../../../../shared/validators/working-day.validator';
+import {
+  PROJECT_ACTUAL_END_HINT, PROJECT_ACTUAL_END_LOCKED_HINT, projectActualEndPatch, projectActualEndProblem, toDay,
+} from '../../../../shared/utils/project-actual-dates.util';
+import { todayInTimeZone } from '../../../../shared/utils/actual-dates.util';
 import { injectWorkspaceCalendar } from '../../../../services/workspace-calendar.service';
 import {
   CurrentProjectClassification, ProjectClassificationSelectComponent,
@@ -63,6 +67,8 @@ interface EditFormData {
   approvedBudget: number | null;
   status: ProjectStatus;
   actualStartDate: string;
+  /** 2026-12-08: only on Completed; '' = keep (the server sets today on the move into Completed). */
+  actualEndDate: string;
 }
 
 import { ScheduleReasonComponent } from '../../../../shared/components/schedule-reason/schedule-reason.component';
@@ -72,6 +78,7 @@ import { plannedDatesChanged, reasonRequiredForProjectEnd, scheduleReasonProblem
 import { ProjectGanttComponent } from '../project-gantt/project-gantt.component';
 import { ProjectStatusUpdatesComponent } from '../project-status-updates/project-status-updates.component';
 import { ProjectDecisionsComponent } from '../project-decisions/project-decisions.component';
+import { ProjectDependenciesComponent } from '../project-dependencies/project-dependencies.component';
 import { ProjectDecisionService } from '../../../../services/project-decision.service';
 import { ProjectDecisionStats } from '../../../../models/project-decision.model';
 import { ProjectStatusUpdateState } from '../../../../models/project-status-update.model';
@@ -91,7 +98,7 @@ import {
     WorkingDayHintComponent, WorkingDaysComponent, ProjectClassificationSelectComponent,
     ProjectPeoplePanelComponent, ProjectPeopleFieldsComponent, ProjectDateConflictsComponent,
     ScheduleReasonComponent, BaselineVarianceComponent, ProjectScheduleChangesComponent,
-    ProjectGanttComponent, ProjectStatusUpdatesComponent, ProjectDecisionsComponent,
+    ProjectGanttComponent, ProjectStatusUpdatesComponent, ProjectDecisionsComponent, ProjectDependenciesComponent,
   ],
   templateUrl: './project-detail.component.html',
   styleUrl: './project-detail.component.scss',
@@ -139,6 +146,15 @@ export class ProjectDetailComponent implements OnInit {
    * load and after a change in the Decisions view; the tab shows `pending`, the view its cards.
    */
   readonly decisionStats = signal<ProjectDecisionStats | null>(null);
+
+  /**
+   * 2026-12-08: the project's own comments and files are read-only (status updates and decisions
+   * took their place). The Details view lists them only when there are any — the counts the two
+   * read-only sections report after loading.
+   */
+  readonly earlierComments = signal(0);
+  readonly earlierFiles    = signal(0);
+  readonly hasEarlier      = computed(() => this.earlierComments() > 0 || this.earlierFiles() > 0);
   readonly pendingDecisionCount = computed(() => this.decisionStats()?.pending ?? null);
 
   /** WO-2026-12 F-2: the stale rule's day count, from the Status updates view once it has loaded (default 14). */
@@ -312,15 +328,7 @@ export class ProjectDetailComponent implements OnInit {
       && this.project.canSubmit === true;
   }
 
-  /** Authors keep their own comments; through a project role only, the P-2 ceiling (a manager) applies. */
-  get canEditOwnComments(): boolean {
-    return this.canOpenWorkspace || this.canManage;
-  }
-
   /** Edit, Add and the People panel's changes follow the project's `canManage` (P-2). */
-  /** WO-2026-11 P-2b: shown instead of the upload form to non-managers (deleting follows each file's `canDelete`). */
-  readonly filesLockedNote = "Only the project's managers can add files to the project.";
-
   get canManage(): boolean {
     return !!this.project?.canManage;
   }
@@ -356,6 +364,39 @@ export class ProjectDetailComponent implements OnInit {
 
   get isPendingApproval(): boolean {
     return !!this.project && this.project.status === ProjectStatus.PendingApproval;
+  }
+
+  /** Today in the workspace calendar's time zone — the last day an actual end may take (2026-12-08). */
+  readonly editToday = computed(() => todayInTimeZone(this.calendar()?.calendar.timeZoneId));
+
+  /** The edit drawer's actual end follows the chosen status: only a Completed project has one. */
+  get editActualEndEnabled(): boolean {
+    return this.editForm.status === ProjectStatus.Completed;
+  }
+
+  /** A status other than Completed takes the typed actual end away (the field is disabled then). */
+  onEditStatusChange(): void {
+    this.saveEditError = null;
+    if (!this.editActualEndEnabled) this.editForm.actualEndDate = toDay(this.project?.actualEndDate);
+  }
+
+  readonly actualEndHint = PROJECT_ACTUAL_END_HINT;
+  readonly actualEndLockedHint = PROJECT_ACTUAL_END_LOCKED_HINT;
+
+  editActualEndProblem(): string | null {
+    const prj = this.project;
+    if (!prj) return null;
+    return projectActualEndProblem({
+      status: this.editForm.status, previousStatus: prj.status,
+      end: this.editForm.actualEndDate, storedEnd: toDay(prj.actualEndDate),
+      start: this.editForm.actualStartDate, storedStart: toDay(prj.actualStartDate),
+      today: this.editToday(),
+    });
+  }
+
+  /** The header's sponsor names (2026-12-08), '' for none. */
+  get sponsorNames(): string {
+    return (this.project?.sponsors ?? []).map(s => s.fullName).filter(Boolean).join(', ');
   }
 
   /** Not Draft (submitted or later). P-4b: the Edit button follows `canManageItems` instead. */
@@ -461,6 +502,7 @@ export class ProjectDetailComponent implements OnInit {
       approvedBudget: null,
       status: ProjectStatus.Draft,
       actualStartDate: '',
+      actualEndDate: '',
     };
   }
 
@@ -489,6 +531,7 @@ export class ProjectDetailComponent implements OnInit {
       approvedBudget: prj.approvedBudget ?? null,
       status: prj.status,
       actualStartDate: prj.actualStartDate ? String(prj.actualStartDate).substring(0, 10) : '',
+      actualEndDate: toDay(prj.actualEndDate),
     };
     this.editStatusOptions = editableStatusOptions(prj.status, prj.allowedStatuses);
     this.editStatusHint = statusEditHint(prj.status);
@@ -641,6 +684,12 @@ export class ProjectDetailComponent implements OnInit {
       this.saveEditError = dateProblem;
       return;
     }
+    // The actual end (2026-12-08) — the server's rule, same wording.
+    const actualEndProblem = this.editActualEndProblem();
+    if (actualEndProblem) {
+      this.saveEditError = actualEndProblem;
+      return;
+    }
 
     this.saveEditError = null;
 
@@ -719,6 +768,7 @@ export class ProjectDetailComponent implements OnInit {
       plannedStartDate:       this.editForm.plannedStartDate,
       plannedEndDate:         this.editForm.plannedEndDate,
       actualStartDate:        this.editForm.actualStartDate || undefined,
+      ...projectActualEndPatch(this.editForm.status, toDay(this.project?.actualEndDate), this.editForm.actualEndDate),
       approvedBudget:         this.editForm.approvedBudget ? +this.editForm.approvedBudget : undefined,
       scheduleChangeReason:   this.editDatesRecorded() ? scheduleReasonValue(this.editScheduleReason) : undefined,   // P-4b
     };
@@ -820,6 +870,7 @@ export class ProjectDetailComponent implements OnInit {
       { Field: 'Planned Start',           Value: prj.plannedStartDate  ? new Date(prj.plannedStartDate).toLocaleDateString()  : '' },
       { Field: 'Planned End',             Value: prj.plannedEndDate    ? new Date(prj.plannedEndDate).toLocaleDateString()    : '' },
       { Field: 'Actual Start',            Value: prj.actualStartDate   ? new Date(prj.actualStartDate).toLocaleDateString()   : '' },
+      { Field: 'Actual End',              Value: prj.actualEndDate     ? new Date(prj.actualEndDate).toLocaleDateString()     : '' },
       { Field: 'Approved Budget',         Value: prj.approvedBudget != null ? `${prj.approvedBudget} ${prj.currency}` : '' },
       { Field: 'Baselined',               Value: prj.isBaselined ? 'Yes' : 'No' },
       { Field: 'Strategic Objective',     Value: prj.strategicObjectiveStatement ?? '' },

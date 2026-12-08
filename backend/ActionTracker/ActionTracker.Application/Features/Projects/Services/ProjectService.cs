@@ -13,6 +13,8 @@ using ActionTracker.Application.Features.ProjectPeople;
 using ActionTracker.Application.Features.ProjectPeople.DTOs;
 using ActionTracker.Application.Features.ProjectPeople.Interfaces;
 using ActionTracker.Application.Features.ProjectPeople.Services;
+using ActionTracker.Application.Features.ActionItems;
+using ActionTracker.Application.Features.ProjectDependencies;
 using ActionTracker.Application.Features.Projects;
 using ActionTracker.Application.Features.Projects.DTOs;
 using ActionTracker.Application.Features.Projects.Interfaces;
@@ -191,6 +193,7 @@ public class ProjectService : IProjectService
             PlannedStartDate = p.PlannedStartDate,
             PlannedEndDate   = p.PlannedEndDate,
             ActualStartDate  = p.ActualStartDate,
+            ActualEndDate    = p.ActualEndDate,
             ApprovedBudget   = p.ApprovedBudget,
             Currency         = p.Currency,
             IsBaselined      = p.IsBaselined,
@@ -539,6 +542,18 @@ public class ProjectService : IProjectService
         if (dto.Status == ProjectStatus.Active && project.Status == ProjectStatus.Draft && !dto.ActualStartDate.HasValue)
             dto.ActualStartDate = DateTime.UtcNow;
 
+        // Actual end (2026-12-08): set on the move into Completed, editable while Completed,
+        // missing keeps it. Worked out before anything changes, so a refusal changes nothing.
+        var actualEnd = project.ActualEndDate;
+        if (dto.Status == ProjectStatus.Completed || dto.ActualEndDate.HasValue)
+        {
+            var actualStartChanged = dto.ActualStartDate?.Date != project.ActualStartDate?.Date;
+            actualEnd = ProjectActualDates.ResolveEnd(
+                project.Status, dto.Status, project.ActualEndDate, dto.ActualEndDate,
+                dto.ActualStartDate, actualStartChanged,
+                await ActionItemActualDates.TodayForWorkspaceAsync(_calendars, project.WorkspaceId, ct));
+        }
+
         project.Name                  = dto.Name.Trim();
         project.Description           = dto.Description?.Trim();
         project.ProjectType           = dto.ProjectType;
@@ -557,6 +572,7 @@ public class ProjectService : IProjectService
             oldPlannedStart, oldPlannedEnd, project.PlannedStartDate, project.PlannedEndDate,
             ScheduleChangeCause.Direct, scheduleReason);
         project.ActualStartDate       = dto.ActualStartDate;
+        project.ActualEndDate         = actualEnd;
         project.ApprovedBudget        = dto.ApprovedBudget;
 
         // Sponsors (full list, as before), additional PMs / viewers / team members
@@ -680,6 +696,9 @@ public class ProjectService : IProjectService
         // Their sub-items go with them (WO-2026-11 A-2, D2).
         await ActionItemSubItemCascade.DeleteWithParentsAsync(_db, actionItems.Select(a => a.Id).ToList(), ct);
 
+        // WO-2026-12 F-4: and every dependency with an end in the project — same save, same stamp.
+        await ProjectDependencyCascade.DeleteWithProjectAsync(_db, id, _db.CurrentUserId, ct);
+
         await _db.SaveChangesAsync(ct);
 
         _logger.LogInformation(
@@ -722,6 +741,9 @@ public class ProjectService : IProjectService
 
         // Only the sub-items deleted together with these items (WO-2026-11 A-2, D2).
         await ActionItemSubItemCascade.RestoreWithParentsAsync(_db, actionItems.Select(a => a.Id).ToList(), ct);
+
+        // WO-2026-12 F-4: only the dependencies deleted with the project (its stamp).
+        await ProjectDependencyCascade.RestoreWithProjectAsync(_db, id, deletedAt, ct);
 
         await _db.SaveChangesAsync(ct);
 
@@ -1127,6 +1149,7 @@ public class ProjectService : IProjectService
             PlannedStartDate = p.PlannedStartDate,
             PlannedEndDate   = p.PlannedEndDate,
             ActualStartDate  = p.ActualStartDate,
+            ActualEndDate    = p.ActualEndDate,
             ApprovedBudget   = p.ApprovedBudget,
             Currency         = p.Currency,
             IsBaselined      = p.IsBaselined,

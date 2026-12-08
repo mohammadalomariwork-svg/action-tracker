@@ -760,7 +760,7 @@
           <div class="row">
             <div class="col-6 mb-3">
               <label class="form-label" for="mpEditStatus">Status</label>
-              <select id="mpEditStatus" class="form-select" formControlName="status" (change)="editDrawerError = null"
+              <select id="mpEditStatus" class="form-select" formControlName="status" (change)="onEditStatusChange()"
                       [attr.aria-describedby]="editStatusHint ? 'mpEditStatusHint' : null">
                 @for (opt of editStatusOptions; track opt.value) {
                   <option [ngValue]="opt.value">{{ opt.label }}</option>
@@ -771,8 +771,22 @@
               }
             </div>
             <div class="col-6 mb-3">
-              <label class="form-label">Actual Start Date</label>
-              <input type="date" class="form-control" formControlName="actualStartDate" />
+              <label class="form-label" for="mpEditActualStart">Actual Start Date</label>
+              <input id="mpEditActualStart" type="date" class="form-control" formControlName="actualStartDate" />
+            </div>
+          </div>
+
+          <!-- Actual End (2026-12-08): only a Completed project has one -->
+          <div class="row">
+            <div class="col-6 mb-3">
+              <label class="form-label" for="mpEditActualEnd">Actual End Date</label>
+              <input id="mpEditActualEnd" type="date" class="form-control" formControlName="actualEndDate"
+                     [max]="editToday()" aria-describedby="mpEditActualEndHint" (input)="editDrawerError = null" />
+            </div>
+            <div class="col-6 mb-3 d-flex align-items-end">
+              <small id="mpEditActualEndHint" class="mp-field-hint">
+                {{ editActualEndEnabled ? actualEndHint : actualEndLockedHint }}
+              </small>
             </div>
           </div>
 

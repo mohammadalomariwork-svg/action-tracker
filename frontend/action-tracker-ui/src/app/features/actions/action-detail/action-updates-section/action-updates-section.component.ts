@@ -18,10 +18,7 @@ import { HasPermissionDirective } from '../../../../shared';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { DocumentsSectionComponent } from '../../../../shared/components/documents-section/documents-section.component';
 import { showErrorHere } from '../../../../core/http/server-reason';
-
-/** File rules shared with the server (`DocumentService`): 10 MB, these types (Q13). */
-const ALLOWED_EXTENSIONS = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx'];
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
+import { STAGED_FILE_ACCEPT, fileBaseName, formatFileSize, stageFiles } from '../../../../shared/utils/staged-files.util';
 
 /**
  * Action Updates (WO-2026-11 A-3) — the log that replaced comments on action
@@ -82,7 +79,7 @@ export class ActionUpdatesSectionComponent {
 
   readonly maxLength = ACTION_UPDATE_MAX_LENGTH;
   readonly maxFiles  = ACTION_UPDATE_MAX_FILES;
-  readonly accept    = ALLOWED_EXTENSIONS.join(',');
+  readonly accept    = STAGED_FILE_ACCEPT;
 
   // ── State ───────────────────────────────────────────────────────────────
   readonly list       = signal<ActionUpdateList | null>(null);
@@ -253,7 +250,7 @@ export class ActionUpdatesSectionComponent {
       }))).data;
       for (const file of files) {
         failedFile = file.name;
-        await firstValueFrom(this.docSvc.upload('ActionItemUpdate', created.id, baseName(file.name), file));
+        await firstValueFrom(this.docSvc.upload('ActionItemUpdate', created.id, fileBaseName(file.name), file));
       }
       failedFile = null;
       if (submit) created = (await firstValueFrom(this.service.submit(this.actionItemId(), this.subItemId(), created.id))).data;
@@ -294,18 +291,9 @@ export class ActionUpdatesSectionComponent {
     const input = event.target as HTMLInputElement;
     const picked = Array.from(input.files ?? []);
     input.value = '';
-    const problems: string[] = [];
-    const next = [...this.staged()];
-    for (const file of picked) {
-      const ext = file.name.includes('.') ? file.name.slice(file.name.lastIndexOf('.')).toLowerCase() : '';
-      if (!ALLOWED_EXTENSIONS.includes(ext)) problems.push(`${file.name}: only PDF, Word, Excel and PowerPoint files`);
-      else if (file.size > MAX_FILE_BYTES) problems.push(`${file.name}: larger than 10 MB`);
-      else if (file.size === 0) problems.push(`${file.name}: empty file`);
-      else if (next.length >= this.maxFiles) problems.push(`${file.name}: at most ${this.maxFiles} files per update`);
-      else next.push(file);
-    }
-    this.staged.set(next);
-    this.stagedError.set(problems.length ? 'Not attached — ' + problems.join('; ') + '.' : null);
+    const result = stageFiles(this.staged(), picked, this.maxFiles, 'update');
+    this.staged.set(result.files);
+    this.stagedError.set(result.error);
   }
 
   removeStaged(index: number): void {
@@ -315,9 +303,7 @@ export class ActionUpdatesSectionComponent {
   }
 
   formatSize(bytes: number): string {
-    if (bytes < 1024) return bytes + ' B';
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    return formatFileSize(bytes);
   }
 
   // ── Files of an existing update ─────────────────────────────────────────
@@ -490,10 +476,4 @@ export class ActionUpdatesSectionComponent {
   setEditText(event: Event): void {
     this.editText.set((event.target as HTMLTextAreaElement).value);
   }
-}
-
-/** "minutes.pdf" → "minutes" (the document's display name). */
-function baseName(fileName: string): string {
-  const dot = fileName.lastIndexOf('.');
-  return (dot > 0 ? fileName.slice(0, dot) : fileName).slice(0, 255);
 }

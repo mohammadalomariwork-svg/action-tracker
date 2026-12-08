@@ -162,6 +162,22 @@
       }
     }
   </dl>
+  <!-- Files (2026-12-08): the author's draft takes files; a submitted update's are read-only. -->
+  @if (fileCount(u) > 0 || canAttach(u)) {
+    <button type="button" class="btn btn-link btn-sm psu-files-toggle" [id]="'psu-filesbtn-' + u.id"
+            [attr.aria-expanded]="filesOpen(u.id)" [attr.aria-controls]="'psu-files-' + u.id"
+            (click)="toggleFiles(u.id)">
+      <i class="bi bi-paperclip" aria-hidden="true"></i>
+      Files<span class="visually-hidden"> of this update</span> ({{ fileCount(u) }})
+    </button>
+  }
+  @if (filesOpen(u.id)) {
+    <div class="psu-files" [id]="'psu-files-' + u.id">
+      <app-documents-section entityType="ProjectStatusUpdate" [entityId]="u.id" [compact]="true"
+                             [canUpload]="canAttach(u)" [canDelete]="canAttach(u)" [maxFiles]="maxFiles"
+                             (countChange)="setFileCount(u.id, $event)" />
+    </div>
+  }
 </ng-template>
 
 <!-- The compose form: a new update, or the caller's draft being edited. -->
@@ -212,13 +228,19 @@
         }
       </div>
     }
+    @if (mode === 'new') {
+      <!-- Staged here, uploaded on Save draft / Submit (2026-12-08). -->
+      <app-staged-files idPrefix="psu-new" perWhat="update" [max]="maxFiles"
+                        [disabled]="saving() !== null" [(files)]="staged" />
+    }
+
     @if (formError(); as e) {
       <div id="psu-form-error" class="psu-callout" role="alert" tabindex="-1">{{ e }}</div>
     }
 
     <p class="psu-muted psu-help">
       A draft is visible only to you. A submitted update is shared with everyone who can see this project
-      and cannot be changed or deleted.
+      and cannot be changed or deleted — nor can files be added to it or removed from it.
     </p>
     <div class="psu-form__buttons">
       @if (mode === 'edit') {
@@ -256,7 +278,7 @@
 
 <app-confirm-dialog #submitDialog
                     title="Submit status update"
-                    [message]="submitMessage"
+                    [message]="submitMessage()"
                     confirmLabel="Submit"
                     (confirmed)="onSubmitConfirmed($event)" />
 

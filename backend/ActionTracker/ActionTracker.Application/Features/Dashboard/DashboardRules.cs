@@ -523,3 +523,52 @@ public static class DecisionRules
         return d => d.Status == ProjectDecisionStatus.Pending && d.NeededByDate != null && d.NeededByDate < day;
     }
 }
+
+/// <summary>
+/// Cross-project dependencies (WO-2026-12 F-4). A dependency is display only: these rules measure,
+/// they never move a date. F-6's portfolio rules and W-5's watch-list use these, not a second definition.
+/// </summary>
+public static class DependencyRules
+{
+    /// <summary>The predecessor's planned date: its milestone's planned due day, else the project's planned end.</summary>
+    public static DateOnly PredecessorDate(DateTime projectPlannedEnd, DateTime? milestonePlannedDue) =>
+        DateOnly.FromDateTime(milestonePlannedDue ?? projectPlannedEnd);
+
+    /// <summary>The successor's planned date: its milestone's planned start day, else the project's planned start.</summary>
+    public static DateOnly SuccessorDate(DateTime projectPlannedStart, DateTime? milestonePlannedStart) =>
+        DateOnly.FromDateTime(milestonePlannedStart ?? projectPlannedStart);
+
+    /// <summary>
+    /// Slack in working days (the successor's workspace calendar) between the predecessor finishing on
+    /// <paramref name="predecessorDate"/> and the successor starting on <paramref name="successorDate"/>
+    /// (finish-to-start, both days inclusive):
+    /// <list type="bullet">
+    /// <item>successor later — the working days strictly between the two days (Mon → Tue = 0, Mon → Thu = 2;
+    /// Fri → Mon over a weekend = 0);</item>
+    /// <item>successor on or before the predecessor's day — minus the working days from the successor's day
+    /// through the predecessor's day (Mon → Mon = −1), at least −1 (Sat → Sat = −1). Negative = a conflict,
+    /// so a conflict is exactly "the successor starts on or before the day the predecessor finishes".</item>
+    /// </list>
+    /// </summary>
+    public static int SlackWorkingDays(Func<DateOnly, bool> isWorkingDay, DateOnly predecessorDate, DateOnly successorDate)
+    {
+        ArgumentNullException.ThrowIfNull(isWorkingDay);
+        return successorDate > predecessorDate
+            ? CountWorkingDays(isWorkingDay, predecessorDate.AddDays(1), successorDate.AddDays(-1))
+            : -Math.Max(1, CountWorkingDays(isWorkingDay, successorDate, predecessorDate));
+    }
+
+    /// <summary>Negative slack: the successor is planned to start before the predecessor finishes.</summary>
+    public static bool IsConflict(int slackWorkingDays) => slackWorkingDays < 0;
+
+    private static int CountWorkingDays(Func<DateOnly, bool> isWorkingDay, DateOnly first, DateOnly last)
+    {
+        var count = 0;
+        for (var day = first; day <= last; day = day.AddDays(1))
+        {
+            if (isWorkingDay(day)) count++;
+            if (day == DateOnly.MaxValue) break;
+        }
+        return count;
+    }
+}

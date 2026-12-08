@@ -1,7 +1,8 @@
 import { Component, NO_ERRORS_SCHEMA, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 
@@ -27,6 +28,8 @@ import { ProjectDecisionStats } from '../../../../models/project-decision.model'
 import type { WorkspaceCalendarRules } from '../../../../services/workspace-calendar.service';
 // WO-2026-12 F-3: decision stats generated from the DTOs (apishape F3Fixtures).
 import F3 from '../project-decisions/testing/api-fixtures-f3.json';
+import { PROJECT_ACTUAL_END_HINT, PROJECT_ACTUAL_END_LOCKED_HINT } from '../../../../shared/utils/project-actual-dates.util';
+import { todayInTimeZone } from '../../../../shared/utils/actual-dates.util';
 
 /** The register itself is covered by its own spec; here only what the page hands it. */
 @Component({ selector: 'app-risk-register-section', standalone: true, template: '' })
@@ -54,6 +57,46 @@ class StubProjectDecisionsComponent {
   readonly calendar = input<WorkspaceCalendarRules | null>(null);
   readonly stats = input<ProjectDecisionStats | null>(null);
   readonly changed = output<void>();
+}
+
+/** 2026-12-08: the People panel has its own spec; here only what the page hands it and takes back. */
+@Component({ selector: 'app-project-people-panel', standalone: true, template: '' })
+class StubProjectPeoplePanelComponent {
+  readonly projectId = input('');
+  readonly workspaceId = input<string | null>(null);
+  readonly changed = output<void>();
+}
+
+/** 2026-12-08: the project's earlier comments, read-only — here only what the page hands it and takes back. */
+@Component({ selector: 'app-comments-section', standalone: true, template: '' })
+class StubCommentsSectionComponent {
+  readonly entityType = input('');
+  readonly entityId = input('');
+  readonly canPost = input(true);
+  readonly canEditOwn = input(true);
+  readonly readOnlyNote = input('');
+  readonly countChange = output<number>();
+}
+
+/** 2026-12-08: the project's earlier files, read-only — here only what the page hands it and takes back. */
+@Component({ selector: 'app-documents-section', standalone: true, template: '' })
+class StubDocumentsSectionComponent {
+  readonly entityType = input('');
+  readonly entityId = input('');
+  readonly canUpload = input(true);
+  readonly canDelete = input(true);
+  readonly countChange = output<number>();
+}
+
+/** 2026-12-08: the edit drawer's classification picker (its own spec covers it) — a value accessor only. */
+@Component({
+  selector: 'app-project-classification-select', standalone: true, template: '',
+  providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: StubClassificationSelectComponent, multi: true }],
+})
+class StubClassificationSelectComponent implements ControlValueAccessor {
+  writeValue(): void { /* the stub keeps no value */ }
+  registerOnChange(): void { /* never changes */ }
+  registerOnTouched(): void { /* never touched */ }
 }
 
 const decisionStatsSvc = () => ({ stats: () => of({ success: true, data: F3.stats }) });
@@ -380,7 +423,7 @@ describe('ProjectDecisions view on the project page (WO-2026-12 F-3)', () => {
     expect(decisionSvc.list).not.toHaveBeenCalled();
     expect(view()).toBeUndefined();
     expect([...host.querySelectorAll('.pd-view-switch__btn')].map(b => b.id))
-      .toEqual(['pd-view-gantt', 'pd-view-list', 'pd-view-risks', 'pd-view-updates', 'pd-view-decisions']);
+      .toEqual(['pd-view-gantt', 'pd-view-list', 'pd-view-details', 'pd-view-people', 'pd-view-risks', 'pd-view-updates', 'pd-view-decisions']);
   });
 
   it('says "none pending" for zero, and shows no number when the stats could not be loaded', async () => {
@@ -418,5 +461,434 @@ describe('ProjectDecisions view on the project page (WO-2026-12 F-3)', () => {
       queryParams: { view: 'decisions' }, queryParamsHandling: 'merge', replaceUrl: true,
     }));
     expect(view()).toBeDefined();
+  });
+});
+
+// 2026-12-08: Details and People are views after List; only the stats cards (with the header and
+// the warnings) stay above the switch.
+describe('ProjectDetailComponent — Details and People views (2026-12-08)', () => {
+  let fixture: ComponentFixture<ProjectDetailComponent>;
+  let router: jasmine.SpyObj<Router>;
+  let getById: jasmine.Spy;
+  let host: HTMLElement;
+
+  const approval = {
+    id: 'R1', projectId: 'P1', projectCode: 'PRJ-2026-001', projectName: 'Portal',
+    requestedByUserId: 'u1', requestedByDisplayName: 'Layla Lead', reviewedByUserId: null, reviewedByDisplayName: null,
+    status: 'Approved', reason: 'Ready to start', reviewComment: null,
+    createdAt: '2026-11-03T08:00:00.000Z', reviewedAt: '2026-11-04T08:00:00.000Z',
+  };
+  const stats = { milestoneCount: 2, actionItemCount: 5, completionRate: 40, onTimeRate: 80, escalatedCount: 0 };
+
+  async function render(opts: { query?: Record<string, string>; project?: unknown; approvals?: unknown[] } = {}): Promise<void> {
+    localStorage.removeItem(PROJECT_VIEW_STORAGE_KEY);
+    router = jasmine.createSpyObj<Router>('Router', ['navigate']);
+    router.navigate.and.returnValue(Promise.resolve(true));
+    getById = jasmine.createSpy('getById').and.returnValue(of({ success: true, data: opts.project ?? project }));
+    await TestBed.configureTestingModule({
+      imports: [ProjectDetailComponent],
+      providers: [
+        { provide: ActivatedRoute, useValue: {
+          snapshot: { paramMap: convertToParamMap({ id: 'P1' }) },
+          queryParamMap: new BehaviorSubject(convertToParamMap(opts.query ?? {})),
+        } },
+        { provide: Router, useValue: router },
+        { provide: ProjectService, useValue: { getById, getStats: () => of({ success: true, data: stats }) } },
+        { provide: ActionItemService, useValue: {} },
+        { provide: WorkspaceService, useValue: { getAssignableUsers: () => of({ success: true, data: [] }) } },
+        { provide: ProjectWorkflowService, useValue: {
+          getApprovalRequestsForProject: () => of({ success: true, data: opts.approvals ?? [] }),
+          canReviewProject: () => of({ success: true, data: { canReview: false } }),
+        } },
+        { provide: AuthService, useValue: { currentUser$: of(null) } },
+        { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error']) },
+        { provide: ProjectPeopleService, useValue: {} },
+        { provide: ProjectRiskService, useValue: { getRiskStats: () => of({ success: true, data: riskStats(1) }) } },
+        { provide: ProjectDecisionService, useValue: decisionStatsSvc() },
+        { provide: WorkspaceCalendarService, useValue: { get: () => of(null), getViaProject: () => of(null) } },
+        { provide: PermissionStateService, useValue: { permissions$: new BehaviorSubject<unknown[]>([]), hasPermission: () => true } },
+      ],
+    })
+      .overrideComponent(ProjectDetailComponent, {
+        set: {
+          imports: [CommonModule, FormsModule, HasPermissionDirective, StubRiskRegisterSectionComponent,
+            StubProjectStatusUpdatesComponent, StubProjectDecisionsComponent, StubProjectPeoplePanelComponent,
+            StubCommentsSectionComponent, StubDocumentsSectionComponent],
+          schemas: [NO_ERRORS_SCHEMA],
+        },
+      })
+      .compileComponents();
+    fixture = TestBed.createComponent(ProjectDetailComponent);
+    fixture.detectChanges();
+    host = fixture.nativeElement;
+  }
+
+  afterEach(() => localStorage.removeItem(PROJECT_VIEW_STORAGE_KEY));
+
+  const text = (n: Element | null) => (n?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const pressed = () => [...host.querySelectorAll('.pd-view-switch__btn')]
+    .filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.id);
+  const bar = () => host.querySelector('.pd-view-bar')!;
+  const details = () => host.querySelector('.pd-details-view');
+  const panel = () => fixture.debugElement.query(d => d.componentInstance instanceof StubProjectPeoplePanelComponent)
+    ?.componentInstance as StubProjectPeoplePanelComponent | undefined;
+  /** What the page shows before the view switch, in order (the tag, or the element's first class). */
+  const aboveSwitch = () => {
+    const page = host.querySelector('.wd-page')!;
+    const out: string[] = [];
+    for (const el of Array.from(page.children)) {
+      if (el === bar()) return out;
+      out.push(el.tagName.includes('-') ? el.tagName.toLowerCase() : el.classList[0]);
+    }
+    return out;
+  };
+  const follows = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it('keeps only the header, the warnings and the stats cards above the switch; Details and People come after List', async () => {
+    await render({ approvals: [approval] });
+    expect(aboveSwitch()).toEqual(['app-breadcrumb', 'wd-merged-header', 'app-project-date-conflicts', 'stats-grid']);
+    expect([...host.querySelectorAll('.pd-view-switch__btn')].slice(0, 4).map(b => b.id))
+      .toEqual(['pd-view-gantt', 'pd-view-list', 'pd-view-details', 'pd-view-people']);
+    expect(text(host.querySelector('#pd-view-details'))).toBe('Details');
+    expect(text(host.querySelector('#pd-view-people'))).toBe('People');
+    // The default view (Gantt) carries neither the details, the approval history nor the people.
+    expect(pressed()).toEqual(['pd-view-gantt']);
+    expect(details()).toBeNull();
+    expect(host.textContent).not.toContain("Project's Details");
+    expect(host.textContent).not.toContain('Approval History');
+    expect(host.querySelector('app-project-people-panel')).toBeNull();
+  });
+
+  it("opens on ?view=details with the project's fields and its approval history, after the switch", async () => {
+    await render({ query: { view: 'details' }, approvals: [approval] });
+    expect(pressed()).toEqual(['pd-view-details']);
+    expect(follows(bar(), details()!)).toBeTrue();
+    expect(text(details()!.querySelector('.wd-section-header'))).toBe("Project's Details");
+    expect(text(details())).toContain('Digital Services');
+    expect(text(details())).toContain('Layla Lead');
+    expect(text(details())).toContain('Approval History');
+    expect(text(details())).toContain('Ready to start');
+    expect(host.querySelector('app-project-gantt')).toBeNull();
+    expect(host.querySelector('app-milestone-section')).toBeNull();
+    expect(host.querySelector('app-project-people-panel')).toBeNull();
+    // Schedule changes stay below every view.
+    expect(follows(details()!, host.querySelector('app-project-schedule-changes')!)).toBeTrue();
+  });
+
+  it('shows no approval history in Details while the project has no request', async () => {
+    await render({ query: { view: 'details' } });
+    expect(details()).not.toBeNull();
+    expect(text(details())).not.toContain('Approval History');
+  });
+
+  it('shows the dependencies below the view, right before the schedule changes (WO-2026-12 F-4)', async () => {
+    await render({ query: { view: 'details' } });
+    const deps = host.querySelector('app-project-dependencies');
+    expect(deps).not.toBeNull();
+    expect(follows(details()!, deps!)).toBeTrue();
+    expect(follows(deps!, host.querySelector('app-project-schedule-changes')!)).toBeTrue();
+    expect((deps as unknown as { projectId: string }).projectId).toBe('P1');
+    expect(host.querySelectorAll('app-project-dependencies').length).toBe(1);
+  });
+
+  it('opens on ?view=people with the People panel, and a change there reloads the project', async () => {
+    await render({ query: { view: 'people' } });
+    expect(pressed()).toEqual(['pd-view-people']);
+    expect(panel()?.projectId()).toBe('P1');
+    expect(panel()?.workspaceId()).toBe('W1');
+    expect(follows(bar(), host.querySelector('app-project-people-panel')!)).toBeTrue();
+    expect(details()).toBeNull();
+    expect(host.querySelector('app-project-gantt')).toBeNull();
+
+    getById.and.returnValue(of({ success: true, data: { ...project, name: 'Portal v2' } }));
+    panel()!.changed.emit();
+    fixture.detectChanges();
+    expect(getById).toHaveBeenCalledTimes(2);
+    expect(text(host.querySelector('.wd-merged-header__title'))).toBe('Portal v2');
+  });
+
+  it('hands the People panel no workspace id when the project is reached through a project role only', async () => {
+    await render({ query: { view: 'people' }, project: { ...project, canOpenWorkspace: false } });
+    expect(panel()?.workspaceId()).toBeNull();
+  });
+
+  // 2026-12-08: project comments and files are read-only (status updates and decisions took their place).
+  it('puts no project comments or files under the views', async () => {
+    for (const view of ['gantt', 'list', 'people', 'risks', 'updates', 'decisions']) {
+      TestBed.resetTestingModule();
+      await render({ query: { view } });
+      expect(host.querySelector('app-comments-section')).withContext(view).toBeNull();
+      expect(host.querySelector('app-documents-section')).withContext(view).toBeNull();
+    }
+  });
+
+  it('lists the earlier project comments and files read-only in Details, only when there are any', async () => {
+    await render({ query: { view: 'details' } });
+    const block = host.querySelector<HTMLElement>('#pd-earlier')!;
+    expect(details()!.contains(block)).toBeTrue();
+    expect(block.hidden).withContext('nothing reported yet').toBeTrue();
+
+    const commentsDe = fixture.debugElement.query(By.directive(StubCommentsSectionComponent));
+    const filesDe = fixture.debugElement.query(By.directive(StubDocumentsSectionComponent));
+    const comments = commentsDe.componentInstance as StubCommentsSectionComponent;
+    const files = filesDe.componentInstance as StubDocumentsSectionComponent;
+    const commentsWrap = (commentsDe.nativeElement as HTMLElement).parentElement!;
+    const filesWrap = (filesDe.nativeElement as HTMLElement).parentElement!;
+    expect([comments.entityType(), comments.entityId(), comments.canPost(), comments.canEditOwn()]).toEqual(['Project', 'P1', false, false]);
+    expect([files.entityType(), files.entityId(), files.canUpload(), files.canDelete()]).toEqual(['Project', 'P1', false, false]);
+
+    comments.countChange.emit(0);
+    files.countChange.emit(0);
+    fixture.detectChanges();
+    expect(block.hidden).withContext('none on the project').toBeTrue();
+
+    comments.countChange.emit(2);
+    fixture.detectChanges();
+    expect(block.hidden).toBeFalse();
+    expect(text(block.querySelector('#pd-earlier-heading'))).toBe('Earlier project comments and files');
+    expect(text(block)).toContain('add new notes and files to a status update or a decision');
+    expect(commentsWrap.hidden).toBeFalse();
+    expect(filesWrap.hidden).withContext('no files').toBeTrue();
+
+    files.countChange.emit(1);
+    fixture.detectChanges();
+    expect(filesWrap.hidden).toBeFalse();
+  });
+
+  it('remembers a choice of Details or People and writes ?view= without a history entry', async () => {
+    await render();
+    (host.querySelector('#pd-view-details') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(localStorage.getItem(PROJECT_VIEW_STORAGE_KEY)).toBe('details');
+    expect(router.navigate).toHaveBeenCalledWith([], jasmine.objectContaining({
+      queryParams: { view: 'details' }, queryParamsHandling: 'merge', replaceUrl: true,
+    }));
+    expect(details()).not.toBeNull();
+
+    (host.querySelector('#pd-view-people') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(localStorage.getItem(PROJECT_VIEW_STORAGE_KEY)).toBe('people');
+    expect(pressed()).toEqual(['pd-view-people']);
+    expect(details()).toBeNull();
+    expect(panel()).toBeDefined();
+  });
+});
+
+// 2026-12-08: the header's key facts, and the project's actual end in the edit drawer.
+describe('ProjectDetailComponent — header facts and the actual end (2026-12-08)', () => {
+  let fixture: ComponentFixture<ProjectDetailComponent>;
+  let cmp: ProjectDetailComponent;
+  let host: HTMLElement;
+  let update: jasmine.Spy;
+
+  const today = todayInTimeZone(null);
+  const base = {
+    ...project,
+    projectType: 'strategic', projectTypeLabel: 'Strategic', status: 'active', statusLabel: 'Active',
+    sponsors: [
+      { userId: 's1', fullName: 'Sara Sponsor', email: 's1@example.test' },
+      { userId: 's2', fullName: 'Omar Owner', email: 's2@example.test' },
+    ],
+    internalClassificationId: 'C1', internalClassificationName: 'Infrastructure', internalClassificationIsActive: false,
+    actualStartDate: '2026-11-03T00:00:00.000Z', actualEndDate: null,
+    allowedStatuses: ['active', 'onHold', 'completed', 'cancelled'],
+  };
+  /** The edit tests use an operational project (a strategic one needs its objective list). */
+  const op = { ...base, projectType: 'operational', projectTypeLabel: 'Operational' };
+  const people = {
+    projectId: 'P1', leadProjectManager: null, projectManagers: [], viewers: [], teamMembers: [],
+    sponsors: [{ userId: 's1', fullName: 'Sara Sponsor', email: 's1@example.test' }],
+    canManage: true, canAddProjectManagers: true, myRoles: ['leadProjectManager'],
+  };
+
+  async function render(prj: unknown = base): Promise<void> {
+    localStorage.removeItem(PROJECT_VIEW_STORAGE_KEY);
+    const router = jasmine.createSpyObj<Router>('Router', ['navigate']);
+    router.navigate.and.returnValue(Promise.resolve(true));
+    update = jasmine.createSpy('update').and.returnValue(of({ success: true, data: prj }));
+    await TestBed.configureTestingModule({
+      imports: [ProjectDetailComponent],
+      providers: [
+        { provide: ActivatedRoute, useValue: {
+          snapshot: { paramMap: convertToParamMap({ id: 'P1' }) },
+          queryParamMap: new BehaviorSubject(convertToParamMap({ view: 'details' })),
+        } },
+        { provide: Router, useValue: router },
+        { provide: ProjectService, useValue: {
+          getById: () => of({ success: true, data: prj }),
+          getStats: () => of({ success: true, data: { milestoneCount: 0, actionItemCount: 0, completionRate: 0, onTimeRate: 0, escalatedCount: 0 } }),
+          update,
+        } },
+        { provide: ActionItemService, useValue: {
+          getAll: () => of({ success: true, data: { items: [], totalCount: 0, pageNumber: 1, pageSize: 100, totalPages: 0 } }),
+        } },
+        { provide: WorkspaceService, useValue: {
+          getAssignableUsers: () => of({ success: true, data: [] }),
+          getProjectManagers: () => of({ success: true, data: [] }),
+        } },
+        { provide: ProjectWorkflowService, useValue: {
+          getApprovalRequestsForProject: () => of({ success: true, data: [] }),
+          canReviewProject: () => of({ success: true, data: { canReview: false } }),
+        } },
+        { provide: AuthService, useValue: { currentUser$: of(null) } },
+        { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error']) },
+        { provide: ProjectPeopleService, useValue: { get: () => of({ success: true, data: people }) } },
+        { provide: ProjectRiskService, useValue: { getRiskStats: () => of({ success: true, data: riskStats(0) }) } },
+        { provide: ProjectDecisionService, useValue: decisionStatsSvc() },
+        { provide: WorkspaceCalendarService, useValue: { get: () => of(null), getViaProject: () => of(null) } },
+        { provide: PermissionStateService, useValue: { permissions$: new BehaviorSubject<unknown[]>([]), hasPermission: () => true } },
+      ],
+    })
+      .overrideComponent(ProjectDetailComponent, {
+        set: {
+          imports: [CommonModule, FormsModule, HasPermissionDirective, StubRiskRegisterSectionComponent,
+            StubProjectStatusUpdatesComponent, StubProjectDecisionsComponent, StubProjectPeoplePanelComponent,
+            StubCommentsSectionComponent, StubDocumentsSectionComponent, StubClassificationSelectComponent],
+          schemas: [NO_ERRORS_SCHEMA],
+        },
+      })
+      .compileComponents();
+    fixture = TestBed.createComponent(ProjectDetailComponent);
+    cmp = fixture.componentInstance;
+    fixture.detectChanges();
+    host = fixture.nativeElement;
+  }
+
+  afterEach(() => localStorage.removeItem(PROJECT_VIEW_STORAGE_KEY));
+
+  const text = (n: Element | null) => (n?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  /** A fact's value — its parts joined by a space (the parts sit apart by the flex gap, not by text). */
+  const fact = (id: string) => {
+    const dd = host.querySelector(`#pd-fact-${id}`)!;
+    return dd.children.length ? [...dd.children].map(c => text(c)).join(' ') : text(dd);
+  };
+  const label = (id: string) => text(host.querySelector(`#pd-fact-${id}`)!.previousElementSibling);
+  const endInput = () => host.querySelector<HTMLInputElement>('#editPrjActualEnd')!;
+  const endHint = () => text(host.querySelector('#editPrjActualEndHint'));
+
+  async function openEdit(): Promise<void> {
+    cmp.openEditForm();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  async function chooseStatus(value: string): Promise<void> {
+    const select = host.querySelector<HTMLSelectElement>('#editPrjStatus')!;
+    const i = [...select.options].findIndex(o => o.textContent!.trim().toLowerCase().replace(/\s/g, '') === value.toLowerCase());
+    expect(i).withContext(value).toBeGreaterThanOrEqual(0);
+    select.selectedIndex = i;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  async function typeEnd(value: string): Promise<void> {
+    endInput().value = value;
+    endInput().dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  it('shows the managers, the classifications and the four dates in the header, above the switch', async () => {
+    await render();
+    const facts = host.querySelector('#pd-facts')!;
+    expect(host.querySelector('.wd-merged-header')!.contains(facts)).toBeTrue();
+    expect(fact('pm')).toBe('L Layla Lead');
+    expect(label('sponsors')).toBe('Sponsors');
+    expect(fact('sponsors')).toBe('Sara Sponsor, Omar Owner');
+    expect(label('type')).toBe('Classification (global)');
+    expect(fact('type')).toBe('Strategic');
+    expect(host.querySelector('#pd-fact-type .badge')).not.toBeNull();
+    expect(fact('classification')).toBe('Infrastructure (inactive)');
+    expect(fact('planned-start')).toBe('Nov 2, 2026');
+    expect(fact('planned-end')).toBe('Dec 31, 2026');
+    expect(fact('actual-start')).toBe('Nov 3, 2026');
+    expect(fact('actual-end')).toBe('Not finished');
+    // The type badge moved out of the title's badge row into the facts.
+    expect(text(host.querySelector('.wd-merged-header__title-row'))).not.toContain('Strategic');
+  });
+
+  it('says what is missing: no sponsor, no internal classification, not started, not recorded or none', async () => {
+    await render({ ...base, sponsors: [], internalClassificationId: null, internalClassificationName: null,
+      actualStartDate: null, status: 'completed', statusLabel: 'Completed', allowedStatuses: ['completed'] });
+    expect(label('sponsors')).toBe('Sponsors');
+    expect(fact('sponsors')).toBe('None');
+    expect(fact('classification')).toBe('None');
+    expect(fact('actual-start')).toBe('Not started');
+    expect(fact('actual-end')).toBe('Not recorded');
+
+    TestBed.resetTestingModule();
+    await render({ ...base, sponsors: [base.sponsors[0]], status: 'cancelled', statusLabel: 'Cancelled', allowedStatuses: ['cancelled'] });
+    expect(label('sponsors')).toBe('Sponsor');
+    expect(fact('actual-end')).toBe('None');
+  });
+
+  it('shows a recorded actual end in the header and in Details', async () => {
+    await render({ ...base, status: 'completed', statusLabel: 'Completed', actualEndDate: '2026-12-04T00:00:00.000Z' });
+    expect(fact('actual-end')).toBe('Dec 4, 2026');
+    expect(text(host.querySelector('#pd-actual-end'))).toBe('Dec 4, 2026');
+  });
+
+  it('opens the actual end only on Completed; another status puts the stored value back', async () => {
+    await render(op);
+    await openEdit();
+    expect(endInput().disabled).toBeTrue();
+    expect(endInput().getAttribute('aria-describedby')).toBe('editPrjActualEndHint');
+    expect(endHint()).toBe(PROJECT_ACTUAL_END_LOCKED_HINT);
+
+    await chooseStatus('completed');
+    expect(endInput().disabled).toBeFalse();
+    expect(endInput().max).toBe(today);
+    expect(endHint()).toBe(PROJECT_ACTUAL_END_HINT);
+
+    await typeEnd('2026-12-01');
+    expect(cmp.editForm.actualEndDate).toBe('2026-12-01');
+    await chooseStatus('onhold');
+    expect(cmp.editForm.actualEndDate).toBe('');
+    expect(endInput().disabled).toBeTrue();
+  });
+
+  it('completing sends no actual end when left empty (the server records today), and the typed day otherwise', async () => {
+    await render(op);
+    await openEdit();
+    await chooseStatus('completed');
+    cmp.saveEdit();
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ status: 'completed' }));
+    expect('actualEndDate' in update.calls.mostRecent().args[1]).toBeFalse();
+
+    await openEdit();
+    await chooseStatus('completed');
+    await typeEnd('2026-12-01');
+    cmp.saveEdit();
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(update.calls.mostRecent().args[1].actualEndDate).toBe('2026-12-01');
+  });
+
+  it("refuses an actual end after today or before the actual start, in the server's words, and sends nothing", async () => {
+    await render({ ...op, status: 'completed', statusLabel: 'Completed', allowedStatuses: ['completed'],
+      actualEndDate: '2026-12-04T00:00:00.000Z' });
+    await openEdit();
+    expect(endInput().disabled).toBeFalse();
+    expect(cmp.editForm.actualEndDate).toBe('2026-12-04');
+
+    await typeEnd('2999-01-01');
+    cmp.saveEdit();
+    expect(cmp.saveEditError).toBe(`The actual end date (2999-01-01) cannot be after today (${today}).`);
+    await typeEnd('2026-11-01');
+    cmp.saveEdit();
+    expect(cmp.saveEditError).toBe('The actual end date (2026-11-01) cannot be before the actual start date (2026-11-03).');
+    expect(update).not.toHaveBeenCalled();
+
+    // Unchanged: nothing sent, the server keeps it; a correction is sent.
+    await typeEnd('2026-12-04');
+    cmp.saveEdit();
+    expect('actualEndDate' in update.calls.mostRecent().args[1]).toBeFalse();
+    await openEdit();
+    await typeEnd('2026-12-02');
+    cmp.saveEdit();
+    expect(update.calls.mostRecent().args[1].actualEndDate).toBe('2026-12-02');
   });
 });

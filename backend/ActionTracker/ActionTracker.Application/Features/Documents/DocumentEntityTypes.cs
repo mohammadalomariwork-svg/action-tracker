@@ -1,9 +1,9 @@
 namespace ActionTracker.Application.Features.Documents;
 
 /// <summary>
-/// The owning record types <c>/api/documents</c> serves (WO-2026-11 A-4). Any
-/// other type is refused (400): a document is only reachable when the caller
-/// can see its parent, and an unknown type has no parent to check.
+/// The owning-record types the documents service accepts (WO-2026-11 A-4).
+/// Anything else is refused (400) — a document must always belong to a record
+/// whose visibility can be checked.
 /// </summary>
 public static class DocumentEntityTypes
 {
@@ -15,10 +15,15 @@ public static class DocumentEntityTypes
     public const string ProjectRisk       = "ProjectRisk";
     public const string KpiTarget         = "KpiTarget";
     public const string KpiActual         = "KpiActual";
+    /// <summary>A project status update (2026-12-08; WO-2026-12 F-2).</summary>
+    public const string ProjectStatusUpdate = "ProjectStatusUpdate";
+    /// <summary>A project decision (2026-12-08; WO-2026-12 F-3).</summary>
+    public const string ProjectDecision   = "ProjectDecision";
 
     public static readonly IReadOnlyList<string> All = new[]
     {
         ActionItem, ActionItemSubItem, ActionItemUpdate, Project, Milestone, ProjectRisk, KpiTarget, KpiActual,
+        ProjectStatusUpdate, ProjectDecision,
     };
 
     /// <summary>The canonical spelling of a supported type (case-insensitive), or null.</summary>
@@ -29,5 +34,21 @@ public static class DocumentEntityTypes
     public static bool IsActionItemType(string entityType) =>
         entityType is ActionItem or ActionItemSubItem or ActionItemUpdate;
 
+    /// <summary>
+    /// Types that need <c>Projects.View</c> to read and <c>Projects.Edit</c> to write — the policies of
+    /// the status-update and decision routes themselves (2026-12-08).
+    /// </summary>
+    public static bool IsProjectRecordType(string entityType) =>
+        entityType is ProjectStatusUpdate or ProjectDecision;
+
     public static bool IsKpiType(string entityType) => entityType is KpiTarget or KpiActual;
+
+    /// <summary>
+    /// 2026-12-08: files on the project itself are read-only — earlier ones stay readable, new
+    /// ones go to a status update or a decision. Refused with 400, like the action-item comments
+    /// of WO-2026-11 A-3.
+    /// </summary>
+    public const string ProjectFilesClosedMessage =
+        "Files can no longer be added to or removed from a project itself. " +
+        "Earlier project files stay readable; attach new files to a status update or a decision of the project.";
 }
