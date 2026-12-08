@@ -91,6 +91,18 @@ public static class PrivateWorkspaceQueryExtensions
             || roleProjectIds.Contains(r.ProjectId));
     }
 
+    /// <summary>Project decisions (WO-2026-12 F-3): the rule of their project.</summary>
+    public static IQueryable<ProjectDecision> WhereWorkspaceVisibleTo(this IQueryable<ProjectDecision> query, IAppDbContext db)
+    {
+        var userId = db.CurrentUserId;
+        if (userId == null) return query;
+        var roleProjectIds = db.ProjectRoleProjectIds.ToList();
+        return query.Where(d => !d.Project.Workspace.IsPrivate
+            || d.Project.Workspace.Admins.Any(x => x.AdminUserId == userId)
+            || d.Project.Workspace.Members.Any(wm => wm.UserId == userId)
+            || roleProjectIds.Contains(d.ProjectId));
+    }
+
     /// <summary>
     /// WO-2026-11 P-2. The workspace-level rule — the private-workspace filter as it
     /// was before project people: a private workspace only for its admins and

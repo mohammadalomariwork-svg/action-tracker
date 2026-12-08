@@ -1,0 +1,113 @@
+// Decide dialog (WO-2026-12 F-3) — the confirm dialog's card, with a text field.
+// Theme tokens only; text on a tint stays --t1 (the plain tones fall under 4.5:1 there).
+
+.dd-card {
+  background: var(--sf);
+  border: 1px solid var(--bd);
+  border-radius: var(--r-xl);
+  box-shadow: var(--sh-modal);
+  backdrop-filter: blur(20px);
+  padding: 24px 28px;
+}
+
+.dd-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--bd);
+}
+
+.dd-title { margin: 0; font-size: 16px; font-weight: 800; color: var(--t1); }
+
+.dd-close {
+  background: none;
+  border: none;
+  font-size: 1rem;
+  color: var(--t2);
+  cursor: pointer;
+  padding: 0.25rem;
+  line-height: 1;
+  &:hover:not(:disabled) { color: var(--t1); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+}
+
+.dd-body { padding: 14px 0; }
+
+.dd-what {
+  margin-bottom: 0.9rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--bd);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-md);
+  background: var(--el);
+  p { margin: 0; overflow-wrap: anywhere; }
+}
+
+.dd-decision-title { font-size: 14px; font-weight: 700; color: var(--t1); }
+.dd-meta { font-size: 12px; color: var(--t2); margin-top: 0.15rem !important; }
+.dd-overdue { color: var(--t1); font-weight: 700; }
+.dd-impact { font-size: 13px; color: var(--t1); margin-top: 0.35rem !important; white-space: pre-wrap; }
+.dd-label { font-weight: 600; color: var(--t2); }
+
+.dd-field__top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+.dd-label { font-size: 12px; margin-bottom: 0.2rem; }
+label.dd-label { font-weight: 600; color: var(--t1); }
+.dd-input { font-size: 13px; resize: vertical; }
+.dd-count {
+  color: var(--t2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  &--full { color: var(--t1); font-weight: 700; }
+}
+.dd-help { margin: 0.3rem 0 0; font-size: 12px; color: var(--t2); }
+
+.dd-problem,
+.dd-error {
+  margin: 0.5rem 0 0;
+  padding: 0.45rem 0.75rem;
+  border-left: 3px solid var(--err);
+  border-radius: var(--r-md);
+  background: rgba(var(--errr), 0.12);
+  color: var(--t1);
+  font-size: 13px;
+  &:focus { outline: none; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+
+.dd-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding-top: 14px;
+  border-top: 1px solid var(--bd);
+}
+
+.btn {
+  padding: 0.45rem 1.1rem;
+  border-radius: var(--r-sm);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.dd-btn-cancel {
+  background: transparent;
+  border: 1px solid var(--bd);
+  color: var(--t2);
+  &:hover:not(:disabled) { background: var(--sfh); color: var(--t1); }
+}
+
+.dd-btn-primary {
+  background: var(--accent-fill);
+  color: var(--on-fill);
+  border: none;
+  font-weight: 700;
+  box-shadow: var(--neon);
+  &:hover:not(:disabled) { box-shadow: var(--neon-intense); }
+}
+
+@media (max-width: 575.98px) {
+  .dd-card { padding: 18px; }
+  .dd-footer .btn { flex: 1 1 0; justify-content: center; }
+}

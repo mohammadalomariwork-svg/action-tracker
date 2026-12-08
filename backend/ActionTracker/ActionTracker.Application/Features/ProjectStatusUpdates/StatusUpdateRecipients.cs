@@ -80,7 +80,7 @@ public static class StatusUpdateRecipients
     /// for each of them): a public workspace, an admin or member of the private one, its lead PM, a
     /// sponsor or a project member.
     /// </summary>
-    private static async Task<List<string>> StillSeeProjectAsync(
+    public static async Task<List<string>> StillSeeProjectAsync(
         IAppDbContext db, Guid projectId, Guid workspaceId, List<string> userIds, CancellationToken ct)
     {
         if (userIds.Count == 0) return userIds;

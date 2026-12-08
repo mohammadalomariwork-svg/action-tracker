@@ -1,5 +1,5 @@
 import {
-  DEFAULT_PROJECT_VIEW, PROJECT_VIEW_STORAGE_KEY, parseProjectView, readStoredProjectView,
+  DEFAULT_PROJECT_VIEW, PROJECT_VIEWS, PROJECT_VIEW_STORAGE_KEY, parseProjectView, readStoredProjectView,
   resolveProjectView, storeProjectView,
 } from './project-view.util';
 
@@ -54,6 +54,18 @@ describe('project-view.util (WO-2026-11 P-3)', () => {
     const store = new Map<string, string>();
     storeProjectView('updates', { setItem: (k: string, v: string) => { store.set(k, v); } });
     expect(store.get(PROJECT_VIEW_STORAGE_KEY)).toBe('updates');
+  });
+
+  it('knows the Decisions view (WO-2026-12 F-3): deep link from the notifications, stored choice', () => {
+    expect(PROJECT_VIEWS).toEqual(['gantt', 'list', 'risks', 'updates', 'decisions']);
+    expect(parseProjectView('decisions')).toBe('decisions');
+    expect(parseProjectView(' Decisions ')).toBe('decisions');
+    expect(resolveProjectView('decisions', 'gantt')).toBe('decisions');
+    expect(resolveProjectView(null, 'decisions')).toBe('decisions');
+    expect(resolveProjectView('decision', null)).toBe('gantt');
+    const store = new Map<string, string>();
+    storeProjectView('decisions', { setItem: (k: string, v: string) => { store.set(k, v); } });
+    expect(store.get(PROJECT_VIEW_STORAGE_KEY)).toBe('decisions');
   });
 
   it('works without storage or when storage throws', () => {

@@ -264,6 +264,30 @@ public static class EmailTemplateSeeder
                 CreatedAt = now,
             },
 
+            // WO-2026-12 F-3
+            new()
+            {
+                Id          = new Guid("b2c3d4e5-0104-4000-8000-000000000104"),
+                TemplateKey = "Project.DecisionRaised",
+                Name        = "Project Decision Raised",
+                Subject     = "Decision needed: {{DecisionCode}} {{DecisionTitle}} ({{ProjectCode}})",
+                Description = "Sent to the decision owner when a project decision is raised or given a new owner (not to the person who raised it).",
+                HtmlBody    = BuildProjectDecisionRaisedBody(),
+                IsActive  = true,
+                CreatedAt = now,
+            },
+            new()
+            {
+                Id          = new Guid("b2c3d4e5-0105-4000-8000-000000000105"),
+                TemplateKey = "Project.DecisionDecided",
+                Name        = "Project Decision Decided",
+                Subject     = "Decision made: {{DecisionCode}} {{DecisionTitle}} ({{ProjectCode}})",
+                Description = "Sent to the person who raised a project decision, the lead project manager and the additional project managers when it is decided (not to the person who decided it).",
+                HtmlBody    = BuildProjectDecisionDecidedBody(),
+                IsActive  = true,
+                CreatedAt = now,
+            },
+
             // ── Project templates ───────────────────────────────���────────────
             new()
             {
@@ -598,6 +622,36 @@ public static class EmailTemplateSeeder
         "<tr><td style=\"padding: 8px; font-weight: 600;\">Last update:</td><td style=\"padding: 8px;\">{{LastUpdateText}}</td></tr>" +
         "</table>" +
         "<a href=\"{{ProjectUrl}}\" style=\"display: inline-block; padding: 10px 24px; background-color: #0F52BA; color: #fff; text-decoration: none; border-radius: 4px;\">Open Status Updates</a>" +
+        "<p style=\"margin-top: 24px; font-size: 12px; color: #666;\">This is an automated message from KU Action Tracker.</p>" +
+        "</div>";
+
+    private static string BuildProjectDecisionRaisedBody() =>
+        "<div style=\"font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto;\">" +
+        "<h2 style=\"color: #0F52BA;\">Decision Needed</h2>" +
+        "<p>Hi {{RecipientName}},</p>" +
+        "<p><strong>{{RaisedByName}}</strong> asked you to decide the following. Please record the decision from the project's Decisions view.</p>" +
+        "<table style=\"width: 100%; border-collapse: collapse; margin: 16px 0;\">" +
+        "<tr><td style=\"padding: 8px; font-weight: 600; width: 160px;\">Decision:</td><td style=\"padding: 8px;\">{{DecisionCode}} {{DecisionTitle}}</td></tr>" +
+        "<tr><td style=\"padding: 8px; font-weight: 600;\">Project:</td><td style=\"padding: 8px;\">{{ProjectName}} ({{ProjectCode}})</td></tr>" +
+        "<tr><td style=\"padding: 8px; font-weight: 600;\">Workspace:</td><td style=\"padding: 8px;\">{{WorkspaceName}}</td></tr>" +
+        "<tr><td style=\"padding: 8px; font-weight: 600;\">Needed by:</td><td style=\"padding: 8px;\">{{NeededByText}}</td></tr>" +
+        "<tr><td style=\"padding: 8px; font-weight: 600;\">Impact if late:</td><td style=\"padding: 8px; white-space: pre-wrap;\">{{ImpactIfLate}}</td></tr>" +
+        "</table>" +
+        "<a href=\"{{DecisionUrl}}\" style=\"display: inline-block; padding: 10px 24px; background-color: #0F52BA; color: #fff; text-decoration: none; border-radius: 4px;\">Open Decisions</a>" +
+        "<p style=\"margin-top: 24px; font-size: 12px; color: #666;\">This is an automated message from KU Action Tracker.</p>" +
+        "</div>";
+
+    private static string BuildProjectDecisionDecidedBody() =>
+        "<div style=\"font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto;\">" +
+        "<h2 style=\"color: #0F52BA;\">Decision Made</h2>" +
+        "<p>Hi {{RecipientName}},</p>" +
+        "<p><strong>{{DecidedByName}}</strong> recorded the decision below.</p>" +
+        "<table style=\"width: 100%; border-collapse: collapse; margin: 16px 0;\">" +
+        "<tr><td style=\"padding: 8px; font-weight: 600; width: 160px;\">Decision:</td><td style=\"padding: 8px;\">{{DecisionCode}} {{DecisionTitle}}</td></tr>" +
+        "<tr><td style=\"padding: 8px; font-weight: 600;\">Project:</td><td style=\"padding: 8px;\">{{ProjectName}} ({{ProjectCode}})</td></tr>" +
+        "<tr><td style=\"padding: 8px; font-weight: 600;\">Decided:</td><td style=\"padding: 8px; white-space: pre-wrap;\">{{DecisionText}}</td></tr>" +
+        "</table>" +
+        "<a href=\"{{DecisionUrl}}\" style=\"display: inline-block; padding: 10px 24px; background-color: #0F52BA; color: #fff; text-decoration: none; border-radius: 4px;\">Open Decisions</a>" +
         "<p style=\"margin-top: 24px; font-size: 12px; color: #666;\">This is an automated message from KU Action Tracker.</p>" +
         "</div>";
 

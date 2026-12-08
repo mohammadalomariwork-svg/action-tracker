@@ -697,6 +697,231 @@ public class WorkflowNotificationHelper : IWorkflowNotificationHelper
         }
     }
 
+    // ── Project decisions (WO-2026-12 F-3) ───────────────────────────────────
+
+    public const string ProjectDecisionRaisedTemplateKey  = "Project.DecisionRaised";
+    public const string ProjectDecisionDecidedTemplateKey = "Project.DecisionDecided";
+
+    /// <summary>The project page's Decisions view.</summary>
+    public static string DecisionsUrl(Guid projectId) => $"/projects/{projectId}?view=decisions";
+
+    public async Task NotifyDecisionRaisedAsync(Guid decisionId, string actorUserId)
+    {
+        // Runs after the request. No IgnoreQueryFilters: a deleted decision or project sends nothing.
+        var decision = await _db.ProjectDecisions.AsNoTracking()
+            .Where(d => d.Id == decisionId && d.Status == ProjectDecisionStatus.Pending)
+            .Select(d => new
+            {
+                d.ProjectId, d.DecisionCode, d.Title, d.NeededByDate, d.ImpactIfLate,
+                ProjectName = d.Project.Name, d.Project.ProjectCode, WorkspaceTitle = d.Project.Workspace.Title,
+            })
+            .FirstOrDefaultAsync();
+        if (decision is null) return;
+
+        var recipientIds = await ActionTracker.Application.Features.ProjectDecisions.DecisionPeople
+            .ForRaisedAsync(_db, decisionId, actorUserId);
+        if (recipientIds.Count == 0) return;
+
+        var users = await _db.Users.AsNoTracking().Where(u => recipientIds.Contains(u.Id)).ToListAsync();
+        var actorName = await GetDisplayNameAsync(actorUserId);
+        var url = DecisionsUrl(decision.ProjectId);
+        var message = $"{actorName} asked you to decide {decision.DecisionCode}: {decision.Title} " +
+                      $"on {decision.ProjectName} ({decision.ProjectCode})";
+        var neededByText = decision.NeededByDate is { } due
+            ? $"Needed by {due:yyyy-MM-dd}."
+            : "No needed-by date was set.";
+
+        foreach (var user in users)
+        {
+            try
+            {
+                await _notificationService.CreateAsync(new CreateNotificationDto
+                {
+                    UserId               = user.Id,
+                    Title                = "Decision needed",
+                    Message              = message,
+                    Type                 = "Project",
+                    ActionType           = "DecisionRaised",
+                    RelatedEntityType    = "Project",
+                    RelatedEntityId      = decision.ProjectId,
+                    RelatedEntityCode    = decision.ProjectCode,
+                    Url                  = url,
+                    CreatedByUserId      = actorUserId,
+                    CreatedByDisplayName = actorName,
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to create the decision notification for {DecisionCode} of {ProjectCode}",
+                    decision.DecisionCode, decision.ProjectCode);
+            }
+
+            if (string.IsNullOrEmpty(user.Email)) continue;
+            var placeholders = BuildDecisionRaisedPlaceholders(
+                decision.ProjectName, decision.ProjectCode, decision.WorkspaceTitle, decision.DecisionCode, decision.Title,
+                actorName, !string.IsNullOrWhiteSpace(user.DisplayName) ? user.DisplayName! : user.FullName,
+                neededByText, decision.ImpactIfLate, $"{_appSettings.FrontendBaseUrl}{url}");
+            try
+            {
+                await _emailSender.SendEmailAsync(ProjectDecisionRaisedTemplateKey, placeholders,
+                    new List<string> { user.Email }, "Project", decision.ProjectId, actorUserId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to send {TemplateKey} to {Email}", ProjectDecisionRaisedTemplateKey, user.Email);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Placeholders of <c>Project.DecisionRaised</c>, every value HTML-encoded
+    /// (<see cref="EmailPlaceholders.Encode"/>) — <see cref="EmailSender"/> puts them into the body as they are.
+    /// </summary>
+    public static Dictionary<string, string> BuildDecisionRaisedPlaceholders(
+        string projectName, string projectCode, string? workspaceName, string decisionCode, string decisionTitle,
+        string raisedByName, string recipientName, string neededByText, string? impactIfLate, string decisionUrl) =>
+        EmailPlaceholders.Encode(new Dictionary<string, string>
+        {
+            ["ProjectName"]   = projectName,
+            ["ProjectCode"]   = projectCode,
+            ["WorkspaceName"] = workspaceName ?? string.Empty,
+            ["DecisionCode"]  = decisionCode,
+            ["DecisionTitle"] = decisionTitle,
+            ["RaisedByName"]  = raisedByName,
+            ["RecipientName"] = recipientName,
+            ["NeededByText"]  = neededByText,
+            ["ImpactIfLate"]  = string.IsNullOrWhiteSpace(impactIfLate) ? "Not stated." : impactIfLate,
+            ["DecisionUrl"]   = decisionUrl,
+        });
+
+    public async Task NotifyDecisionDecidedAsync(Guid decisionId)
+    {
+        var decision = await _db.ProjectDecisions.AsNoTracking()
+            .Where(d => d.Id == decisionId && d.Status == ProjectDecisionStatus.Decided)
+            .Select(d => new
+            {
+                d.ProjectId, d.DecisionCode, d.Title, d.DecisionText, d.DecidedByUserId,
+                ProjectName = d.Project.Name, d.Project.ProjectCode,
+            })
+            .FirstOrDefaultAsync();
+        if (decision is null) return;
+
+        var recipientIds = await ActionTracker.Application.Features.ProjectDecisions.DecisionPeople
+            .ForDecidedAsync(_db, decisionId);
+        if (recipientIds.Count == 0) return;
+
+        var users = await _db.Users.AsNoTracking().Where(u => recipientIds.Contains(u.Id)).ToListAsync();
+        var deciderName = string.IsNullOrWhiteSpace(decision.DecidedByUserId)
+            ? "Someone" : await GetDisplayNameAsync(decision.DecidedByUserId);
+        var url = DecisionsUrl(decision.ProjectId);
+        var message = $"{deciderName} decided {decision.DecisionCode}: {decision.Title} " +
+                      $"on {decision.ProjectName} ({decision.ProjectCode})";
+
+        foreach (var user in users)
+        {
+            try
+            {
+                await _notificationService.CreateAsync(new CreateNotificationDto
+                {
+                    UserId               = user.Id,
+                    Title                = "Decision made",
+                    Message              = message,
+                    Type                 = "Project",
+                    ActionType           = "DecisionDecided",
+                    RelatedEntityType    = "Project",
+                    RelatedEntityId      = decision.ProjectId,
+                    RelatedEntityCode    = decision.ProjectCode,
+                    Url                  = url,
+                    CreatedByUserId      = decision.DecidedByUserId,
+                    CreatedByDisplayName = deciderName,
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to create the decided notification for {DecisionCode} of {ProjectCode}",
+                    decision.DecisionCode, decision.ProjectCode);
+            }
+
+            if (string.IsNullOrEmpty(user.Email)) continue;
+            var placeholders = BuildDecisionDecidedPlaceholders(
+                decision.ProjectName, decision.ProjectCode, decision.DecisionCode, decision.Title, deciderName,
+                !string.IsNullOrWhiteSpace(user.DisplayName) ? user.DisplayName! : user.FullName,
+                decision.DecisionText ?? string.Empty, $"{_appSettings.FrontendBaseUrl}{url}");
+            try
+            {
+                await _emailSender.SendEmailAsync(ProjectDecisionDecidedTemplateKey, placeholders,
+                    new List<string> { user.Email }, "Project", decision.ProjectId, decision.DecidedByUserId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to send {TemplateKey} to {Email}", ProjectDecisionDecidedTemplateKey, user.Email);
+            }
+        }
+    }
+
+    /// <summary>Placeholders of <c>Project.DecisionDecided</c>, every value HTML-encoded.</summary>
+    public static Dictionary<string, string> BuildDecisionDecidedPlaceholders(
+        string projectName, string projectCode, string decisionCode, string decisionTitle,
+        string decidedByName, string recipientName, string decisionText, string decisionUrl) =>
+        EmailPlaceholders.Encode(new Dictionary<string, string>
+        {
+            ["ProjectName"]   = projectName,
+            ["ProjectCode"]   = projectCode,
+            ["DecisionCode"]  = decisionCode,
+            ["DecisionTitle"] = decisionTitle,
+            ["DecidedByName"] = decidedByName,
+            ["RecipientName"] = recipientName,
+            ["DecisionText"]  = decisionText,
+            ["DecisionUrl"]   = decisionUrl,
+        });
+
+    public async Task NotifyDecisionWithdrawnAsync(Guid decisionId)
+    {
+        var decision = await _db.ProjectDecisions.AsNoTracking()
+            .Where(d => d.Id == decisionId && d.Status == ProjectDecisionStatus.Withdrawn)
+            .Select(d => new
+            {
+                d.ProjectId, d.DecisionCode, d.Title, d.WithdrawnByUserId,
+                ProjectName = d.Project.Name, d.Project.ProjectCode,
+            })
+            .FirstOrDefaultAsync();
+        if (decision is null) return;
+
+        var recipientIds = await ActionTracker.Application.Features.ProjectDecisions.DecisionPeople
+            .ForWithdrawnAsync(_db, decisionId);
+        if (recipientIds.Count == 0) return;
+
+        var actorName = string.IsNullOrWhiteSpace(decision.WithdrawnByUserId)
+            ? "Someone" : await GetDisplayNameAsync(decision.WithdrawnByUserId);
+        var message = $"{actorName} withdrew {decision.DecisionCode}: {decision.Title} " +
+                      $"on {decision.ProjectName} ({decision.ProjectCode}) — no decision is needed from you";
+        foreach (var userId in recipientIds)
+        {
+            try
+            {
+                await _notificationService.CreateAsync(new CreateNotificationDto
+                {
+                    UserId               = userId,
+                    Title                = "Decision withdrawn",
+                    Message              = message,
+                    Type                 = "Project",
+                    ActionType           = "DecisionWithdrawn",
+                    RelatedEntityType    = "Project",
+                    RelatedEntityId      = decision.ProjectId,
+                    RelatedEntityCode    = decision.ProjectCode,
+                    Url                  = DecisionsUrl(decision.ProjectId),
+                    CreatedByUserId      = decision.WithdrawnByUserId,
+                    CreatedByDisplayName = actorName,
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to create the withdrawn notification for {DecisionCode} of {ProjectCode}",
+                    decision.DecisionCode, decision.ProjectCode);
+            }
+        }
+    }
+
     private async Task<string> GetDisplayNameAsync(string userId)
     {
         var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);

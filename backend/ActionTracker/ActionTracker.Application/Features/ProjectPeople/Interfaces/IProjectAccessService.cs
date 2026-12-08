@@ -135,6 +135,21 @@ public sealed record ItemRights(
     bool CanWork, bool CanDelete, bool ViaProjectRole, bool CanEdit, bool PlannedDatesFrozen,
     bool CanRequestDateChange = false);
 
+/// <summary>What the batch decision rights need to know about one project decision (WO-2026-12 F-3).</summary>
+public sealed record DecisionFacts(
+    Guid DecisionId, ProjectFacts Project, string DecisionOwnerUserId, ProjectDecisionStatus Status, bool IsDeleted = false);
+
+/// <summary>
+/// The caller's rights on one project decision (WO-2026-12 F-3), as on the decision response —
+/// each equals the outcome of its write (<c>OwnershipRuleTests</c>):
+/// <see cref="CanManage"/> = edit and delete succeed (manages the project, the decision is pending,
+/// the project open); <see cref="CanWithdraw"/> = manages, pending, any project status;
+/// <see cref="CanDecide"/> = the decision owner, a sponsor of the project or the Admin role seen at
+/// workspace level, pending, any project status; <see cref="CanRestore"/> = on a deleted decision:
+/// manages, the project open.
+/// </summary>
+public sealed record DecisionRights(bool CanManage, bool CanWithdraw, bool CanDecide, bool CanRestore);
+
 /// <summary>
 /// WO-2026-11 P-2 / P-2b access decisions. Visibility itself is the query filters'
 /// job (a hidden record is 404 before these are asked); these decide what a visible
@@ -165,6 +180,19 @@ public interface IProjectAccessService
     /// caller is not a sponsor, viewer or manager of it, 409 when it is not Active or On Hold.
     /// </summary>
     Task<ProjectAccess> EnsureCanRequestStatusUpdateAsync(Guid projectId);
+
+    /// <summary>
+    /// WO-2026-12 F-3: decide a decision of the project whose owner is
+    /// <paramref name="decisionOwnerUserId"/> — the decision owner, a sponsor of the project, or
+    /// the Admin role seen at workspace level (through a project role alone only as owner or
+    /// sponsor). 404 when the project is hidden, 403
+    /// (<see cref="ProjectAccessDeniedException.DecidersOnly"/>) otherwise. Whether the decision
+    /// is still pending is the caller's check (409, every role).
+    /// </summary>
+    Task<ProjectAccess> EnsureCanDecideAsync(Guid projectId, string decisionOwnerUserId);
+
+    /// <summary>The caller's rights on each decision, for the decision response flags (same rules as the writes).</summary>
+    Task<IReadOnlyDictionary<Guid, DecisionRights>> GetDecisionRightsAsync(IReadOnlyCollection<DecisionFacts> decisions);
 
     /// <summary>
     /// Whether the caller may work on the action item (edit, status, requests,

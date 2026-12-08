@@ -159,6 +159,8 @@ public static class ServiceCollectionExtensions
         // WO-2026-12 F-2: project status updates; the request's 24-hour check is one conditional insert
         services.AddScoped<ActionTracker.Application.Features.ProjectStatusUpdates.Interfaces.IProjectStatusUpdateService, ActionTracker.Application.Features.ProjectStatusUpdates.Services.ProjectStatusUpdateService>();
         services.AddScoped<ActionTracker.Application.Features.ProjectStatusUpdates.Interfaces.IStatusUpdateRequestRecorder, ActionTracker.Infrastructure.Services.StatusUpdateRequestRecorder>();
+        // WO-2026-12 F-3: project decisions
+        services.AddScoped<ActionTracker.Application.Features.ProjectDecisions.Interfaces.IProjectDecisionService, ActionTracker.Application.Features.ProjectDecisions.Services.ProjectDecisionService>();
 
         // Work calendars — the cache is process-wide, the service per request
         services.AddSingleton<WorkCalendarCache>();

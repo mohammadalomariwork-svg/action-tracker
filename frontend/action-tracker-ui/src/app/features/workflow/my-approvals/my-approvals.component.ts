@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject, signal, computed } from '@angular/core';
+import { Component, Injector, OnInit, OnDestroy, afterNextRender, inject, signal, computed, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -10,6 +10,11 @@ import { WorkflowStateService } from '../../../services/workflow-state.service';
 import { ProjectWorkflowService } from '../../../services/project-workflow.service';
 import { StrategicPlanWorkflowService } from '../../../services/strategic-plan-workflow.service';
 import { KpiActualsService } from '../../../services/kpi-actuals.service';
+import { ProjectDecisionService } from '../../../services/project-decision.service';
+import { ProjectDecision } from '../../../models/project-decision.model';
+import { DecideDialogComponent } from '../../../shared/components/decide-dialog/decide-dialog.component';
+import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { daysPendingLabel } from '../../../shared/utils/project-decision-rules.util';
 import {
   KpiActual,
   KPI_ACTUAL_STATUS_CONFIG,
@@ -31,10 +36,13 @@ import { actionStatusLabel } from '../../../shared/utils/action-enum.util';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 
+/** WO-2026-12 F-3 added 'decisions'. */
+type ApprovalsTab = 'pending' | 'my' | 'projects' | 'strategy' | 'kpiActuals' | 'decisions';
+
 @Component({
   selector: 'app-my-approvals',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, PageHeaderComponent, BreadcrumbComponent],
+  imports: [CommonModule, RouterModule, FormsModule, PageHeaderComponent, BreadcrumbComponent, HasPermissionDirective, DecideDialogComponent],
   templateUrl: './my-approvals.component.html',
   styleUrls: ['./my-approvals.component.scss'],
 })
@@ -44,11 +52,13 @@ export class MyApprovalsComponent implements OnInit, OnDestroy {
   private readonly projectWorkflowSvc = inject(ProjectWorkflowService);
   private readonly strategyWorkflowSvc = inject(StrategicPlanWorkflowService);
   private readonly kpiActualsSvc = inject(KpiActualsService);
+  private readonly decisionSvc = inject(ProjectDecisionService);
+  private readonly injector = inject(Injector);
   private readonly toastSvc = inject(ToastService);
   private readonly destroy$ = new Subject<void>();
 
   // ── Tab state ──────────────────────────────────────────
-  readonly activeTab = signal<'pending' | 'my' | 'projects' | 'strategy' | 'kpiActuals'>('pending');
+  readonly activeTab = signal<ApprovalsTab>('pending');
 
   // ── Data signals ───────────────────────────────────────
   readonly pendingReviews = signal<WorkflowRequest[]>([]);
@@ -110,6 +120,14 @@ export class MyApprovalsComponent implements OnInit, OnDestroy {
   readonly isKpiActualApproving = signal(true);
   readonly isKpiActualSubmitting = signal(false);
   readonly KPI_ACTUAL_STATUS_CONFIG = KPI_ACTUAL_STATUS_CONFIG;
+
+  // ── Decisions (WO-2026-12 F-3): my pending decisions as decision owner ──
+  readonly myDecisions = signal<ProjectDecision[]>([]);
+  readonly decisionsLoading = signal(false);
+  readonly decisionsLoaded = signal(false);
+  readonly decisionsFailed = signal(false);
+  private readonly decideDialog = viewChild<DecideDialogComponent>('decideDialog');
+  readonly daysPendingLabel = daysPendingLabel;
   readonly actionStatusLabel = actionStatusLabel;
 
   // ── Template constants ─────────────────────────────────
@@ -178,7 +196,7 @@ export class MyApprovalsComponent implements OnInit, OnDestroy {
   }
 
   // ── Tab switching ──────────────────────────────────────
-  switchTab(tab: 'pending' | 'my' | 'projects' | 'strategy' | 'kpiActuals'): void {
+  switchTab(tab: ApprovalsTab): void {
     if (this.activeTab() === tab) return;
     this.activeTab.set(tab);
     this.page.set(1);
@@ -190,6 +208,8 @@ export class MyApprovalsComponent implements OnInit, OnDestroy {
       this.loadProjectApprovals();
     } else if (tab === 'strategy') {
       this.loadStrategyApprovals();
+    } else if (tab === 'decisions') {
+      this.loadMyDecisions();
     } else {
       this.loadKpiActualApprovals();
     }
@@ -421,6 +441,35 @@ export class MyApprovalsComponent implements OnInit, OnDestroy {
         this.toastSvc.error(err?.error?.message ?? 'Failed to submit review.');
       },
     });
+  }
+
+  // ── Decisions (WO-2026-12 F-3) ─────────────────────────
+  /** `GET /api/decisions/mine` (Projects.View): pending decisions I own, over the projects I see. */
+  loadMyDecisions(): void {
+    this.decisionsLoading.set(true);
+    this.decisionsFailed.set(false);
+    this.decisionSvc.mine().pipe(takeUntil(this.destroy$)).subscribe({
+      next: r => {
+        this.myDecisions.set(r.data ?? []);
+        this.decisionsLoading.set(false);
+        this.decisionsLoaded.set(true);
+      },
+      error: () => {
+        this.decisionsLoading.set(false);
+        this.decisionsFailed.set(true);
+      },
+    });
+  }
+
+  /** The shared Decide dialog; the button shows only when the server says `canDecide`. */
+  openDecide(decision: ProjectDecision, trigger: HTMLElement): void {
+    this.decideDialog()?.open(decision, trigger);
+  }
+
+  /** Decided (or refused because it changed meanwhile): the list again; focus on the tab's heading. */
+  onDecisionDone(): void {
+    this.loadMyDecisions();
+    afterNextRender(() => document.getElementById('ma-decisions-heading')?.focus(), { injector: this.injector });
   }
 
   // ── Helpers ────────────────────────────────────────────

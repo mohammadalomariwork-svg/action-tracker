@@ -727,4 +727,114 @@ public class OwnershipRuleTests
         async Task<bool> CanAskDraft(string u) => (await new ProjectAccessService(check.As(u)).GetAsync(DraftProject))?.CanRequestStatusUpdate == true;
         foreach (var u in new[] { Lead, AddPm, Sponsor, Viewer, Team, AdminRole }) (await CanAskDraft(u)).Should().BeFalse(u + " (Draft is not watched)");
     }
+
+    // ── WO-2026-12 F-3: decisions — every flag equals the real write, for every person and project status ──
+
+    private static readonly Guid[] F3Projects =
+        { DraftProject, ActiveProject, PrivProject, OnHoldProject, PendingProject, CompletedProject, CancelledProject };
+
+    /// <summary>Per project: a pending decision, a deleted pending one and a decided one (fixed ids, so every copy matches).</summary>
+    private static readonly Dictionary<Guid, (Guid Pending, Guid Deleted, Guid Decided)> F3 =
+        F3Projects.ToDictionary(p => p, _ => (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()));
+
+    /// <summary>The decision owner: a member of the public workspace; on the private project its team member.</summary>
+    private static string F3Owner(Guid project) => project == PrivProject ? PrivTeam : Member;
+    private static string F3Lead(Guid project) => project == PrivProject ? PrivLead : Lead;
+
+    private static Ctx DecisionWorld()
+    {
+        var c = new Ctx();
+        var db = c.As(null);
+        foreach (var p in F3Projects)
+        {
+            var (pending, deleted, decided) = F3[p];
+            db.ProjectDecisions.AddRange(
+                F3Decision(pending, p, "DEC-001", ProjectDecisionStatus.Pending, deleted: false),
+                F3Decision(deleted, p, "DEC-002", ProjectDecisionStatus.Pending, deleted: true),
+                F3Decision(decided, p, "DEC-003", ProjectDecisionStatus.Decided, deleted: false));
+        }
+        db.SaveChanges();
+        db.ChangeTracker.Clear();
+        return c;
+    }
+
+    private static ProjectDecision F3Decision(Guid id, Guid project, string code, ProjectDecisionStatus status, bool deleted) => new()
+    {
+        Id = id, ProjectId = project, DecisionCode = code, Title = "Decision " + code, DecisionOwnerUserId = F3Owner(project),
+        Status = status, RaisedByUserId = F3Lead(project), RaisedAt = DateTime.UtcNow, CreatedAt = DateTime.UtcNow, IsDeleted = deleted,
+        DecisionText = status == ProjectDecisionStatus.Decided ? "Decided" : null,
+        DecidedByUserId = status == ProjectDecisionStatus.Decided ? F3Owner(project) : null,
+        DecidedAt = status == ProjectDecisionStatus.Decided ? DateTime.UtcNow : null,
+    };
+
+    private static ActionTracker.Application.Features.ProjectDecisions.Services.ProjectDecisionService DecisionSvc(AppDbContext db) => new(
+        db, Mock.Of<IWorkCalendarService>(), Mock.Of<IServiceScopeFactory>(),
+        NullLogger<ActionTracker.Application.Features.ProjectDecisions.Services.ProjectDecisionService>.Instance,
+        Options.Create(new ActionTracker.Application.Features.Dashboards.Widgets.PortfolioOptions()));
+
+    [Fact]
+    public async Task F3_decision_flags_equal_the_real_raise_edit_delete_withdraw_decide_and_restore_for_everyone_in_every_status()
+    {
+        var mismatches = new List<string>();
+        var compared = 0;
+        foreach (var user in People)
+        {
+            using var ctx = DecisionWorld();
+            var projects = await ctx.As(user).Projects.AsNoTracking().Select(p => p.Id).ToListAsync();
+            foreach (var projectId in projects)
+            {
+                var (pendingId, deletedId, decidedId) = F3[projectId];
+                var list = await DecisionSvc(ctx.As(user)).GetListAsync(projectId, null, false);
+                var pending = list.Items.Single(i => i.Id == pendingId);
+                var decided = list.Items.Single(i => i.Id == decidedId);
+                bool restoreFlag;
+                try
+                {
+                    restoreFlag = (await DecisionSvc(ctx.As(user)).GetListAsync(projectId, null, true)).Items.Single(i => i.Id == deletedId).CanRestore;
+                }
+                catch (ProjectAccessDeniedException)
+                {
+                    restoreFlag = false;   // the deleted list itself is for managers only
+                }
+
+                async Task Compare(string what, bool flag, Func<AppDbContext, Task> act)
+                {
+                    using var copy = DecisionWorld();
+                    var did = await Succeeds(() => act(copy.As(user)));
+                    compared++;
+                    if (flag != did) mismatches.Add($"{user} {what} {Name(projectId)}: flag {flag}, server {did}");
+                }
+
+                await Compare("raise", list.CanRaise, db => DecisionSvc(db).CreateAsync(projectId,
+                    new() { Title = "New", DecisionOwnerUserId = F3Lead(projectId) }, user));
+                await Compare("edit", pending.CanManage, db => DecisionSvc(db).UpdateAsync(projectId, pendingId,
+                    new() { Title = "Edited", DecisionOwnerUserId = pending.DecisionOwnerUserId }, user));
+                await Compare("delete", pending.CanManage, db => DecisionSvc(db).DeleteAsync(projectId, pendingId, user));
+                await Compare("withdraw", pending.CanWithdraw, db => DecisionSvc(db).WithdrawAsync(projectId, pendingId, user));
+                await Compare("decide", pending.CanDecide, db => DecisionSvc(db).DecideAsync(projectId, pendingId, new() { DecisionText = "Yes" }, user));
+                await Compare("restore", restoreFlag, db => DecisionSvc(db).RestoreAsync(projectId, deletedId, user));
+
+                // A decided decision: no flag, and every write refused (409 for every role).
+                if (decided.CanManage || decided.CanWithdraw || decided.CanDecide || decided.CanRestore)
+                    mismatches.Add($"{user} decided {Name(projectId)}: a flag is set");
+                await Compare("edit decided", false, db => DecisionSvc(db).UpdateAsync(projectId, decidedId,
+                    new() { Title = "Edited", DecisionOwnerUserId = decided.DecisionOwnerUserId }, user));
+                await Compare("decide decided", false, db => DecisionSvc(db).DecideAsync(projectId, decidedId, new() { DecisionText = "Again" }, user));
+                await Compare("withdraw decided", false, db => DecisionSvc(db).WithdrawAsync(projectId, decidedId, user));
+                await Compare("delete decided", false, db => DecisionSvc(db).DeleteAsync(projectId, decidedId, user));
+            }
+        }
+        mismatches.Should().BeEmpty();
+        compared.Should().BeGreaterThan(1000);
+
+        // The approved table on the Draft project (acceptance 2 and 3).
+        using var check = DecisionWorld();
+        async Task<bool> CanRaise(string u) => (await DecisionSvc(check.As(u)).GetListAsync(DraftProject, null, false)).CanRaise;
+        async Task<bool> CanDecide(string u) =>
+            (await DecisionSvc(check.As(u)).GetAsync(DraftProject, F3[DraftProject].Pending)).CanDecide;
+        foreach (var u in new[] { Lead, AddPm, WsAdmin, AdminRole, PmoHead }) (await CanRaise(u)).Should().BeTrue(u);
+        foreach (var u in new[] { Team, Viewer, Sponsor, Member, Creator, Assignee, Outsider, PmoAnalyst }) (await CanRaise(u)).Should().BeFalse(u);
+        foreach (var u in new[] { Sponsor, Member, AdminRole }) (await CanDecide(u)).Should().BeTrue(u);
+        foreach (var u in new[] { Lead, AddPm, WsAdmin, PmoHead, PmoAnalyst, Viewer, Team, Outsider }) (await CanDecide(u)).Should().BeFalse(u);
+    }
 }

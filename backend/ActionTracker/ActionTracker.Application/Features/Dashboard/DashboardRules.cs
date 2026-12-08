@@ -486,3 +486,40 @@ public static class StatusUpdateRules
     /// <summary>Requests made after this moment block a new one at <paramref name="now"/> (the database form of <see cref="BlocksNewRequest"/>).</summary>
     public static DateTime BlockingRequestsAfter(DateTime now) => now - RequestWindow;
 }
+
+/// <summary>
+/// Project decisions (WO-2026-12 F-3). Only a pending decision is old or overdue. Each rule is
+/// a function (the flags on a decision response) and a predicate (the counts of
+/// <c>GET …/decisions/stats</c>) — change both together; <c>DecisionRulesTests</c> holds them
+/// equal over a status × date matrix. F-6's portfolio rules use these, not a second definition.
+/// </summary>
+public static class DecisionRules
+{
+    /// <summary>Whole calendar days from the day it was raised to <paramref name="today"/> (the F-2 day count).</summary>
+    public static int DaysPending(DateTime raisedAt, DateTime today) => StatusUpdateRules.DaysSince(raisedAt, today);
+
+    /// <summary>
+    /// Old (Q6): pending for more than <paramref name="oldAfterDays"/> whole days —
+    /// 10 days is not old, 11 is (with the default of 10).
+    /// </summary>
+    public static bool IsOld(ProjectDecisionStatus status, DateTime raisedAt, DateTime today, int oldAfterDays) =>
+        status == ProjectDecisionStatus.Pending && DaysPending(raisedAt, today) > oldAfterDays;
+
+    /// <summary>The database form of <see cref="IsOld"/>: raised before the start of the day <paramref name="oldAfterDays"/> days before today.</summary>
+    public static Expression<Func<ProjectDecision, bool>> OldPredicate(DateTime today, int oldAfterDays)
+    {
+        var raisedBefore = today.Date.AddDays(-oldAfterDays);
+        return d => d.Status == ProjectDecisionStatus.Pending && d.RaisedAt < raisedBefore;
+    }
+
+    /// <summary>Overdue: pending, with a needed-by date, and that day is before <paramref name="today"/>. Without a date never overdue.</summary>
+    public static bool IsOverdue(ProjectDecisionStatus status, DateTime? neededBy, DateTime today) =>
+        status == ProjectDecisionStatus.Pending && neededBy is { } due && due.Date < today.Date;
+
+    /// <summary>The database form of <see cref="IsOverdue"/>.</summary>
+    public static Expression<Func<ProjectDecision, bool>> OverduePredicate(DateTime today)
+    {
+        var day = today.Date;
+        return d => d.Status == ProjectDecisionStatus.Pending && d.NeededByDate != null && d.NeededByDate < day;
+    }
+}

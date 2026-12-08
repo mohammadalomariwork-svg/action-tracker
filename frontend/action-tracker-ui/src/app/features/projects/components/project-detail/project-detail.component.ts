@@ -71,6 +71,9 @@ import { ProjectScheduleChangesComponent } from '../project-schedule-changes/pro
 import { plannedDatesChanged, reasonRequiredForProjectEnd, scheduleReasonProblem, scheduleReasonValue } from '../../../../shared/utils/schedule-baseline.util';
 import { ProjectGanttComponent } from '../project-gantt/project-gantt.component';
 import { ProjectStatusUpdatesComponent } from '../project-status-updates/project-status-updates.component';
+import { ProjectDecisionsComponent } from '../project-decisions/project-decisions.component';
+import { ProjectDecisionService } from '../../../../services/project-decision.service';
+import { ProjectDecisionStats } from '../../../../models/project-decision.model';
 import { ProjectStatusUpdateState } from '../../../../models/project-status-update.model';
 import { daysAgoLabel } from '../../../../shared/utils/project-status-update-rules.util';
 import { loadAllActionItems, missingCount } from '../../../../shared/utils/load-all-pages.util';
@@ -88,7 +91,7 @@ import {
     WorkingDayHintComponent, WorkingDaysComponent, ProjectClassificationSelectComponent,
     ProjectPeoplePanelComponent, ProjectPeopleFieldsComponent, ProjectDateConflictsComponent,
     ScheduleReasonComponent, BaselineVarianceComponent, ProjectScheduleChangesComponent,
-    ProjectGanttComponent, ProjectStatusUpdatesComponent,
+    ProjectGanttComponent, ProjectStatusUpdatesComponent, ProjectDecisionsComponent,
   ],
   templateUrl: './project-detail.component.html',
   styleUrl: './project-detail.component.scss',
@@ -105,6 +108,7 @@ export class ProjectDetailComponent implements OnInit {
   private readonly toastSvc           = inject(ToastService);
   private readonly peopleSvc          = inject(ProjectPeopleService);
   private readonly riskService        = inject(ProjectRiskService);
+  private readonly decisionService    = inject(ProjectDecisionService);
 
   projectId!: string;
   project: ProjectResponse | null = null;
@@ -130,6 +134,12 @@ export class ProjectDetailComponent implements OnInit {
   readonly riskStats = signal<ProjectRiskStats | null>(null);
   /** The Risks tab's number: `openRisks` — the same figure as the register's "Open" card. */
   readonly openRiskCount = computed(() => this.riskStats()?.openRisks ?? null);
+  /**
+   * WO-2026-12 F-3: the project's decision counts — one `GET /projects/:id/decisions/stats` per page
+   * load and after a change in the Decisions view; the tab shows `pending`, the view its cards.
+   */
+  readonly decisionStats = signal<ProjectDecisionStats | null>(null);
+  readonly pendingDecisionCount = computed(() => this.decisionStats()?.pending ?? null);
 
   /** WO-2026-12 F-2: the stale rule's day count, from the Status updates view once it has loaded (default 14). */
   staleAfterDays = 14;
@@ -197,6 +207,7 @@ export class ProjectDetailComponent implements OnInit {
     this.loadProject();
     this.loadStats();
     this.loadRiskStats();
+    this.loadDecisionStats();
     this.loadApprovalRequests();
     this.loadCanReview();
     this.authService.currentUser$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(u => {
@@ -246,6 +257,16 @@ export class ProjectDetailComponent implements OnInit {
       .subscribe({
         next: res => this.riskStats.set(res.success ? res.data ?? null : null),
         error: () => this.riskStats.set(null),
+      });
+  }
+
+  /** WO-2026-12 F-3: on load and after a decision is raised, changed, decided, withdrawn, deleted or restored. */
+  loadDecisionStats(): void {
+    this.decisionService.stats(this.projectId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: res => this.decisionStats.set(res.success ? res.data ?? null : null),
+        error: () => this.decisionStats.set(null),
       });
   }
 

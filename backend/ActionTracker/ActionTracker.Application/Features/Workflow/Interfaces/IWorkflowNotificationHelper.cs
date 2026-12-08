@@ -79,4 +79,27 @@ public interface IWorkflowNotificationHelper
     /// (<c>StatusUpdateRecipients.ForSubmitAsync</c>) — never the author; inactive users are skipped.
     /// </summary>
     Task NotifyStatusUpdateSubmittedAsync(Guid updateId);
+
+    // ── Project decisions (WO-2026-12 F-3) ───────────────────────────────────
+
+    /// <summary>
+    /// A decision was raised, or given a new owner: in-app and e-mail (<c>Project.DecisionRaised</c>) to
+    /// the decision owner (<c>DecisionPeople.ForRaisedAsync</c>) — never <paramref name="actorUserId"/>;
+    /// an inactive owner is skipped. Loads the decision by id (runs after the request); a decision that
+    /// is no longer pending, or of a deleted project, sends nothing. Every e-mail value is HTML-encoded.
+    /// </summary>
+    Task NotifyDecisionRaisedAsync(Guid decisionId, string actorUserId);
+
+    /// <summary>
+    /// A decision was decided: in-app and e-mail (<c>Project.DecisionDecided</c>) to the person who
+    /// raised it, the lead PM and the additional PMs (<c>DecisionPeople.ForDecidedAsync</c>) — never
+    /// the decider; inactive users are skipped. Every e-mail value is HTML-encoded.
+    /// </summary>
+    Task NotifyDecisionDecidedAsync(Guid decisionId);
+
+    /// <summary>
+    /// A decision was withdrawn (owner, F-3 go-ahead, change 3): in-app only, no e-mail, to the decision
+    /// owner (<c>DecisionPeople.ForWithdrawnAsync</c>) — unless they withdrew it; an inactive owner is skipped.
+    /// </summary>
+    Task NotifyDecisionWithdrawnAsync(Guid decisionId);
 }

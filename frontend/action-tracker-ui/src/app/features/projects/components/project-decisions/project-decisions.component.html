@@ -1,0 +1,334 @@
+@if (canView()) {
+<section class="dec" aria-labelledby="dec-heading">
+
+  <!-- ── Header: counts, raise ─────────────────────────────────── -->
+  <div class="dec-header">
+    <div class="dec-header__main">
+      <h2 id="dec-heading" class="dec-heading" tabindex="-1">
+        <i class="bi bi-signpost-split me-2" aria-hidden="true"></i>Decisions
+      </h2>
+      <p class="dec-summary">
+        {{ counts().pending }} pending
+        @if (overduePending() > 0) { · <strong>{{ overduePending() }} overdue</strong> }
+        @if (oldPending() > 0) { · {{ oldPending() }} waiting more than {{ oldAfterDays() }} days }
+        · {{ counts().decided }} decided · {{ counts().withdrawn }} withdrawn
+      </p>
+    </div>
+    @if (list(); as l) {
+      @if (l.canRaise) {
+        <button *appHasPermission="'Projects'; action: 'Edit'" type="button" id="dec-raise-btn"
+                class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
+                (click)="openRaise($any($event.currentTarget))">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i>Raise decision
+        </button>
+      }
+    }
+  </div>
+
+  @if (list()?.closedReason; as reason) {
+    <p class="dec-note" role="note"><i class="bi bi-lock" aria-hidden="true"></i><span>{{ reason }}</span></p>
+  }
+
+  @if (loading() && !list()) {
+    <p class="dec-muted mb-0" role="status">Loading decisions…</p>
+  }
+  @if (loadFailed()) {
+    <div class="dec-callout" role="alert">
+      Decisions could not be loaded.
+      <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="load()">Try again</button>
+    </div>
+  }
+
+  @if (list(); as l) {
+    <!-- ── Filter, deleted switch ─────────────────────────────────── -->
+    <div class="dec-toolbar">
+      <div class="dec-filter" role="group" aria-label="Show decisions">
+        @for (f of filters; track f) {
+          <button type="button" class="dec-filter__btn" [class.is-active]="filter() === f"
+                  [attr.aria-pressed]="filter() === f" (click)="setFilter(f)">
+            {{ filterLabel(f) }} <span class="dec-filter__count">{{ counts()[f] }}</span>
+          </button>
+        }
+      </div>
+      @if (isManager()) {
+        <div *appHasPermission="'Projects'; action: 'Edit'" class="form-check form-switch dec-deleted-switch">
+          <input class="form-check-input" type="checkbox" role="switch" id="dec-show-deleted"
+                 [checked]="showDeleted()" (change)="toggleDeleted($event)" />
+          <label class="form-check-label" for="dec-show-deleted">Show deleted</label>
+        </div>
+      }
+    </div>
+
+    @if (shown().length === 0) {
+      <p class="dec-muted dec-empty">
+        @if (items().length === 0) {
+          No decisions yet.
+          @if (l.canRaise) { Raise one when the project needs a decision from someone. }
+        } @else {
+          No {{ filterLabel(filter()).toLowerCase() }} decisions.
+        }
+      </p>
+    } @else {
+      <ol class="dec-list" aria-label="Decisions">
+        @for (d of shown(); track d.id) {
+          <li class="dec-card" [id]="'dec-' + d.id" tabindex="-1" [attr.aria-busy]="busyId() === d.id"
+              [class.dec-card--pending]="d.status === 'pending'" [class.dec-card--overdue]="d.isOverdue">
+            <ng-container *ngTemplateOutlet="cardTpl; context: { $implicit: d }"></ng-container>
+            <div class="dec-card__actions">
+              @if (d.canDecide) {
+                <button *appHasPermission="'Projects'; action: 'View'" type="button" class="btn btn-sm dec-btn dec-btn--primary"
+                        [id]="'dec-decide-' + d.id" [disabled]="busyId() === d.id"
+                        (click)="openDecide(d, $any($event.currentTarget))">
+                  <i class="bi bi-check2-circle" aria-hidden="true"></i>Decide<span class="visually-hidden"> {{ d.decisionCode }}</span>
+                </button>
+              }
+              @if (d.canManage) {
+                <button *appHasPermission="'Projects'; action: 'Edit'" type="button" class="btn btn-sm dec-btn"
+                        [id]="'dec-edit-' + d.id" [disabled]="busyId() === d.id"
+                        (click)="openEdit(d, $any($event.currentTarget))">
+                  <i class="bi bi-pencil" aria-hidden="true"></i>Edit<span class="visually-hidden"> {{ d.decisionCode }}</span>
+                </button>
+              }
+              @if (d.canWithdraw) {
+                <button *appHasPermission="'Projects'; action: 'Edit'" type="button" class="btn btn-sm dec-btn"
+                        [id]="'dec-withdraw-' + d.id" [disabled]="busyId() === d.id"
+                        (click)="askWithdraw(d, $any($event.currentTarget))">
+                  <i class="bi bi-x-circle" aria-hidden="true"></i>Withdraw<span class="visually-hidden"> {{ d.decisionCode }}</span>
+                </button>
+              }
+              @if (d.canManage) {
+                <button *appHasPermission="'Projects'; action: 'Edit'" type="button" class="btn btn-sm dec-btn dec-btn--danger"
+                        [id]="'dec-delete-' + d.id" [disabled]="busyId() === d.id"
+                        (click)="askDelete(d, $any($event.currentTarget))">
+                  <i class="bi bi-trash" aria-hidden="true"></i>Delete<span class="visually-hidden"> {{ d.decisionCode }}</span>
+                </button>
+              }
+            </div>
+          </li>
+        }
+      </ol>
+    }
+
+    <!-- ── Deleted decisions (managers) ───────────────────────────── -->
+    @if (showDeleted()) {
+      <div class="dec-block">
+        <h3 class="dec-subheading">Deleted decisions</h3>
+        @if (deletedLoading()) {
+          <p class="dec-muted mb-0" role="status">Loading deleted decisions…</p>
+        } @else if (deletedFailed()) {
+          <p class="dec-muted mb-0">Deleted decisions could not be loaded.</p>
+        } @else if ((deletedList() ?? []).length === 0) {
+          <p class="dec-muted mb-0">No deleted decisions.</p>
+        } @else {
+          <ol class="dec-list" aria-label="Deleted decisions">
+            @for (d of deletedList(); track d.id) {
+              <li class="dec-card dec-card--deleted" [id]="'dec-deleted-' + d.id" [attr.aria-busy]="busyId() === d.id">
+                <ng-container *ngTemplateOutlet="cardTpl; context: { $implicit: d }"></ng-container>
+                @if (d.canRestore) {
+                  <div *appHasPermission="'Projects'; action: 'Edit'" class="dec-card__actions">
+                    <button type="button" class="btn btn-sm dec-btn" [disabled]="busyId() === d.id" (click)="restore(d)">
+                      <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Restore<span class="visually-hidden"> {{ d.decisionCode }}</span>
+                    </button>
+                  </div>
+                }
+              </li>
+            }
+          </ol>
+        }
+      </div>
+    }
+  }
+</section>
+
+<!-- One decision, read-only. Every value is interpolated as text — never markup. -->
+<ng-template #cardTpl let-d>
+  <div class="dec-card__header">
+    <span class="dec-code">{{ d.decisionCode }}</span>
+    <h3 class="dec-title">{{ d.title }}</h3>
+    <span [class]="'dec-badge dec-badge--' + d.status">{{ statusLabel(d) }}</span>
+    @if (d.isOverdue) { <span class="dec-badge dec-badge--overdue">Overdue</span> }
+    @if (d.isOld) { <span class="dec-badge dec-badge--old">Waiting {{ daysPending(d) }}</span> }
+    @if (d.isDeleted) { <span class="dec-badge dec-badge--withdrawn">Deleted</span> }
+  </div>
+  <dl class="dec-meta">
+    <div><dt>Owner</dt><dd>{{ d.decisionOwnerName }}</dd></div>
+    <div>
+      <dt>Needed by</dt>
+      <dd>
+        @if (d.neededByDate) {
+          <time [attr.datetime]="d.neededByDate">{{ d.neededByDate | date:'d MMM y':'UTC' }}</time>
+        } @else { Not set }
+      </dd>
+    </div>
+    @if (d.milestoneId) {
+      <div>
+        <dt>Milestone</dt>
+        <dd>@if (d.milestoneCode) { {{ d.milestoneCode }} · {{ d.milestoneName }} } @else { Deleted milestone }</dd>
+      </div>
+    }
+    <div>
+      <dt>Raised</dt>
+      <dd>{{ d.raisedByName }}, {{ d.raisedAt | date:'d MMM y' }}
+        @if (d.status === 'pending' && !d.isOld && daysPending(d); as ago) { ({{ ago }}) }</dd>
+    </div>
+  </dl>
+  @if (d.description) {
+    <p class="dec-text"><span class="dec-text__label">Description</span>{{ d.description }}</p>
+  }
+  @if (d.impactIfLate) {
+    <p class="dec-text"><span class="dec-text__label">Impact if late</span>{{ d.impactIfLate }}</p>
+  }
+  @if (d.status === 'decided') {
+    <div class="dec-outcome dec-outcome--decided">
+      <p class="dec-outcome__by">
+        <i class="bi bi-check2-circle" aria-hidden="true"></i>
+        Decided by {{ d.decidedByName }}, <time [attr.datetime]="d.decidedAt">{{ d.decidedAt | date:'d MMM y, HH:mm' }}</time>
+      </p>
+      <p class="dec-outcome__text">{{ d.decisionText }}</p>
+    </div>
+  }
+  @if (d.status === 'withdrawn') {
+    <p class="dec-outcome dec-outcome--withdrawn">
+      <i class="bi bi-x-circle" aria-hidden="true"></i>
+      Withdrawn by {{ d.withdrawnByName }}, <time [attr.datetime]="d.withdrawnAt">{{ d.withdrawnAt | date:'d MMM y, HH:mm' }}</time>
+    </p>
+  }
+</ng-template>
+
+<!-- ── Raise / edit drawer ─────────────────────────────────────── -->
+@if (drawer(); as mode) {
+  <div class="dec-backdrop" (click)="closeDrawer()"></div>
+  <div #panel class="dec-drawer" role="dialog" aria-modal="true" aria-labelledby="dec-drawer-title"
+       (keydown)="trapTab($event, panel)">
+    <div class="dec-drawer__header">
+      <h2 id="dec-drawer-title" class="dec-drawer__title">
+        @if (editing(); as e) { Edit {{ e.decisionCode }} } @else { Raise decision }
+      </h2>
+      <button type="button" class="dec-close" aria-label="Close" [disabled]="saving()" (click)="closeDrawer()">&#x2715;</button>
+    </div>
+
+    <form class="dec-drawer__body" novalidate (submit)="$event.preventDefault(); save()">
+      <div class="dec-field">
+        <div class="dec-field__top">
+          <label class="form-label dec-label" for="dec-f-title">Title <span aria-hidden="true">*</span></label>
+          <span class="dec-count" id="dec-c-title" [class.dec-count--full]="length('title') >= titleMax">
+            {{ length('title') }} / {{ titleMax }}<span class="visually-hidden"> characters</span>
+          </span>
+        </div>
+        <input id="dec-f-title" type="text" class="form-control form-control-sm" aria-required="true"
+               [attr.maxlength]="titleMax" [value]="form().title" [disabled]="saving()"
+               aria-describedby="dec-c-title" (input)="setField('title', $event)" />
+      </div>
+
+      <div class="dec-field">
+        <label class="form-label dec-label" for="dec-f-owner">Decision owner <span aria-hidden="true">*</span></label>
+        <select id="dec-f-owner" class="form-select form-select-sm" aria-required="true" [disabled]="saving() || owners() === null"
+                aria-describedby="dec-owner-help" (change)="setField('decisionOwnerUserId', $event)">
+          <option value="" [selected]="!form().decisionOwnerUserId">
+            {{ owners() === null ? 'Loading people…' : 'Choose the person who decides' }}
+          </option>
+          @for (o of ownerOptions(); track o.userId) {
+            <option [value]="o.userId" [selected]="o.userId === form().decisionOwnerUserId">
+              {{ o.fullName }}@if (o.current) { — no longer sees the project } @else if (o.links.length) { ({{ o.links.join(', ') }}) }
+            </option>
+          }
+        </select>
+        <p id="dec-owner-help" class="dec-help">Only people who already see this project can be chosen.</p>
+      </div>
+
+      <div class="dec-field dec-field--date">
+        <label class="form-label dec-label" for="dec-f-needed">Needed by</label>
+        <input id="dec-f-needed" type="date" class="form-control form-control-sm dec-date" [value]="form().neededByDate"
+               [disabled]="saving()" aria-describedby="dec-needed-help" (change)="setField('neededByDate', $event)" />
+        <app-working-day-hint [field]="'Needed by'" [calendar]="calendar()" [date]="form().neededByDate"
+                              [original]="originalNeededBy()" (useDate)="setValue('neededByDate', $event)" />
+        <p id="dec-needed-help" class="dec-help">Optional — a working day. Once it has passed, a pending decision shows as overdue.</p>
+      </div>
+
+      <div class="dec-field">
+        <label class="form-label dec-label" for="dec-f-milestone">Milestone</label>
+        <select id="dec-f-milestone" class="form-select form-select-sm" [disabled]="saving()"
+                (change)="setField('milestoneId', $event)">
+          <option value="" [selected]="!form().milestoneId">None</option>
+          @for (m of milestoneOptions(); track m.id) {
+            <option [value]="m.id" [selected]="m.id === form().milestoneId">{{ m.label }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="dec-field">
+        <div class="dec-field__top">
+          <label class="form-label dec-label" for="dec-f-impact">Impact if late</label>
+          <span class="dec-count" id="dec-c-impact" [class.dec-count--full]="length('impactIfLate') >= impactMax">
+            {{ length('impactIfLate') }} / {{ impactMax }}<span class="visually-hidden"> characters</span>
+          </span>
+        </div>
+        <textarea id="dec-f-impact" class="form-control dec-input" rows="2" [attr.maxlength]="impactMax"
+                  [value]="form().impactIfLate" [disabled]="saving()" aria-describedby="dec-c-impact"
+                  (input)="setField('impactIfLate', $event)"></textarea>
+      </div>
+
+      <div class="dec-field">
+        <div class="dec-field__top">
+          <label class="form-label dec-label" for="dec-f-description">Description</label>
+          <span class="dec-count" id="dec-c-description" [class.dec-count--full]="length('description') >= textMax">
+            {{ length('description') }} / {{ textMax }}<span class="visually-hidden"> characters</span>
+          </span>
+        </div>
+        <textarea id="dec-f-description" class="form-control dec-input" rows="5" [attr.maxlength]="textMax"
+                  [value]="form().description" [disabled]="saving()" aria-describedby="dec-c-description"
+                  (input)="setField('description', $event)"></textarea>
+      </div>
+
+      @if (shownProblems().length > 0) {
+        <div id="dec-problems" class="dec-callout" role="alert" tabindex="-1">
+          @if (shownProblems().length === 1) {
+            {{ shownProblems()[0] }}
+          } @else {
+            <ul class="mb-0 ps-3">
+              @for (p of shownProblems(); track p) { <li>{{ p }}</li> }
+            </ul>
+          }
+        </div>
+      }
+      @if (formError(); as e) {
+        <div id="dec-form-error" class="dec-callout" role="alert" tabindex="-1">{{ e }}</div>
+      }
+
+      <p class="dec-help">
+        @if (mode === 'new') {
+          The decision owner is told in the app and by e-mail.
+        } @else {
+          Choosing another owner tells the new owner in the app and by e-mail.
+        }
+      </p>
+      <div class="dec-drawer__buttons">
+        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="saving()" (click)="closeDrawer()">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1" [disabled]="saving()">
+          @if (saving()) {
+            <span class="spinner-border spinner-border-sm" role="status"></span>Saving…
+          } @else if (mode === 'new') {
+            <i class="bi bi-send" aria-hidden="true"></i>Raise
+          } @else {
+            <i class="bi bi-floppy" aria-hidden="true"></i>Save
+          }
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+<app-confirm-dialog #withdrawDialog
+                    title="Withdraw decision"
+                    [message]="withdrawMessage()"
+                    confirmLabel="Withdraw" [danger]="true"
+                    (confirmed)="onWithdrawConfirmed($event)" />
+
+<app-confirm-dialog #deleteDialog
+                    title="Delete decision"
+                    [message]="deleteMessage()"
+                    confirmLabel="Delete" [danger]="true"
+                    (confirmed)="onDeleteConfirmed($event)" />
+
+<app-decide-dialog #decideDialog (decided)="onDecided($event)" (refused)="onDecideRefused()" />
+}

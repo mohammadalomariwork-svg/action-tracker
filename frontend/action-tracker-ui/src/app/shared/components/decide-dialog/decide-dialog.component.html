@@ -1,0 +1,70 @@
+<div #modalEl class="modal fade" tabindex="-1" role="dialog" aria-modal="true"
+     [attr.aria-labelledby]="uid + '-title'" [attr.aria-describedby]="uid + '-what'">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content dd-card">
+
+      <div class="dd-header">
+        <h5 class="dd-title" [id]="uid + '-title'">
+          Decide@if (decision(); as d) { {{ d.decisionCode }}}
+        </h5>
+        <button type="button" class="dd-close" aria-label="Close" [disabled]="saving()" (click)="cancel()">&#x2715;</button>
+      </div>
+
+      <div class="dd-body">
+        @if (decision(); as d) {
+          <div [id]="uid + '-what'" class="dd-what">
+            <p class="dd-decision-title">{{ d.title }}</p>
+            <p class="dd-meta">
+              {{ d.projectCode }} · {{ d.projectName }}
+              @if (d.neededByDate) {
+                · Needed by <time [attr.datetime]="d.neededByDate">{{ d.neededByDate | date:'d MMM y':'UTC' }}</time>
+                @if (d.isOverdue) {<span class="dd-overdue">&#32;(overdue)</span>}
+              }
+            </p>
+            <p class="dd-meta">Raised by {{ d.raisedByName }} · Owner {{ d.decisionOwnerName }}</p>
+            @if (d.impactIfLate) {
+              <p class="dd-impact"><span class="dd-label">Impact if late:</span> {{ d.impactIfLate }}</p>
+            }
+          </div>
+        }
+
+        <div class="dd-field">
+          <div class="dd-field__top">
+            <label class="form-label dd-label" [for]="uid + '-text'">Decision <span aria-hidden="true">*</span></label>
+            <span class="dd-count" [id]="uid + '-count'" [class.dd-count--full]="length() >= max">
+              {{ length() }} / {{ max }}<span class="visually-hidden"> characters</span>
+            </span>
+          </div>
+          <textarea [id]="uid + '-text'" class="form-control dd-input" rows="5" aria-required="true"
+                    [attr.maxlength]="max" [value]="text()" [disabled]="saving()"
+                    [attr.aria-invalid]="problem() ? true : null"
+                    [attr.aria-describedby]="uid + '-count ' + uid + '-help' + (problem() ? ' ' + uid + '-problem' : '')"
+                    (input)="setText($event)"></textarea>
+          <p [id]="uid + '-help'" class="dd-help">
+            What was decided. It is shared with everyone who can see the project, and the decision cannot be changed afterwards.
+          </p>
+          @if (problem(); as p) {
+            <p [id]="uid + '-problem'" class="dd-problem">{{ p }}</p>
+          }
+        </div>
+
+        @if (error(); as e) {
+          <div [id]="uid + '-error'" class="dd-error" role="alert" tabindex="-1">{{ e }}</div>
+        }
+      </div>
+
+      <div class="dd-footer">
+        <button type="button" class="btn dd-btn-cancel" [disabled]="saving()" (click)="cancel()">Cancel</button>
+        <button type="button" class="btn dd-btn-primary d-inline-flex align-items-center gap-1"
+                [disabled]="saving()" (click)="record()">
+          @if (saving()) {
+            <span class="spinner-border spinner-border-sm" role="status"></span>Recording…
+          } @else {
+            <i class="bi bi-check2-circle" aria-hidden="true"></i>Record decision
+          }
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>

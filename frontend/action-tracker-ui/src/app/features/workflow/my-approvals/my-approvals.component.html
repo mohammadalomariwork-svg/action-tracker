@@ -103,6 +103,19 @@
           <span class="badge bg-warning text-dark ms-1">{{ kpiActualPendingCount() }}</span>
         }
       </button>
+      <!-- WO-2026-12 F-3: GET /api/decisions/mine needs Projects.View -->
+      <button
+        *appHasPermission="'Projects'; action: 'View'"
+        id="ma-tab-decisions"
+        class="tab-btn"
+        [class.tab-btn--active]="activeTab() === 'decisions'"
+        (click)="switchTab('decisions')">
+        <i class="bi bi-signpost-split"></i>
+        Decisions
+        @if (myDecisions().length > 0) {
+          <span class="badge bg-warning text-dark ms-1">{{ myDecisions().length }}</span>
+        }
+      </button>
     </div>
 
     <!-- Loading State -->
@@ -566,6 +579,76 @@
         }
       </div>
     }
+
+    <!-- Decisions Tab (WO-2026-12 F-3): pending decisions I own -->
+    @if (activeTab() === 'decisions') {
+      <div class="mt-3">
+        <h5 id="ma-decisions-heading" class="mb-3" tabindex="-1"><i class="bi bi-signpost-split me-2"></i>Decisions waiting for you</h5>
+        @if (decisionsLoading() && !decisionsLoaded()) {
+          <div class="loading-state" role="status">
+            <div class="spinner"></div>
+            <span>Loading decisions...</span>
+          </div>
+        } @else if (decisionsFailed()) {
+          <div class="empty-state" role="alert">
+            <i class="bi bi-exclamation-circle"></i>
+            <h4>Decisions could not be loaded</h4>
+            <p><button type="button" class="btn btn-link p-0 align-baseline" (click)="loadMyDecisions()">Try again</button></p>
+          </div>
+        } @else if (myDecisions().length === 0) {
+          <div class="empty-state">
+            <i class="bi bi-check-circle"></i>
+            <h4>No decisions waiting for you</h4>
+            <p>When someone raises a decision on a project and names you as its owner, it appears here.</p>
+          </div>
+        } @else {
+          <div class="request-list">
+            @for (d of myDecisions(); track d.id) {
+              <div class="request-card ma-decision" [id]="'ma-decision-' + d.id">
+                <div class="request-card__header">
+                  <div class="request-card__title">
+                    <a [routerLink]="['/projects', d.projectId]" [queryParams]="{ view: 'decisions' }" class="request-code">{{ d.decisionCode }}</a>
+                    {{ d.title }}
+                    <span class="text-muted ms-2">· {{ d.projectCode }} {{ d.projectName }}</span>
+                  </div>
+                  <div class="request-badges">
+                    @if (d.isOverdue) { <span class="badge bg-danger">Overdue</span> }
+                    @if (d.isOld) { <span class="badge bg-warning text-dark ms-1">Waiting {{ daysPendingLabel(d.daysPending) }}</span> }
+                  </div>
+                </div>
+                <div class="request-card__body">
+                  <div class="request-card__meta">
+                    <span><strong>Raised by:</strong> {{ d.raisedByName }}</span>
+                    <span><strong>Raised:</strong> {{ formatTime(d.raisedAt) }}</span>
+                    <span><strong>Needed by:</strong>
+                      @if (d.neededByDate) { {{ d.neededByDate | date:'d MMM y':'UTC' }} } @else { Not set }
+                    </span>
+                    @if (d.milestoneCode) {
+                      <span><strong>Milestone:</strong> {{ d.milestoneCode }} {{ d.milestoneName }}</span>
+                    }
+                    @if (d.impactIfLate) {
+                      <span class="ma-decision__text"><strong>Impact if late:</strong> {{ d.impactIfLate }}</span>
+                    }
+                    @if (d.description) {
+                      <span class="ma-decision__text"><strong>Description:</strong> {{ d.description }}</span>
+                    }
+                  </div>
+                </div>
+                @if (d.canDecide) {
+                  <div class="request-card__actions">
+                    <button type="button" class="btn btn-primary btn-sm" [id]="'ma-decide-' + d.id"
+                            (click)="openDecide(d, $any($event.currentTarget))">
+                      <i class="bi bi-check2-circle me-1"></i>Decide<span class="visually-hidden"> {{ d.decisionCode }}</span>
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+    <app-decide-dialog #decideDialog (decided)="onDecisionDone()" (refused)="onDecisionDone()" />
 
     <!-- KPI Actual Review Modal -->
     @if (showKpiActualReviewModal()) {

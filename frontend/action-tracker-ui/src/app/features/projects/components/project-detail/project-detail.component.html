@@ -485,7 +485,7 @@
       </div>
     }
 
-    <!-- ── Views: Gantt (default) or List (WO-2026-11 P-3), Risks (P-5), Status updates (WO-2026-12 F-2) ── -->
+    <!-- ── Views: Gantt (default) or List (WO-2026-11 P-3), Risks (P-5), Status updates (WO-2026-12 F-2), Decisions (F-3) ── -->
     <div class="pd-view-bar mb-3">
       <div class="pd-view-switch" role="group" aria-label="Project view">
         <button type="button" id="pd-view-gantt" class="pd-view-switch__btn" [class.is-active]="view() === 'gantt'"
@@ -515,6 +515,17 @@
             <span class="visually-hidden">(stale)</span>
           }
         </button>
+        <button type="button" id="pd-view-decisions" class="pd-view-switch__btn" [class.is-active]="view() === 'decisions'"
+                [attr.aria-pressed]="view() === 'decisions'" (click)="setView('decisions')">
+          <i class="bi bi-signpost-split" aria-hidden="true"></i>Decisions
+          @if (pendingDecisionCount(); as n) {
+            <span class="pd-view-switch__count" aria-hidden="true">{{ n }}</span>
+            <span class="visually-hidden">({{ n }} pending)</span>
+          } @else if (pendingDecisionCount() === 0) {
+            <span class="pd-view-switch__count pd-view-switch__count--none" aria-hidden="true">0</span>
+            <span class="visually-hidden">(none pending)</span>
+          }
+        </button>
       </div>
     </div>
 
@@ -534,6 +545,10 @@
       <app-project-status-updates class="mb-4" [projectId]="project.id"
                                   [timeZoneId]="calendar()?.calendar?.timeZoneId ?? null"
                                   (stateChange)="onStatusUpdateState($event)" />
+    } @else if (view() === 'decisions') {
+      <!-- WO-2026-12 F-3: decisions (the notifications link to ?view=decisions) -->
+      <app-project-decisions class="mb-4" [projectId]="project.id" [calendar]="calendar()"
+                             [stats]="decisionStats()" (changed)="loadDecisionStats()" />
     } @else {
       <div class="mb-4">
         <app-milestone-section

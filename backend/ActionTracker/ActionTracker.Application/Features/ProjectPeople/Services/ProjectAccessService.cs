@@ -102,6 +102,44 @@ public class ProjectAccessService : IProjectAccessService
     }
 
     /// <inheritdoc />
+    public async Task<ProjectAccess> EnsureCanDecideAsync(Guid projectId, string decisionOwnerUserId)
+    {
+        var access = await GetAsync(projectId)
+            ?? throw new KeyNotFoundException($"Project {projectId} not found.");
+        if (!Decides(access, _db.CurrentUserId, decisionOwnerUserId))
+            throw new ProjectAccessDeniedException(ProjectAccessDeniedException.DecidersOnly);
+        return access;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<Guid, DecisionRights>> GetDecisionRightsAsync(IReadOnlyCollection<DecisionFacts> decisions)
+    {
+        var result = new Dictionary<Guid, DecisionRights>();
+        if (decisions.Count == 0) return result;
+        var projects = decisions.Select(d => d.Project).GroupBy(p => p.ProjectId).Select(g => g.First()).ToList();
+        var access = await GetManyAsync(projects);
+        var userId = _db.CurrentUserId;
+        foreach (var d in decisions)
+        {
+            var a = access[d.Project.ProjectId];
+            result[d.DecisionId] = ActionTracker.Application.Features.ProjectDecisions.ProjectDecisionRules
+                .RightsOf(a, Decides(a, userId, d.DecisionOwnerUserId), d.Status, d.IsDeleted);
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// WO-2026-12 F-3: who decides — the decision owner, a sponsor of the project, the Admin role
+    /// where the caller sees the project at workspace level (the P-2 ceiling: never through a
+    /// project role alone), and the system context.
+    /// </summary>
+    private static bool Decides(ProjectAccess access, string? userId, string decisionOwnerUserId) =>
+        access.IsSystem
+        || access.IsSponsor
+        || (access.WorkspaceLevel && access.HasAdminRole)
+        || Same(decisionOwnerUserId, userId);
+
+    /// <inheritdoc />
     public async Task<IReadOnlyDictionary<Guid, ProjectAccess>> GetManyAsync(IReadOnlyCollection<ProjectFacts> projects)
     {
         var result = new Dictionary<Guid, ProjectAccess>();

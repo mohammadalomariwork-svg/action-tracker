@@ -77,6 +77,10 @@ public sealed class ProjectAccessDeniedException : UnauthorizedAccessException
     public const string StatusUpdateRequestOnly =
         "Only the project's sponsors, viewers and managers, an Admin or the PMO Head can ask for a status update.";
 
+    /// <summary>WO-2026-12 F-3: deciding a project decision.</summary>
+    public const string DecidersOnly =
+        "Only the decision owner, the project's sponsors or an Admin can decide this.";
+
     public const string NoMove =
         "Through your project role you cannot move an action item to another workspace or project.";
 
