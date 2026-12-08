@@ -22,6 +22,8 @@ import {
   UserDropdownItem, OrgUnitDropdownItem, StrategicPlanDropdownItem,
 } from '../../models/workspace.model';
 import { ProjectClassificationsSectionComponent } from './project-classifications-section/project-classifications-section.component';
+import { HealthThresholdsSectionComponent } from './health-thresholds-section/health-thresholds-section.component';
+import { OfficeStaffSectionComponent } from './office-staff-section/office-staff-section.component';
 import { showErrorHere } from '../../../../core/http/server-reason';
 
 type AddResult<T> = { failed?: boolean; data?: T; user: UserDropdownItem; reason?: string | null };
@@ -30,7 +32,7 @@ type AddResult<T> = { failed?: boolean; data?: T; user: UserDropdownItem; reason
   selector: 'app-workspace-settings',
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, BreadcrumbComponent, HasPermissionDirective,
-            ProjectClassificationsSectionComponent],
+            ProjectClassificationsSectionComponent, HealthThresholdsSectionComponent, OfficeStaffSectionComponent],
   templateUrl: './workspace-settings.component.html',
   styleUrl: './workspace-settings.component.scss',
 })

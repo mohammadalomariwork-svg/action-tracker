@@ -391,7 +391,7 @@
       "key": "staff.on-time-ranking",
       "category": "staffPerformance",
       "title": "On-time completion by person",
-      "description": "People ranked by the share of items completed on time.",
+      "description": "People ranked by the share of items completed on time in the period.",
       "requiredPermission": "ManagementDashboard.View",
       "defaultColSpan": 1,
       "settings": [
@@ -402,6 +402,14 @@
           "min": 1,
           "max": 50,
           "default": 10
+        },
+        {
+          "name": "periodDays",
+          "label": "Period (days)",
+          "type": "integer",
+          "min": 7,
+          "max": 730,
+          "default": 90
         }
       ]
     },
@@ -409,7 +417,7 @@
       "key": "staff.overdue-by-person",
       "category": "staffPerformance",
       "title": "Overdue by person",
-      "description": "Overdue action items per person.",
+      "description": "Overdue action items per person, most first.",
       "requiredPermission": "ManagementDashboard.View",
       "defaultColSpan": 1,
       "settings": [
@@ -427,10 +435,27 @@
       "key": "staff.scorecard",
       "category": "staffPerformance",
       "title": "Person scorecard",
-      "description": "Assigned, completed, completed on time, overdue, average days late and open workload per person.",
+      "description": "Assigned, completed, completed on time, on-time %, average days late, overdue and open workload per person.",
       "requiredPermission": "ManagementDashboard.View",
       "defaultColSpan": 2,
-      "settings": []
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 10
+        },
+        {
+          "name": "periodDays",
+          "label": "Period (days)",
+          "type": "integer",
+          "min": 7,
+          "max": 730,
+          "default": 90
+        }
+      ]
     },
     {
       "key": "risks.by-rating",
@@ -669,6 +694,7 @@
         "hiddenWorkspaceCount": 0
       }
     ],
+    "officeWorkspaceHidden": false,
     "id": "d4d4d4d4-1111-4222-8333-444444444444",
     "name": "Unit performance",
     "description": "For the unit leads",
@@ -736,6 +762,7 @@
         "hiddenWorkspaceCount": 0
       }
     ],
+    "officeWorkspaceHidden": false,
     "id": "5a5a5a5a-1111-4222-8333-444444444444",
     "name": "Overview",
     "description": "Your day at a glance",

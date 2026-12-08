@@ -146,6 +146,36 @@
         }
       </section>
 
+      <!-- ── Office workspace (WO-2026-12 F-6) ───────────────── -->
+      <section class="db-card" aria-labelledby="db-office-title">
+        <h2 class="db-card__title" id="db-office-title">Office workspace</h2>
+        <p class="db-lead">The executive portfolio widgets work on one office workspace: its projects, the workspaces under its org unit and its office actions. Pinned, every viewer sees that office and gets no choice; none: each viewer chooses among their workspaces, or gets the only one. A pin never lets anyone see more than they already may.</p>
+        @if (d.office.hidden) {
+          <p class="db-hidden" id="db-office-hidden"><i class="bi bi-eye-slash" aria-hidden="true"></i>
+            Pinned to a workspace you cannot see. It is kept when you save; its name is not shown to you, and only someone who sees it can change the pin.</p>
+        } @else {
+          <div class="db-office">
+            <label class="form-label" for="db-office">Pinned to</label>
+            <select id="db-office" class="form-select form-select-sm" [disabled]="!canShape() || lookups.workspaces() === null"
+                    (change)="setOffice($any($event.target).value)" aria-describedby="db-office-hint">
+              <option value="" [selected]="!d.office.id">None — each viewer's own choice</option>
+              @for (o of officeOptions(); track o.id) {
+                <option [value]="o.id" [selected]="o.id.toLowerCase() === (d.office.id ?? '').toLowerCase()">{{ o.title }}</option>
+              }
+            </select>
+            <p class="db-hint" id="db-office-hint">
+              @if (!canShape()) {
+                {{ shapeNote() }}
+              } @else if (lookups.workspaces() === null) {
+                The workspaces could not be loaded.
+              } @else {
+                Active workspaces you can see.
+              }
+            </p>
+          </div>
+        }
+      </section>
+
       <!-- ── Layout ──────────────────────────────────────────── -->
       <section class="db-card" aria-labelledby="db-layout-title">
         <h2 class="db-card__title" id="db-layout-title">Layout</h2>

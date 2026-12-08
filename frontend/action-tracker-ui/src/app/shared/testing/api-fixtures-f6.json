@@ -1,0 +1,521 @@
+{
+  "thresholdsOwn": {
+    "workspaceId": "f6000000-0000-4000-8000-000000000001",
+    "amberFromWorkingDays": 3,
+    "redAboveWorkingDays": 12,
+    "usesSystemDefaults": false,
+    "systemAmberFromWorkingDays": 1,
+    "systemRedAboveWorkingDays": 10,
+    "effectiveAmberFromWorkingDays": 3,
+    "effectiveRedAboveWorkingDays": 12,
+    "minWorkingDays": 0,
+    "maxWorkingDays": 365
+  },
+  "thresholdsDefaults": {
+    "workspaceId": "f6000000-0000-4000-8000-000000000001",
+    "usesSystemDefaults": true,
+    "systemAmberFromWorkingDays": 1,
+    "systemRedAboveWorkingDays": 10,
+    "effectiveAmberFromWorkingDays": 1,
+    "effectiveRedAboveWorkingDays": 10,
+    "minWorkingDays": 0,
+    "maxWorkingDays": 365
+  },
+  "thresholdsZero": {
+    "workspaceId": "f6000000-0000-4000-8000-000000000001",
+    "amberFromWorkingDays": 0,
+    "redAboveWorkingDays": 1,
+    "usesSystemDefaults": false,
+    "systemAmberFromWorkingDays": 1,
+    "systemRedAboveWorkingDays": 10,
+    "effectiveAmberFromWorkingDays": 0,
+    "effectiveRedAboveWorkingDays": 1,
+    "minWorkingDays": 0,
+    "maxWorkingDays": 365
+  },
+  "officeStaff": [
+    {
+      "userId": "u-chief",
+      "fullName": "Mariam \u003CChief\u003E of Staff",
+      "email": "mariam@example.org",
+      "isActive": true,
+      "isAdminOrMember": true,
+      "counts": true,
+      "addedAt": "2026-12-05T09:30:00.125Z",
+      "addedByName": "Omar Admin"
+    },
+    {
+      "userId": "u-left",
+      "fullName": "Saeed Left",
+      "email": "saeed@example.org",
+      "isActive": true,
+      "isAdminOrMember": false,
+      "counts": false,
+      "addedAt": "2026-11-08T09:30:00.125Z",
+      "addedByName": "Omar Admin"
+    },
+    {
+      "userId": "u-gone",
+      "fullName": "Noura Inactive",
+      "isActive": false,
+      "isAdminOrMember": true,
+      "counts": true,
+      "addedAt": "2026-10-09T09:30:00.125Z"
+    }
+  ],
+  "staffAdded": {
+    "userId": "u-member",
+    "fullName": "Hamad Member",
+    "email": "hamad@example.org",
+    "isActive": true,
+    "isAdminOrMember": true,
+    "counts": true,
+    "addedAt": "2026-12-08T09:30:00.125Z",
+    "addedByName": "Omar Admin"
+  },
+  "orgUnits": [
+    {
+      "id": "f6000000-0000-4000-8000-0000000000a1",
+      "name": "Khalifa University",
+      "code": "OC-1",
+      "level": 1
+    },
+    {
+      "id": "f6000000-0000-4000-8000-0000000000a2",
+      "name": "Office of the President",
+      "code": "OC-2",
+      "level": 2
+    },
+    {
+      "id": "f6000000-0000-4000-8000-0000000000a3",
+      "name": "Digital Services",
+      "code": "OC-7",
+      "level": 2
+    },
+    {
+      "id": "f6000000-0000-4000-8000-0000000000a4",
+      "name": "Enterprise \u003CApplications\u003E",
+      "level": 3
+    }
+  ],
+  "projectOwned": {
+    "id": "f6000000-0000-4000-8000-0000000000b1",
+    "projectCode": "PRJ-2026-061",
+    "name": "Student portal renewal",
+    "workspaceId": "f6000000-0000-4000-8000-000000000001",
+    "workspaceTitle": "Office of the President",
+    "projectType": "operational",
+    "status": "active",
+    "priority": "high",
+    "projectManagerUserId": "u-lead",
+    "projectManagerName": "Layla Lead",
+    "sponsors": [],
+    "ownerOrgUnitId": "f6000000-0000-4000-8000-0000000000a3",
+    "ownerOrgUnitName": "Digital Services",
+    "plannedStartDate": "2026-11-02T00:00:00.000Z",
+    "plannedEndDate": "2027-03-31T00:00:00.000Z",
+    "actualStartDate": "2026-11-02T00:00:00.000Z",
+    "currency": "AED",
+    "isBaselined": false,
+    "isDeleted": false,
+    "hasBaseline": false,
+    "actionItemCount": 0,
+    "myRoles": [
+      "leadProjectManager"
+    ],
+    "canManage": true,
+    "canOpenWorkspace": true,
+    "canManageItems": true,
+    "plannedDatesFrozen": false,
+    "canSubmit": true,
+    "allowedStatuses": [
+      "active",
+      "onHold",
+      "completed",
+      "cancelled"
+    ],
+    "isStale": false,
+    "canRequestStatusUpdate": false,
+    "createdAt": "2026-10-20T08:00:00.000Z",
+    "projectTypeLabel": "Operational",
+    "statusLabel": "Active",
+    "priorityLabel": "High"
+  },
+  "projectOwnerRemoved": {
+    "id": "f6000000-0000-4000-8000-0000000000b1",
+    "projectCode": "PRJ-2026-062",
+    "name": "Student portal renewal",
+    "workspaceId": "f6000000-0000-4000-8000-000000000001",
+    "workspaceTitle": "Office of the President",
+    "projectType": "operational",
+    "status": "active",
+    "priority": "high",
+    "projectManagerUserId": "u-lead",
+    "projectManagerName": "Layla Lead",
+    "sponsors": [],
+    "ownerOrgUnitId": "f6000000-0000-4000-8000-0000000000a9",
+    "plannedStartDate": "2026-11-02T00:00:00.000Z",
+    "plannedEndDate": "2027-03-31T00:00:00.000Z",
+    "actualStartDate": "2026-11-02T00:00:00.000Z",
+    "currency": "AED",
+    "isBaselined": false,
+    "isDeleted": false,
+    "hasBaseline": false,
+    "actionItemCount": 0,
+    "myRoles": [
+      "leadProjectManager"
+    ],
+    "canManage": true,
+    "canOpenWorkspace": true,
+    "canManageItems": true,
+    "plannedDatesFrozen": false,
+    "canSubmit": true,
+    "allowedStatuses": [
+      "active",
+      "onHold",
+      "completed",
+      "cancelled"
+    ],
+    "isStale": false,
+    "canRequestStatusUpdate": false,
+    "createdAt": "2026-10-20T08:00:00.000Z",
+    "projectTypeLabel": "Operational",
+    "statusLabel": "Active",
+    "priorityLabel": "High"
+  },
+  "projectNoOwner": {
+    "id": "f6000000-0000-4000-8000-0000000000b1",
+    "projectCode": "PRJ-2026-063",
+    "name": "Student portal renewal",
+    "workspaceId": "f6000000-0000-4000-8000-000000000001",
+    "workspaceTitle": "Office of the President",
+    "projectType": "operational",
+    "status": "active",
+    "priority": "high",
+    "projectManagerUserId": "u-lead",
+    "projectManagerName": "Layla Lead",
+    "sponsors": [],
+    "plannedStartDate": "2026-11-02T00:00:00.000Z",
+    "plannedEndDate": "2027-03-31T00:00:00.000Z",
+    "actualStartDate": "2026-11-02T00:00:00.000Z",
+    "currency": "AED",
+    "isBaselined": false,
+    "isDeleted": false,
+    "hasBaseline": false,
+    "actionItemCount": 0,
+    "myRoles": [
+      "leadProjectManager"
+    ],
+    "canManage": true,
+    "canOpenWorkspace": true,
+    "canManageItems": true,
+    "plannedDatesFrozen": false,
+    "canSubmit": true,
+    "allowedStatuses": [
+      "active",
+      "onHold",
+      "completed",
+      "cancelled"
+    ],
+    "isStale": false,
+    "canRequestStatusUpdate": false,
+    "createdAt": "2026-10-20T08:00:00.000Z",
+    "projectTypeLabel": "Operational",
+    "statusLabel": "Active",
+    "priorityLabel": "High"
+  },
+  "dashboardPinned": {
+    "version": "639323190001250000",
+    "createdByUserId": "u-admin",
+    "updatedByUserId": "u-admin",
+    "assignments": [],
+    "workspaces": [],
+    "widgets": [],
+    "officeWorkspaceId": "f6000000-0000-4000-8000-000000000001",
+    "officeWorkspaceTitle": "Office of the President",
+    "officeWorkspaceHidden": false,
+    "id": "f6000000-0000-4000-8000-0000000000c1",
+    "name": "Office portfolio",
+    "description": "For the office",
+    "isSystem": false,
+    "isActive": true,
+    "isDeleted": false,
+    "sortOrder": 6,
+    "widgetCount": 0,
+    "roleCount": 0,
+    "userCount": 0,
+    "groupCount": 0,
+    "isForEveryone": false,
+    "workspaceCount": 0,
+    "hiddenWorkspaceCount": 0,
+    "createdAt": "2026-12-03T09:30:00.125Z",
+    "updatedAt": "2026-12-08T09:30:00.125Z"
+  },
+  "dashboardHiddenPin": {
+    "version": "639323190001250000",
+    "createdByUserId": "u-admin",
+    "updatedByUserId": "u-admin",
+    "assignments": [],
+    "workspaces": [],
+    "widgets": [],
+    "officeWorkspaceHidden": true,
+    "id": "f6000000-0000-4000-8000-0000000000c1",
+    "name": "Office portfolio",
+    "description": "For the office",
+    "isSystem": false,
+    "isActive": true,
+    "isDeleted": false,
+    "sortOrder": 6,
+    "widgetCount": 0,
+    "roleCount": 0,
+    "userCount": 0,
+    "groupCount": 0,
+    "isForEveryone": false,
+    "workspaceCount": 0,
+    "hiddenWorkspaceCount": 0,
+    "createdAt": "2026-12-03T09:30:00.125Z",
+    "updatedAt": "2026-12-08T09:30:00.125Z"
+  },
+  "dashboardNoPin": {
+    "version": "639323190001250000",
+    "createdByUserId": "u-admin",
+    "updatedByUserId": "u-admin",
+    "assignments": [],
+    "workspaces": [],
+    "widgets": [],
+    "officeWorkspaceHidden": false,
+    "id": "f6000000-0000-4000-8000-0000000000c1",
+    "name": "Office portfolio",
+    "description": "For the office",
+    "isSystem": false,
+    "isActive": true,
+    "isDeleted": false,
+    "sortOrder": 6,
+    "widgetCount": 0,
+    "roleCount": 0,
+    "userCount": 0,
+    "groupCount": 0,
+    "isForEveryone": false,
+    "workspaceCount": 0,
+    "hiddenWorkspaceCount": 0,
+    "createdAt": "2026-12-03T09:30:00.125Z",
+    "updatedAt": "2026-12-08T09:30:00.125Z"
+  },
+  "systemDashboard": {
+    "version": "639323190001250000",
+    "createdByUserId": "u-admin",
+    "updatedByUserId": "u-admin",
+    "assignments": [
+      {
+        "targetType": "everyone",
+        "targetId": "*",
+        "name": "Everyone",
+        "isAvailable": true
+      }
+    ],
+    "workspaces": [],
+    "widgets": [],
+    "officeWorkspaceHidden": false,
+    "id": "f6000000-0000-4000-8000-0000000000c2",
+    "name": "Overview",
+    "description": "Your day at a glance",
+    "isSystem": true,
+    "systemKey": "overview",
+    "isActive": true,
+    "isDeleted": false,
+    "sortOrder": 1,
+    "widgetCount": 0,
+    "roleCount": 0,
+    "userCount": 0,
+    "groupCount": 0,
+    "isForEveryone": true,
+    "workspaceCount": 0,
+    "hiddenWorkspaceCount": 0,
+    "createdAt": "2026-12-03T09:30:00.125Z",
+    "updatedAt": "2026-12-08T09:30:00.125Z"
+  },
+  "workspaceOptions": [
+    {
+      "workspaceId": "f6000000-0000-4000-8000-000000000001",
+      "title": "Office of the President",
+      "isActive": true
+    },
+    {
+      "workspaceId": "f6000000-0000-4000-8000-000000000002",
+      "title": "Digital \u003CServices\u003E",
+      "isActive": true
+    }
+  ],
+  "settingsEntry": {
+    "key": "test.f6-settings",
+    "category": "projects",
+    "title": "Settings test",
+    "description": "Every setting type",
+    "requiredPermission": "Dashboard.View",
+    "defaultColSpan": 2,
+    "settings": [
+      {
+        "name": "topN",
+        "label": "Rows shown",
+        "type": "integer",
+        "min": 1,
+        "max": 50,
+        "default": 5
+      },
+      {
+        "name": "showDone",
+        "label": "Show completed projects",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "name": "groupBy",
+        "label": "Group by",
+        "type": "choice",
+        "default": "department",
+        "options": [
+          {
+            "value": "department",
+            "label": "Department"
+          },
+          {
+            "value": "classification",
+            "label": "Classification"
+          },
+          {
+            "value": "sponsor",
+            "label": "Sponsor \u003Coffice\u003E"
+          }
+        ]
+      },
+      {
+        "name": "columns",
+        "label": "Columns",
+        "type": "multiChoice",
+        "default": [
+          "sponsor",
+          "department"
+        ],
+        "options": [
+          {
+            "value": "department",
+            "label": "Department"
+          },
+          {
+            "value": "classification",
+            "label": "Classification"
+          },
+          {
+            "value": "sponsor",
+            "label": "Sponsor \u003Coffice\u003E"
+          }
+        ]
+      }
+    ]
+  },
+  "workspaceManaged": {
+    "id": "f6000000-0000-4000-8000-000000000001",
+    "title": "Office of the President",
+    "organizationUnit": "Office of the President",
+    "orgUnitId": "f6000000-0000-4000-8000-0000000000a2",
+    "admins": [
+      {
+        "userId": "u-admin",
+        "userName": "Omar Admin",
+        "email": "omar@example.org",
+        "orgUnitName": "Office of the President"
+      }
+    ],
+    "members": [
+      {
+        "userId": "u-member",
+        "userName": "Hamad Member",
+        "email": "hamad@example.org",
+        "orgUnitName": "Office of the President",
+        "addedAt": "2026-11-29T09:30:00.125Z"
+      },
+      {
+        "userId": "u-chief",
+        "userName": "Mariam \u003CChief\u003E of Staff",
+        "email": "mariam@example.org",
+        "orgUnitName": "Office of the President",
+        "addedAt": "2026-11-18T09:30:00.125Z"
+      }
+    ],
+    "projectManagers": [],
+    "strategicProjectApprovers": [],
+    "isActive": true,
+    "isPrivate": false,
+    "createdAt": "2026-08-10T09:30:00.125Z",
+    "updatedAt": "2026-12-06T09:30:00.125Z",
+    "canManageSettings": true,
+    "canCreateProjects": true,
+    "canCreateActionItems": true
+  },
+  "workspaceReadOnly": {
+    "id": "f6000000-0000-4000-8000-000000000001",
+    "title": "Office of the President",
+    "organizationUnit": "Office of the President",
+    "orgUnitId": "f6000000-0000-4000-8000-0000000000a2",
+    "admins": [
+      {
+        "userId": "u-admin",
+        "userName": "Omar Admin",
+        "email": "omar@example.org",
+        "orgUnitName": "Office of the President"
+      }
+    ],
+    "members": [
+      {
+        "userId": "u-member",
+        "userName": "Hamad Member",
+        "email": "hamad@example.org",
+        "orgUnitName": "Office of the President",
+        "addedAt": "2026-11-29T09:30:00.125Z"
+      },
+      {
+        "userId": "u-chief",
+        "userName": "Mariam \u003CChief\u003E of Staff",
+        "email": "mariam@example.org",
+        "orgUnitName": "Office of the President",
+        "addedAt": "2026-11-18T09:30:00.125Z"
+      }
+    ],
+    "projectManagers": [],
+    "strategicProjectApprovers": [],
+    "isActive": true,
+    "isPrivate": false,
+    "createdAt": "2026-08-10T09:30:00.125Z",
+    "updatedAt": "2026-12-06T09:30:00.125Z",
+    "canManageSettings": false,
+    "canCreateProjects": false,
+    "canCreateActionItems": true
+  },
+  "projectPeople": {
+    "projectId": "f6000000-0000-4000-8000-0000000000b1",
+    "leadProjectManager": {
+      "userId": "u-lead",
+      "fullName": "Layla Lead",
+      "email": "layla@example.org",
+      "orgUnitName": "Digital Services",
+      "isActive": true
+    },
+    "projectManagers": [],
+    "sponsors": [
+      {
+        "userId": "u-sponsor",
+        "fullName": "Salem Sponsor",
+        "email": "salem@example.org",
+        "orgUnitName": "Office of the President",
+        "isActive": true
+      }
+    ],
+    "viewers": [],
+    "teamMembers": [],
+    "canManage": true,
+    "canAddProjectManagers": true,
+    "myRoles": [
+      "leadProjectManager"
+    ]
+  }
+}

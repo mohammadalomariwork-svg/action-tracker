@@ -98,6 +98,14 @@
               [current]="currentClassification" />
           </div>
 
+          <!-- Owning org unit (WO-2026-12 F-6) -->
+          <div class="mb-3">
+            <app-owner-org-unit-select
+              inputId="pfOwnerOrgUnit"
+              formControlName="ownerOrgUnitId"
+              [current]="currentOwnerOrgUnit" />
+          </div>
+
           <!-- Priority -->
           <div class="mb-3">
             <label for="pfPriority" class="form-label">Priority <span class="text-danger">*</span></label>

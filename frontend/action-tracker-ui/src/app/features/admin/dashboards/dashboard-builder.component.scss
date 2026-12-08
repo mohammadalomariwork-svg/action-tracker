@@ -176,6 +176,13 @@
   grid-column: 1 / -1;
 }
 
+// WO-2026-12 F-6: the office workspace pin.
+.db-office {
+  max-width: 28rem;
+
+  .form-label { margin-bottom: 0.2rem; font-size: 13px; color: var(--t1); }
+}
+
 .db-hint {
   margin: 0.25rem 0 0;
   font-size: 12px;

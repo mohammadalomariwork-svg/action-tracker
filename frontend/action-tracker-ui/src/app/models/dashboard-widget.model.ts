@@ -32,8 +32,14 @@ export interface WidgetState<T> {
   readonly failed: boolean;
 }
 
+/**
+ * One stored setting value, by its type (WO-2026-12 F-6): a whole number, true / false, an option value, or a list
+ * of option values.
+ */
+export type WidgetSettingValue = number | boolean | string | readonly string[];
+
 /** A widget's stored settings; a missing one takes its catalogue default. */
-export type WidgetSettingValues = Readonly<Record<string, number>>;
+export type WidgetSettingValues = Readonly<Record<string, WidgetSettingValue>>;
 
 /**
  * The stored widget a drill-down belongs to. When set, the drill-down lists its
@@ -45,14 +51,50 @@ export interface WidgetRef {
   widgetId: string;
 }
 
-/** One setting of the catalogue schema (WidgetSettingDefinition). Whole numbers only. */
-export interface WidgetSettingField {
+/** One option of a choice setting: the stored value and the words shown. */
+export interface WidgetSettingOption {
+  value: string;
+  label: string;
+}
+
+interface WidgetSettingFieldBase {
   name: string;
   label: string;
+}
+
+/** A whole number inside a range. The client copy leaves `type` out (as before F-6); the API sends "integer". */
+export interface IntegerSettingField extends WidgetSettingFieldBase {
+  type?: 'integer';
   min: number;
   max: number;
   default: number;
 }
+
+/** A switch (WO-2026-12 F-6). */
+export interface BooleanSettingField extends WidgetSettingFieldBase {
+  type: 'boolean';
+  default: boolean;
+}
+
+/** One of a fixed list (WO-2026-12 F-6); exact case. */
+export interface ChoiceSettingField extends WidgetSettingFieldBase {
+  type: 'choice';
+  options: WidgetSettingOption[];
+  default: string;
+}
+
+/** At least one of a fixed list, each once, in the order given (WO-2026-12 F-6). */
+export interface MultiChoiceSettingField extends WidgetSettingFieldBase {
+  type: 'multiChoice';
+  options: WidgetSettingOption[];
+  default: string[];
+}
+
+/**
+ * One setting of the catalogue schema (WidgetSettingDefinition): name, label, type and default — a range for whole
+ * numbers, options for the choice types.
+ */
+export type WidgetSettingField = IntegerSettingField | BooleanSettingField | ChoiceSettingField | MultiChoiceSettingField;
 
 /** The client's copy of one catalogue entry: what the registry and the settings form need. */
 export interface WidgetCatalogEntry {

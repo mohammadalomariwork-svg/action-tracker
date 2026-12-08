@@ -464,6 +464,11 @@
             [workspaceId]="createForm.get('workspaceId')?.value" />
         </div>
 
+        <!-- Owning org unit (WO-2026-12 F-6) -->
+        <div class="mb-3">
+          <app-owner-org-unit-select inputId="mpOwnerOrgUnit" formControlName="ownerOrgUnitId" />
+        </div>
+
         <!-- Strategic Objective (conditional) -->
         @if (isStrategic && strategicObjectives.length > 0) {
           <div class="mb-3">
@@ -645,6 +650,14 @@
               [workspaceId]="editWorkspaceId()"
               [locked]="!editCanOpenWorkspace"
               [current]="editCurrentClassification" />
+          </div>
+
+          <!-- Owning org unit (WO-2026-12 F-6) -->
+          <div class="mb-3">
+            <app-owner-org-unit-select
+              inputId="editOwnerOrgUnit"
+              formControlName="ownerOrgUnitId"
+              [current]="editCurrentOwnerOrgUnit" />
           </div>
 
           <!-- Strategic Objective (conditional) -->

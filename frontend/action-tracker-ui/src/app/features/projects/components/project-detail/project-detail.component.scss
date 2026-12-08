@@ -55,7 +55,8 @@
 }
 
 // ── Header facts (2026-12-08): people, classifications, planned and actual dates ──
-// Four columns: the people and classifications on the first row, the four dates on the second.
+// Nine facts: two columns on a phone, three rows of three from 768 px, and from 992 px the five about people and
+// classification on the first row, the four dates on the second (WO-2026-12 F-6 added the owning org unit).
 .pd-facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -68,7 +69,13 @@
 .pd-facts__item { min-width: 0; }
 
 @media (min-width: 768px) {
-  .pd-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pd-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (min-width: 992px) {
+  .pd-facts { grid-template-columns: repeat(20, minmax(0, 1fr)); }
+  .pd-facts__item { grid-column: span 4; }
+  .pd-facts__item--date { grid-column: span 5; }
 }
 
 .pd-facts dt {

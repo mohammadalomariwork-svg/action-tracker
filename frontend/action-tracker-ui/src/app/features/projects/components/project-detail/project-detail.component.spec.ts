@@ -99,6 +99,22 @@ class StubClassificationSelectComponent implements ControlValueAccessor {
   registerOnTouched(): void { /* never touched */ }
 }
 
+/** WO-2026-12 F-6: the edit drawer's owning-org-unit picker (its own spec covers it) — a value accessor the spec can drive. */
+@Component({
+  selector: 'app-owner-org-unit-select', standalone: true, template: '',
+  providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: StubOwnerOrgUnitSelectComponent, multi: true }],
+})
+class StubOwnerOrgUnitSelectComponent implements ControlValueAccessor {
+  readonly current = input<unknown>(null);
+  readonly inputId = input('');
+  value: string | null = null;
+  private onChange: (v: string | null) => void = () => { /* set by the form */ };
+  writeValue(v: string | null): void { this.value = v; }
+  registerOnChange(fn: (v: string | null) => void): void { this.onChange = fn; }
+  registerOnTouched(): void { /* never touched */ }
+  choose(v: string | null): void { this.value = v; this.onChange(v); }
+}
+
 const decisionStatsSvc = () => ({ stats: () => of({ success: true, data: F3.stats }) });
 
 const riskStats = (openRisks: number): ProjectRiskStats => ({
@@ -743,7 +759,8 @@ describe('ProjectDetailComponent — header facts and the actual end (2026-12-08
         set: {
           imports: [CommonModule, FormsModule, HasPermissionDirective, StubRiskRegisterSectionComponent,
             StubProjectStatusUpdatesComponent, StubProjectDecisionsComponent, StubProjectPeoplePanelComponent,
-            StubCommentsSectionComponent, StubDocumentsSectionComponent, StubClassificationSelectComponent],
+            StubCommentsSectionComponent, StubDocumentsSectionComponent, StubClassificationSelectComponent,
+            StubOwnerOrgUnitSelectComponent],
           schemas: [NO_ERRORS_SCHEMA],
         },
       })
@@ -890,5 +907,52 @@ describe('ProjectDetailComponent — header facts and the actual end (2026-12-08
     await typeEnd('2026-12-02');
     cmp.saveEdit();
     expect(update.calls.mostRecent().args[1].actualEndDate).toBe('2026-12-02');
+  });
+  // WO-2026-12 F-6 step 2 (AM-1): the owning org unit in the header and in the edit drawer.
+  it('shows the owning org unit after the sponsors: its name, a removed one, or None', async () => {
+    await render({ ...base, ownerOrgUnitId: 'OU-7', ownerOrgUnitName: 'Digital <Services>' });
+    expect(label('owner-org-unit')).toBe('Owning org unit');
+    expect(fact('owner-org-unit')).toBe('Digital <Services>');
+    expect(host.querySelector('#pd-fact-sponsors')!.parentElement!.nextElementSibling!.contains(host.querySelector('#pd-fact-owner-org-unit')))
+      .withContext('right after Sponsors').toBeTrue();
+
+    TestBed.resetTestingModule();
+    await render({ ...base, ownerOrgUnitId: 'OU-9', ownerOrgUnitName: null });
+    expect(fact('owner-org-unit')).toBe('A removed org unit');
+
+    TestBed.resetTestingModule();
+    await render(base);
+    expect(fact('owner-org-unit')).toBe('None');
+  });
+
+  it('the edit drawer sends the owning org unit only when it changed: an id, or a clear', async () => {
+    const owner = () => fixture.debugElement.query(d => d.componentInstance instanceof StubOwnerOrgUnitSelectComponent)
+      .componentInstance as StubOwnerOrgUnitSelectComponent;
+    await render({ ...op, ownerOrgUnitId: 'OU-7', ownerOrgUnitName: 'Digital Services' });
+    await openEdit();
+    expect(owner().value).toBe('OU-7');
+    expect(owner().current()).toEqual({ id: 'OU-7', name: 'Digital Services' });
+    expect(owner().inputId()).toBe('editPrjOwnerOrgUnit');
+
+    cmp.saveEdit();
+    const unchanged = update.calls.mostRecent().args[1];
+    expect('ownerOrgUnitId' in unchanged || 'clearOwnerOrgUnit' in unchanged).withContext('unchanged: missing keeps').toBeFalse();
+
+    await openEdit();
+    owner().choose('ou-7');
+    cmp.saveEdit();
+    expect('ownerOrgUnitId' in update.calls.mostRecent().args[1]).withContext('the same id in another case').toBeFalse();
+
+    await openEdit();
+    owner().choose('OU-2');
+    cmp.saveEdit();
+    expect(update.calls.mostRecent().args[1].ownerOrgUnitId).toBe('OU-2');
+    expect('clearOwnerOrgUnit' in update.calls.mostRecent().args[1]).toBeFalse();
+
+    await openEdit();
+    owner().choose(null);
+    cmp.saveEdit();
+    expect(update.calls.mostRecent().args[1].clearOwnerOrgUnit).toBeTrue();
+    expect('ownerOrgUnitId' in update.calls.mostRecent().args[1]).toBeFalse();
   });
 });

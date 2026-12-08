@@ -58,6 +58,10 @@ import {
   CurrentProjectClassification, ProjectClassificationSelectComponent,
 } from '../../../../shared/components/project-classification-select/project-classification-select.component';
 import { internalClassificationPatch } from '../../../../shared/utils/project-classification-rules.util';
+import {
+  CurrentOwnerOrgUnit, OwnerOrgUnitSelectComponent,
+} from '../../../../shared/components/owner-org-unit-select/owner-org-unit-select.component';
+import { ownerOrgUnitCreate, ownerOrgUnitPatch } from '../../../../shared/utils/owner-org-unit.util';
 import { ProjectPeopleFieldsComponent } from '../../../../shared/components/project-people-fields/project-people-fields.component';
 import { ProjectPeopleService } from '../../../../services/project-people.service';
 import { ProjectPeopleValue } from '../../../../models/project-people.model';
@@ -73,7 +77,7 @@ import { plannedDatesChanged, reasonRequiredForProjectEnd, scheduleReasonProblem
   imports: [
     SubItemCountComponent, TagChipsComponent, TagFilterComponent,
     CommonModule, RouterLink, FormsModule, ReactiveFormsModule, BreadcrumbComponent, HasPermissionDirective,
-    WorkingDayHintComponent, WorkingDaysComponent, ActualDatesFieldsComponent, ProjectClassificationSelectComponent, ProjectPeopleFieldsComponent,
+    WorkingDayHintComponent, WorkingDaysComponent, ActualDatesFieldsComponent, ProjectClassificationSelectComponent, ProjectPeopleFieldsComponent, OwnerOrgUnitSelectComponent,
     ScheduleReasonComponent, ActionSourceFieldsComponent,
   ],
   templateUrl: './workspace-detail.component.html',
@@ -142,6 +146,9 @@ export class WorkspaceDetailComponent implements OnInit {
   /** The edited project's classification, for the drawer's dropdown. */
   editingProjectClassification: CurrentProjectClassification | null = null;
   private editingProjectOriginalClassificationId: string | null = null;
+  /** The edited project's owning org unit (WO-2026-12 F-6), for the drawer's dropdown. */
+  editingProjectOwnerOrgUnit: CurrentOwnerOrgUnit | null = null;
+  private editingProjectOriginalOwnerOrgUnitId: string | null = null;
   readonly filterTagIds      = signal<string[]>([]);
   /** WO-2026-12 F-5: the source filter of the action list ('' = all, else the `ActionSource` number). */
   actionSourceFilter = '';
@@ -796,6 +803,7 @@ export class WorkspaceDetailComponent implements OnInit {
       description: '',
       projectType: ProjectType.Operational,
       internalClassificationId: null,
+      ownerOrgUnitId: null,
       strategicObjectiveId: null,
       priority: ProjectPriority.Medium,
       projectManagerUserId: '',
@@ -833,6 +841,8 @@ export class WorkspaceDetailComponent implements OnInit {
     this.projectForm = this.emptyProjectForm();
     this.editingProjectClassification = null;
     this.editingProjectOriginalClassificationId = null;
+    this.editingProjectOwnerOrgUnit = null;
+    this.editingProjectOriginalOwnerOrgUnitId = null;
     this.originalProjectDates = { start: null, end: null };
     this.originalProjectActual = { start: '', end: '' };
     this.projectPeople = emptyPeopleValue();
@@ -860,6 +870,7 @@ export class WorkspaceDetailComponent implements OnInit {
       description: prj.description ?? '',
       projectType: prj.projectType,
       internalClassificationId: prj.internalClassificationId ?? null,
+      ownerOrgUnitId: prj.ownerOrgUnitId ?? null,
       strategicObjectiveId: prj.strategicObjectiveId ?? null,
       priority: prj.priority,
       projectManagerUserId: prj.projectManagerUserId,
@@ -879,6 +890,8 @@ export class WorkspaceDetailComponent implements OnInit {
     this.editingProjectClassification = prj.internalClassificationId
       ? { id: prj.internalClassificationId, name: prj.internalClassificationName, isActive: prj.internalClassificationIsActive }
       : null;
+    this.editingProjectOriginalOwnerOrgUnitId = prj.ownerOrgUnitId ?? null;
+    this.editingProjectOwnerOrgUnit = prj.ownerOrgUnitId ? { id: prj.ownerOrgUnitId, name: prj.ownerOrgUnitName } : null;
     this.projectTriedSave = false;
     this.loadProjectPeople(prj);
 
@@ -1014,6 +1027,7 @@ export class WorkspaceDetailComponent implements OnInit {
         description: this.projectForm.description?.trim() || undefined,
         projectType: this.projectForm.projectType,
         ...internalClassificationPatch(this.editingProjectOriginalClassificationId, this.projectForm.internalClassificationId),
+        ...ownerOrgUnitPatch(this.editingProjectOriginalOwnerOrgUnitId, this.projectForm.ownerOrgUnitId),
         status: this.projectForm.status,
         strategicObjectiveId: this.projectForm.strategicObjectiveId || undefined,
         priority: this.projectForm.priority,
@@ -1045,6 +1059,7 @@ export class WorkspaceDetailComponent implements OnInit {
         workspaceId: this.workspaceId,
         projectType: this.projectForm.projectType,
         internalClassificationId: this.projectForm.internalClassificationId || undefined,
+        ...ownerOrgUnitCreate(this.projectForm.ownerOrgUnitId),
         strategicObjectiveId: this.projectForm.strategicObjectiveId || undefined,
         priority: this.projectForm.priority,
         projectManagerUserId: this.projectForm.projectManagerUserId,
@@ -1267,6 +1282,8 @@ interface ProjectFormData {
   projectType: ProjectType;
   /** Internal classification (WO-2026-11 P-1); null = none. */
   internalClassificationId: string | null;
+  /** Owning org unit (WO-2026-12 F-6); null = none. */
+  ownerOrgUnitId: string | null;
   strategicObjectiveId: string | null;
   priority: ProjectPriority;
   projectManagerUserId: string;

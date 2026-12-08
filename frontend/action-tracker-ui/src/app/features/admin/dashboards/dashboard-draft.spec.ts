@@ -1,9 +1,11 @@
 import { dashboardRows } from '../../dashboard/shared/dashboard-rows.util';
 import {
   DashboardDraft, changedParts, cleanText, descriptionProblem, draftFrom, draftProblem, isDirty, layoutRows, moved,
-  nameProblem, newWidget, previewBody, rowWidths, saveBody, titleProblem, withDashboardLinks,
+  nameProblem, newWidget, officeFields, previewBody, rowWidths, saveBody, titleProblem, withDashboardLinks,
+  withOfficeWorkspace,
 } from './dashboard-draft';
 import { d4 } from './testing/dashboard-admin-fixtures';
+import { f6 } from '../../../shared/testing/f6-fixtures';
 
 describe('dashboard-draft (WO-2026-11 D-4)', () => {
   const load = (): DashboardDraft => draftFrom(d4().detail);
@@ -112,5 +114,52 @@ describe('dashboard-draft (WO-2026-11 D-4)', () => {
   it('moves an item', () => {
     expect(moved(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
     expect(moved(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b']);
+  });
+});
+
+// WO-2026-12 F-6 step 2 (AM-1): the office workspace pin — read from the detail, sent with every save, left out when
+// it is a workspace the caller cannot see, and a change of it needs Edit.
+describe('dashboard-draft — office workspace (WO-2026-12 F-6)', () => {
+  it('reads the pin from the detail: pinned, hidden, none', () => {
+    expect(draftFrom(f6().dashboardPinned).office)
+      .toEqual({ id: 'f6000000-0000-4000-8000-000000000001', title: 'Office of the President', hidden: false });
+    expect(draftFrom(f6().dashboardHiddenPin).office).toEqual({ id: null, title: null, hidden: true });
+    expect(draftFrom(f6().dashboardNoPin).office).toEqual({ id: null, title: null, hidden: false });
+    const older = d4().detail as unknown as Record<string, unknown>;
+    delete older['officeWorkspaceHidden'];
+    expect(draftFrom(older as never).office).withContext('a detail without the fields (older API)').toEqual({ id: null, title: null, hidden: false });
+  });
+
+  it('sends the pin, a clear for none, and nothing for a hidden pin (the server keeps it)', () => {
+    expect(officeFields(draftFrom(f6().dashboardPinned).office)).toEqual({ officeWorkspaceId: 'f6000000-0000-4000-8000-000000000001' });
+    expect(officeFields(draftFrom(f6().dashboardNoPin).office)).toEqual({ clearOfficeWorkspace: true });
+    expect(officeFields(draftFrom(f6().dashboardHiddenPin).office)).toEqual({});
+
+    const hiddenBody = saveBody(draftFrom(f6().dashboardHiddenPin), 'v1');
+    expect('officeWorkspaceId' in hiddenBody).toBeFalse();
+    expect('clearOfficeWorkspace' in hiddenBody).toBeFalse();
+    expect(previewBody(draftFrom(f6().dashboardPinned), 'd1').officeWorkspaceId)
+      .withContext('the preview draws the draft\'s pin').toBe('f6000000-0000-4000-8000-000000000001');
+  });
+
+  it('a pin change needs Edit; the same pin in another case is no change', () => {
+    const original = draftFrom(f6().dashboardPinned);
+    const other = withOfficeWorkspace(original, 'f6000000-0000-4000-8000-000000000002', 'Digital <Services>');
+    expect(changedParts(original, other)).toEqual({ edit: true, assign: false });
+    expect(saveBody(other, 'v1').officeWorkspaceId).toBe('f6000000-0000-4000-8000-000000000002');
+
+    const cleared = withOfficeWorkspace(original, null, 'ignored');
+    expect(cleared.office).toEqual({ id: null, title: null, hidden: false });
+    expect(changedParts(original, cleared)).toEqual({ edit: true, assign: false });
+    expect(saveBody(cleared, 'v1').clearOfficeWorkspace).toBeTrue();
+
+    const sameUpper = withOfficeWorkspace(original, original.office.id!.toUpperCase(), 'Office of the President');
+    expect(isDirty(original, sameUpper)).toBeFalse();
+  });
+
+  it('replacing a hidden pin is a change too (the server refuses it with its reason)', () => {
+    const original = draftFrom(f6().dashboardHiddenPin);
+    const replaced = withOfficeWorkspace(original, 'f6000000-0000-4000-8000-000000000002', 'Digital <Services>');
+    expect(changedParts(original, replaced).edit).toBeTrue();
   });
 });

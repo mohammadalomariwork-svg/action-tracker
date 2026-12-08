@@ -48,8 +48,10 @@ export interface ProjectResponse {
   projectManagerUserId: string;
   projectManagerName: string;
   sponsors: SponsorInfo[];
-  ownerOrgUnitId?: string;
-  ownerOrgUnitName?: string;
+  /** WO-2026-12 F-6: the owning org unit (the project's department on the executive dashboards); left out when none. */
+  ownerOrgUnitId?: string | null;
+  /** Left out when the unit has been deleted since. */
+  ownerOrgUnitName?: string | null;
   plannedStartDate: string;
   plannedEndDate: string;
   actualStartDate?: string;
@@ -182,6 +184,8 @@ export interface ProjectCreate {
   /** Optional internal classification: an active one of `workspaceId` (WO-2026-11 P-1). */
   internalClassificationId?: string;
   strategicObjectiveId?: string;
+  /** WO-2026-12 F-6: optional owning org unit (a live one) — build with `ownerOrgUnitCreate`. */
+  ownerOrgUnitId?: string;
   priority: ProjectPriority;
   projectManagerUserId: string;
   sponsorUserIds: string[];
@@ -206,6 +210,12 @@ export interface ProjectUpdate {
    */
   internalClassificationId?: string;
   clearInternalClassification?: boolean;
+  /**
+   * WO-2026-12 F-6 — build with `ownerOrgUnitPatch`: an id sets the owning org unit (a live one),
+   * `clearOwnerOrgUnit` removes it, leaving both out keeps it.
+   */
+  ownerOrgUnitId?: string;
+  clearOwnerOrgUnit?: boolean;
   status: ProjectStatus;
   strategicObjectiveId?: string;
   priority: ProjectPriority;

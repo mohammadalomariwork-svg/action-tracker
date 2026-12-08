@@ -19,7 +19,7 @@ import { BuilderLookups } from './builder-lookups';
 import { BuilderPreviewComponent } from './builder-preview.component';
 import {
   DashboardDraft, DraftTarget, DraftWidget, MAX_DESCRIPTION, MAX_NAME, VERSION_CONFLICT, changedParts, descriptionProblem, draftFrom,
-  draftProblem, isDirty, nameProblem, saveBody, withDashboardLinks,
+  draftProblem, isDirty, nameProblem, saveBody, withDashboardLinks, withOfficeWorkspace,
 } from './dashboard-draft';
 import { LayoutEditorComponent } from './layout-editor.component';
 import { TargetPickerComponent } from './target-picker.component';
@@ -152,6 +152,18 @@ export class DashboardBuilderComponent implements LeaveGuarded {
     return links.length ? this.linkedPeople() : this.lookups.workspaces();
   });
 
+  /**
+   * WO-2026-12 F-6: what the office workspace can be — the active workspaces this administrator sees (the server's
+   * rule), plus the current pin when it is not among them (archived since).
+   */
+  readonly officeOptions = computed<{ id: string; title: string }[]>(() => {
+    const list = (this.lookups.workspaces() ?? []).map(w => ({ id: w.userId, title: w.fullName }));
+    const office = this.draft()?.office;
+    if (office?.id && !office.hidden && !list.some(o => o.id.toLowerCase() === office.id!.toLowerCase()))
+      list.unshift({ id: office.id, title: this.workspaceNames().get(office.id.toLowerCase()) ?? office.title ?? 'Current workspace' });
+    return list;
+  });
+
   readonly catalogByKey = computed(() => new Map((this.lookups.catalog() ?? []).map(i => [i.key as string, i])));
 
   readonly settingsWidget = computed(() => {
@@ -206,6 +218,14 @@ export class DashboardBuilderComponent implements LeaveGuarded {
     this.notice.set(narrowed.length
       ? `${narrowed.length} widget${narrowed.length === 1 ? '' : 's'} lost a narrowing to a workspace the dashboard is no longer limited to.`
       : null);
+  }
+
+  /** WO-2026-12 F-6: pin the dashboard to an office workspace ('' = none). */
+  setOffice(id: string): void {
+    const draft = this.draft();
+    if (!draft || draft.office.hidden) return;
+    const option = this.officeOptions().find(o => o.id === id);
+    this.draft.set(withOfficeWorkspace(draft, id || null, option?.title ?? null));
   }
 
   openSettings(event: { uid: string; trigger: HTMLElement | null }): void {

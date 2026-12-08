@@ -7,6 +7,7 @@ import { WidgetKey, WidgetSettingValues } from '../../../models/dashboard-widget
 import { PersonOption } from '../../../models/project-people.model';
 import { PersonPickerComponent } from '../../../shared/components/person-picker/person-picker.component';
 import { WidgetSettingsFormComponent } from '../../dashboard/widgets/widget-settings-form.component';
+import { settingProblem, settingText } from '../../dashboard/widgets/widget-catalog';
 import { CATEGORY_LABEL, DraftTarget, DraftWidget, spanLabel, titleProblem } from './dashboard-draft';
 import { TargetPickerComponent } from './target-picker.component';
 
@@ -65,7 +66,13 @@ export class WidgetSettingsDrawerComponent implements OnInit {
   readonly settingsText  = computed(() => {
     const fields = this.entry()?.settings ?? [];
     if (!fields.length) return 'This widget has no settings.';
-    return fields.map(f => `${f.label}: ${this.widget().settings[f.name] ?? `${f.default} (default)`}`).join(' · ');
+    // WO-2026-12 F-6: values as words (On / Off, option labels); an invalid stored value reads as the default.
+    return fields.map(f => {
+      const stored = this.widget().settings[f.name];
+      return stored != null && settingProblem(f, stored) === null
+        ? `${f.label}: ${settingText(f, stored)}`
+        : `${f.label}: ${settingText(f, f.default)} (default)`;
+    }).join(' · ');
   });
 
   readonly audienceProblem = computed(() =>

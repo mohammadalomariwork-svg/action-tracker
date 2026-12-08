@@ -50,6 +50,16 @@ export interface DraftWidget {
   inCatalog: boolean;
 }
 
+/**
+ * The dashboard's office workspace (WO-2026-12 F-6): `id` null = not pinned. `hidden` = pinned to a workspace this
+ * administrator cannot see — kept by the server, never named, not changeable by them.
+ */
+export interface OfficePin {
+  id: string | null;
+  title: string | null;
+  hidden: boolean;
+}
+
 export interface DashboardDraft {
   name: string;
   description: string;
@@ -60,6 +70,7 @@ export interface DashboardDraft {
   hiddenWorkspaceCount: number;
   assignments: DraftTarget[];
   widgets: DraftWidget[];
+  office: OfficePin;
 }
 
 const target = (t: DashboardTargetView): DraftTarget => ({
@@ -77,6 +88,7 @@ export function draftFrom(d: DashboardDetail): DashboardDraft {
     workspaceIds: d.workspaces.map(w => w.workspaceId),
     hiddenWorkspaceCount: d.hiddenWorkspaceCount,
     assignments: d.assignments.map(target),
+    office: { id: d.officeWorkspaceId ?? null, title: d.officeWorkspaceTitle ?? null, hidden: !!d.officeWorkspaceHidden },
     widgets: [...d.widgets].sort((a, b) => a.sortOrder - b.sortOrder).map(w => ({
       uid: w.id, id: w.id, widgetKey: w.widgetKey, title: w.title ?? '', colSpan: w.colSpan,
       settings: { ...(w.settings ?? {}) }, isVisible: w.isVisible,
@@ -140,6 +152,21 @@ export function draftProblem(draft: DashboardDraft): string | null {
 
 // ── Requests ───────────────────────────────────────────────────────────────
 
+/**
+ * The pin as the API takes it: a hidden one is left out (kept); otherwise the chosen workspace, or
+ * `clearOfficeWorkspace` for none. The server treats a value equal to what is stored as no change, so a save that
+ * does not touch the pin needs no Edit and is accepted on a system dashboard.
+ */
+export function officeFields(office: OfficePin): Pick<DashboardDraftBody, 'officeWorkspaceId' | 'clearOfficeWorkspace'> {
+  if (office.hidden) return {};
+  return office.id ? { officeWorkspaceId: office.id } : { clearOfficeWorkspace: true };
+}
+
+/** The draft with another office workspace (null = none). */
+export function withOfficeWorkspace(draft: DashboardDraft, id: string | null, title: string | null): DashboardDraft {
+  return { ...draft, office: { id, title: id ? title : null, hidden: false } };
+}
+
 const targetInput = (t: DraftTarget): DashboardTargetInput =>
   t.targetType === 'everyone' ? { targetType: 'everyone' } : { targetType: t.targetType, targetId: t.targetId };
 
@@ -155,6 +182,7 @@ function body(draft: DashboardDraft): DashboardDraftBody {
       id: w.id, widgetKey: w.widgetKey, title: cleanText(w.title) || null, colSpan: w.colSpan, settings: { ...w.settings },
       isVisible: w.isVisible, workspaceIds: [...w.workspaceIds], audience: w.audience.map(targetInput),
     })),
+    ...officeFields(draft.office),
   };
 }
 
@@ -180,6 +208,7 @@ function parts(draft: DashboardDraft) {
     details: JSON.stringify([cleanText(draft.name), draft.description.trim(), draft.sortOrder]),
     active: draft.isActive,
     links: JSON.stringify(sorted(draft.workspaceIds)),
+    office: JSON.stringify([draft.office.hidden, (draft.office.id ?? '').toLowerCase()]),
     assignments: JSON.stringify(targetKeys(draft.assignments)),
     layout: JSON.stringify(draft.widgets.map(w => [
       w.id ?? w.uid, w.widgetKey, cleanText(w.title), w.colSpan, settingsKey(w.settings), w.isVisible, sorted(w.workspaceIds),
@@ -190,7 +219,7 @@ function parts(draft: DashboardDraft) {
 
 /**
  * Which permissions the changes from `original` to `draft` need — the server's split: details, the active flag,
- * links and the layout need Edit; assignments and widget audiences need Assign. A removed widget takes its audience
+ * links, the office workspace (F-6) and the layout need Edit; assignments and widget audiences need Assign. A removed widget takes its audience
  * with it (Edit only); a new widget with an audience needs Assign too.
  */
 export function changedParts(original: DashboardDraft, draft: DashboardDraft): { edit: boolean; assign: boolean } {
@@ -203,7 +232,7 @@ export function changedParts(original: DashboardDraft, draft: DashboardDraft): {
     return was === undefined ? w.audience.length > 0 : was !== now;
   });
   return {
-    edit: a.details !== b.details || a.active !== b.active || a.links !== b.links || a.layout !== b.layout,
+    edit: a.details !== b.details || a.active !== b.active || a.links !== b.links || a.office !== b.office || a.layout !== b.layout,
     assign: a.assignments !== b.assignments || audience,
   };
 }

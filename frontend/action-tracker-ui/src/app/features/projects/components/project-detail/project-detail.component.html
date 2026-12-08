@@ -88,7 +88,7 @@
         </div>
       </div>
 
-      <!-- Key facts (2026-12-08): who runs the project, how it is classified, and its dates. -->
+      <!-- Key facts (2026-12-08): who runs and owns the project (owning org unit: WO-2026-12 F-6), how it is classified, and its dates. -->
       <dl id="pd-facts" class="pd-facts">
         <div class="pd-facts__item">
           <dt>Project manager</dt>
@@ -102,6 +102,18 @@
           <dd id="pd-fact-sponsors">
             @if (sponsorNames) {
               <span>{{ sponsorNames }}</span>
+            } @else {
+              <span class="pd-facts__none">None</span>
+            }
+          </dd>
+        </div>
+        <div class="pd-facts__item">
+          <dt>Owning org unit</dt>
+          <dd id="pd-fact-owner-org-unit">
+            @if (project.ownerOrgUnitName) {
+              <span>{{ project.ownerOrgUnitName }}</span>
+            } @else if (project.ownerOrgUnitId) {
+              <span class="pd-facts__none">A removed org unit</span>
             } @else {
               <span class="pd-facts__none">None</span>
             }
@@ -124,15 +136,15 @@
             }
           </dd>
         </div>
-        <div class="pd-facts__item">
+        <div class="pd-facts__item pd-facts__item--date">
           <dt>Planned start</dt>
           <dd id="pd-fact-planned-start">{{ project.plannedStartDate | date:'mediumDate' }}</dd>
         </div>
-        <div class="pd-facts__item">
+        <div class="pd-facts__item pd-facts__item--date">
           <dt>Planned end</dt>
           <dd id="pd-fact-planned-end">{{ project.plannedEndDate | date:'mediumDate' }}</dd>
         </div>
-        <div class="pd-facts__item">
+        <div class="pd-facts__item pd-facts__item--date">
           <dt>Actual start</dt>
           <dd id="pd-fact-actual-start">
             @if (project.actualStartDate) {
@@ -142,7 +154,7 @@
             }
           </dd>
         </div>
-        <div class="pd-facts__item">
+        <div class="pd-facts__item pd-facts__item--date">
           <dt>Actual end</dt>
           <dd id="pd-fact-actual-end">
             @if (project.actualEndDate) {
@@ -761,6 +773,15 @@
           [workspaceId]="project?.workspaceId"
           [locked]="!canOpenWorkspace"
           [current]="currentClassification" />
+      </div>
+
+      <!-- Owning org unit (WO-2026-12 F-6) -->
+      <div class="mb-3">
+        <app-owner-org-unit-select
+          inputId="editPrjOwnerOrgUnit"
+          name="editPrjOwnerOrgUnit"
+          [(ngModel)]="editForm.ownerOrgUnitId"
+          [current]="currentOwnerOrgUnit" />
       </div>
 
       <!-- Strategic Objective (shown when Strategic) -->

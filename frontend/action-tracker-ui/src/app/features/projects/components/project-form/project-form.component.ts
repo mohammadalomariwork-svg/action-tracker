@@ -39,6 +39,10 @@ import {
   CurrentProjectClassification, ProjectClassificationSelectComponent,
 } from '../../../../shared/components/project-classification-select/project-classification-select.component';
 import { internalClassificationPatch } from '../../../../shared/utils/project-classification-rules.util';
+import {
+  CurrentOwnerOrgUnit, OwnerOrgUnitSelectComponent,
+} from '../../../../shared/components/owner-org-unit-select/owner-org-unit-select.component';
+import { ownerOrgUnitCreate, ownerOrgUnitPatch } from '../../../../shared/utils/owner-org-unit.util';
 import { showErrorHere } from '../../../../core/http/server-reason';
 import { editableStatusOptions, ProjectStatusOption, statusEditHint } from '../../../../shared/utils/project-edit-options.util';
 import { ProjectPeopleFieldsComponent } from '../../../../shared/components/project-people-fields/project-people-fields.component';
@@ -67,7 +71,7 @@ import { dayOf, plannedDatesChanged, reasonRequiredForProjectEnd, scheduleReason
     ScheduleReasonComponent,
     CommonModule, ReactiveFormsModule, FormsModule, RouterLink, BreadcrumbComponent, PageHeaderComponent,
     WorkingDayHintComponent, WorkingDaysComponent, ProjectClassificationSelectComponent,
-    ProjectPeopleFieldsComponent,
+    ProjectPeopleFieldsComponent, OwnerOrgUnitSelectComponent,
   ],
   templateUrl: './project-form.component.html',
   styleUrl: './project-form.component.scss',
@@ -149,6 +153,10 @@ export class ProjectFormComponent implements OnInit {
   /** Internal classification the edited project holds now (WO-2026-11 P-1). */
   currentClassification: CurrentProjectClassification | null = null;
   private originalClassificationId: string | null = null;
+
+  /** Owning org unit the edited project holds now (WO-2026-12 F-6). */
+  currentOwnerOrgUnit: CurrentOwnerOrgUnit | null = null;
+  private originalOwnerOrgUnitId: string | null = null;
 
   form!: FormGroup;
 
@@ -298,6 +306,7 @@ export class ProjectFormComponent implements OnInit {
         workspaceId: wsId,
         projectType: v.projectType,
         internalClassificationId: v.internalClassificationId || undefined,
+        ...ownerOrgUnitCreate(v.ownerOrgUnitId),
         strategicObjectiveId: v.strategicObjectiveId || undefined,
         priority: v.priority,
         projectManagerUserId: v.projectManagerUserId,
@@ -345,6 +354,7 @@ export class ProjectFormComponent implements OnInit {
       description: v.description || undefined,
       projectType: v.projectType,
       ...internalClassificationPatch(this.originalClassificationId, v.internalClassificationId),
+      ...ownerOrgUnitPatch(this.originalOwnerOrgUnitId, v.ownerOrgUnitId),
       status: v.status,
       strategicObjectiveId: v.strategicObjectiveId || undefined,
       priority: v.priority,
@@ -429,6 +439,7 @@ export class ProjectFormComponent implements OnInit {
       description: [''],
       projectType: [ProjectType.Operational, [Validators.required]],
       internalClassificationId: [null as string | null],
+      ownerOrgUnitId: [null as string | null],
       strategicObjectiveId: [null as string | null],
       priority: [ProjectPriority.Medium, [Validators.required]],
       projectManagerUserId: ['', [Validators.required]],
@@ -595,6 +606,8 @@ export class ProjectFormComponent implements OnInit {
           this.currentClassification = p.internalClassificationId
             ? { id: p.internalClassificationId, name: p.internalClassificationName, isActive: p.internalClassificationIsActive }
             : null;
+          this.originalOwnerOrgUnitId = p.ownerOrgUnitId ?? null;
+          this.currentOwnerOrgUnit = p.ownerOrgUnitId ? { id: p.ownerOrgUnitId, name: p.ownerOrgUnitName } : null;
           this.originalDates = {
             start: p.plannedStartDate ? String(p.plannedStartDate).substring(0, 10) : null,
             end:   p.plannedEndDate ? String(p.plannedEndDate).substring(0, 10) : null,
@@ -606,6 +619,7 @@ export class ProjectFormComponent implements OnInit {
             description: p.description ?? '',
             projectType: p.projectType,
             internalClassificationId: p.internalClassificationId ?? null,
+            ownerOrgUnitId: p.ownerOrgUnitId ?? null,
             strategicObjectiveId: p.strategicObjectiveId ?? null,
             priority: p.priority,
             projectManagerUserId: p.projectManagerUserId,

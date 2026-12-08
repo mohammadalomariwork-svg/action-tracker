@@ -1,0 +1,90 @@
+<section class="os" aria-labelledby="osHeading">
+  <div class="os__header">
+    <h5 id="osHeading" tabindex="-1">
+      <i class="bi bi-person-badge text-primary me-2" aria-hidden="true"></i>Office staff
+      <span class="badge bg-secondary ms-2">{{ items().length }}</span>
+    </h5>
+    <p class="os__intro">
+      Action items created by the people on this list count as this office's actions on the executive dashboards,
+      like those created by a VP. Only admins and members of this workspace can be added; someone who stops being one
+      stays on the list but no longer counts.
+    </p>
+  </div>
+
+  <div class="visually-hidden" aria-live="polite">{{ announcement() }}</div>
+
+  @if (actionError()) {
+    <div class="os__alert" role="alert" id="osError">
+      <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+      <span>{{ actionError() }}</span>
+      <button type="button" class="btn-close ms-auto" aria-label="Dismiss" (click)="actionError.set(null)"></button>
+    </div>
+  }
+
+  @if (canManage() && !loading() && !loadError()) {
+    <form *appHasPermission="'Workspaces'; action: 'Edit'" class="os__add" (submit)="add($event)" novalidate>
+      <label for="osPerson" class="visually-hidden">Admin or member to add</label>
+      <select id="osPerson" class="form-select form-select-sm" [disabled]="busy() || candidates().length === 0"
+              (change)="selected.set($any($event.target).value); actionError.set(null)">
+        <option value="" [selected]="!selected()">
+          {{ candidates().length === 0 ? 'Every admin and member is on the list' : 'Choose an admin or member…' }}
+        </option>
+        @for (p of candidates(); track p.userId) {
+          <option [value]="p.userId" [selected]="p.userId === selected()">{{ p.userName }}{{ p.email ? ' — ' + p.email : '' }}</option>
+        }
+      </select>
+      <button type="submit" class="btn btn-primary btn-sm" id="osAdd" [disabled]="busy() || !selected()">
+        @if (busy()) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> }
+        <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Add
+      </button>
+    </form>
+  }
+
+  @if (loading()) {
+    <div class="os__state" role="status">
+      <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading office staff…
+    </div>
+  } @else if (loadError()) {
+    <div class="os__alert" role="alert">
+      <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i><span>{{ loadError() }}</span>
+    </div>
+  } @else if (items().length === 0) {
+    <div class="os__empty">
+      Nobody is on the office staff list. Only items created by VP-role holders who are admins or members of this
+      workspace count as its office actions.
+    </div>
+  } @else {
+    @if (countingCount() < items().length) {
+      <p class="os__note">{{ countingCount() }} of {{ items().length }} count now.</p>
+    }
+    <ul class="os__list">
+      @for (s of items(); track s.userId) {
+        <li class="os__item" [class.os__item--off]="!s.counts">
+          <div class="os__avatar" aria-hidden="true">{{ s.fullName.charAt(0).toUpperCase() || '?' }}</div>
+          <div class="os__body">
+            <div class="os__title">
+              <span class="os__name">{{ s.fullName }}</span>
+              <span class="os__chip" [class.os__chip--on]="s.counts">
+                <i class="bi" [class.bi-check-circle-fill]="s.counts" [class.bi-dash-circle]="!s.counts" aria-hidden="true"></i>
+                {{ statusText(s) }}
+              </span>
+              @if (!s.isActive) {
+                <span class="os__chip">Inactive account</span>
+              }
+            </div>
+            <span class="os__detail">
+              {{ s.email || 'No e-mail' }} · Added {{ s.addedAt | date: 'd MMM y' }}{{ s.addedByName ? ' by ' + s.addedByName : '' }}
+            </span>
+          </div>
+          @if (canManage()) {
+            <button *appHasPermission="'Workspaces'; action: 'Edit'" type="button" class="btn btn-outline-danger btn-sm"
+                    [id]="'osRemove-' + s.userId" [disabled]="busy()" (click)="remove(s)"
+                    [attr.aria-label]="'Remove ' + s.fullName + ' from the office staff'" title="Remove from the office staff">
+              <i class="bi bi-person-dash" aria-hidden="true"></i>
+            </button>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>

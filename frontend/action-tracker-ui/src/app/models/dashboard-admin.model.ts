@@ -2,7 +2,7 @@
 // /api/dashboards/widget-catalog. Enums arrive as camelCase strings and the API leaves null properties out,
 // so every value that can be null is optional here.
 
-import { DashboardWorkspaceOption, WidgetKey, WidgetSettingValues } from './dashboard-widget.model';
+import { DashboardWorkspaceOption, WidgetKey, WidgetSettingField, WidgetSettingValues } from './dashboard-widget.model';
 
 /** `DashboardTargetType` as the API sends it. */
 export type DashboardTargetTypeName = 'role' | 'user' | 'group' | 'everyone';
@@ -76,6 +76,14 @@ export interface DashboardDetail extends DashboardSummary {
   assignments: DashboardTargetView[];
   workspaces: DashboardWorkspaceView[];
   widgets: DashboardWidgetAdmin[];
+  /**
+   * WO-2026-12 F-6 (AM-1): the office workspace the dashboard is pinned to — its portfolio widgets work on it and
+   * viewers get no choice. Left out when not pinned or when the caller cannot see it.
+   */
+  officeWorkspaceId?: string | null;
+  officeWorkspaceTitle?: string | null;
+  /** Pinned to a workspace the caller cannot see: it stays on save and is never named. */
+  officeWorkspaceHidden: boolean;
 }
 
 /** A target as the API takes it; `everyone` has no id. */
@@ -105,6 +113,12 @@ export interface DashboardDraftBody {
   workspaceIds: string[];
   assignments: DashboardTargetInput[];
   widgets: DashboardDefinitionWidget[];
+  /**
+   * WO-2026-12 F-6: pin to this office workspace (one the caller sees). Missing keeps what is stored;
+   * `clearOfficeWorkspace` removes the pin (both together: 400). A change needs DashboardManagement.Edit.
+   */
+  officeWorkspaceId?: string;
+  clearOfficeWorkspace?: boolean;
 }
 
 /** `PUT /api/admin/dashboards/{id}/definition` — all of it or nothing. */
@@ -165,14 +179,11 @@ export interface DashboardPreview {
 
 // ── The widget catalogue (GET /api/dashboards/widget-catalog) ───────────────
 
-export interface WidgetCatalogSetting {
-  name: string;
-  label: string;
-  type: 'integer';
-  min: number;
-  max: number;
-  default: number;
-}
+/**
+ * One setting of a catalogue entry (`WidgetSettingDto`): the same shape as the client copy's fields — the API always
+ * sends `type` ("integer", and since WO-2026-12 F-6 "boolean" / "choice" / "multiChoice", with `options`).
+ */
+export type WidgetCatalogSetting = WidgetSettingField;
 
 export interface WidgetCatalogItem {
   key: WidgetKey;

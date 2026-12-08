@@ -4,6 +4,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
 import { DashboardBuilderComponent, LOCKED } from './dashboard-builder.component';
 import { VERSION_CONFLICT } from './dashboard-draft';
 import { ALL_DM, ConfirmDialogStub, FakeApi, LOOKUPS, fakeDashboardsApi } from './testing/fake-dashboards-api';
+import { DashboardDetail } from '../../../models/dashboard-admin.model';
 
 describe('DashboardBuilderComponent (WO-2026-11 D-4)', () => {
   let api: FakeApi;
@@ -208,4 +209,157 @@ describe('DashboardBuilderComponent (WO-2026-11 D-4)', () => {
     expect(left).toBeFalse();
     flush();
   }));
+});
+
+// WO-2026-12 F-6 step 2 (AM-1): the "Office workspace" card — pin one of the active workspaces the administrator
+// sees, or none; a pin they cannot see is kept and never named; Edit is needed and a system dashboard has none.
+describe('DashboardBuilderComponent — office workspace (WO-2026-12 F-6)', () => {
+  let api: FakeApi;
+  let fixture: ComponentFixture<DashboardBuilderComponent>;
+  let host: HTMLElement;
+  const digital = 'aaaaaaaa-1111-4222-8333-444444444444';
+  const facilities = 'aaaaaaab-1111-4222-8333-444444444444';
+
+  function render(granted: readonly string[], pin?: Partial<DashboardDetail>, params?: Record<string, string>,
+    before?: (a: FakeApi) => void): void {
+    api = fakeDashboardsApi(granted, params);
+    if (pin) Object.assign(api.fixtures.detail, pin);
+    before?.(api);
+    TestBed.configureTestingModule({ imports: [DashboardBuilderComponent], providers: api.providers });
+    TestBed.overrideComponent(DashboardBuilderComponent, { remove: { imports: [ConfirmDialogComponent] }, add: { imports: [ConfirmDialogStub] } });
+    fixture = TestBed.createComponent(DashboardBuilderComponent);
+    host = fixture.nativeElement;
+    fixture.detectChanges();
+    fixture.detectChanges();
+  }
+
+  const $ = <T extends HTMLElement = HTMLElement>(s: string) => host.querySelector<T>(s);
+  const select = () => $<HTMLSelectElement>('#db-office')!;
+  const options = () => [...select().options].map(o => o.textContent!.trim());
+  const saveBodyOf = () => api.requests.filter(r => r.method === 'PUT').at(-1)!.body as Record<string, unknown>;
+  const choose = (id: string) => {
+    select().value = id;
+    select().dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  };
+  const save = () => {
+    api.answers.set('PUT /definition', req => ({ data: { ...api.fixtures.detail, version: '999', ...pinOf(req.body as Record<string, unknown>) } }));
+    $<HTMLButtonElement>('#db-save')!.click();
+    fixture.detectChanges();
+  };
+  const pinOf = (body: Record<string, unknown>) => body['officeWorkspaceId']
+    ? { officeWorkspaceId: body['officeWorkspaceId'] as string, officeWorkspaceTitle: 'Facilities' }
+    : body['clearOfficeWorkspace'] ? { officeWorkspaceId: undefined, officeWorkspaceTitle: undefined } : {};
+
+  it('offers None and the active workspaces the administrator sees; none chosen when not pinned', () => {
+    render([...ALL_DM, ...LOOKUPS]);
+    expect($('#db-office-title')!.textContent!.trim()).toBe('Office workspace');
+    expect(host.querySelector('label[for="db-office"]')!.textContent!.trim()).toBe('Pinned to');
+    expect(options()).toEqual(["None — each viewer's own choice", 'Digital Services', 'Facilities', 'Research']);
+    expect(select().value).toBe('');
+    expect(select().disabled).toBeFalse();
+    expect($('#db-office-hint')!.textContent!.trim()).toBe('Active workspaces you can see.');
+  });
+
+  it('pins a workspace: an unsaved change, saved with the rest in one request', () => {
+    render([...ALL_DM, ...LOOKUPS]);
+    choose(facilities);
+    expect(host.textContent).toContain('Unsaved changes');
+
+    save();
+    const body = saveBodyOf();
+    expect(body['officeWorkspaceId']).toBe(facilities);
+    expect('clearOfficeWorkspace' in body).toBeFalse();
+    expect(host.textContent).toContain('All changes saved');
+    expect(select().value).toBe(facilities);
+  });
+
+  it('a save that does not touch the pin sends "none" again (the server reads it as no change)', () => {
+    render([...ALL_DM, ...LOOKUPS]);
+    const name = $<HTMLInputElement>('#db-name')!;
+    name.value = 'Renamed';
+    name.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    save();
+    expect(saveBodyOf()['clearOfficeWorkspace']).toBeTrue();
+    expect('officeWorkspaceId' in saveBodyOf()).toBeFalse();
+  });
+
+  it('shows the stored pin and clears it with None', () => {
+    render([...ALL_DM, ...LOOKUPS], { officeWorkspaceId: digital, officeWorkspaceTitle: 'Digital Services', officeWorkspaceHidden: false });
+    expect(select().value).toBe(digital);
+    expect(host.textContent).not.toContain('Unsaved changes');
+
+    choose('');
+    expect(host.textContent).toContain('Unsaved changes');
+    save();
+    expect(saveBodyOf()['clearOfficeWorkspace']).toBeTrue();
+  });
+
+  it('keeps a stored pin that is no longer offered (an archived workspace), under its name', () => {
+    render([...ALL_DM, ...LOOKUPS], { officeWorkspaceId: 'aaaaaaad-1111-4222-8333-444444444444', officeWorkspaceTitle: 'Old <office>', officeWorkspaceHidden: false });
+    expect(options()).toEqual(["None — each viewer's own choice", 'Old <office>', 'Digital Services', 'Facilities', 'Research']);
+    expect(select().value).toBe('aaaaaaad-1111-4222-8333-444444444444');
+  });
+
+  it('a pin the administrator cannot see: no picker, never named, left out of the save', () => {
+    render([...ALL_DM, ...LOOKUPS], { officeWorkspaceId: undefined, officeWorkspaceTitle: undefined, officeWorkspaceHidden: true });
+    expect($('#db-office')).toBeNull();
+    expect($('#db-office-hidden')!.textContent).toContain('Pinned to a workspace you cannot see. It is kept when you save');
+
+    const name = $<HTMLInputElement>('#db-name')!;
+    name.value = 'Renamed';
+    name.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    save();
+    const body = saveBodyOf();
+    expect('officeWorkspaceId' in body).toBeFalse();
+    expect('clearOfficeWorkspace' in body).toBeFalse();
+  });
+
+  it('a hidden pin is not replaced or cleared, not even by a direct call', () => {
+    render([...ALL_DM, ...LOOKUPS], { officeWorkspaceId: undefined, officeWorkspaceTitle: undefined, officeWorkspaceHidden: true });
+    const c = fixture.componentInstance;
+    c.setOffice(facilities);
+    c.setOffice('');
+    fixture.detectChanges();
+    expect(c.draft()!.office).toEqual({ id: null, title: null, hidden: true });
+    expect(host.textContent).not.toContain('Unsaved changes');
+
+    const name = $<HTMLInputElement>('#db-name')!;
+    name.value = 'Renamed';
+    name.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    save();
+    const body = saveBodyOf();
+    expect('officeWorkspaceId' in body).toBeFalse();
+    expect('clearOfficeWorkspace' in body).toBeFalse();
+  });
+
+  it('a hidden pin is never offered or named, even if its id came with the answer', () => {
+    const secret = 'aaaaaaae-1111-4222-8333-444444444444';
+    render([...ALL_DM, ...LOOKUPS], { officeWorkspaceId: secret, officeWorkspaceTitle: 'Secret <office>', officeWorkspaceHidden: true });
+    const c = fixture.componentInstance;
+    expect(c.officeOptions().map(o => o.id)).not.toContain(secret);
+    expect(c.officeOptions().map(o => o.title)).toEqual(['Digital Services', 'Facilities', 'Research']);
+    expect(host.textContent).not.toContain('Secret');
+    expect($('#db-office')).toBeNull();
+  });
+
+  it('needs Edit (disabled with the reason), and a system dashboard has no pin to change', () => {
+    render(['DashboardManagement.View', 'DashboardManagement.Assign', ...LOOKUPS]);
+    expect(select().disabled).toBeTrue();
+    expect($('#db-office-hint')!.textContent!.trim()).toBe(LOCKED.edit);
+
+    TestBed.resetTestingModule();
+    render([...ALL_DM, ...LOOKUPS], undefined, { id: '5a5a5a5a-1111-4222-8333-444444444444' });
+    expect(select().disabled).toBeTrue();
+    expect($('#db-office-hint')!.textContent!.trim()).toBe(LOCKED.system);
+  });
+
+  it('says so when the workspaces could not be loaded', () => {
+    render([...ALL_DM, ...LOOKUPS], undefined, undefined, a => a.answers.set('GET /workspaces', () => ({ status: 500 })));
+    expect(select().disabled).toBeTrue();
+    expect($('#db-office-hint')!.textContent!.trim()).toBe('The workspaces could not be loaded.');
+  });
 });

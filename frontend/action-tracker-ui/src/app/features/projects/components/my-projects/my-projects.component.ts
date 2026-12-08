@@ -33,6 +33,10 @@ import {
   CurrentProjectClassification, ProjectClassificationSelectComponent,
 } from '../../../../shared/components/project-classification-select/project-classification-select.component';
 import { internalClassificationPatch } from '../../../../shared/utils/project-classification-rules.util';
+import {
+  CurrentOwnerOrgUnit, OwnerOrgUnitSelectComponent,
+} from '../../../../shared/components/owner-org-unit-select/owner-org-unit-select.component';
+import { ownerOrgUnitCreate, ownerOrgUnitPatch } from '../../../../shared/utils/owner-org-unit.util';
 import { showErrorHere } from '../../../../core/http/server-reason';
 import {
   PROJECT_ACTUAL_END_HINT, PROJECT_ACTUAL_END_LOCKED_HINT, projectActualEndPatch, projectActualEndProblem, toDay,
@@ -84,7 +88,7 @@ import { plannedDatesChanged, reasonRequiredForProjectEnd, scheduleReasonProblem
   imports: [
     ScheduleReasonComponent,CommonModule, FormsModule, ReactiveFormsModule, RouterLink, HasPermissionDirective,
             BreadcrumbComponent, PageHeaderComponent, WorkingDayHintComponent, WorkingDaysComponent,
-            ProjectClassificationSelectComponent, ProjectPeopleFieldsComponent],
+            ProjectClassificationSelectComponent, ProjectPeopleFieldsComponent, OwnerOrgUnitSelectComponent],
   templateUrl: './my-projects.component.html',
   styleUrl: './my-projects.component.scss',
 })
@@ -190,6 +194,9 @@ export class MyProjectsComponent implements OnInit {
   /** Internal classification of the edited project (WO-2026-11 P-1). */
   editCurrentClassification: CurrentProjectClassification | null = null;
   private editOriginalClassificationId: string | null = null;
+  /** Owning org unit of the edited project (WO-2026-12 F-6). */
+  editCurrentOwnerOrgUnit: CurrentOwnerOrgUnit | null = null;
+  private editOriginalOwnerOrgUnitId: string | null = null;
 
   // ── Working calendars (WO-2026-11 C-3) ────────────────
   private readonly createWorkspaceId = signal('');
@@ -440,6 +447,7 @@ export class MyProjectsComponent implements OnInit {
       description:          [''],
       projectType:          [ProjectType.Operational, [Validators.required]],
       internalClassificationId: [null as string | null],
+      ownerOrgUnitId:       [null as string | null],
       strategicObjectiveId: [null as string | null],
       priority:             [ProjectPriority.Medium, [Validators.required]],
       projectManagerUserId: ['', [Validators.required]],
@@ -494,6 +502,7 @@ export class MyProjectsComponent implements OnInit {
       workspaceId: '', name: '', description: '',
       projectType: ProjectType.Operational,
       internalClassificationId: null,
+      ownerOrgUnitId: null,
       strategicObjectiveId: null,
       priority: ProjectPriority.Medium,
       projectManagerUserId: '',
@@ -576,6 +585,7 @@ export class MyProjectsComponent implements OnInit {
       workspaceId: v.workspaceId,
       projectType: v.projectType,
       internalClassificationId: v.internalClassificationId || undefined,
+      ...ownerOrgUnitCreate(v.ownerOrgUnitId),
       strategicObjectiveId: v.strategicObjectiveId || undefined,
       priority: v.priority,
       projectManagerUserId: v.projectManagerUserId,
@@ -605,6 +615,7 @@ export class MyProjectsComponent implements OnInit {
       description:          [''],
       projectType:          [ProjectType.Operational, [Validators.required]],
       internalClassificationId: [null as string | null],
+      ownerOrgUnitId:       [null as string | null],
       strategicObjectiveId: [null as string | null],
       priority:             [ProjectPriority.Medium, [Validators.required]],
       projectManagerUserId: ['', [Validators.required]],
@@ -627,6 +638,8 @@ export class MyProjectsComponent implements OnInit {
     this.editOriginalActual = { start: '', end: '' };
     this.editCurrentClassification = null;
     this.editOriginalClassificationId = null;
+    this.editCurrentOwnerOrgUnit = null;
+    this.editOriginalOwnerOrgUnitId = null;
     this.editViaProject.set(null);
     this.editTriedSave = false;
     this.editPeople = emptyPeopleValue();
@@ -665,6 +678,8 @@ export class MyProjectsComponent implements OnInit {
           this.editCurrentClassification = p.internalClassificationId
             ? { id: p.internalClassificationId, name: p.internalClassificationName, isActive: p.internalClassificationIsActive }
             : null;
+          this.editOriginalOwnerOrgUnitId = p.ownerOrgUnitId ?? null;
+          this.editCurrentOwnerOrgUnit = p.ownerOrgUnitId ? { id: p.ownerOrgUnitId, name: p.ownerOrgUnitName } : null;
           this.editOriginalDates = {
             start: p.plannedStartDate ? String(p.plannedStartDate).substring(0, 10) : null,
             end:   p.plannedEndDate ? String(p.plannedEndDate).substring(0, 10) : null,
@@ -675,6 +690,7 @@ export class MyProjectsComponent implements OnInit {
             description: p.description ?? '',
             projectType: p.projectType,
             internalClassificationId: p.internalClassificationId ?? null,
+            ownerOrgUnitId: p.ownerOrgUnitId ?? null,
             strategicObjectiveId: p.strategicObjectiveId ?? null,
             priority: p.priority,
             projectManagerUserId: p.projectManagerUserId,
@@ -866,6 +882,7 @@ export class MyProjectsComponent implements OnInit {
       description: v.description || undefined,
       projectType: v.projectType,
       ...internalClassificationPatch(this.editOriginalClassificationId, v.internalClassificationId),
+      ...ownerOrgUnitPatch(this.editOriginalOwnerOrgUnitId, v.ownerOrgUnitId),
       status: v.status,
       strategicObjectiveId: v.strategicObjectiveId || undefined,
       priority: v.priority,

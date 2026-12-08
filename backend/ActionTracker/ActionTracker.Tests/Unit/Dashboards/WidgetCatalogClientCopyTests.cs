@@ -14,7 +14,8 @@ namespace ActionTracker.Tests.Unit.Dashboards;
 /// (<c>name</c>, <c>label</c>, <c>min</c>, <c>max</c>, <c>default</c>; no <c>type</c> = integer); a switch adds
 /// <c>"type": "boolean"</c> and a true / false default; a choice <c>"type": "choice"</c>, <c>options</c>
 /// (<c>value</c>, <c>label</c>) and an option value; a multiple choice <c>"type": "multiChoice"</c>, <c>options</c>
-/// and an array of option values.
+/// and an array of option values. Since F-6 step 2 the builder's settings form draws all four types
+/// (<c>WidgetSettingsFormComponent</c>, rules copied in <c>widget-catalog.ts</c> <c>settingProblem</c>).
 /// </para>
 /// </summary>
 public class WidgetCatalogClientCopyTests
@@ -100,10 +101,4 @@ public class WidgetCatalogClientCopyTests
         Describe(Parse("""{"name":"m","label":"M","type":"multiChoice","options":[{"value":"a","label":"A"},{"value":"b","label":"B"}],"default":["b","a"]}"""))
             .Should().Be("m|M|multiChoice|||[\"b\",\"a\"]|a=A;b=B");
     }
-
-    [Fact]
-    public void Until_the_client_form_draws_them_the_catalogue_uses_whole_number_settings_only() =>
-        // WO-2026-12 F-6 step 2 teaches WidgetSettingsFormComponent the switch and the choices; then this goes.
-        WidgetCatalog.All.SelectMany(w => w.Settings).Should().OnlyContain(s => s.Type == WidgetSettingType.Integer,
-            "the client form draws whole-number settings only until F-6 step 2");
 }

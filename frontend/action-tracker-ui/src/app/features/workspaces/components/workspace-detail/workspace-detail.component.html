@@ -1111,6 +1111,15 @@
           [current]="editingProjectClassification" />
       </div>
 
+      <!-- Owning org unit (WO-2026-12 F-6) -->
+      <div class="mb-3">
+        <app-owner-org-unit-select
+          inputId="prjOwnerOrgUnit"
+          name="prjOwnerOrgUnit"
+          [(ngModel)]="projectForm.ownerOrgUnitId"
+          [current]="editingProjectOwnerOrgUnit" />
+      </div>
+
       <!-- Strategic Objective (shown right after type when Strategic) -->
       @if (isProjectStrategic) {
         <div class="mb-3">

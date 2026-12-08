@@ -41,6 +41,10 @@ import {
   CurrentProjectClassification, ProjectClassificationSelectComponent,
 } from '../../../../shared/components/project-classification-select/project-classification-select.component';
 import { internalClassificationPatch } from '../../../../shared/utils/project-classification-rules.util';
+import {
+  CurrentOwnerOrgUnit, OwnerOrgUnitSelectComponent,
+} from '../../../../shared/components/owner-org-unit-select/owner-org-unit-select.component';
+import { ownerOrgUnitPatch } from '../../../../shared/utils/owner-org-unit.util';
 import { showErrorHere } from '../../../../core/http/server-reason';
 import {
   editableStatusOptions, leadPmOptions, LeadPmOption, ProjectStatusOption, statusEditHint,
@@ -59,6 +63,8 @@ interface EditFormData {
   projectType: ProjectType;
   /** Internal classification (WO-2026-11 P-1); null = none. */
   internalClassificationId: string | null;
+  /** Owning org unit (WO-2026-12 F-6); null = none. */
+  ownerOrgUnitId: string | null;
   strategicObjectiveId: string | null;
   priority: ProjectPriority;
   projectManagerUserId: string;
@@ -95,7 +101,7 @@ import {
     CommonModule, RouterLink, FormsModule,
     CommentsSectionComponent, DocumentsSectionComponent,
     MilestoneSectionComponent, RiskRegisterSectionComponent, BreadcrumbComponent, HasPermissionDirective,
-    WorkingDayHintComponent, WorkingDaysComponent, ProjectClassificationSelectComponent,
+    WorkingDayHintComponent, WorkingDaysComponent, ProjectClassificationSelectComponent, OwnerOrgUnitSelectComponent,
     ProjectPeoplePanelComponent, ProjectPeopleFieldsComponent, ProjectDateConflictsComponent,
     ScheduleReasonComponent, BaselineVarianceComponent, ProjectScheduleChangesComponent,
     ProjectGanttComponent, ProjectStatusUpdatesComponent, ProjectDecisionsComponent, ProjectDependenciesComponent,
@@ -495,6 +501,7 @@ export class ProjectDetailComponent implements OnInit {
       name: '', description: '',
       projectType: ProjectType.Operational,
       internalClassificationId: null,
+      ownerOrgUnitId: null,
       strategicObjectiveId: null,
       priority: ProjectPriority.Medium,
       projectManagerUserId: '',
@@ -514,15 +521,20 @@ export class ProjectDetailComponent implements OnInit {
       : null;
   }
 
+  /** The edited project's owning org unit, for the dropdown (WO-2026-12 F-6); set when the drawer opens. */
+  currentOwnerOrgUnit: CurrentOwnerOrgUnit | null = null;
+
   openEditForm(): void {
     const prj = this.project;
     if (!prj) return;
 
+    this.currentOwnerOrgUnit = prj.ownerOrgUnitId ? { id: prj.ownerOrgUnitId, name: prj.ownerOrgUnitName } : null;
     this.editForm = {
       name: prj.name,
       description: prj.description ?? '',
       projectType: prj.projectType,
       internalClassificationId: prj.internalClassificationId ?? null,
+      ownerOrgUnitId: prj.ownerOrgUnitId ?? null,
       strategicObjectiveId: prj.strategicObjectiveId ?? null,
       priority: prj.priority,
       projectManagerUserId: prj.projectManagerUserId,
@@ -760,6 +772,7 @@ export class ProjectDetailComponent implements OnInit {
       description:            this.editForm.description?.trim() || undefined,
       projectType:            this.editForm.projectType,
       ...internalClassificationPatch(this.project?.internalClassificationId, this.editForm.internalClassificationId),
+      ...ownerOrgUnitPatch(this.project?.ownerOrgUnitId, this.editForm.ownerOrgUnitId),
       status:                 this.editForm.status,
       strategicObjectiveId:   this.editForm.strategicObjectiveId || undefined,
       priority:               this.editForm.priority,
