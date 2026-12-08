@@ -154,12 +154,12 @@ public class ProjectRiskKindTests : IDisposable
     {
         var put = await PutAsync(_issue, null);
         put.Title = "Renamed";
-        var kept = await As(Lead).UpdateAsync(_issue, put);
+        var kept = await As(Lead).UpdateAsync(_project, _issue, put);
         (kept.Title, kept.Kind).Should().Be(("Renamed", "Issue"));
 
-        (await As(Lead).UpdateAsync(_issue, await PutAsync(_issue, "Risk"))).Kind.Should().Be("Risk");
-        (await As(Lead).UpdateAsync(_risk, await PutAsync(_risk, "Issue"))).Kind.Should().Be("Issue");
-        (await As(Lead).GetByIdAsync(_risk))!.Kind.Should().Be("Issue");
+        (await As(Lead).UpdateAsync(_project, _issue, await PutAsync(_issue, "Risk"))).Kind.Should().Be("Risk");
+        (await As(Lead).UpdateAsync(_project, _risk, await PutAsync(_risk, "Issue"))).Kind.Should().Be("Issue");
+        (await As(Lead).GetByIdAsync(_project, _risk))!.Kind.Should().Be("Issue");
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public class ProjectRiskKindTests : IDisposable
         await As(Lead).Invoking(s => s.CreateAsync(NewDto(_project, "Problem"), Lead, "Lead")).Should()
             .ThrowAsync<ArgumentException>().WithMessage(ProjectRiskKinds.Message);
         var put = await PutAsync(_risk, "2");
-        await As(Lead).Invoking(s => s.UpdateAsync(_risk, put)).Should().ThrowAsync<ArgumentException>().WithMessage(ProjectRiskKinds.Message);
+        await As(Lead).Invoking(s => s.UpdateAsync(_project, _risk, put)).Should().ThrowAsync<ArgumentException>().WithMessage(ProjectRiskKinds.Message);
         (await _db.ProjectRisks.AsNoTracking().FirstAsync(r => r.Id == _risk)).Kind.Should().Be(RiskKind.Risk);
     }
 
@@ -176,7 +176,7 @@ public class ProjectRiskKindTests : IDisposable
     public async Task Only_a_manager_changes_the_kind()
     {
         var put = await PutAsync(_risk, "Issue");
-        await As(Team).Invoking(s => s.UpdateAsync(_risk, put)).Should().ThrowAsync<ProjectAccessDeniedException>();
+        await As(Team).Invoking(s => s.UpdateAsync(_project, _risk, put)).Should().ThrowAsync<ProjectAccessDeniedException>();
         (await _db.ProjectRisks.AsNoTracking().FirstAsync(r => r.Id == _risk)).Kind.Should().Be(RiskKind.Risk);
     }
 
@@ -217,9 +217,11 @@ public class ProjectRiskKindTests : IDisposable
     [Fact]
     public async Task A_hidden_project_contributes_to_no_list_and_no_count()
     {
-        var stats = await As(Outsider).GetStatsAsync(_hiddenProject);
-        (stats.TotalRisks, stats.RiskCount, stats.IssueCount).Should().Be((0, 0, 0));
-        (await As(Outsider).GetByProjectAsync(_hiddenProject, 1, 50, null, null, null, "Issue")).TotalCount.Should().Be(0);
+        // WO-2026-12 AM-9: a project the caller cannot see is answered like one that does not exist (404), not
+        // with empty figures.
+        await As(Outsider).Invoking(s => s.GetStatsAsync(_hiddenProject)).Should().ThrowAsync<KeyNotFoundException>();
+        await As(Outsider).Invoking(s => s.GetByProjectAsync(_hiddenProject, 1, 50, null, null, null, "Issue")).Should()
+            .ThrowAsync<KeyNotFoundException>();
 
         var asAdmin = await As(Lead).GetStatsAsync(_hiddenProject);
         (asAdmin.RiskCount, asAdmin.IssueCount).Should().Be((1, 1), "the private workspace's admin sees them");

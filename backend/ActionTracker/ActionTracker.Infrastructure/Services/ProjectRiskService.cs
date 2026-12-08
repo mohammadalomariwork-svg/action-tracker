@@ -39,6 +39,7 @@ public class ProjectRiskService : IProjectRiskService
         RiskKind? parsedKind = null;
         if (!string.IsNullOrWhiteSpace(kind))
             parsedKind = ProjectRiskKinds.TryParse(kind, out var k) ? k : throw new ArgumentException(ProjectRiskKinds.Message);
+        await EnsureProjectAsync(projectId, ct);   // WO-2026-12 AM-9
 
         var query = _db.ProjectRisks
             .Where(r => r.ProjectId == projectId)
@@ -77,11 +78,12 @@ public class ProjectRiskService : IProjectRiskService
         return await PagedResult<ProjectRiskSummaryDto>.CreateAsync(projected, page, pageSize, ct);
     }
 
-    public async Task<ProjectRiskDto?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    public async Task<ProjectRiskDto?> GetByIdAsync(Guid projectId, Guid id, CancellationToken ct = default)
     {
+        if (!await ProjectVisibleAsync(projectId, ct)) return null;   // WO-2026-12 AM-9
         var risk = await _db.ProjectRisks
             .Include(r => r.Project)
-            .FirstOrDefaultAsync(r => r.Id == id, ct);
+            .FirstOrDefaultAsync(r => r.Id == id && r.ProjectId == projectId, ct);
 
         return risk is null ? null : MapToDto(risk);
     }
@@ -160,13 +162,14 @@ public class ProjectRiskService : IProjectRiskService
 
         _logger.LogInformation("ProjectRisk {Code} created for project {ProjectId}", riskCode, dto.ProjectId);
 
-        return (await GetByIdAsync(risk.Id, ct))!;
+        return (await GetByIdAsync(dto.ProjectId, risk.Id, ct))!;
     }
 
-    public async Task<ProjectRiskDto> UpdateAsync(Guid id, UpdateProjectRiskDto dto, CancellationToken ct = default)
+    public async Task<ProjectRiskDto> UpdateAsync(Guid projectId, Guid id, UpdateProjectRiskDto dto, CancellationToken ct = default)
     {
+        await EnsureProjectAsync(projectId, ct);   // WO-2026-12 AM-9
         var risk = await _db.ProjectRisks
-            .FirstOrDefaultAsync(r => r.Id == id, ct)
+            .FirstOrDefaultAsync(r => r.Id == id && r.ProjectId == projectId, ct)
             ?? throw new KeyNotFoundException($"ProjectRisk {id} not found.");
         await _access.EnsureCanManageAsync(risk.ProjectId);   // WO-2026-11 P-2
 
@@ -217,13 +220,14 @@ public class ProjectRiskService : IProjectRiskService
 
         _logger.LogInformation("ProjectRisk {Id} updated", id);
 
-        return (await GetByIdAsync(id, ct))!;
+        return (await GetByIdAsync(projectId, id, ct))!;
     }
 
-    public async Task SoftDeleteAsync(Guid id, CancellationToken ct = default)
+    public async Task SoftDeleteAsync(Guid projectId, Guid id, CancellationToken ct = default)
     {
+        await EnsureProjectAsync(projectId, ct);   // WO-2026-12 AM-9
         var risk = await _db.ProjectRisks
-            .FirstOrDefaultAsync(r => r.Id == id, ct)
+            .FirstOrDefaultAsync(r => r.Id == id && r.ProjectId == projectId, ct)
             ?? throw new KeyNotFoundException($"ProjectRisk {id} not found.");
         await _access.EnsureCanManageAsync(risk.ProjectId);   // WO-2026-11 P-2
 
@@ -231,19 +235,19 @@ public class ProjectRiskService : IProjectRiskService
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task RestoreAsync(Guid id, CancellationToken ct = default)
+    public async Task RestoreAsync(Guid projectId, Guid id, CancellationToken ct = default)
     {
+        // WO-2026-12 AM-9: only under a live project the caller sees — a risk deleted with its project comes
+        // back with the project (ProjectRiskCascade), never on its own.
+        await EnsureProjectAsync(projectId, ct);
         // WO-2026-11 P-2 (decision D12): the private-workspace rule is re-applied
         // after IgnoreQueryFilters — before, any risk could be restored by id.
         var risk = await _db.ProjectRisks
             .IgnoreQueryFilters()
             .WhereWorkspaceVisibleTo(_db)
-            .FirstOrDefaultAsync(r => r.Id == id, ct)
+            .FirstOrDefaultAsync(r => r.Id == id && r.ProjectId == projectId, ct)
             ?? throw new KeyNotFoundException($"ProjectRisk {id} not found.");
-        // A live project needs the manage right; under a deleted project only the
-        // workspace rule above applies, as before.
-        if (await _access.GetAsync(risk.ProjectId) != null)
-            await _access.EnsureCanManageAsync(risk.ProjectId);
+        await _access.EnsureCanManageAsync(risk.ProjectId);
 
         risk.IsDeleted = false;
         await _db.SaveChangesAsync(ct);
@@ -251,6 +255,7 @@ public class ProjectRiskService : IProjectRiskService
 
     public async Task<ProjectRiskStatsDto> GetStatsAsync(Guid projectId, CancellationToken ct = default)
     {
+        await EnsureProjectAsync(projectId, ct);   // WO-2026-12 AM-9
         var risks = await _db.ProjectRisks
             .Where(r => r.ProjectId == projectId)
             .Select(r => new { r.RiskRating, r.Status, r.DueDate, r.Kind })
@@ -274,6 +279,19 @@ public class ProjectRiskService : IProjectRiskService
     }
 
     // ── Helpers ──────────────────────────────────────────────────
+
+    /// <summary>
+    /// WO-2026-12 AM-9: every risk route works under a live project the caller sees (the Project query filter:
+    /// soft delete, private workspace, project roles); anything else is 404, like a project that does not exist.
+    /// </summary>
+    private Task<bool> ProjectVisibleAsync(Guid projectId, CancellationToken ct) =>
+        _db.Projects.AsNoTracking().AnyAsync(p => p.Id == projectId, ct);
+
+    private async Task EnsureProjectAsync(Guid projectId, CancellationToken ct)
+    {
+        if (!await ProjectVisibleAsync(projectId, ct))
+            throw new KeyNotFoundException($"Project {projectId} not found.");
+    }
 
     private static RiskRating DeriveRating(int riskScore) => riskScore switch
     {

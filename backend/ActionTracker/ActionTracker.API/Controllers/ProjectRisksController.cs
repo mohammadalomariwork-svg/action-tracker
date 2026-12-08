@@ -31,11 +31,16 @@ public class ProjectRisksController : ControllerBase
         ?? User.FindFirstValue(ClaimTypes.Email)
         ?? string.Empty;
 
-    /// <summary>Returns paginated risks for a project. <c>kind</c> (WO-2026-12 F-1): Risk or Issue; another value is 400.</summary>
+    /// <summary>
+    /// Returns paginated risks for a project. <c>kind</c> (WO-2026-12 F-1): Risk or Issue; another value is 400.
+    /// WO-2026-12 AM-9: every route of this controller answers 404 for a deleted project, a project the caller cannot
+    /// see, and a risk of another project.
+    /// </summary>
     [HttpGet]
     [Authorize(Policy = PermissionPolicies.ProjectsView)]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<ProjectRiskSummaryDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetByProject(
         Guid projectId,
         [FromQuery] int page = 1,
@@ -51,6 +56,10 @@ public class ProjectRisksController : ControllerBase
             var result = await _service.GetByProjectAsync(projectId, page, pageSize, status, rating, category, kind, ct);
             return Ok(ApiResponse<PagedResult<ProjectRiskSummaryDto>>.Ok(result));
         }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ApiResponse<PagedResult<ProjectRiskSummaryDto>>.Fail(ex.Message));
+        }
         catch (ArgumentException ex)
         {
             return BadRequest(ApiResponse<PagedResult<ProjectRiskSummaryDto>>.Fail(ex.Message));
@@ -64,7 +73,7 @@ public class ProjectRisksController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(Guid projectId, Guid riskId, CancellationToken ct)
     {
-        var risk = await _service.GetByIdAsync(riskId, ct);
+        var risk = await _service.GetByIdAsync(projectId, riskId, ct);
         if (risk is null)
             return NotFound(ApiResponse<ProjectRiskDto>.Fail($"Risk {riskId} not found."));
 
@@ -75,10 +84,18 @@ public class ProjectRisksController : ControllerBase
     [HttpGet("stats")]
     [Authorize(Policy = PermissionPolicies.ProjectsView)]
     [ProducesResponseType(typeof(ApiResponse<ProjectRiskStatsDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetStats(Guid projectId, CancellationToken ct)
     {
-        var stats = await _service.GetStatsAsync(projectId, ct);
-        return Ok(ApiResponse<ProjectRiskStatsDto>.Ok(stats));
+        try
+        {
+            var stats = await _service.GetStatsAsync(projectId, ct);
+            return Ok(ApiResponse<ProjectRiskStatsDto>.Ok(stats));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ApiResponse<ProjectRiskStatsDto>.Fail(ex.Message));
+        }
     }
 
     /// <summary>Creates a new risk for the project.</summary>
@@ -120,7 +137,7 @@ public class ProjectRisksController : ControllerBase
     {
         try
         {
-            var updated = await _service.UpdateAsync(riskId, dto, ct);
+            var updated = await _service.UpdateAsync(projectId, riskId, dto, ct);
             return Ok(ApiResponse<ProjectRiskDto>.Ok(updated));
         }
         catch (KeyNotFoundException ex)
@@ -142,7 +159,7 @@ public class ProjectRisksController : ControllerBase
     {
         try
         {
-            await _service.SoftDeleteAsync(riskId, ct);
+            await _service.SoftDeleteAsync(projectId, riskId, ct);
             return NoContent();
         }
         catch (KeyNotFoundException ex)
@@ -160,7 +177,7 @@ public class ProjectRisksController : ControllerBase
     {
         try
         {
-            await _service.RestoreAsync(riskId, ct);
+            await _service.RestoreAsync(projectId, riskId, ct);
             return NoContent();
         }
         catch (KeyNotFoundException ex)

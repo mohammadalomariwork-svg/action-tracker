@@ -15,6 +15,7 @@ using ActionTracker.Application.Features.ProjectPeople.Interfaces;
 using ActionTracker.Application.Features.ProjectPeople.Services;
 using ActionTracker.Application.Features.ActionItems;
 using ActionTracker.Application.Features.ProjectDependencies;
+using ActionTracker.Application.Features.ProjectRisks;
 using ActionTracker.Application.Features.Projects;
 using ActionTracker.Application.Features.Projects.DTOs;
 using ActionTracker.Application.Features.Projects.Interfaces;
@@ -718,11 +719,14 @@ public class ProjectService : IProjectService
         // WO-2026-12 F-4: and every dependency with an end in the project — same save, same stamp.
         await ProjectDependencyCascade.DeleteWithProjectAsync(_db, id, _db.CurrentUserId, ct);
 
+        // WO-2026-12 AM-9: and its live risks — same save, same stamp.
+        var risks = await ProjectRiskCascade.DeleteWithProjectAsync(_db, id, ct);
+
         await _db.SaveChangesAsync(ct);
 
         _logger.LogInformation(
-            "Project {ProjectCode} soft-deleted with {MilestoneCount} milestones and {ActionCount} action items",
-            project.ProjectCode, milestones.Count, actionItems.Count);
+            "Project {ProjectCode} soft-deleted with {MilestoneCount} milestones, {ActionCount} action items and {RiskCount} risks",
+            project.ProjectCode, milestones.Count, actionItems.Count, risks);
     }
 
     public async Task RestoreAsync(Guid id, CancellationToken ct)
@@ -764,11 +768,14 @@ public class ProjectService : IProjectService
         // WO-2026-12 F-4: only the dependencies deleted with the project (its stamp).
         await ProjectDependencyCascade.RestoreWithProjectAsync(_db, id, deletedAt, ct);
 
+        // WO-2026-12 AM-9: only the risks deleted with the project (its stamp).
+        var risks = await ProjectRiskCascade.RestoreWithProjectAsync(_db, id, deletedAt, ct);
+
         await _db.SaveChangesAsync(ct);
 
         _logger.LogInformation(
-            "Project {ProjectCode} restored with {MilestoneCount} milestones and {ActionCount} action items",
-            project.ProjectCode, milestones.Count, actionItems.Count);
+            "Project {ProjectCode} restored with {MilestoneCount} milestones, {ActionCount} action items and {RiskCount} risks",
+            project.ProjectCode, milestones.Count, actionItems.Count, risks);
     }
 
     /// <summary>WO-2026-12 F-6: a new owning org unit must be a live one (400 otherwise).</summary>
