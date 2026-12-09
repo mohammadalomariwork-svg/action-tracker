@@ -1,0 +1,190 @@
+<form class="addin-form" id="addin-ai-form" [formGroup]="form" (ngSubmit)="create()" novalidate [attr.aria-busy]="runner.busy()">
+  @if (mode() === 'project') {
+    <fieldset class="addin-fieldset" id="addin-ai-project-field">
+      <legend>Project</legend>
+      @if (project(); as p) {
+        <div class="addin-choice" id="addin-ai-project-chosen" tabindex="-1">
+          <span class="addin-choice__title"><span class="addin-choice__code">{{ p.projectCode }}</span> {{ p.name }}</span>
+          <span class="addin-choice__meta">{{ p.workspaceTitle }} · {{ p.statusLabel }}</span>
+          <button type="button" class="addin-link" id="addin-ai-project-change" [disabled]="runner.busy()" (click)="changeProject()">
+            Choose another project
+          </button>
+        </div>
+      } @else {
+        <label for="addin-ai-project-search">Search your projects by code or name</label>
+        <input id="addin-ai-project-search" type="search" class="form-control" autocomplete="off" [value]="search()"
+               (input)="onSearch($event)"
+               [attr.aria-describedby]="'addin-ai-project-status' + (tried() ? ' addin-ai-project-error' : '')" />
+        <div class="addin-hint" id="addin-ai-project-status" aria-live="polite">{{ resultsStatus() }}</div>
+        @if (resultsState() === 'failed') {
+          <div class="addin-alert" role="alert" id="addin-ai-projects-failed">{{ resultsError() }}</div>
+          <button type="button" class="addin-link" id="addin-ai-projects-retry" (click)="retryProjects()">Try again</button>
+        }
+        @if (results().length) {
+          <ul class="addin-options" id="addin-ai-project-list">
+            @for (p of results(); track p.projectId) {
+              <li>
+                <button type="button" class="addin-option" (click)="chooseProject(p)">
+                  <span class="addin-option__title"><span class="addin-choice__code">{{ p.projectCode }}</span> {{ p.name }}</span>
+                  <span class="addin-option__meta">{{ p.workspaceTitle }} · {{ p.statusLabel }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+          @if (results().length < resultsTotal()) {
+            <button type="button" class="addin-link" id="addin-ai-project-more" [disabled]="resultsState() === 'loading'" (click)="moreProjects()">
+              Show more projects
+            </button>
+          }
+        }
+        @if (tried()) {
+          <div class="addin-field-error" id="addin-ai-project-error">Choose a project.</div>
+        }
+      }
+    </fieldset>
+
+    @if (project()) {
+      <div>
+        <label for="addin-ai-milestone">Milestone</label>
+        <select id="addin-ai-milestone" class="form-select" formControlName="milestoneId" aria-describedby="addin-ai-milestone-hint">
+          <option value="">General{{ milestones() && !milestones()!.hasGeneralMilestone ? ' (made when the item is saved)' : '' }}</option>
+          @for (m of namedMilestones(); track m.milestoneId) {
+            <option [value]="m.milestoneId">{{ m.name }} ({{ m.milestoneCode }}) · {{ m.statusLabel }}</option>
+          }
+        </select>
+        <div class="addin-hint" id="addin-ai-milestone-hint">{{ windowHint() }}</div>
+        @if (milestonesError(); as message) {
+          <div class="addin-field-error" id="addin-ai-milestones-failed">{{ message }}</div>
+        }
+      </div>
+    }
+  } @else {
+    <div>
+      <label for="addin-ai-workspace">Workspace</label>
+      <select id="addin-ai-workspace" class="form-select" formControlName="workspaceId"
+              [attr.aria-describedby]="tried() && !form.controls.workspaceId.value ? 'addin-ai-workspace-error' : null">
+        <option value="" disabled>{{ targets() === null ? 'Loading workspaces…' : 'Choose a workspace' }}</option>
+        @for (t of targets() ?? []; track t.workspaceId) {
+          <option [value]="t.workspaceId">{{ t.title }}{{ t.isPrivate ? ' (private)' : '' }}</option>
+        }
+      </select>
+      @if (targetsError(); as message) {
+        <div class="addin-alert" role="alert" id="addin-ai-workspaces-failed">{{ message }}</div>
+        <button type="button" class="addin-link" id="addin-ai-workspaces-retry" (click)="retryWorkspaces()">Try again</button>
+      } @else if (targets()?.length === 0) {
+        <div class="addin-hint" id="addin-ai-no-workspace">There is no workspace where you can create an action item.</div>
+      }
+      @if (tried() && !form.controls.workspaceId.value) {
+        <div class="addin-field-error" id="addin-ai-workspace-error">Choose a workspace.</div>
+      }
+    </div>
+  }
+
+  @if (mode() === 'standalone' || project()) {
+    <div>
+      <label for="addin-convert-first">Title</label>
+      <input id="addin-convert-first" class="form-control" type="text" autocomplete="off" formControlName="title"
+             [attr.aria-invalid]="invalid('title')" [attr.aria-describedby]="invalid('title') ? 'addin-ai-title-error' : null" />
+      @if (invalid('title')) {
+        <div class="addin-field-error" id="addin-ai-title-error">
+          {{ form.controls.title.hasError('required') ? 'Enter a title.' : 'At most ' + titleMax + ' characters (now ' + titleLength() + ').' }}
+        </div>
+      }
+    </div>
+
+    <div>
+      <label for="addin-ai-description">Description</label>
+      <textarea id="addin-ai-description" class="form-control" rows="6" formControlName="description"
+                aria-describedby="addin-ai-description-count"></textarea>
+      <div class="addin-hint" id="addin-ai-description-count">
+        {{ descriptionLength().toLocaleString('en-US') }} / {{ descriptionLimit.toLocaleString('en-US') }} characters.
+        @if (descriptionLength() > descriptionLimit) { The rest is cut when it is saved. }
+        @if (email().bodyText !== null) { The e-mail's whole text is kept with the action item. }
+      </div>
+    </div>
+
+    <div>
+      <label for="addin-ai-priority">Priority</label>
+      <select id="addin-ai-priority" class="form-select" formControlName="priority">
+        @for (p of priorities; track p.value) {
+          <option [ngValue]="p.value">{{ p.label }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="addin-dates">
+      <div>
+        <label for="addin-ai-start">Planned start <span class="addin-optional">(optional)</span></label>
+        <input id="addin-ai-start" type="date" class="form-control" formControlName="startDate"
+               [attr.min]="window()?.from ?? null" [attr.max]="window()?.to ?? null" />
+        <app-working-day-hint [calendar]="calendar()" [date]="form.controls.startDate.value" field="Planned start"
+                              (useDate)="form.controls.startDate.setValue($event)" />
+      </div>
+      <div>
+        <label for="addin-ai-end">Planned end</label>
+        <input id="addin-ai-end" type="date" class="form-control" formControlName="dueDate"
+               [attr.min]="window()?.from ?? null" [attr.max]="window()?.to ?? null"
+               [attr.aria-invalid]="invalid('dueDate') && form.controls.dueDate.hasError('required')"
+               [attr.aria-describedby]="invalid('dueDate') && form.controls.dueDate.hasError('required') ? 'addin-ai-end-error' : null" />
+        <app-working-day-hint [calendar]="calendar()" [date]="form.controls.dueDate.value" field="Planned end"
+                              (useDate)="form.controls.dueDate.setValue($event)" />
+        @if (invalid('dueDate') && form.controls.dueDate.hasError('required')) {
+          <div class="addin-field-error" id="addin-ai-end-error">Choose the planned end.</div>
+        }
+      </div>
+    </div>
+    <app-working-days [calendar]="calendar()" [start]="form.controls.startDate.value" [end]="form.controls.dueDate.value" />
+
+    <div>
+      <app-person-picker inputId="addin-ai-assignees" label="Assignees" [options]="pool() ?? []"
+                         [required]="true" [showErrors]="tried()" requiredMessage="Choose at least one assignee."
+                         [disabled]="!workspaceId() || runner.busy()"
+                         [hint]="poolState() === 'loading' ? 'Loading the people who can be assigned…' : 'People who can be assigned here.'"
+                         noOptionsText="No one can be assigned here."
+                         [(selected)]="assignees" />
+      @if (suggestions().length) {
+        <div class="addin-suggest" id="addin-ai-suggestions" role="group" aria-labelledby="addin-ai-suggest-label">
+          <span class="addin-suggest__label" id="addin-ai-suggest-label">From the e-mail:</span>
+          @for (s of suggestions(); track s.userId) {
+            <button type="button" class="addin-suggest__btn" [disabled]="runner.busy()" (click)="addAssignee(s)"
+                    [attr.aria-label]="'Assign ' + s.fullName">+ {{ s.fullName }}</button>
+          }
+        </div>
+      }
+      @if (poolNote(); as note) {
+        <div class="addin-field-error" id="addin-ai-pool-note" role="status">{{ note }}</div>
+      }
+    </div>
+
+    <app-tag-input inputId="addin-ai-tags" [workspaceId]="tagWorkspace()" [disabled]="runner.busy()" [(tags)]="tags" />
+
+    @if (limits(); as l) {
+      <app-addin-file-list idPrefix="addin-ai-files" [attachments]="email().attachments" [limits]="l" [rules]="l.actionItem"
+                           [disabled]="runner.busy()" [(ticked)]="ticked" />
+    }
+
+    <p class="addin-hint" id="addin-ai-kept">
+      @if (email().bodyText !== null) {
+        The action item records its source as this e-mail, and the e-mail's text is kept with it.
+      } @else {
+        The action item records its source as this e-mail. Its text could not be read, so only the subject, sender and date are kept.
+      }
+    </p>
+
+    @if (error(); as message) {
+      <div class="addin-alert" role="alert" id="addin-create-error" tabindex="-1">{{ message }}</div>
+    }
+    @if (runner.progress(); as progress) {
+      <div class="addin-status" role="status" id="addin-progress">
+        <span class="addin-spinner" aria-hidden="true"></span>
+        <span>{{ progress }}</span>
+      </div>
+    }
+    <button type="submit" class="addin-btn addin-btn--primary" id="addin-create" [disabled]="runner.busy()">
+      {{ mode() === 'project' ? 'Add action item' : 'Create action item' }}
+    </button>
+  }
+</form>
+
+<app-confirm-dialog #dupDialog title="Already made from this e-mail" [message]="dupMessage()"
+                    confirmLabel="Create another" cancelLabel="Cancel" (confirmed)="onDuplicate($event)" />

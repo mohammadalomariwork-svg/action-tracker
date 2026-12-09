@@ -1,0 +1,170 @@
+<form class="addin-form" id="addin-pr-form" [formGroup]="form" (ngSubmit)="create()" novalidate [attr.aria-busy]="runner.busy()">
+  <p class="addin-note addin-note--plain" id="addin-pr-draft">
+    The project is created as a Draft. Submit it for approval from KUmmand Center.
+  </p>
+
+  <div>
+    <label for="addin-pr-workspace">Workspace</label>
+    <select id="addin-pr-workspace" class="form-select" formControlName="workspaceId"
+            [attr.aria-describedby]="tried() && !form.controls.workspaceId.value ? 'addin-pr-workspace-error' : null">
+      <option value="" disabled>{{ targets() === null ? 'Loading workspaces…' : 'Choose a workspace' }}</option>
+      @for (t of targets() ?? []; track t.workspaceId) {
+        <option [value]="t.workspaceId">{{ t.title }}{{ t.isPrivate ? ' (private)' : '' }}</option>
+      }
+    </select>
+    @if (targetsError(); as message) {
+      <div class="addin-alert" role="alert" id="addin-pr-workspaces-failed">{{ message }}</div>
+      <button type="button" class="addin-link" id="addin-pr-workspaces-retry" (click)="retryWorkspaces()">Try again</button>
+    } @else if (targets()?.length === 0) {
+      <div class="addin-hint" id="addin-pr-no-workspace">There is no workspace where you can create a project.</div>
+    }
+    @if (tried() && !form.controls.workspaceId.value) {
+      <div class="addin-field-error" id="addin-pr-workspace-error">Choose a workspace.</div>
+    }
+  </div>
+
+  <div>
+    <label for="addin-convert-first">Name</label>
+    <input id="addin-convert-first" class="form-control" type="text" autocomplete="off" formControlName="name"
+           [attr.aria-invalid]="invalid('name')" [attr.aria-describedby]="invalid('name') ? 'addin-pr-name-error' : null" />
+    @if (invalid('name')) {
+      <div class="addin-field-error" id="addin-pr-name-error">
+        {{ form.controls.name.hasError('required') ? 'Enter a name.' : 'At most ' + titleMax + ' characters (now ' + nameLength() + ').' }}
+      </div>
+    }
+  </div>
+
+  <div>
+    <label for="addin-pr-description">Description</label>
+    <textarea id="addin-pr-description" class="form-control" rows="6" formControlName="description"
+              aria-describedby="addin-pr-description-count"></textarea>
+    <div class="addin-hint" id="addin-pr-description-count">
+      {{ descriptionLength().toLocaleString('en-US') }} / {{ descriptionLimit.toLocaleString('en-US') }} characters.
+      @if (descriptionLength() > descriptionLimit) { The rest is cut when it is saved. }
+      @if (email().bodyText !== null) { The e-mail's whole text is kept with the project. }
+    </div>
+  </div>
+
+  <fieldset class="addin-fieldset" id="addin-pr-type" aria-describedby="addin-pr-type-hint">
+    <legend>Classification (global)</legend>
+    <div class="form-check">
+      <input class="form-check-input" type="radio" id="addin-pr-type-operational" formControlName="projectType" [value]="ProjectType.Operational" />
+      <label class="form-check-label" for="addin-pr-type-operational">Operational</label>
+    </div>
+    <div class="form-check">
+      @if (canBeStrategic()) {
+        <input class="form-check-input" type="radio" id="addin-pr-type-strategic" formControlName="projectType" [value]="ProjectType.Strategic" />
+      } @else {
+        <input class="form-check-input" type="radio" id="addin-pr-type-strategic" name="addin-pr-type-off" disabled />
+      }
+      <label class="form-check-label" for="addin-pr-type-strategic">Strategic</label>
+    </div>
+    <div class="addin-hint" id="addin-pr-type-hint">
+      @if (!workspaceId()) {
+        Choose the workspace first.
+      } @else if (!canBeStrategic()) {
+        Strategic needs a strategic plan with objectives linked to this workspace.
+      } @else {
+        A strategic project goes through the workspace's approver chain when it is submitted.
+      }
+    </div>
+  </fieldset>
+
+  @if (isStrategic()) {
+    <div>
+      <label for="addin-pr-objective">Strategic objective</label>
+      <select id="addin-pr-objective" class="form-select" formControlName="strategicObjectiveId"
+              [attr.aria-describedby]="invalid('strategicObjectiveId') ? 'addin-pr-objective-error' : null">
+        <option value="" disabled>{{ objectives() === null ? 'Loading objectives…' : 'Choose an objective' }}</option>
+        @for (o of objectives() ?? []; track o.id) {
+          <option [value]="o.id">{{ o.objectiveCode ? o.objectiveCode + ' — ' : '' }}{{ o.statement }}</option>
+        }
+      </select>
+      @if (objectivesError(); as message) {
+        <div class="addin-field-error" id="addin-pr-objectives-failed">{{ message }}</div>
+      }
+      @if (invalid('strategicObjectiveId')) {
+        <div class="addin-field-error" id="addin-pr-objective-error">Choose the objective this project serves.</div>
+      }
+    </div>
+  }
+
+  <app-project-classification-select inputId="addin-pr-classification" formControlName="internalClassificationId"
+                                     [workspaceId]="workspaceId()" />
+
+  <app-owner-org-unit-select inputId="addin-pr-owner" formControlName="ownerOrgUnitId" />
+
+  <div>
+    <label for="addin-pr-lead">Lead project manager</label>
+    <select id="addin-pr-lead" class="form-select" formControlName="projectManagerUserId"
+            [attr.aria-describedby]="'addin-pr-lead-hint' + (invalid('projectManagerUserId') ? ' addin-pr-lead-error' : '')">
+      <option value="" disabled>{{ workspaceId() && pmOptions() === null ? 'Loading…' : 'Choose the lead project manager' }}</option>
+      @for (pm of pmOptions() ?? []; track pm.userId) {
+        <option [value]="pm.userId">{{ pm.fullName }}</option>
+      }
+    </select>
+    <div class="addin-hint" id="addin-pr-lead-hint">
+      @if (pmNote(); as note) { {{ note }} } @else { From the workspace's Project Managers list. }
+    </div>
+    @if (invalid('projectManagerUserId')) {
+      <div class="addin-field-error" id="addin-pr-lead-error">Choose the lead project manager.</div>
+    }
+  </div>
+
+  <app-project-people-fields idPrefix="addin-pr" [value]="people()" (valueChange)="setPeople($event)"
+                             [pmOptions]="pmOptions()" [leadPmUserId]="leadPm()" [showErrors]="tried()"
+                             [disabled]="runner.busy()" />
+
+  <div class="addin-dates">
+    <div>
+      <label for="addin-pr-start">Planned start</label>
+      <input id="addin-pr-start" type="date" class="form-control" formControlName="plannedStartDate"
+             [attr.aria-describedby]="invalid('plannedStartDate') ? 'addin-pr-start-error' : null" />
+      <app-working-day-hint [calendar]="calendar()" [date]="form.controls.plannedStartDate.value" field="Planned start date"
+                            (useDate)="form.controls.plannedStartDate.setValue($event)" />
+      @if (invalid('plannedStartDate')) {
+        <div class="addin-field-error" id="addin-pr-start-error">Choose the planned start.</div>
+      }
+    </div>
+    <div>
+      <label for="addin-pr-end">Planned end</label>
+      <input id="addin-pr-end" type="date" class="form-control" formControlName="plannedEndDate"
+             [attr.min]="form.controls.plannedStartDate.value || null"
+             [attr.aria-describedby]="invalid('plannedEndDate') ? 'addin-pr-end-error' : null" />
+      <app-working-day-hint [calendar]="calendar()" [date]="form.controls.plannedEndDate.value" field="Planned end date"
+                            (useDate)="form.controls.plannedEndDate.setValue($event)" />
+      @if (invalid('plannedEndDate')) {
+        <div class="addin-field-error" id="addin-pr-end-error">Choose the planned end.</div>
+      }
+    </div>
+  </div>
+  <app-working-days [calendar]="calendar()" [start]="form.controls.plannedStartDate.value" [end]="form.controls.plannedEndDate.value" />
+
+  <div>
+    <label for="addin-pr-priority">Priority</label>
+    <select id="addin-pr-priority" class="form-select" formControlName="priority">
+      @for (p of priorities; track p.value) {
+        <option [value]="p.value">{{ p.label }}</option>
+      }
+    </select>
+  </div>
+
+  @if (limits(); as l) {
+    <app-addin-file-list idPrefix="addin-pr-files" [attachments]="email().attachments" [limits]="l" [rules]="l.project"
+                         [sentence]="filesSentence" />
+  }
+
+  @if (error(); as message) {
+    <div class="addin-alert" role="alert" id="addin-create-error" tabindex="-1">{{ message }}</div>
+  }
+  @if (runner.progress(); as progress) {
+    <div class="addin-status" role="status" id="addin-progress">
+      <span class="addin-spinner" aria-hidden="true"></span>
+      <span>{{ progress }}</span>
+    </div>
+  }
+  <button type="submit" class="addin-btn addin-btn--primary" id="addin-create" [disabled]="runner.busy()">Create project</button>
+</form>
+
+<app-confirm-dialog #dupDialog title="Already made from this e-mail" [message]="dupMessage()"
+                    confirmLabel="Create another" cancelLabel="Cancel" (confirmed)="onDuplicate($event)" />

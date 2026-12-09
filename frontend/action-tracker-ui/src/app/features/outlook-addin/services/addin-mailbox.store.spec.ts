@@ -167,6 +167,29 @@ describe('AddinMailboxStore (WO-2026-13 O-4)', () => {
     http.expectOne(r => r.url === LINKS).flush(o4().linksNone);
   }));
 
+  it('O-5: an untouched form that is creating its record is never discarded: it asks first, like one with changes', fakeAsync(() => {
+    const { store, http, fake, forms, router } = setup();
+    store.openHome();
+    settle();
+    http.expectOne(r => r.url === LINKS).flush(o4().linksNone);
+    store.closeHome();
+    forms.enter();
+    forms.setBusy(true);
+    expect(forms.dirty()).toBeFalse();
+
+    fake.select('second');
+    settle();
+    expect(forms.selectionChanged()).toBeTrue();
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(store.email()?.internetMessageId).toBe(STANDARD_ID);
+
+    forms.setBusy(false);
+    forms.leave();
+    expect(forms.busy()).withContext('busy only while a form is open').toBeFalse();
+    forms.setBusy(true);
+    expect(forms.busy()).toBeFalse();
+  }));
+
   it('outside home and forms (sign-in), a new selection is only noted; home reads it when it opens', fakeAsync(() => {
     const { store, http, fake } = setup();
     store.openHome();

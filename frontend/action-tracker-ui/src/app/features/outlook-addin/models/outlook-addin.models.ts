@@ -1,3 +1,7 @@
+import { ActionItem, AssignableUser } from '../../../core/models/action-item.model';
+import { MilestoneStatusName } from '../../projects/models/milestone.models';
+import { ProjectResponse, ProjectStatus } from '../../projects/models/project.models';
+
 /**
  * WO-2026-13 O-3: the Outlook add-in's task pane — its models.
  *
@@ -98,3 +102,121 @@ export type AuthDialogResult =
   | { status: 'ok'; accessToken: string }
   | { status: 'error'; message: string }
   | { status: 'closed' };
+
+// ── WO-2026-13 O-5: the convert forms — create targets (O-1) and conversions (O-2), as the API writes them ──────────
+
+/** `GET /targets/workspaces?for=`: what is to be created. */
+export type WorkspaceTargetFor = 'actionItem' | 'project';
+
+/**
+ * A workspace where the create would be accepted for the caller (`WorkspaceTargetDto`). The two flags are sent for
+ * `for=project` only: the caller is on its Project Managers list; a strategic project is possible there.
+ */
+export interface WorkspaceTarget {
+  workspaceId: string;
+  title: string;
+  isPrivate: boolean;
+  isOnProjectManagersList?: boolean;
+  canCreateStrategicProject?: boolean;
+}
+
+/**
+ * A project the caller may add an action item to today (`ProjectTargetDto`). `canOpenWorkspace` false = reached only
+ * through a project role: the pane calls no `/workspaces/{id}/…` route for it.
+ */
+export interface ProjectTarget {
+  projectId: string;
+  projectCode: string;
+  name: string;
+  workspaceId: string;
+  workspaceTitle: string;
+  status: ProjectStatus;
+  statusLabel: string;
+  canOpenWorkspace: boolean;
+  plannedStartDate: string;
+  plannedEndDate: string;
+}
+
+/** One page of project targets, ordered by name then code (`ProjectTargetPageDto`). */
+export interface ProjectTargetPage {
+  items: ProjectTarget[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+}
+
+/** A live milestone of a project target with its planned window (`MilestoneTargetDto`). */
+export interface MilestoneTarget {
+  milestoneId: string;
+  milestoneCode: string;
+  name: string;
+  plannedStartDate: string;
+  plannedDueDate: string;
+  isGeneral: boolean;
+  status: MilestoneStatusName;
+  statusLabel: string;
+}
+
+/** `GET /targets/projects/{id}/milestones` (`ProjectTargetMilestonesDto`). */
+export interface ProjectTargetMilestones {
+  projectId: string;
+  plannedStartDate: string;
+  plannedEndDate: string;
+  hasGeneralMilestone: boolean;
+  milestones: MilestoneTarget[];
+}
+
+/** Whether one address of the e-mail belongs to someone in the place's assignee pool (`AddressMatchDto`). */
+export interface AddressMatch {
+  email: string;
+  assignable: boolean;
+  /** Only when assignable. */
+  userId?: string;
+  userName?: string;
+}
+
+/** `GET /targets/assignees` (`AssigneeTargetsDto`): the pool the web forms use, and the e-mail's addresses in it. */
+export interface AssigneeTargets {
+  pool: AssignableUser[];
+  addresses: AddressMatch[];
+}
+
+/** The `email` block of a conversion payload (`EmailMessageDto`): plain text, data only. */
+export interface EmailMessagePayload {
+  internetMessageId: string;
+  conversationId?: string;
+  subject?: string;
+  senderName?: string;
+  senderEmail?: string;
+  receivedAt?: string;
+  /** The e-mail's text, kept on the e-mail link (AM-3). */
+  bodyText?: string;
+}
+
+/** What became of one file sent with a conversion (`ConvertedFileDto`). */
+export interface ConvertedFile {
+  fileName: string;
+  size: number;
+  status: 'attached' | 'skipped';
+  /** Why it was skipped — DocumentService's own message. */
+  reason?: string;
+  documentId?: string;
+}
+
+/** `POST /api/outlook-addin/action-items` (`EmailActionItemResultDto`). */
+export interface EmailActionItemResult {
+  actionItem: ActionItem;
+  emailLinkId: string;
+  descriptionCut: boolean;
+  emailTextCut: boolean;
+  files: ConvertedFile[];
+}
+
+/** `POST /api/outlook-addin/projects` (`EmailProjectResultDto`); always a Draft project, no files kept (AM-3). */
+export interface EmailProjectResult {
+  project: ProjectResponse;
+  emailLinkId: string;
+  descriptionCut: boolean;
+  emailTextCut: boolean;
+  files: ConvertedFile[];
+}

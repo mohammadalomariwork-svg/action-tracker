@@ -282,3 +282,190 @@
   border-radius: 4px;
   padding: 0 4px;
 }
+
+// ── WO-2026-13 O-5: the convert forms and their result ──────────────────────────────────────────────────────────────
+
+.addin-form {
+  .form-select { width: 100%; }
+  textarea.form-control { resize: vertical; min-height: 120px; }
+  .form-label { font-weight: 600; color: var(--t1); margin-bottom: 4px; }
+  .form-check-label { font-weight: 400; margin-bottom: 0; }
+  // The shared pickers' required mark is the global .text-danger (--err: 4.43:1 on the pane's dark canvas). In the pane
+  // only, it takes the tone made for that (--err-on-tint; = --err in light) — the shared components stay as they are.
+  .text-danger { color: var(--err-on-tint) !important; }
+  // Their initials sit on --accent-fill, whose lighter stop gives white 4.39:1 in dark; here the solid royal (5.4:1).
+  app-person-picker .ppk__avatar { background: var(--brand-royal); }
+
+  // The shared pickers draw their lists in the flow and close them on blur: in the pane's single column a press on
+  // anything below an open list (a suggestion, a file box, Create) moved it away before the release, and the click was
+  // lost. Here the lists lie over what follows them, at their own place — nothing below moves when they close.
+  app-person-picker .ppk,
+  app-tag-input .tgi { position: relative; }
+
+  app-person-picker .ppk__list,
+  app-tag-input .tgi__list {
+    position: absolute;
+    z-index: 20;
+    left: 0;
+    right: 0;
+  }
+}
+
+.addin-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+
+  legend {
+    float: none;
+    width: auto;
+    margin: 0 0 4px;
+    padding: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--t1);
+  }
+
+  p { margin: 0; color: var(--t2); }
+}
+
+.addin-hint { margin-top: 4px; font-size: 13px; color: var(--t2); overflow-wrap: anywhere; }
+.addin-optional { font-weight: 400; color: var(--t2); }
+
+.addin-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+// The chosen project, and the search results as buttons.
+.addin-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--bg);
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+
+  &__title { font-weight: 600; color: var(--t1); }
+  &__code { font-variant-numeric: tabular-nums; }
+  &__meta { color: var(--t2); font-size: 13px; }
+}
+
+.addin-options {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.addin-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  background: var(--bg);
+  border: 1px solid var(--inp-bd);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font: inherit;
+  color: var(--t1);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+
+  &:hover { background: var(--sfh); }
+  &__title { font-weight: 600; }
+  &__meta { color: var(--t2); font-size: 13px; }
+}
+
+// One-tap assignee suggestions from the e-mail (Q7).
+.addin-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+
+  &__label { color: var(--t2); font-size: 13px; }
+
+  &__btn {
+    background: var(--bg);
+    border: 1px solid var(--inp-bd);
+    border-radius: 999px;
+    padding: 2px 10px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--t1);
+    cursor: pointer;
+    &:hover:not(:disabled) { background: var(--sfh); }
+    &:disabled { opacity: 0.65; cursor: default; }
+  }
+}
+
+// The e-mail's files: a check list (action item) or a plain list (project).
+.addin-files {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  &__row {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 8px;
+    align-items: start;
+    background: var(--bg);
+    border: 1px solid var(--bd);
+    border-radius: 6px;
+    padding: 6px 10px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+
+    > .form-check-input { margin: 3px 0 0; }
+    > label { display: flex; flex-wrap: wrap; gap: 0 8px; font-weight: 400; margin: 0; color: var(--t1); }
+
+    &--plain { grid-template-columns: 1fr auto; }
+    &--plain .addin-files__state { grid-column: 1 / -1; }
+  }
+
+  &__name { color: var(--t1); }
+  &__size { color: var(--t2); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  &__why, &__state { grid-column: 2; color: var(--t2); font-size: 13px; }
+  &__sentence { color: var(--t1) !important; }
+}
+
+.addin-note--plain { display: block; }
+
+.addin-result {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  &__card { display: flex; flex-direction: column; gap: 4px; }
+  &__code { color: var(--t2); font-variant-numeric: tabular-nums; }
+  &__title { font-weight: 600; color: var(--t1); }
+  &__meta { color: var(--t2); font-size: 13px; margin-bottom: 6px; }
+
+  a.addin-btn { text-decoration: none; }
+}
+
+.addin-link:disabled { opacity: 0.65; cursor: default; text-decoration: none; }
+
+// The shared confirm dialog (Q8's "Create another?", "Discard this form?") moves itself to <body>, outside the pane:
+// while a pane is on the page its confirm button takes the solid royal fill — white 5.4:1 in both themes (on
+// --accent-fill 4.39:1 in dark) — and its close mark --t2 (--t3: 4.11:1 in dark).
+body:has(.addin-pane) .modal {
+  .btn-primary-custom { background: var(--brand-royal); }
+  .btn-close-custom { color: var(--t2); }
+}

@@ -89,7 +89,7 @@ Status at 9 December 2026. "Runs alongside" names the lanes whose packages may b
 | 25 | O-2 | Outlook: convert an e-mail into an action item or a project | 13 | C | 8 | `Add_EmailLinkBodyText` (AM-3) | O-1 | A, B | Done 2026-12-09 — migration applied to ActionsCenter 13:35 UTC (17:35 UTC+4); committed as `2026-12-09-1737-O-2-01` |
 | 26 | O-3 | Outlook: task-pane shell, manifest, sign-in | 13 | C | 12 | No | O-1 | A, B | Built 2026-12-09, waiting on IT (four SPA redirect addresses, `Docs/Outlook-Addin-Deployment.md`) — committed as `2026-12-09-1917-O-3-01`; initial bundle +2.3 kB transfer (MSAL's NAA modules in the start-up chunk) accepted by the owner 2026-12-09 |
 | 27 | O-4 | Outlook: pane home and reading the e-mail | 13 | C | 8 | No | O-3 | A, B | Built 2026-12-09 — committed as `2026-12-09-2051-O-4-01`; both manifests valid in Microsoft's validator; owner point: the message id in the links address reaches the IIS log (O-6) |
-| 28 | O-5 | Outlook: convert forms | 13 | C | 12 | No | O-2, O-4 | A, B — not MM-5, not CM-2 | Queued |
+| 28 | O-5 | Outlook: convert forms | 13 | C | 12 | No | O-2, O-4 | A, B — not MM-5, not CM-2 | Built 2026-12-09 — committed as `2026-12-09-2357-O-5-01`; 27 of 27 rule-removal mutations caught; owner points: the sponsor search needs Projects.Edit (as on the web form), the shared dialog's Discard button 3.76:1 in dark, the message id still in the links address (O-6) |
 | 29 | O-6 | Outlook: hardening, test record, deployment pack | 13 | C | 8 | No | O-5 | A, B | Queued |
 
 ---

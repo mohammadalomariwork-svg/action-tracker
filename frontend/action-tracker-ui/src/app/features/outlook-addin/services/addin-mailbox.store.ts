@@ -17,8 +17,8 @@ export const LINKS_FAILED_MESSAGE = 'The records made from this e-mail could not
  * - The e-mail is read when the home screen opens on a selection it has not shown yet; the links (`GET /links`, the
  *   message id only) every time home opens, so a record made meanwhile appears.
  * - A pinned pane follows Outlook's selection (`ItemChanged`): home reads the new e-mail and its links; an untouched
- *   convert form is discarded (the pane goes home quietly, without taking focus from Outlook); a form with changes stays
- *   with its own e-mail and asks first ({@link AddinFormState.selectionChanged}).
+ *   convert form is discarded (the pane goes home quietly, without taking focus from Outlook); a form with changes, or
+ *   one creating its record, stays with its own e-mail and asks first ({@link AddinFormState.selectionChanged}).
  * - Answers that arrive after the selection moved on are dropped.
  *
  * Provided on the pane's route (one per pane).
@@ -115,7 +115,8 @@ export class AddinMailboxStore {
   private onItemChanged(): void {
     this.selection++;
     if (this.forms.open()) {
-      if (this.forms.dirty()) {
+      // O-5: a form creating its record is never discarded under it.
+      if (this.forms.dirty() || this.forms.busy()) {
         this.forms.selectionChanged.set(true);
         return;
       }

@@ -20,6 +20,9 @@ import { AddinSessionService } from './services/addin-session.service';
 import { OFFICE_JS_LOADER } from './services/office-host.service';
 import { OfficeGlobal, OfficeMailItem } from './services/office-js.types';
 import { o3 } from './testing/o3-fixtures';
+import { forgetRememberedWorkspaces, ok } from './testing/o5-backend';
+import { o5 } from './testing/o5-fixtures';
+import { f6 } from '../../shared/testing/f6-fixtures';
 
 describe('Outlook add-in routes (WO-2026-13 O-3 / O-4)', () => {
   it('the app has one top-level, lazy /outlook-addin group, outside the shell and its sign-in guard', async () => {
@@ -57,6 +60,7 @@ describe('Outlook add-in routes (WO-2026-13 O-3 / O-4)', () => {
     let selected: OfficeMailItem | null;
 
     beforeEach(() => {
+      forgetRememberedWorkspaces();
       delete (window as unknown as { Office?: unknown }).Office;
       context = signal<OutlookAddinContext | null>(null);
       selected = readMessage();
@@ -83,6 +87,7 @@ describe('Outlook add-in routes (WO-2026-13 O-3 / O-4)', () => {
 
     afterEach(() => {
       TestBed.inject(HttpTestingController).verify();
+      forgetRememberedWorkspaces();
       delete (window as unknown as { Office?: unknown }).Office;
     });
 
@@ -92,6 +97,17 @@ describe('Outlook add-in routes (WO-2026-13 O-3 / O-4)', () => {
       await harness.navigateByUrl('/outlook-addin/home');
       await harness.fixture.whenStable();
       TestBed.inject(HttpTestingController).expectOne(r => r.url === LINKS).flush(o4().linksNone);
+      harness.detectChanges();
+    }
+
+    /** O-5: a form's own first requests — its workspace targets, and the project form's org units. */
+    async function answerForm(harness: RouterTestingHarness): Promise<void> {
+      await harness.fixture.whenStable();
+      const http = TestBed.inject(HttpTestingController);
+      for (const req of http.match(r => r.url.endsWith('/outlook-addin/targets/workspaces'))) {
+        req.flush(req.request.params.get('for') === 'project' ? o5().workspacesProject : o5().workspacesItem);
+      }
+      for (const req of http.match(r => r.url.endsWith('/projects/org-unit-options'))) req.flush(ok(f6().orgUnits));
       harness.detectChanges();
     }
 
@@ -116,6 +132,8 @@ describe('Outlook add-in routes (WO-2026-13 O-3 / O-4)', () => {
       await harness.navigateByUrl('/outlook-addin/convert/project');
       expect(TestBed.inject(Router).url).toBe('/outlook-addin/convert/project');
       expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Create project');
+      await answerForm(harness);
+      expect(harness.routeNativeElement?.querySelector('app-addin-project-form')).not.toBeNull();
     });
 
     it('a form the context does not allow goes home', async () => {
@@ -125,6 +143,7 @@ describe('Outlook add-in routes (WO-2026-13 O-3 / O-4)', () => {
       for (const refused of ['project', 'project-item']) {
         await harness.navigateByUrl('/outlook-addin/convert/action-item');
         expect(TestBed.inject(Router).url).toBe('/outlook-addin/convert/action-item');
+        await answerForm(harness);
         await harness.navigateByUrl(`/outlook-addin/convert/${refused}`);
         expect(TestBed.inject(Router).url).withContext(refused).toBe('/outlook-addin/home');
         await harness.fixture.whenStable();
