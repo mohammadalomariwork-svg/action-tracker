@@ -6,6 +6,9 @@ import {
 import { ActionItem } from '../../../../core/models/action-item.model';
 import { WidgetKey } from '../../../../models/dashboard-widget.model';
 import D5 from './api-fixtures-d5.json';
+import { w1 } from '../../../../shared/testing/w1-fixtures';
+
+const W1 = w1();
 
 const slices = (pairs: [string, string, number][]) => pairs.map(([key, label, count]) => ({ key, label, count }));
 
@@ -137,6 +140,13 @@ export const WIDGET_DATA: Record<string, unknown> = {
       workspaceTitle: 'Workspace 1', rating: i % 4, ratingLabel: ['Critical', 'High', 'Medium', 'Low'][i % 4], score: 25 - i, status: 0, statusLabel: 'Open',
       dueDate: i % 3 ? '2027-01-10T00:00:00' : null, isOverdue: false, ownerName: null })),
   },
+  // WO-2026-12 W-1: generated from the DTOs with the API's JSON options (api-fixtures-w1.json)
+  'portfolio.stats': W1.stats,
+  'portfolio.department-health': W1.departmentHealth,
+  'portfolio.attention': W1.attention,
+  'office.actions-by-department': W1.officeActions,
+  'portfolio.type-split': W1.typeSplit,
+  'portfolio.upcoming-gates': W1.gates,
 };
 
 export const DATA_KEYS = Object.keys(WIDGET_DATA) as WidgetKey[];
@@ -154,4 +164,10 @@ export const NO_RECORDS: Record<string, unknown> = {
   'projects.behind-baseline': { projects: [], milestones: [] },
   'strategy.stats': { plans: 0 }, 'strategy.kpi-health': { kpiRows: [] }, 'strategy.objectives-ranked': { objectiveRows: [], kpiRows: [] },
   'strategy.kpis-weakest': { kpiRows: [] }, 'strategy.projects': { projectRows: [] }, 'strategy.plans': { planRows: [] },
+  // WO-2026-12 W-1: a Ready office without a project (the office actions always draw their total row)
+  'portfolio.stats': { ...W1.stats, projects: [], milestones: [] },
+  'portfolio.department-health': { ...W1.departmentHealth, departments: [], projects: [], milestones: [] },
+  'portfolio.attention': { ...W1.attention, rows: [], total: 0 },
+  'portfolio.type-split': { ...W1.typeSplit, rows: [], projects: [] },
+  'portfolio.upcoming-gates': W1.gatesNone,
 };

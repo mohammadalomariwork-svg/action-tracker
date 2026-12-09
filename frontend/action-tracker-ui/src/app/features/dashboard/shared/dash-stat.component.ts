@@ -16,10 +16,14 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
       <span class="ds__text">
         @if (loading()) {
           <span class="ds__skel"></span>
-        } @else {
+        } @else if (value() !== '') {
           <span class="ds__value">{{ value() }}</span>
         }
         <span class="ds__label">{{ label() }}</span>
+        @if (detail() && !loading()) {
+          <span class="ds__detail">{{ detail() }}</span>
+        }
+        <ng-content />
       </span>
       <i class="bi bi-arrow-up-right ds__go" aria-hidden="true"></i>
     </button>
@@ -35,5 +39,7 @@ export class DashStatComponent {
   /** `danger` is reserved for a figure that flags a problem. */
   readonly tone    = input<'brand' | 'danger'>('brand');
   readonly loading = input(false);
+  /** WO-2026-12 W-1: a second line under the label ("3 strategic · 5 operational"); content (a RAG mix) goes below it. */
+  readonly detail  = input<string>('');
   readonly activate = output<void>();
 }

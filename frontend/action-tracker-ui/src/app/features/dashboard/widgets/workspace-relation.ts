@@ -8,6 +8,7 @@ export function workspaceRelationNote(relation: WidgetWorkspaceFilter | null | u
   switch (relation) {
     case 'none':   return 'Not filtered by workspace';
     case 'partly': return 'Only project figures are filtered by workspace';
+    case 'office': return "The workspace chosen is the office: its departments' workspaces count too";   // WO-2026-12 W-1
     default:       return null;
   }
 }

@@ -117,12 +117,15 @@ public abstract class PortfolioTestData : DashboardTestBase
     protected PortfolioSource Source(PortfolioOptions? options = null) =>
         new(Db, Access(), Offices(), Calendars(), Options.Create(options ?? new PortfolioOptions()), new FixedClock(Now));
 
-    /// <summary>The source as <paramref name="user"/>, the office decided from the given pin / choice / offered workspaces.</summary>
+    /// <summary>
+    /// The source as <paramref name="user"/>, the office decided from the given pin / choice / offered workspaces (no
+    /// offered list given: the chosen workspace is the one offered — W-1: a choice must be offered).
+    /// </summary>
     protected Task<PortfolioData> ComputeAsync(
         string user, Guid? pinned = null, Guid? chosen = null, IReadOnlyList<Guid>? offered = null,
         DashboardNarrowing? covered = null, PortfolioPeriod? period = null, PortfolioOptions? options = null) =>
         As(user, () => Source(options).ComputeAsync(
-            covered, PortfolioOfficeChoice.Fixed(pinned, chosen, offered ?? Array.Empty<Guid>()), period, default));
+            covered, PortfolioOfficeChoice.Fixed(pinned, chosen, offered ?? (chosen is { } c ? [c] : Array.Empty<Guid>())), period, default));
 
     /// <summary>"A" / "B" / "C" / "Other" for a department id (null = Other).</summary>
     protected string DepartmentKey(Guid? id) =>

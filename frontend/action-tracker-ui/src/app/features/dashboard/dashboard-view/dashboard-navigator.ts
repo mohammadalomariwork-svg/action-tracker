@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 
 import { DashboardView } from '../../../models/dashboard-widget.model';
 import { DashboardDrill, DashboardDrillTarget } from '../shared/drilldown.model';
-import { AddressChange, DashboardAddress, addressParams, drillDestination, drillTarget } from './dashboard-address';
+import { AddressChange, DashboardAddress, addressParams, drillDestination, drillTarget, usesContext, withFilter } from './dashboard-address';
 
 /** What the page tells the navigator: the dashboard open, the viewer's dashboards and the address it uses. */
 export interface NavigatorPage {
@@ -30,6 +30,30 @@ export class DashboardNavigator {
   /** The dashboard "Open tracker" / "Open roadmap" leads to; null = none (the button is not shown). */
   readonly tracker = computed(() => this.targetOf('tracker'));
   readonly roadmap = computed(() => this.targetOf('roadmap'));
+
+  /**
+   * WO-2026-12 W-1: whether a department drill leads somewhere — a department target, or this dashboard takes the
+   * department (it uses the context). Otherwise a widget lists the department's rows in the drawer instead.
+   */
+  readonly departmentDrillOffered = computed(() => {
+    const dashboard = this.page()?.dashboard();
+    return !!dashboard && (!!this.targetOf('department') || usesContext(dashboard.context));
+  });
+
+  /**
+   * WO-2026-12 W-1: whether the dashboard's filter bar offers the type filter — a widget row may then set or clear it
+   * (`portfolio.type-split`); without it the row opens its projects instead.
+   */
+  readonly typeFilterOffered = computed(() => !!this.page()?.dashboard()?.context?.filterBar.projectType);
+  /** The type the dashboard is filtered by (`Strategic` / `Operational`), else null. */
+  readonly projectType = computed(() => this.page()?.values().type ?? null);
+
+  /** Sets (or, with null, clears) the type filter — the same view filtered differently replaces the history entry. */
+  setProjectType(type: string | null): void {
+    const page = this.page();
+    const dashboard = page?.dashboard();
+    if (page && dashboard && this.typeFilterOffered()) this.go(dashboard.id, withFilter(page.values(), 'type', type));
+  }
 
   canOpen(target: DashboardDrillTarget): boolean {
     return target === 'department' || target === 'project' || !!this.targetOf(target);

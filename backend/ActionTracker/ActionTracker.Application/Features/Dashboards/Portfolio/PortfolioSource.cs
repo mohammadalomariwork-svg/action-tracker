@@ -87,6 +87,7 @@ public sealed class PortfolioSource : IPortfolioSource
             State = state, Message = message, Office = officeDto, AsOf = today, ComputedAt = now,
             PeriodFrom = within.From, PeriodTo = within.To,
             SystemAmberFromWorkingDays = system.AmberFromWorkingDays, SystemRedAboveWorkingDays = system.RedAboveWorkingDays,
+            DecisionOldAfterDays = _options.EffectiveDecisionOldAfterDays,
             Filter = narrow,
             DepartmentAvailable = narrow.Department is null ? null : false,
             ProjectAvailable    = narrow.ProjectId is null ? null : false,
@@ -98,6 +99,8 @@ public sealed class PortfolioSource : IPortfolioSource
         {
             case PortfolioStates.ChooseWorkspace: return Empty(decision.State, PortfolioStates.ChooseWorkspaceMessage);
             case PortfolioStates.NoWorkspace:     return Empty(decision.State, PortfolioStates.NoWorkspaceMessage);
+            case PortfolioStates.WorkspaceUnavailable:   // W-1: a chosen workspace the dashboard does not offer
+                return Empty(PortfolioStates.WorkspaceUnavailable, PortfolioStates.WorkspaceUnavailableMessage);
         }
         var scope = await _offices.ResolveAsync(decision.WorkspaceId!.Value, ct);
         if (scope is null)
@@ -211,6 +214,7 @@ public sealed class PortfolioSource : IPortfolioSource
                 CreatedByUserId = i.CreatedByUserId ?? string.Empty, Status = (int)i.Status, DueDate = i.DueDate,
                 CreatedAt = i.CreatedAt, IsOpen = ActionItemRules.IsOpen(i.Status),
                 IsOverdue = ActionItemRules.IsOverdue(i.Status, i.DueDate, today),
+                ActualEndDate = i.ActualEndDate, HasAssignee = i.HasAssignee,   // W-1
             })
             .OrderBy(a => a.DueDate).ThenBy(a => a.Id)
             .ToList();
@@ -309,6 +313,20 @@ public sealed class PortfolioSource : IPortfolioSource
                 IsStale = StatusUpdateRules.IsStale(p.Status, last?.SubmittedAt, p.ActualStartDate, p.CreatedAt, today,
                     _options.EffectiveStaleAfterDays),
                 Trend = PortfolioRules.TrendNone,
+                // W-1: the risk.top-open order (score, due day, code), and the oldest pending decision.
+                TopRisk = projectRisks
+                    .OrderByDescending(r => r.Score).ThenBy(r => r.DueDate ?? DateTime.MaxValue)
+                    .ThenBy(r => r.Code, StringComparer.Ordinal).ThenBy(r => r.Id)
+                    .Select(r => new PortfolioRiskRef
+                    {
+                        Id = r.Id, Code = r.Code, Title = r.Title, Kind = r.Kind.ToString(),
+                        RatingLabel = r.Rating.GetDescription(), Score = r.Score,
+                    })
+                    .FirstOrDefault(),
+                OldestPendingDecision = pending
+                    .OrderBy(x => x.RaisedAt).ThenBy(x => x.Code, StringComparer.Ordinal).ThenBy(x => x.Id)
+                    .Select(x => new PortfolioDecisionRef { Id = x.Id, Code = x.Code, Title = x.Title, RaisedAt = x.RaisedAt })
+                    .FirstOrDefault(),
             });
         }
 
@@ -380,6 +398,7 @@ public sealed class PortfolioSource : IPortfolioSource
             Message = root is null ? PortfolioStates.NoOrgUnitMessage : null,
             Office = officeDto, AsOf = today, ComputedAt = now, PeriodFrom = within.From, PeriodTo = within.To,
             SystemAmberFromWorkingDays = system.AmberFromWorkingDays, SystemRedAboveWorkingDays = system.RedAboveWorkingDays,
+            DecisionOldAfterDays = _options.EffectiveDecisionOldAfterDays,
             Projects = orderedProjects,
             Departments = departments,
             Milestones = keptMilestones
@@ -482,7 +501,8 @@ public sealed class PortfolioSource : IPortfolioSource
         };
 
     private static readonly System.Linq.Expressions.Expression<Func<Domain.Entities.ActionItem, ItemRow>> ItemRowOf =
-        a => new ItemRow(a.Id, a.ProjectId, a.WorkspaceId, a.Status, a.DueDate, a.CreatedAt, a.CreatedByUserId);
+        a => new ItemRow(a.Id, a.ProjectId, a.WorkspaceId, a.Status, a.DueDate, a.CreatedAt, a.CreatedByUserId,
+            a.ActualEndDate, a.Assignees.Any());
 
     private async Task<List<MilestoneData>> MilestonesOfAsync(List<Guid> projectIds, CancellationToken ct) =>
         projectIds.Count == 0
@@ -506,7 +526,7 @@ public sealed class PortfolioSource : IPortfolioSource
             : await _db.ProjectRisks.AsNoTracking()
                 .Where(RiskRules.ActivePredicate())
                 .Where(r => projectIds.Contains(r.ProjectId))
-                .Select(r => new RiskRow(r.ProjectId, r.Kind, r.RiskRating))
+                .Select(r => new RiskRow(r.ProjectId, r.Kind, r.RiskRating, r.Id, r.RiskCode, r.Title, r.RiskScore, r.DueDate))
                 .ToListAsync(ct);
 
     private async Task<List<DecisionRow>> PendingDecisionsOfAsync(List<Guid> projectIds, CancellationToken ct) =>
@@ -514,7 +534,7 @@ public sealed class PortfolioSource : IPortfolioSource
             ? new List<DecisionRow>()
             : await _db.ProjectDecisions.AsNoTracking()   // query filter: live, the project's visibility
                 .Where(d => d.Status == ProjectDecisionStatus.Pending && projectIds.Contains(d.ProjectId))
-                .Select(d => new DecisionRow(d.ProjectId, d.Status, d.RaisedAt, d.NeededByDate))
+                .Select(d => new DecisionRow(d.ProjectId, d.Status, d.RaisedAt, d.NeededByDate, d.Id, d.DecisionCode, d.Title))
                 .ToListAsync(ct);
 
     /// <summary>Titles, org units and thresholds of the given workspaces — callers pass only workspaces of rows they may read.</summary>
@@ -684,9 +704,12 @@ public sealed class PortfolioSource : IPortfolioSource
     private sealed record UnitRow(Guid Id, string Name, Guid? ParentId, string? HeadUserId);
     private sealed record WorkspaceRow(Guid Id, string Title, Guid? OrgUnitId, int? Amber, int? Red);
     private sealed record ItemRow(
-        Guid Id, Guid? ProjectId, Guid WorkspaceId, ActionStatus Status, DateTime DueDate, DateTime CreatedAt, string? CreatedByUserId);
-    private sealed record RiskRow(Guid ProjectId, RiskKind Kind, RiskRating Rating);
-    private sealed record DecisionRow(Guid ProjectId, ProjectDecisionStatus Status, DateTime RaisedAt, DateTime? NeededByDate);
+        Guid Id, Guid? ProjectId, Guid WorkspaceId, ActionStatus Status, DateTime DueDate, DateTime CreatedAt, string? CreatedByUserId,
+        DateTime? ActualEndDate, bool HasAssignee);
+    private sealed record RiskRow(
+        Guid ProjectId, RiskKind Kind, RiskRating Rating, Guid Id, string Code, string Title, int Score, DateTime? DueDate);
+    private sealed record DecisionRow(
+        Guid ProjectId, ProjectDecisionStatus Status, DateTime RaisedAt, DateTime? NeededByDate, Guid Id, string Code, string Title);
     private sealed record UpdateRow(
         Guid Id, Guid ProjectId, DateTime SubmittedAt, DateTime ReportDate, string? HeadlineIssue, string? AskOfSponsor);
 

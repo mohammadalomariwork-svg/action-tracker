@@ -263,6 +263,11 @@ public class ActionItemService : IActionItemService
         if (agePredicate != null)
             query = query.Where(agePredicate);
 
+        // WO-2026-12 W-1: the office ageing windows (0–7, 8–30, 31–60, 60+) of office.actions-by-department.
+        var officeAgePredicate = ActionItemRules.OfficeAgeBucketPredicate(filter.OfficeAgeBucket, today);
+        if (officeAgePredicate != null)
+            query = query.Where(officeAgePredicate);
+
         // Workspace-membership scoping: regular users only see action items in
         // workspaces they're a member/admin of. Privileged roles pass null.
         // WO-2026-11 P-2: plus the action items of projects where they hold a project role.

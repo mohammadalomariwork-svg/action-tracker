@@ -1,0 +1,181 @@
+// WO-2026-12 W-1: the portfolio panels — the table panel's blocks plus figure buttons, the trend word, the ageing bars.
+@use '../../shared/dash-blocks' as blocks;
+@use '../styles/panel-blocks' as panel;
+
+@include panel.host;
+@include blocks.tables;
+@include blocks.chips;
+@include blocks.pbar;
+@include blocks.panel-empty;
+
+// Portfolio tables sit in third- and two-thirds-width panels: tighter cells, headers that may wrap.
+.dash-table th, .dash-table td { padding-left: 0.6rem; padding-right: 0.6rem; }
+.dash-table thead th { white-space: normal; vertical-align: bottom; }
+// Five columns in a third-width panel (`portfolio.type-split`): tighter still.
+.dash-table--narrow th, .dash-table--narrow td { padding-left: 0.35rem; padding-right: 0.35rem; }
+
+// A row's header cell (th scope="row") reads like the row's cells, not like a column header.
+.dash-table tbody th {
+  padding-top: 0.7rem;
+  padding-bottom: 0.7rem;
+  border-radius: 0;
+  border-bottom: 1px solid var(--bd);
+  background: none;
+  color: var(--t2);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: normal;
+  vertical-align: middle;
+}
+.dash-table tbody tr:last-child th { border-bottom: none; }
+
+// --t3 falls below 4.5:1 on a hovered row in dark: the second line of a row and a zero use --t2.
+.cell-title small { color: var(--t2); }
+
+// A figure that lists its rows: a button that reads as the number.
+.fig {
+  padding: 2px 6px;
+  margin: -2px -6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--t1);
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+
+  &:hover, &:focus-visible { background: rgba(var(--ar), 0.12); color: var(--accent); }
+  &--bad { color: var(--err-on-tint); }
+  &--zero { color: var(--t2); font-weight: 500; }
+}
+
+// The row's name as a button (keyboard and screen reader reach what a row click does).
+.row-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover, &:focus-visible { text-decoration: underline; }
+}
+
+.dash-table .total td,
+.dash-table .total th {
+  font-weight: 700;
+  color: var(--t1);
+  border-top: 2px solid var(--bdh);
+}
+
+.dash-table tbody tr.is-picked { background: rgba(var(--ar), 0.08); }
+
+.cell-text {
+  max-width: 320px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--t1);
+  overflow-wrap: anywhere;
+
+  small { display: block; margin-top: 2px; font-size: 11px; color: var(--t2); }
+}
+
+.trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+
+  &--worse { color: var(--rag-red); }
+  &--better { color: var(--rag-green); }
+  &--same, &--none { color: var(--t2); }
+}
+
+// A gate / key-milestone mark (not `.mark`: Bootstrap paints that one as a highlight).
+.ms-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--t2);
+}
+
+.panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--t3);
+}
+
+// Ageing bars of the office actions (0–7, 8–30, 31–60, 60+ days).
+.ageing {
+  margin-top: 14px;
+
+  h3 {
+    margin: 0 0 8px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--t3);
+  }
+}
+
+.age-bar {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px;
+  margin: 0 -6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--t2);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover, &:focus-visible { background: rgba(var(--ar), 0.08); }
+}
+
+.age-bar__track {
+  height: 8px;
+  border-radius: var(--r-full);
+  background: rgba(var(--ar), 0.14);
+  overflow: hidden;
+}
+
+.age-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand-grad-h);
+
+  &--old { background: var(--rag-amber-fill); }
+  &--oldest { background: var(--rag-red-fill); }
+}
+
+.age-bar__n {
+  font-weight: 700;
+  text-align: right;
+  color: var(--t1);
+  font-variant-numeric: tabular-nums;
+}

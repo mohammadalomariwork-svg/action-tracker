@@ -184,13 +184,13 @@
 <ng-template #drillRow let-row let-key="key">
   @let next = canOpen(row.next) ? row.next : null;
   @if (row.link && !next) {
-    <a class="dd-row" [routerLink]="row.link">
+    <a class="dd-row" [routerLink]="row.link" [queryParams]="row.linkQuery ?? null">
       <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
       <i class="bi bi-chevron-right dd-row__go" aria-hidden="true"></i>
     </a>
   } @else if (row.link && next) {
     <div class="dd-item">
-      <a class="dd-row" [routerLink]="row.link">
+      <a class="dd-row" [routerLink]="row.link" [queryParams]="row.linkQuery ?? null">
         <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
         <i class="bi bi-chevron-right dd-row__go" aria-hidden="true"></i>
       </a>

@@ -23,7 +23,10 @@ export type WidgetKey =
   | 'actions.stats' | 'actions.summary' | 'actions.status' | 'actions.created-vs-completed' | 'actions.by-priority'
   | 'actions.by-due' | 'actions.by-age' | 'actions.by-workspace' | 'actions.my-actions' | 'actions.recent' | 'actions.by-tag'
   | 'staff.team-activity' | 'staff.workload' | 'staff.on-time-ranking' | 'staff.overdue-by-person' | 'staff.scorecard'
-  | 'risks.by-rating' | 'risks.top-open';
+  | 'risks.by-rating' | 'risks.top-open'
+  // WO-2026-12 W-1: the portfolio overview widgets (models/portfolio-widget.model.ts).
+  | 'portfolio.stats' | 'portfolio.department-health' | 'portfolio.attention' | 'portfolio.type-split'
+  | 'portfolio.upcoming-gates' | 'office.actions-by-department';
 
 /** What a widget is drawn from. `data` is null while loading and after a failure. */
 export interface WidgetState<T> {
@@ -108,8 +111,10 @@ export interface WidgetCatalogEntry {
 /**
  * How a widget's figures relate to the workspace chosen on a dashboard (WO-2026-15 DB-1, `WidgetWorkspaceFilter`):
  * every figure follows it, only its project figures do (`strategy.stats`, `strategy.objectives-ranked`), or none do.
+ * WO-2026-12 W-1: `office` — the chosen workspace is the office; the figures cover it, the workspaces under its org
+ * unit and the projects that unit owns (the portfolio widgets).
  */
-export type WidgetWorkspaceFilter = 'follows' | 'partly' | 'none';
+export type WidgetWorkspaceFilter = 'follows' | 'partly' | 'none' | 'office';
 
 /** One widget of a dashboard, as the caller may see it. */
 export interface DashboardViewWidget {

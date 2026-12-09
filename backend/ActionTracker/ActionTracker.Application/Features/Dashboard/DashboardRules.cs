@@ -1435,3 +1435,234 @@ public static class DashboardContextRules
     public static string ChooseMessage(DashboardParameter missing) =>
         missing == DashboardParameter.Project ? ChooseProjectMessage : ChooseDepartmentMessage;
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+// WO-2026-12 W-1 — the portfolio overview widgets (Appendix A, AM-1 / AM-2 / AM-9 / AM-11). A new class only:
+// every class above is unchanged. The figures read the F-6 row set (PortfolioRules) and these definitions; every
+// "% complete vs plan" compares Actions done (ProjectRules.Progress) with the planned % — never Completion.
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// <summary>
+/// The definitions of the W-1 widgets (<c>portfolio.stats</c>, <c>portfolio.department-health</c>,
+/// <c>portfolio.attention</c>, <c>office.actions-by-department</c>, <c>portfolio.type-split</c>,
+/// <c>portfolio.upcoming-gates</c>). Project figures count the projects with a RAG (Active and On Hold —
+/// <see cref="PortfolioRules.HasRag"/>); office actions count all the viewer's office actions (AM-2 / AM-9).
+/// Days are whole UTC days, as the portfolio counts them.
+/// </summary>
+public static class PortfolioWidgetRules
+{
+    // ── portfolio.stats tiles (the setting's values) ────────────────────────
+    public const string TileActive           = "active";
+    public const string TileHealth           = "health";
+    public const string TileMilestonesOnTime = "milestonesOnTime";
+    public const string TileBehind           = "behind";
+    public const string TileDoneVsPlan       = "doneVsPlan";
+    public const string TileMilestonesNext30 = "milestonesNext30";
+    public const string TileOfficeActions    = "officeActions";
+    public const string TileDecisions        = "decisions";
+    public const string TileHighRisks        = "highRisks";
+
+    // ── Milestones on time in the period (Appendix A, portfolio.stats) ───────
+
+    /// <summary>
+    /// Counted by "milestones on time": a live milestone (not Cancelled) whose <b>baseline</b> due day is in the period.
+    /// A milestone without a baseline is not counted (added after approval, or an unbaselined project).
+    /// </summary>
+    public static bool IsBaselineDueIn(MilestoneStatus status, DateTime? baselineDueDate, PortfolioPeriod period) =>
+        status != MilestoneStatus.Cancelled && baselineDueDate is { } due && period.Contains(due);
+
+    /// <summary>
+    /// On time (Appendix A): counted (<see cref="IsBaselineDueIn"/>) and either Completed on or before the baseline due day,
+    /// or not yet due — open, not late (<see cref="ProjectRules.IsMilestoneLate"/>) — and planned on or before it.
+    /// Completed without a completion day is not on time (not judged, as <see cref="PortfolioRules.IsOnTimeIn"/>).
+    /// </summary>
+    public static bool IsOnTimeAgainstBaseline(
+        MilestoneStatus status, DateTime plannedDueDate, DateTime? baselineDueDate, DateTime? actualCompletionDate,
+        PortfolioPeriod period, DateTime today)
+    {
+        if (!IsBaselineDueIn(status, baselineDueDate, period)) return false;
+        var baseline = baselineDueDate!.Value.Date;
+        if (status == MilestoneStatus.Completed)
+            return actualCompletionDate is { } done && done.Date <= baseline;
+        return BaselineRules.IsOpenMilestone(status)
+               && !ProjectRules.IsMilestoneLate(status, plannedDueDate, today)
+               && baseline >= today.Date
+               && plannedDueDate.Date <= baseline;
+    }
+
+    /// <summary>A share as a percentage with one decimal; null when there is nothing to share.</summary>
+    public static decimal? Percent(int part, int whole) =>
+        whole > 0 ? Math.Round((decimal)part / whole * 100m, 1) : null;
+
+    // ── Actions done vs plan (AM-11) ─────────────────────────────────────────
+
+    /// <summary>
+    /// "Actions done vs plan" over a set of projects with a RAG (AM-11): <see cref="Compared"/> = those with a planned %
+    /// (a baseline); <see cref="Done"/> and <see cref="Plan"/> = the means of their Actions done
+    /// (<c>ProjectRules.Progress</c>) and planned %, one decimal; <see cref="GapPoints"/> = <see cref="Done"/> −
+    /// <see cref="Plan"/> as shown (negative = behind). A project without a baseline is not compared (<see cref="WithoutBaseline"/>).
+    /// </summary>
+    public sealed record DoneVsPlanFigures(int Projects, int Compared, decimal? Done, decimal? Plan, decimal? GapPoints)
+    {
+        public int WithoutBaseline => Projects - Compared;
+    }
+
+    /// <summary>
+    /// Compares Actions done with the planned % (AM-11) — never <c>TimeCompletion</c>: both sides would then measure time.
+    /// </summary>
+    public static DoneVsPlanFigures DoneVsPlan(IReadOnlyCollection<(decimal ActionsDone, decimal? PlannedPercent)> projects)
+    {
+        ArgumentNullException.ThrowIfNull(projects);
+        var compared = projects.Where(p => p.PlannedPercent is not null).ToList();
+        if (compared.Count == 0) return new DoneVsPlanFigures(projects.Count, 0, null, null, null);
+        var done = Math.Round(compared.Average(p => p.ActionsDone), 1);
+        var plan = Math.Round(compared.Average(p => p.PlannedPercent!.Value), 1);
+        return new DoneVsPlanFigures(projects.Count, compared.Count, done, plan, done - plan);
+    }
+
+    // ── Behind schedule ──────────────────────────────────────────────────────
+
+    /// <summary>Behind schedule: the planned end (the forecast finish) lies after the baseline end, in working days.</summary>
+    public static bool IsBehindSchedule(int? varianceWorkingDays) => varianceWorkingDays is > 0;
+
+    /// <summary>Working days behind over a set of projects: the sum of the positive variances (none = 0).</summary>
+    public static int DaysBehind(IEnumerable<int?> varianceWorkingDays) =>
+        varianceWorkingDays.Sum(v => v is > 0 ? v.Value : 0);
+
+    /// <summary>Active risks and issues rated High or Critical — the snapshot's "active high risks" (<see cref="SnapshotRules.IsHighOrAbove"/>).</summary>
+    public static int HighRisks(int activeCritical, int activeHigh) => activeCritical + activeHigh;
+
+    // ── portfolio.attention ──────────────────────────────────────────────────
+
+    public const string IssueFromUpdate = "update";
+    public const string IssueFromRisk   = "risk";
+    public const string IssueFromRule   = "rule";
+    public const string AskFromDecision = "decision";
+    public const string AskFromUpdate   = "update";
+
+    /// <summary>Needs attention: Red, and Amber unless the widget leaves Amber out.</summary>
+    public static bool NeedsAttention(string? rag, bool includeAmber) =>
+        rag == PortfolioRules.RagRed || (includeAmber && rag == PortfolioRules.RagAmber);
+
+    /// <summary>The order of the attention list: Red before Amber (0, 1), then the most working days behind first.</summary>
+    public static (int Rag, int Behind) AttentionOrder(string? rag, int? varianceWorkingDays) =>
+        (rag == PortfolioRules.RagRed ? 0 : 1, -(varianceWorkingDays ?? int.MinValue / 2));
+
+    /// <summary>
+    /// The rule that made a project Red or Amber, in words (Q4 / AM-3, the first that applies): past its planned end;
+    /// above the red threshold; its overdue action items and late milestones (health At risk); at least the amber
+    /// threshold. Null for a project without a RAG or a Green one.
+    /// </summary>
+    public static string? RuleWords(
+        string? rag, string? ragHealth, int? varianceWorkingDays, HealthThresholds thresholds, int actionsOverdue,
+        int milestonesOverdue)
+    {
+        ArgumentNullException.ThrowIfNull(thresholds);
+        if (rag is not (PortfolioRules.RagRed or PortfolioRules.RagAmber)) return null;
+        if (ragHealth == ProjectRules.HealthDelayed) return "Past its planned end";
+        if (varianceWorkingDays > thresholds.RedAboveWorkingDays) return BehindWords(varianceWorkingDays.Value);
+        if (ragHealth == ProjectRules.HealthAtRisk)
+        {
+            var parts = new List<string>();
+            if (actionsOverdue > 0) parts.Add(Count(actionsOverdue, "overdue action item"));
+            if (milestonesOverdue > 0) parts.Add(Count(milestonesOverdue, "overdue milestone"));
+            if (parts.Count > 0) return string.Join(" and ", parts);
+        }
+        if (varianceWorkingDays >= thresholds.AmberFromWorkingDays) return BehindWords(varianceWorkingDays!.Value);
+        return null;
+    }
+
+    /// <summary>
+    /// The issue of an attention row (Appendix A): the headline of the last submitted status update; else the
+    /// highest-scored active risk or issue; else the rule that fired in words (<see cref="RuleWords"/>).
+    /// </summary>
+    public static (string? Source, string? Text) Issue(string? headline, string? topRiskTitle, string? ruleWords) =>
+        !string.IsNullOrWhiteSpace(headline) ? (IssueFromUpdate, headline)
+        : !string.IsNullOrWhiteSpace(topRiskTitle) ? (IssueFromRisk, topRiskTitle)
+        : ruleWords is not null ? (IssueFromRule, ruleWords)
+        : (null, null);
+
+    /// <summary>The ask of an attention row (Appendix A): the oldest pending decision; else the last update's ask.</summary>
+    public static (string? Source, string? Text) Ask(string? oldestPendingDecisionTitle, string? askOfSponsor) =>
+        !string.IsNullOrWhiteSpace(oldestPendingDecisionTitle) ? (AskFromDecision, oldestPendingDecisionTitle)
+        : !string.IsNullOrWhiteSpace(askOfSponsor) ? (AskFromUpdate, askOfSponsor)
+        : (null, null);
+
+    // ── portfolio.upcoming-gates ─────────────────────────────────────────────
+
+    public const int GatesDaysDefault = PortfolioRules.DueSoonDays;
+    public const int GatesDaysMin     = 7;
+    public const int GatesDaysMax     = 90;
+
+    /// <summary>
+    /// Listed by the upcoming-gates widget: a gate or key milestone (any milestone when <paramref name="allMilestones"/>;
+    /// never the General one), still open, and either overdue (<see cref="ProjectRules.IsMilestoneLate"/> — listed until
+    /// it is done) or planned within the window: before today + <paramref name="daysAhead"/> (the "due soon" convention
+    /// of <see cref="PortfolioRules.IsDueSoon"/>, so 30 days lists what "milestones next 30 days" counts).
+    /// </summary>
+    public static bool IsUpcomingGate(
+        MilestoneStatus status, DateTime plannedDueDate, bool isGate, bool isKeyMilestone, bool isGeneral,
+        bool allMilestones, int daysAhead, DateTime today) =>
+        !isGeneral
+        && (allMilestones || isGate || isKeyMilestone)
+        && BaselineRules.IsOpenMilestone(status)
+        && (ProjectRules.IsMilestoneLate(status, plannedDueDate, today) || plannedDueDate.Date < today.Date.AddDays(daysAhead));
+
+    // ── office.actions-by-department (F-5 rules, AM-2 / AM-9) ────────────────
+
+    /// <summary>Due this week: open, not overdue and due within 7 days — the action dashboards' "next 7 days" window.</summary>
+    public static bool IsDueThisWeek(ActionStatus status, DateTime dueDate, DateTime today) =>
+        ActionItemRules.DueBucket(status, dueDate, today) == ActionItemRules.DueNext7;
+
+    /// <summary>
+    /// Closed on time in the period: the D-5 measure <c>onTime</c> (<see cref="StaffPerformanceRules.MeasurePredicate"/>) —
+    /// Done with an actual end on or after <paramref name="from"/>, judged (on or after <paramref name="reliableFrom"/>), on or
+    /// before its planned end, with at least one assignee — so the drill-down lists exactly these.
+    /// </summary>
+    public static bool IsClosedOnTime(
+        ActionStatus status, DateTime dueDate, DateTime? actualEnd, bool hasAssignee, DateTime from, DateTime? reliableFrom) =>
+        IsJudgedClosure(status, actualEnd, hasAssignee, from, reliableFrom) && StaffPerformanceRules.IsOnTime(actualEnd!.Value, dueDate);
+
+    /// <summary>Closed late in the period: the D-5 measure <c>late</c> (see <see cref="IsClosedOnTime"/>).</summary>
+    public static bool IsClosedLate(
+        ActionStatus status, DateTime dueDate, DateTime? actualEnd, bool hasAssignee, DateTime from, DateTime? reliableFrom) =>
+        IsJudgedClosure(status, actualEnd, hasAssignee, from, reliableFrom) && !StaffPerformanceRules.IsOnTime(actualEnd!.Value, dueDate);
+
+    private static bool IsJudgedClosure(
+        ActionStatus status, DateTime? actualEnd, bool hasAssignee, DateTime from, DateTime? reliableFrom) =>
+        hasAssignee
+        && StaffPerformanceRules.IsCompleted(status, actualEnd, from)
+        && StaffPerformanceRules.IsReliable(actualEnd!.Value, reliableFrom);
+
+    // ── Department trend (portfolio.department-health; F-7 snapshots) ───────
+
+    public const string TrendWorse  = "Worse";
+    public const string TrendBetter = "Better";
+    public const string TrendSame   = "Same";
+
+    /// <summary>
+    /// A department's trend since the previous weekly snapshot (Appendix A), over the same projects on both sides:
+    /// worse when its red projects or its working days behind (<see cref="DaysBehind"/>) grew; better when either fell
+    /// and neither grew; else the same. <see cref="PortfolioRules.TrendNone"/> without a previous week.
+    /// </summary>
+    public static string DepartmentTrend(int? previousRed, int? previousDaysBehind, int currentRed, int currentDaysBehind)
+    {
+        if (previousRed is not { } red || previousDaysBehind is not { } behind) return PortfolioRules.TrendNone;
+        if (currentRed > red || currentDaysBehind > behind) return TrendWorse;
+        if (currentRed < red || currentDaysBehind < behind) return TrendBetter;
+        return TrendSame;
+    }
+
+    public static string TrendLabel(string trend) => trend switch
+    {
+        TrendWorse  => "Worse",
+        TrendBetter => "Better",
+        TrendSame   => "Same",
+        _           => "No trend yet",
+    };
+
+    private static string Count(int n, string noun) => n == 1 ? $"1 {noun}" : $"{n} {noun}s";
+
+    private static string BehindWords(int days) =>
+        days == 1 ? "1 working day behind baseline" : $"{days} working days behind baseline";
+}

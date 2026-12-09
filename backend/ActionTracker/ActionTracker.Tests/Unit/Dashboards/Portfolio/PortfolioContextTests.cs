@@ -18,7 +18,7 @@ namespace ActionTracker.Tests.Unit.Dashboards.Portfolio;
 public class PortfolioContextTests : PortfolioTestData
 {
     private Task<PortfolioData> Ctx(PortfolioFilter? filter = null, string user = Exec, PortfolioPeriod? period = null) =>
-        As(user, () => Source().ComputeAsync(null, PortfolioOfficeChoice.Fixed(null, Office, []), period, filter, default));
+        As(user, () => Source().ComputeAsync(null, PortfolioOfficeChoice.Fixed(null, Office, [Office]), period, filter, default));
 
     private static PortfolioFilter Dept(Guid? unit) => new(unit is null ? DepartmentChoice.Other : new DepartmentChoice(unit), null, null, null);
     private static PortfolioFilter OtherDept => new(DepartmentChoice.Other, null, null, null);
@@ -77,7 +77,7 @@ public class PortfolioContextTests : PortfolioTestData
     [Fact]
     public async Task Without_a_context_the_row_set_is_exactly_what_F6_computed()
     {
-        var withNone = await As(Exec, () => Source().ComputeAsync(null, PortfolioOfficeChoice.Fixed(null, Office, []), null, default));
+        var withNone = await As(Exec, () => Source().ComputeAsync(null, PortfolioOfficeChoice.Fixed(null, Office, [Office]), null, default));
         var empty = await Ctx(PortfolioFilter.None);
 
         Codes(withNone).Should().Equal(ExpectedForExec.Select(p => p.Code));

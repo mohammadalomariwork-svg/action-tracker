@@ -128,6 +128,13 @@ public class DashboardWidgetDataIntegrationTests : DashboardWidgetTestBase, ICla
             Same(await DataAsync($"/api/dashboards/{dash}/widgets/{ids[key]}/data", s), e, $"{key} (single route vs batch)");
 
             var data = e["data"];
+            if (PortfolioKeys.Contains(key))
+            {
+                // W-1: a portfolio widget — no endpoint of before; its figures are checked against its lists elsewhere.
+                data.Should().NotBeNull(key);
+                e["note"].Should().BeNull(key);
+                continue;
+            }
             if (!ProviderKeys.Contains(key))
             {
                 data.Should().BeNull();
@@ -173,7 +180,7 @@ public class DashboardWidgetDataIntegrationTests : DashboardWidgetTestBase, ICla
         var batch = await DataAsync($"/api/dashboards/{dash}/data", w.Admin);
 
         Entries(batch).Select(e => e["widgetKey"]!.GetValue<string>()).Should().Equal(AllKeys);
-        ProviderKeys.Should().BeEquivalentTo(AllKeys, "every catalogue key has a provider since D-5");
+        ProviderKeys.Concat(PortfolioKeys).Should().BeEquivalentTo(AllKeys, "every catalogue key has a provider since D-5");
         Entries(batch).Where(e => e["data"] is null || e["note"] is not null || e["failed"]!.GetValue<bool>())
             .Select(e => e["widgetKey"]!.GetValue<string>()).Should().BeEmpty();
     }

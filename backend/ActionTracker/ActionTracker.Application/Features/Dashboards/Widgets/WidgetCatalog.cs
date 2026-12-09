@@ -1,3 +1,5 @@
+using ActionTracker.Application.Features.Dashboard;
+
 namespace ActionTracker.Application.Features.Dashboards.Widgets;
 
 /// <summary>Palette groups of the dashboard builder (WO-2026-11 Appendix A).</summary>
@@ -8,6 +10,12 @@ public enum WidgetCategory
     Tasks            = 3,
     StaffPerformance = 4,
     Risks            = 5,
+
+    /// <summary>WO-2026-12 W-1: the executive portfolio widgets (Appendix A "Portfolio").</summary>
+    Portfolio        = 6,
+
+    /// <summary>WO-2026-12 W-1: the office-action widgets (Appendix A "Office actions", AM-2 / AM-9).</summary>
+    OfficeActions    = 7,
 }
 
 /// <summary>
@@ -36,6 +44,12 @@ public enum WidgetWorkspaceFilter
 
     /// <summary>Not filtered by workspace: plans, objectives and KPIs only.</summary>
     None = 3,
+
+    /// <summary>
+    /// WO-2026-12 W-1: the chosen workspace is the <b>office</b> — the figures cover it, the workspaces under its org unit
+    /// and the projects that unit owns (AM-1), not that one workspace alone. The portfolio widgets.
+    /// </summary>
+    Office = 4,
 }
 
 /// <summary>One option of a <see cref="WidgetSettingType.Choice"/> or <see cref="WidgetSettingType.MultiChoice"/> setting.</summary>
@@ -173,6 +187,60 @@ public static class WidgetCatalog
     public static readonly WidgetSettingDefinition PeriodDays =
         new("periodDays", "Period (days)", WidgetSettingType.Integer, 7, 730, 90);
 
+    // ── WO-2026-12 W-1 settings ──────────────────────────────────────────────
+
+    private static WidgetSettingOption O(string value, string label) => new(value, label);
+
+    /// <summary><c>portfolio.stats</c>: the tiles and their order (Appendix A).</summary>
+    public static readonly WidgetSettingDefinition StatsTiles = WidgetSettingDefinition.SomeOf("tiles", "Tiles",
+        [
+            O(PortfolioWidgetRules.TileActive, "Active projects"),
+            O(PortfolioWidgetRules.TileHealth, "Portfolio health"),
+            O(PortfolioWidgetRules.TileMilestonesOnTime, "Milestones on time"),
+            O(PortfolioWidgetRules.TileBehind, "Behind schedule"),
+            O(PortfolioWidgetRules.TileDoneVsPlan, "Actions done vs plan"),
+            O(PortfolioWidgetRules.TileMilestonesNext30, "Milestones next 30 days"),
+            O(PortfolioWidgetRules.TileOfficeActions, "Office actions open"),
+            O(PortfolioWidgetRules.TileDecisions, "Decisions pending"),
+            O(PortfolioWidgetRules.TileHighRisks, "Active high risks"),
+        ],
+        [
+            PortfolioWidgetRules.TileActive, PortfolioWidgetRules.TileHealth, PortfolioWidgetRules.TileMilestonesOnTime,
+            PortfolioWidgetRules.TileBehind, PortfolioWidgetRules.TileOfficeActions, PortfolioWidgetRules.TileDecisions,
+        ]);
+
+    /// <summary>The columns of <c>portfolio.department-health</c>, in the order chosen (the department and head always show).</summary>
+    public static readonly IReadOnlyList<WidgetSettingOption> DepartmentColumns =
+    [
+        O("type", "Strategic / operational"),
+        O("rag", "RAG mix"),
+        O("doneVsPlan", "Actions done / plan"),
+        O("milestonesNext30", "Milestones next 30 days"),
+        O("milestonesOverdue", "Overdue milestones"),
+        O("officeOpen", "Office actions open"),
+        O("officeOverdue", "Office actions overdue"),
+        O("trend", "Trend"),
+    ];
+
+    public static readonly WidgetSettingDefinition DepartmentHealthColumns = WidgetSettingDefinition.SomeOf(
+        "columns", "Columns", DepartmentColumns, DepartmentColumns.Select(c => c.Value).ToList());
+
+    public static readonly WidgetSettingDefinition ShowOther = WidgetSettingDefinition.Switch("showOther", "Show \"Other\"", true);
+    public static readonly WidgetSettingDefinition IncludeAmber = WidgetSettingDefinition.Switch("includeAmber", "Include amber", true);
+    public static readonly WidgetSettingDefinition ShowAgeing = WidgetSettingDefinition.Switch("showAgeing", "Show ageing", true);
+
+    public const string GroupByType = "type";
+    public const string GroupByClassification = "classification";
+
+    public static readonly WidgetSettingDefinition TypeSplitGroupBy = WidgetSettingDefinition.OneOf("groupBy", "Group by",
+        [O(GroupByType, "Project type"), O(GroupByClassification, "Internal classification")], GroupByType);
+
+    /// <summary>"Days ahead" of <c>portfolio.upcoming-gates</c> (7–90, default 30).</summary>
+    public static readonly WidgetSettingDefinition GatesDaysAhead = new("daysAhead", "Days ahead", WidgetSettingType.Integer,
+        PortfolioWidgetRules.GatesDaysMin, PortfolioWidgetRules.GatesDaysMax, PortfolioWidgetRules.GatesDaysDefault);
+
+    public static readonly WidgetSettingDefinition AllMilestones = WidgetSettingDefinition.Switch("allMilestones", "All milestones", false);
+
     private static readonly WidgetSettingDefinition[] None = [];
 
     private static WidgetDefinition W(
@@ -185,6 +253,8 @@ public static class WidgetCatalog
     private const WidgetCategory Tasks    = WidgetCategory.Tasks;
     private const WidgetCategory Staff    = WidgetCategory.StaffPerformance;
     private const WidgetCategory Risks    = WidgetCategory.Risks;
+    private const WidgetCategory Folio    = WidgetCategory.Portfolio;
+    private const WidgetCategory Office   = WidgetCategory.OfficeActions;
 
     private const string Dash   = WidgetPermissions.DashboardView;
     private const string Plans  = WidgetPermissions.StrategicPlansView;
@@ -194,6 +264,7 @@ public static class WidgetCatalog
 
     private const WidgetWorkspaceFilter ProjectFiguresOnly = WidgetWorkspaceFilter.Partly;
     private const WidgetWorkspaceFilter NotByWorkspace     = WidgetWorkspaceFilter.None;
+    private const WidgetWorkspaceFilter AsOffice           = WidgetWorkspaceFilter.Office;
 
     /// <summary>Every widget, in palette order.</summary>
     public static IReadOnlyList<WidgetDefinition> All { get; } =
@@ -285,6 +356,30 @@ public static class WidgetCatalog
         W("risks.by-rating", Risks, "Active risks", "Active risks (every status but Closed) by rating.", Proj, 1),
         W("risks.top-open",  Risks, "Top active risks",
           "The highest-scored active risks (every status but Closed).", Proj, 2, TopN(8)),
+
+        // ── Portfolio (WO-2026-12 W-1, Appendix A) ──────────────────────────
+        // The F-6 portfolio of one office workspace (AM-1): the chosen workspace is the office. "Actions done" is
+        // ProjectRules.Progress and every "vs plan" compares it with the planned % (AM-11).
+        W("portfolio.stats",             Folio, "Portfolio overview",
+          "Tiles over the office's projects with a RAG: active projects, health, milestones on time, behind schedule, actions done vs plan, milestones next 30 days, office actions, decisions, high risks.",
+          Proj, 3, StatsTiles) with { WorkspaceFilter = AsOffice },
+        W("portfolio.department-health", Folio, "Department health",
+          "Per department: strategic and operational projects, RAG mix, actions done vs plan, milestones, office actions and trend.",
+          Proj, 3, DepartmentHealthColumns, ShowOther) with { WorkspaceFilter = AsOffice },
+        W("portfolio.attention",         Folio, "Red and amber projects",
+          "Red and amber projects, worst first, with their issue, ask and working days behind baseline.",
+          Proj, 2, TopN(5), IncludeAmber) with { WorkspaceFilter = AsOffice },
+        W("portfolio.type-split",        Folio, "Strategic and operational portfolio",
+          "Projects by type: RAG mix, actions done vs plan, behind schedule.",
+          Proj, 1, TypeSplitGroupBy) with { WorkspaceFilter = AsOffice },
+        W("portfolio.upcoming-gates",    Folio, "Gates and key milestones",
+          "Gates and key milestones due in the next days, and overdue ones until done, with their forecast.",
+          Proj, 2, GatesDaysAhead, AllMilestones, TopN(8)) with { WorkspaceFilter = AsOffice },
+
+        // ── Office actions (WO-2026-12 W-1, AM-2 / AM-9) ────────────────────
+        W("office.actions-by-department", Office, "Office actions by department",
+          "Open, overdue, due in 7 days and on-time closure of the office's actions per department, with their age.",
+          Dash, 1, PeriodDays, ShowAgeing) with { WorkspaceFilter = AsOffice },
     ];
 
     private static readonly Dictionary<string, WidgetDefinition> ByKey =

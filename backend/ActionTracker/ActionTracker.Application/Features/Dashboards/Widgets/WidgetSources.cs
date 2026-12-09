@@ -8,6 +8,7 @@ using ActionTracker.Application.Features.Dashboard;
 using ActionTracker.Application.Features.Dashboard.DTOs;
 using ActionTracker.Application.Features.Dashboard.Interfaces;
 using ActionTracker.Application.Features.Dashboards.Portfolio;
+using ActionTracker.Application.Features.Dashboards.Snapshots;
 using ActionTracker.Application.Features.Workspaces.DTOs;
 using ActionTracker.Application.Features.Workspaces.Interfaces;
 using ActionTracker.Application.Helpers;
@@ -36,6 +37,12 @@ public interface IWidgetSources
     /// <summary>The year the strategy widgets measure; null = the current year.</summary>
     int? Year { get; }
 
+    /// <summary>
+    /// WO-2026-12 W-1: <see cref="StaffPerformanceOptions.ActualDatesReliableFrom"/> — the first actual end judged on time or
+    /// late (D-5), for a widget that applies the staff measures to its own rows.
+    /// </summary>
+    DateTime? ActualDatesReliableFrom { get; }
+
     Task<ActionItemsDashboardDto> ActionItemsAsync(int trendWeeks, CancellationToken ct);
     Task<MyActionsDashboardDto> MyActionsAsync(CancellationToken ct);
     Task<ProjectsDashboardDto> ProjectsAsync(CancellationToken ct);
@@ -59,6 +66,13 @@ public interface IWidgetSources
     /// portfolio widget (<see cref="IPortfolioWidgetProvider"/>) have it; any other call is a programming error.
     /// </summary>
     Task<PortfolioData> PortfolioDataAsync(PortfolioPeriod? period, CancellationToken ct);
+
+    /// <summary>
+    /// WO-2026-12 W-1: the previous week's snapshot (F-7) of each given project the viewer sees — read through
+    /// <see cref="IProjectSnapshotReader"/> over the widget's covered scope; a project without one is absent (no trend).
+    /// Portfolio widgets only, like <see cref="PortfolioDataAsync"/>.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, ProjectSnapshotDto>> PreviousWeekAsync(IReadOnlyCollection<Guid> projectIds, CancellationToken ct);
 }
 
 /// <summary>Creates the <see cref="IWidgetSources"/> of one (narrowing, year) — and, for portfolio widgets, one portfolio input.</summary>
@@ -77,20 +91,22 @@ public sealed class WidgetSourceFactory : IWidgetSourceFactory
     private readonly ITagSchemaState _tagSchema;
     private readonly StaffPerformanceOptions _staff;
     private readonly IPortfolioSource? _portfolio;
+    private readonly IProjectSnapshotReader? _snapshots;
 
     public WidgetSourceFactory(
         IAppDbContext db, IDashboardAnalyticsService analytics, IWorkspaceAccessResolver access,
         IWorkspaceService workspaces, IActionItemService actions, ITagSchemaState tagSchema,
-        IOptions<StaffPerformanceOptions> staff, IPortfolioSource? portfolio = null)
+        IOptions<StaffPerformanceOptions> staff, IPortfolioSource? portfolio = null, IProjectSnapshotReader? snapshots = null)
     {
         _db = db; _analytics = analytics; _access = access; _workspaces = workspaces; _actions = actions; _tagSchema = tagSchema;
         _staff = staff.Value;
         _portfolio = portfolio;
+        _snapshots = snapshots;
     }
 
     public IWidgetSources Create(DashboardNarrowing? narrowing, int? year, PortfolioInput? portfolio = null) =>
         new WidgetSources(_db, _analytics, _access, _workspaces, _actions, _tagSchema, narrowing, year, _staff,
-            _portfolio, portfolio);
+            _portfolio, portfolio, _snapshots);
 }
 
 internal sealed class WidgetSources : IWidgetSources
@@ -104,6 +120,7 @@ internal sealed class WidgetSources : IWidgetSources
     private readonly StaffPerformanceOptions _staff;
     private readonly IPortfolioSource? _portfolioSource;
     private readonly PortfolioInput? _portfolio;
+    private readonly IProjectSnapshotReader? _snapshots;
 
     /// <summary>Computed sources by key — sequential use only (one DbContext).</summary>
     private readonly Dictionary<string, object> _cache = new();
@@ -112,18 +129,20 @@ internal sealed class WidgetSources : IWidgetSources
         IAppDbContext db, IDashboardAnalyticsService analytics, IWorkspaceAccessResolver access,
         IWorkspaceService workspaces, IActionItemService actions, ITagSchemaState tagSchema,
         DashboardNarrowing? narrowing, int? year, StaffPerformanceOptions staff,
-        IPortfolioSource? portfolioSource = null, PortfolioInput? portfolio = null)
+        IPortfolioSource? portfolioSource = null, PortfolioInput? portfolio = null, IProjectSnapshotReader? snapshots = null)
     {
         _db = db; _analytics = analytics; _access = access; _workspaces = workspaces; _actions = actions; _tagSchema = tagSchema;
         _staff = staff;
         _portfolioSource = portfolioSource;
         _portfolio = portfolio;
+        _snapshots = snapshots;
         Narrowing = narrowing;
         Year = year;
     }
 
     public DashboardNarrowing? Narrowing { get; }
     public int? Year { get; }
+    public DateTime? ActualDatesReliableFrom => _staff.ActualDatesReliableFrom;
 
     /// <summary>
     /// Computes a source once. A failure is remembered too (WO-2026-11 D-3): the other widgets that read
@@ -180,6 +199,16 @@ internal sealed class WidgetSources : IWidgetSources
         var within = period ?? request.Period;
         return Once($"portfolio-set:{within?.Key ?? "current-quarter"}",
             () => request.ComputeOnceAsync(_portfolioSource, _portfolio.Covered, _portfolio.Office, within, ct));
+    }
+
+    public Task<IReadOnlyDictionary<Guid, ProjectSnapshotDto>> PreviousWeekAsync(
+        IReadOnlyCollection<Guid> projectIds, CancellationToken ct)
+    {
+        if (_snapshots is null || _portfolio is null)
+            throw new InvalidOperationException(
+                "The previous week's snapshots are read only by portfolio widgets (IPortfolioWidgetProvider).");
+        var ids = projectIds.Distinct().OrderBy(id => id).ToList();
+        return Once($"previous-week:{string.Join(",", ids)}", () => _snapshots.GetPreviousWeekAsync(ids, _portfolio.Covered, ct));
     }
 
     /// <summary>

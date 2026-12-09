@@ -85,6 +85,13 @@ describe('WidgetHostComponent', () => {
       }
     });
 
+    it('WO-2026-12 W-1: a portfolio widget says the workspace chosen is the office', () => {
+      for (const key of [...WIDGET_REGISTRY.keys()].filter(k => k.startsWith('portfolio.') || k.startsWith('office.'))) {
+        expect(notes(shown(key, 'office'))).withContext(key)
+          .toEqual(["The workspace chosen is the office: its departments' workspaces count too"]);
+      }
+    });
+
     it('says nothing when it follows, or when the page has no workspace to choose', () => {
       for (const key of WIDGET_REGISTRY.keys()) {
         expect(notes(shown(key, 'follows'))).withContext(key).toEqual([]);

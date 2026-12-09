@@ -57,6 +57,9 @@ public sealed class PortfolioData
     public int SystemAmberFromWorkingDays { get; init; }
     public int SystemRedAboveWorkingDays { get; init; }
 
+    /// <summary>WO-2026-12 W-1: <c>Portfolio:DecisionOldAfterDays</c> — what "old" means in <see cref="PortfolioProjectRow.DecisionsOld"/>.</summary>
+    public int DecisionOldAfterDays { get; init; }
+
     public List<PortfolioProjectRow> Projects { get; init; } = new();
     public List<PortfolioDepartmentRow> Departments { get; init; } = new();
 
@@ -248,6 +251,32 @@ public sealed class PortfolioProjectRow
 
     /// <summary>"None" until F-7 has two weekly snapshots.</summary>
     public string Trend { get; init; } = string.Empty;
+
+    /// <summary>WO-2026-12 W-1: the highest-scored active risk or issue (the order of <c>risks.top-open</c>); null when none.</summary>
+    public PortfolioRiskRef? TopRisk { get; init; }
+
+    /// <summary>WO-2026-12 W-1: the oldest pending decision (<c>DecisionRules</c>); null when none.</summary>
+    public PortfolioDecisionRef? OldestPendingDecision { get; init; }
+}
+
+/// <summary>A project's highest-scored active risk or issue (WO-2026-12 W-1).</summary>
+public sealed class PortfolioRiskRef
+{
+    public Guid Id { get; init; }
+    public string Code { get; init; } = string.Empty;
+    public string Title { get; init; } = string.Empty;
+    public string Kind { get; init; } = string.Empty;
+    public string RatingLabel { get; init; } = string.Empty;
+    public int Score { get; init; }
+}
+
+/// <summary>A project's oldest pending decision (WO-2026-12 W-1).</summary>
+public sealed class PortfolioDecisionRef
+{
+    public Guid Id { get; init; }
+    public string Code { get; init; } = string.Empty;
+    public string Title { get; init; } = string.Empty;
+    public DateTime RaisedAt { get; init; }
 }
 
 /// <summary>A project's next open milestone.</summary>
@@ -305,6 +334,10 @@ public sealed class PortfolioOfficeActionRow
     public DateTime CreatedAt { get; init; }
     public bool IsOpen { get; init; }
     public bool IsOverdue { get; init; }
+
+    /// <summary>WO-2026-12 W-1: the actual end and whether it has an assignee — what the on-time closure rule reads.</summary>
+    public DateTime? ActualEndDate { get; init; }
+    public bool HasAssignee { get; init; }
 }
 
 /// <summary>

@@ -10,7 +10,7 @@ import {
 export type DashboardTargetTypeName = 'role' | 'user' | 'group' | 'everyone';
 
 /** `WidgetCategory` as the API sends it — the palette groups. */
-export type WidgetCategoryName = 'strategy' | 'projects' | 'tasks' | 'staffPerformance' | 'risks';
+export type WidgetCategoryName = 'strategy' | 'projects' | 'tasks' | 'staffPerformance' | 'risks' | 'portfolio' | 'officeActions';
 
 /** An assignment or audience row with the name of what it points at. */
 export interface DashboardTargetView {

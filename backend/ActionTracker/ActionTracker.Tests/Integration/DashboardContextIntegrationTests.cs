@@ -22,7 +22,11 @@ public class DashboardContextIntegrationTests : DashboardWidgetTestBase, IClassF
 {
     public DashboardContextIntegrationTests(ActionTrackerWebApplicationFactory factory) : base(factory) { }
 
-    private static readonly string[] AllKeys = WidgetCatalog.All.Select(d => d.Key).ToArray();
+    /// <summary>
+    /// Every catalogue widget but the portfolio ones (WO-2026-12 W-1): those are what the values narrow, also on a dashboard
+    /// without context settings (<c>DashboardContextDataTests</c>, <see cref="PortfolioWidgetsIntegrationTests"/>).
+    /// </summary>
+    private static readonly string[] AllKeys = WidgetCatalog.All.Select(d => d.Key).Except(PortfolioKeys).ToArray();
 
     private async Task<string> BodyAsync(string url, Session s, HttpStatusCode expected = HttpStatusCode.OK)
     {

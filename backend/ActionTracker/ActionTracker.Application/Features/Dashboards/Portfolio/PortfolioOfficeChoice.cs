@@ -11,6 +11,11 @@ public sealed record PortfolioOfficeDecision(string State, Guid? WorkspaceId, bo
 /// workspace the selector offers. Several offered and none chosen: <see cref="PortfolioStates.ChooseWorkspace"/>
 /// (the dashboard shows the picker instead of figures); none at all: <see cref="PortfolioStates.NoWorkspace"/>.
 /// <para>
+/// WO-2026-12 W-1 (DB-1's rule): a chosen workspace must be one the selector offers — one outside the dashboard's links
+/// is <see cref="PortfolioStates.WorkspaceUnavailable"/>, exactly like an id that does not exist; the pin is not checked
+/// against the offered workspaces (an administrator's setting).
+/// </para>
+/// <para>
 /// Decided once per request and only when a portfolio widget asks — the pin and the offered workspaces are read
 /// lazily, so a dashboard without portfolio widgets runs no extra query. Whether the viewer may see the workspace
 /// is decided afterwards by <c>IOfficeScopeService</c> (unseen = <see cref="PortfolioStates.WorkspaceUnavailable"/>).
@@ -40,17 +45,20 @@ public sealed class PortfolioOfficeChoice
     {
         if (_decision is { } known) return known;
         var pinned = await _pinned(ct);
-        _decision = pinned is not null || _chosen is not null
+        _decision = pinned is not null
             ? Decide(pinned, _chosen, Array.Empty<Guid>())
-            : Decide(null, null, await _offered(ct));
+            : Decide(null, _chosen, await _offered(ct));
         return _decision;
     }
 
-    /// <summary>R1 as a pure rule: pinned › chosen › the only one offered.</summary>
+    /// <summary>R1 as a pure rule: pinned › chosen (when offered) › the only one offered.</summary>
     public static PortfolioOfficeDecision Decide(Guid? pinned, Guid? chosen, IReadOnlyCollection<Guid> offered)
     {
         if (pinned is { } p) return new(PortfolioStates.Ready, p, IsPinned: true);
-        if (chosen is { } c) return new(PortfolioStates.Ready, c, IsPinned: false);
+        if (chosen is { } c)
+            return offered.Contains(c)
+                ? new(PortfolioStates.Ready, c, IsPinned: false)
+                : new(PortfolioStates.WorkspaceUnavailable, null, IsPinned: false);
         var distinct = offered.Distinct().ToList();
         return distinct.Count switch
         {

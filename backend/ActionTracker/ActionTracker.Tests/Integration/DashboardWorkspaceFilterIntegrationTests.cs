@@ -145,9 +145,12 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
         foreach (var d in WidgetCatalog.All)
             said[d.Key].Should().Be(d.WorkspaceFilter switch
             {
-                WidgetWorkspaceFilter.Follows => "follows", WidgetWorkspaceFilter.Partly => "partly", _ => "none",
+                WidgetWorkspaceFilter.Follows => "follows", WidgetWorkspaceFilter.Partly => "partly",
+                WidgetWorkspaceFilter.Office => "office", _ => "none",
             }, d.Key);
-        said.Count(x => x.Value != "follows").Should().Be(5, "strategy.stats and objectives-ranked partly; kpi-health, kpis-weakest, plans not");
+        said.Count(x => x.Value != "follows").Should().Be(11,
+            "strategy.stats and objectives-ranked partly; kpi-health, kpis-weakest, plans not; the six W-1 widgets take it as the office");
+        said.Where(x => x.Value == "office").Select(x => x.Key).Should().BeEquivalentTo(PortfolioFigureChecks.Keys);
     }
 
     // ── Figure = list, with a workspace chosen ───────────────────────────────
@@ -400,7 +403,19 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
         },
         ["strategy.projects"] = (t, c) => t.ProjectLevelsAsync(c, "strategy.projects", Arr(DataOf(c.Batch, "strategy.projects"), "projectRows")),
         ["strategy.plans"]    = (_, _) => Task.FromResult(0),   // the plan rows it shows are the rows it opens; a plan row leads to its page
+
+        // WO-2026-12 W-1: the chosen workspace is the office (AM-1); project and milestone figures against the widget's own
+        // rows, office actions through /items with createdByOfficeOf and the department (PortfolioFigureChecks).
+        ["portfolio.stats"]              = (t, c) => t.PortfolioAsync(c, "portfolio.stats"),
+        ["portfolio.department-health"]  = (t, c) => t.PortfolioAsync(c, "portfolio.department-health"),
+        ["portfolio.attention"]          = (t, c) => t.PortfolioAsync(c, "portfolio.attention"),
+        ["portfolio.type-split"]         = (t, c) => t.PortfolioAsync(c, "portfolio.type-split"),
+        ["portfolio.upcoming-gates"]     = (t, c) => t.PortfolioAsync(c, "portfolio.upcoming-gates"),
+        ["office.actions-by-department"] = (t, c) => t.PortfolioAsync(c, "office.actions-by-department"),
     };
+
+    private Task<int> PortfolioAsync(Ctx c, string key) =>
+        PortfolioFigureChecks.CheckAsync(key, DataOf(c.Batch, key), (k, query) => ItemsAsync(c, k, query));
 
     private static readonly HashSet<string> OpensNoList =
         ["actions.created-vs-completed", "projects.portfolio", "projects.behind-baseline", "strategy.plans"];
@@ -462,19 +477,22 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
         {
             var asHidden = await BodyAsync($"/api/dashboards/{board}/data?workspaceId={hidden}", w.Admin);
             var asMadeUp = await BodyAsync($"/api/dashboards/{board}/data?workspaceId={madeUp}", w.Admin);
+            foreach (var (a, b) in Arr(JsonNode.Parse(asHidden)!["data"], "widgets").Zip(Arr(JsonNode.Parse(asMadeUp)!["data"], "widgets")))
+                a!.ToJsonString().Should().Be(b!.ToJsonString(), a["widgetKey"]!.GetValue<string>());
             asHidden.Should().Be(asMadeUp, "a hidden workspace is answered like one that does not exist");
             asHidden.Should().NotContain(hidden.ToString()).And.NotContain($"Vault {w.Suffix}");
             Options(JsonNode.Parse(asHidden)!["data"]!).Should().NotContain(hidden);
             Int(DataOf(JsonNode.Parse(asHidden)!["data"]!, "actions.stats"), "total").Should().Be(0);
 
-            foreach (var key in new[] { "actions.stats", "projects.stats", "strategy.projects", "staff.scorecard" })
+            foreach (var key in new[] { "actions.stats", "projects.stats", "strategy.projects", "staff.scorecard" }.Concat(PortfolioFigureChecks.Keys))
             {
                 var widget = widgetIds[key];
                 (await BodyAsync($"/api/dashboards/{board}/widgets/{widget}/data?workspaceId={hidden}", w.Admin))
                     .Should().Be(await BodyAsync($"/api/dashboards/{board}/widgets/{widget}/data?workspaceId={madeUp}", w.Admin), key);
             }
-            (await BodyAsync($"/api/dashboards/{board}/widgets/{widgetIds["actions.stats"]}/items?workspaceId={hidden}", w.Admin))
-                .Should().Be(await BodyAsync($"/api/dashboards/{board}/widgets/{widgetIds["actions.stats"]}/items?workspaceId={madeUp}", w.Admin));
+            foreach (var key in new[] { "actions.stats", "portfolio.stats", "office.actions-by-department" })
+                (await BodyAsync($"/api/dashboards/{board}/widgets/{widgetIds[key]}/items?workspaceId={hidden}", w.Admin))
+                    .Should().Be(await BodyAsync($"/api/dashboards/{board}/widgets/{widgetIds[key]}/items?workspaceId={madeUp}", w.Admin), key);
         }
     }
 }

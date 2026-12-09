@@ -4,25 +4,26 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { DashboardWidget } from './dashboard-widget';
-import { WIDGET_CATALOG, catalogEntry, isValidSetting, settingField, settingValue } from './widget-catalog';
+import { WIDGET_CATALOG, catalogEntry, settingField, settingProblem, settingValue } from './widget-catalog';
 import { WIDGET_REGISTRY, widgetRegistration } from './widget-registry';
 
 // WO-2026-11 D-2. widget-catalog.json is the client's copy of WidgetCatalog.cs; the backend
 // test WidgetCatalogClientCopyTests keeps the two equal.
 describe('Widget catalogue and registry (WO-2026-11 D-2)', () => {
-  it('the catalogue copy holds the 35 keys once each, spans 1–3, defaults inside their range', () => {
-    expect(WIDGET_CATALOG.length).toBe(35);
-    expect(new Set(WIDGET_CATALOG.map(e => e.key)).size).toBe(35);
+  it('the catalogue copy holds the 41 keys once each, spans 1–3, defaults inside their range', () => {
+    // 35 since D-5; WO-2026-12 W-1 added the six portfolio overview keys.
+    expect(WIDGET_CATALOG.length).toBe(41);
+    expect(new Set(WIDGET_CATALOG.map(e => e.key)).size).toBe(41);
     for (const e of WIDGET_CATALOG) {
       expect(e.defaultColSpan).withContext(e.key).toBeGreaterThanOrEqual(1);
       expect(e.defaultColSpan).withContext(e.key).toBeLessThanOrEqual(3);
-      for (const s of e.settings) expect(isValidSetting(s, s.default)).withContext(`${e.key}.${s.name}`).toBeTrue();
+      for (const s of e.settings) expect(settingProblem(s, s.default)).withContext(`${e.key}.${s.name}`).toBeNull();
     }
   });
 
   it('has a widget for every catalogue key (the three D-5 staff widgets too), in catalogue order', () => {
     expect([...WIDGET_REGISTRY.keys()]).toEqual(WIDGET_CATALOG.map(e => e.key));
-    expect(WIDGET_REGISTRY.size).toBe(35);
+    expect(WIDGET_REGISTRY.size).toBe(41);
     for (const k of ['staff.on-time-ranking', 'staff.overdue-by-person', 'staff.scorecard'])
       expect(widgetRegistration(k)).withContext(k).not.toBeNull();
     expect(widgetRegistration('no.such-key')).toBeNull();

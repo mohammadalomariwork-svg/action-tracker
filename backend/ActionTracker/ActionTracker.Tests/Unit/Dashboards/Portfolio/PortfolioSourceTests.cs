@@ -383,13 +383,35 @@ public class PortfolioSourceTests : PortfolioTestData
     }
 
     [Fact]
-    public async Task A_pin_or_a_choice_never_reads_the_offered_workspaces()
+    public async Task A_pin_never_reads_the_offered_workspaces()
     {
         var offeredReads = 0;
-        var choice = new PortfolioOfficeChoice(_ => Task.FromResult<Guid?>(null), SubA,
+        var choice = new PortfolioOfficeChoice(_ => Task.FromResult<Guid?>(Office), SubA,
             _ => { offeredReads++; return Task.FromResult<IReadOnlyList<Guid>>([]); });
 
-        (await choice.DecideAsync(default)).WorkspaceId.Should().Be(SubA);
+        (await choice.DecideAsync(default)).Should().Be(new PortfolioOfficeDecision(PortfolioStates.Ready, Office, IsPinned: true));
         offeredReads.Should().Be(0);
+    }
+
+    /// <summary>
+    /// WO-2026-12 W-1 (DB-1's rule): a chosen workspace is the office only when the selector offers it — one outside the
+    /// dashboard's links (or hidden, or made up) is unavailable, and answered alike.
+    /// </summary>
+    [Fact]
+    public async Task A_choice_is_the_office_only_when_the_selector_offers_it()
+    {
+        PortfolioOfficeChoice Choice(Guid chosen, params Guid[] offered) =>
+            new(_ => Task.FromResult<Guid?>(null), chosen, _ => Task.FromResult<IReadOnlyList<Guid>>(offered));
+
+        (await Choice(SubA, Office, SubA).DecideAsync(default)).Should().Be(new PortfolioOfficeDecision(PortfolioStates.Ready, SubA, false));
+        (await Choice(SubA, Office).DecideAsync(default)).Should().Be(new PortfolioOfficeDecision(PortfolioStates.WorkspaceUnavailable, null, false));
+        (await Choice(SubA).DecideAsync(default)).State.Should().Be(PortfolioStates.WorkspaceUnavailable);
+
+        var notOffered = await ComputeAsync(Exec, chosen: SubA, offered: [Office]);
+        var madeUp     = await ComputeAsync(Exec, chosen: Guid.NewGuid(), offered: [Office]);
+        System.Text.Json.JsonSerializer.Serialize(notOffered)
+            .Should().Be(System.Text.Json.JsonSerializer.Serialize(madeUp), "the clock is fixed");
+        notOffered.State.Should().Be(PortfolioStates.WorkspaceUnavailable);
+        notOffered.Office.Should().BeNull();
     }
 }

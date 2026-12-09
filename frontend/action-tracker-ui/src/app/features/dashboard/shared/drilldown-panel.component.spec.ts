@@ -48,6 +48,18 @@ describe('DrilldownPanelComponent — where an action list comes from (WO-2026-1
     expect(mine.request.params.get('openOnly')).toBe('true');
     mine.flush({ success: true, data: page });
   });
+
+  it("WO-2026-12 W-1: a list's own department wins over the page's; the page's other values stay", () => {
+    const f = TestBed.createComponent(DrilldownPanelComponent);
+    f.componentRef.setInput('context', { departmentId: 'PAGE-DEPT', period: 'thisYear' });
+    f.componentRef.setInput('request', { kind: 'actions', scope: 'all', title: 'x', filter: { openOnly: true },
+      widget: { dashboardId: 'D1', widgetId: 'W9' }, context: { departmentId: 'ROW-DEPT' } } as DrilldownRequest);
+    f.detectChanges();
+    const req = http.expectOne(r => r.url.endsWith('/dashboards/D1/widgets/W9/items'));
+    expect(req.request.params.get('departmentId')).toBe('ROW-DEPT');
+    expect(req.request.params.get('period')).toBe('thisYear');
+    req.flush({ success: true, data: page });
+  });
 });
 
 describe('DrilldownPanelComponent — badges read the JSON the API sends', () => {

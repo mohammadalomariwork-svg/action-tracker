@@ -14,8 +14,9 @@ describe('widget-catalog setting rules (WO-2026-12 F-6)', () => {
   it('reads the type; a whole number of the client copy has none, the API writes "integer"', () => {
     expect([topN, showDone, groupBy, columns].map(settingType)).toEqual(['integer', 'boolean', 'choice', 'multiChoice']);
     expect(settingType({ name: 'n', label: 'N', min: 1, max: 9, default: 3 })).toBe('integer');
-    expect(WIDGET_CATALOG.flatMap(e => e.settings).every(s => settingType(s) === 'integer'))
-      .withContext('no catalogue widget uses the new types yet').toBeTrue();
+    // WO-2026-12 W-1: the portfolio widgets are the first to use the three F-6 types.
+    expect([...new Set(WIDGET_CATALOG.flatMap(e => e.settings).map(settingType))].sort())
+      .toEqual(['boolean', 'choice', 'integer', 'multiChoice']);
   });
 
   it('accepts what the server accepts', () => {

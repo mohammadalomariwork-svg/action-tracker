@@ -45,6 +45,8 @@ public class ActionItemFilterDto
     public string? DueBucket { get; set; }
     /// <summary>Age window for open items (days since creation): 0-7 | 8-30 | 31-90 | 90+.</summary>
     public string? AgeBucket { get; set; }
+    /// <summary>WO-2026-12 W-1: office ageing window for open items (days since creation): 0-7 | 8-30 | 31-60 | 60+.</summary>
+    public string? OfficeAgeBucket { get; set; }
 
     public int PageNumber { get; set; } = 1;
 

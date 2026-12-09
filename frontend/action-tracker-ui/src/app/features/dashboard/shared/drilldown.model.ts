@@ -1,5 +1,5 @@
 import { ActionItemFilter } from '../../../core/models/action-item.model';
-import { StaffMeasure, WidgetRef } from '../../../models/dashboard-widget.model';
+import { DashboardContextValues, StaffMeasure, WidgetRef } from '../../../models/dashboard-widget.model';
 
 /** Colour role for a badge or bar in a drill-down row. */
 export type DrillTone = 'brand' | 'good' | 'warn' | 'bad' | 'neutral';
@@ -33,6 +33,8 @@ export interface DrillRow {
   progressLabel?: string;
   /** Where the row leads — its details page. Null: a row that only leads a level down (a person's figure). */
   link: unknown[] | null;
+  /** WO-2026-12 W-1: the page's query, e.g. a project's Decisions view (`{ view: 'decisions' }`). */
+  linkQuery?: Record<string, string>;
   /** WO-2026-11 D-5: a deeper level, opened inside the drawer. */
   next?: DrillNext;
 }
@@ -67,6 +69,11 @@ export interface ActionDrill extends DrillBase {
   groupByStatus?: boolean;
   /** WO-2026-11 D-5: the items behind a staff figure (needs `widget`; the period is the one stored on it). */
   measure?: StaffMeasure;
+  /**
+   * WO-2026-12 W-1: dashboard context values of this list only, over the page's (a department row's figure lists that
+   * department's items). Applies to a widget's route only.
+   */
+  context?: DashboardContextValues;
 }
 
 /** Everything else is small enough that the dashboard already holds the rows. */

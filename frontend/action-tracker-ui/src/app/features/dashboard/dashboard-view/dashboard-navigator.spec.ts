@@ -92,6 +92,30 @@ describe('DashboardNavigator (WO-2026-12 F-8)', () => {
     expect(navigate).toHaveBeenCalledWith(['/dashboard', D1], { queryParams: { dept: A1 }, replaceUrl: false });
   });
 
+  it('WO-2026-12 W-1: a type row sets, then clears, the type filter in place; only where the filter bar offers it', () => {
+    expect(nav.typeFilterOffered()).toBeTrue();
+    expect(nav.projectType()).toBe('Strategic');
+    nav.setProjectType('Operational');
+    const [commands, extras] = navigate.calls.mostRecent().args;
+    expect(commands).toEqual(['/dashboard', D1]);
+    expect(extras.queryParams).toEqual({ ws: WS, type: 'Operational', rag: 'Red', period: 'thisYear' });
+    expect(extras.replaceUrl).withContext('the same view filtered differently').toBeTrue();
+    nav.setProjectType(null);
+    expect(navigate.calls.mostRecent().args[1].queryParams).toEqual({ ws: WS, rag: 'Red', period: 'thisYear' });
+
+    navigate.calls.reset();
+    dashboard.set(fx.viewPlain);
+    expect(nav.typeFilterOffered()).toBeFalse();
+    nav.setProjectType('Operational');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('WO-2026-12 W-1: a department drill is offered with a department target or a dashboard that uses the context', () => {
+    expect(nav.departmentDrillOffered()).toBeTrue();
+    dashboard.set(fx.viewPlain);
+    expect(nav.departmentDrillOffered()).toBeFalse();
+  });
+
   it('before a page is attached, nothing happens', () => {
     const fresh = TestBed.runInInjectionContext(() => new DashboardNavigator());
     fresh.open({ kind: 'dashboard', target: 'department', departmentId: A1 });

@@ -4,10 +4,14 @@ import {
   ProjectRowsData, ProjectsByClassificationData, ProjectsStatsData, StrategyKpiHealthData, StrategyKpisData,
   StrategyObjectivesData, StrategyPlansData, StrategyProjectsData, StrategyStatsData, TeamData, WidgetKey,
 } from '../../../models/dashboard-widget.model';
+import {
+  PortfolioAttentionData, PortfolioDepartmentHealthData, PortfolioStatsData, PortfolioTypeSplitData,
+  PortfolioUpcomingGatesData, PortfolioWidgetFrame,
+} from '../../../models/portfolio-widget.model';
 import { underWay } from './project-groups';
 
 /** Widgets that speak of the same records: their panels say "nothing to report yet" together. */
-export type EmptyGroupKey = 'actions' | 'projects' | 'strategy';
+export type EmptyGroupKey = 'actions' | 'projects' | 'strategy' | 'portfolio';
 
 export interface EmptyGroupMessage {
   icon: string;
@@ -21,6 +25,7 @@ export const EMPTY_GROUPS: Readonly<Record<EmptyGroupKey, EmptyGroupMessage>> = 
   projects: { icon: 'bi bi-kanban',   text: 'No projects to report on yet.' },
   strategy: { icon: 'bi bi-bullseye', text: 'There are no strategic plans in your scope yet.',
               link: { label: 'Go to Strategy', route: '/strategy' } },
+  portfolio: { icon: 'bi bi-building', text: 'No projects of this office to report on yet.' },
 };
 
 /** A widget without a rule always speaks for itself (My Actions, Team Activity, Recent Items, the risk panels). */
@@ -62,7 +67,21 @@ const RULES: Partial<Record<WidgetKey, EmptyRule<any>>> = {
   'strategy.kpis-weakest':        { group: 'strategy', empty: (d: StrategyKpisData) => d.kpiRows.length === 0 },
   'strategy.projects':            { group: 'strategy', empty: (d: StrategyProjectsData) => d.projectRows.length === 0 },
   'strategy.plans':               { group: 'strategy', empty: (d: StrategyPlansData) => d.planRows.length === 0, none: (d: StrategyPlansData) => d.planRows.length === 0 },
+
+  // WO-2026-12 W-1: only a Ready portfolio can be empty — otherwise each widget shows the office's sentence. The office
+  // actions speak for themselves (an office may have actions and no project).
+  'portfolio.stats':              { group: 'portfolio', none: (d: PortfolioStatsData) => ready(d) && d.projects.length === 0 },
+  'portfolio.department-health':  { group: 'portfolio', empty: (d: PortfolioDepartmentHealthData) => ready(d) && d.departments.length === 0,
+                                    none: (d: PortfolioDepartmentHealthData) => ready(d) && d.projects.length === 0 },
+  'portfolio.attention':          { group: 'portfolio', empty: (d: PortfolioAttentionData) => ready(d) && d.rows.length === 0 },
+  'portfolio.type-split':         { group: 'portfolio', empty: (d: PortfolioTypeSplitData) => ready(d) && d.rows.length === 0,
+                                    none: (d: PortfolioTypeSplitData) => ready(d) && d.projects.length === 0 },
+  'portfolio.upcoming-gates':     { group: 'portfolio', empty: (d: PortfolioUpcomingGatesData) => ready(d) && d.milestones.length === 0 },
 };
+
+function ready(data: PortfolioWidgetFrame): boolean {
+  return data.state === 'Ready';
+}
 
 function noCount(slices: readonly { count: number }[]): boolean {
   return slices.every(s => s.count === 0);

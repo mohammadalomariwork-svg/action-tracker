@@ -134,6 +134,19 @@
   --badge-muted-on-tint: #B8C4D8;       // grey 4.9 on a hovered row (--t2 is 4.46 there)
   --badge-err-on-tint:   var(--err-on-tint);  // red 5.1
 
+  // WO-2026-12 W-1: RAG — the one set every portfolio widget uses (chip text and dot on a tint of its own tone,
+  // `--rag-*-r` for that tint, `--rag-*-fill` for bars and mix segments). Text: the drawer tones, which pass on a
+  // card, in the drawer and on a hovered row (figures above). Always shown with its word, never colour alone.
+  --rag-red:        var(--err-on-tint);
+  --rag-amber:      var(--drawer-warn-on-tint);
+  --rag-green:      var(--drawer-ok-on-tint);
+  --rag-red-r:      var(--errr);
+  --rag-amber-r:    var(--warnr);
+  --rag-green-r:    var(--okr);
+  --rag-red-fill:   rgb(var(--errr));
+  --rag-amber-fill: rgb(var(--warnr));
+  --rag-green-fill: rgb(var(--okr));
+
   // Backdrop strengths (see _background.scss)
   --bgx-royal: 0.20;
   --bgx-sky:   0.09;
@@ -229,6 +242,17 @@
 
   --badge-muted-on-tint: var(--t2);
   --badge-err-on-tint:   #991B1B;       // red badge 6.6 / 6.0
+
+  // WO-2026-12 W-1: RAG (see the dark block). Text: the tones that pass on hovered table rows, the strongest tint.
+  --rag-red:        var(--badge-err-on-tint);
+  --rag-amber:      var(--warn);
+  --rag-green:      var(--ok-on-tint);
+  --rag-red-r:      var(--errr);
+  --rag-amber-r:    var(--warnr);
+  --rag-green-r:    var(--okr);
+  --rag-red-fill:   rgb(var(--errr));
+  --rag-amber-fill: rgb(var(--warnr));
+  --rag-green-fill: rgb(var(--okr));
 
   --bgx-royal: 0.05;
   --bgx-sky:   0.10;

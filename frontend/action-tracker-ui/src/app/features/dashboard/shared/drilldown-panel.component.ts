@@ -14,7 +14,7 @@ import { ActionItemStatusCount, DashboardContextValues, DrillKpiMeasures } from 
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
 import { PriorityBadgeComponent } from '../../../shared/components/priority-badge/priority-badge.component';
 import { actionDueNote, actionDueTone } from '../../../shared/utils/action-due.util';
-import { DrillNext, DrillRow, DrilldownRequest, needsWidget } from './drilldown.model';
+import { ActionDrill, DrillNext, DrillRow, DrilldownRequest, needsWidget } from './drilldown.model';
 import { kpiActualRow, kpiTargetRow, milestoneLevelRow, subItemRow } from '../widgets/drill-levels';
 
 const PAGE_SIZE = 20;
@@ -203,7 +203,7 @@ export class DrilldownPanelComponent {
     level.loading.set(true);
     level.failed.set(false);
     // A stored dashboard's widget lists through its scoped route (WO-2026-11 D-2).
-    const call = req.widget ? this.widgetSvc.getItems(req.widget, filter, req.scope === 'mine', req.measure, this.context())
+    const call = req.widget ? this.widgetSvc.getItems(req.widget, filter, req.scope === 'mine', req.measure, this.contextOf(req))
       : req.scope === 'mine' ? this.actionSvc.getMyActions(filter) : this.actionSvc.getAll(filter);
 
     call.subscribe({
@@ -229,7 +229,7 @@ export class DrilldownPanelComponent {
     const req = level.request;
     if (req.kind !== 'actions' || !req.widget) return;
     const token = level.token;
-    this.widgetSvc.getStatusCounts(req.widget, this.filterOf(level, 1), req.scope === 'mine', req.measure, this.context()).subscribe({
+    this.widgetSvc.getStatusCounts(req.widget, this.filterOf(level, 1), req.scope === 'mine', req.measure, this.contextOf(req)).subscribe({
       next: groups => { if (token === level.token) level.groups.set(groups); },
       error: () => {
         if (token !== level.token) return;
@@ -237,6 +237,11 @@ export class DrilldownPanelComponent {
         level.failed.set(true);
       },
     });
+  }
+
+  /** The page's context with the list's own values over it (WO-2026-12 W-1: a department row's figure). */
+  private contextOf(req: ActionDrill): DashboardContextValues {
+    return req.context ? { ...this.context(), ...req.context } : this.context();
   }
 
   private loadMilestones(level: Level): void {

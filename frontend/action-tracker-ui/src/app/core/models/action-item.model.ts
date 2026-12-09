@@ -284,6 +284,8 @@ export interface ActionItemFilter {
   dueBucket?: string;
   /** 0-7 | 8-30 | 31-90 | 90+ (days since creation) */
   ageBucket?: string;
+  /** WO-2026-12 W-1: the office ageing windows 0-7 | 8-30 | 31-60 | 60+ (days since creation, open items). */
+  officeAgeBucket?: string;
   /** Tag filter (WO-2026-11 A-5): items with any of these tag ids. Needs ActionItems.View. */
   tagIds?: string[];
   /** WO-2026-12 F-5: only items of this source. */

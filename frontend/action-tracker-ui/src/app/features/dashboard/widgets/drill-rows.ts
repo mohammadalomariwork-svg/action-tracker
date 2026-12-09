@@ -1,6 +1,9 @@
 import {
   MilestoneRow, ProjectRow, StrategyKpiRow, StrategyObjectiveRow, StrategyPlanRow,
 } from '../../../core/models/dashboard-analytics.model';
+import {
+  PortfolioDepartmentHealthRow, PortfolioMilestoneRef, PortfolioProjectRef, RagName,
+} from '../../../models/portfolio-widget.model';
 import { DrillRow, DrillTone, RowDrill } from '../shared/drilldown.model';
 import { pct } from '../shared/chart-theme';
 import { kpiMeasuresNext, milestoneItemsNext, projectMilestonesNext } from './drill-levels';
@@ -139,4 +142,131 @@ export function planDrillRow(p: StrategyPlanRow): DrillRow {
 /** Width of an achievement bar: 0–100. */
 export function barWidth(achievement: number | null): number {
   return achievement == null ? 0 : Math.min(100, Math.max(0, achievement));
+}
+
+// ── WO-2026-12 W-1: the portfolio row kinds ─────────────────────────────────
+// Every portfolio widget's drill-down lists its own rows through these, once (W-2 to W-5 reuse them): a project,
+// a milestone, a department, a decision, a status update. RAG is shown by colour and word (the badge); "vs plan"
+// compares Actions done with the planned % (AM-11), never Completion.
+
+const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** A RAG as a colour role of the drawer (the drawer's tones are the RAG tokens' values). */
+export function ragTone(rag: RagName | string | null | undefined): DrillTone {
+  return rag === 'Red' ? 'bad' : rag === 'Amber' ? 'warn' : rag === 'Green' ? 'good' : 'neutral';
+}
+
+/** Working days behind (+) or ahead (−) of the baseline, in words; null without a baseline. */
+export function varianceWords(days: number | null | undefined): string | null {
+  if (days == null) return null;
+  if (days === 0) return 'On baseline';
+  const n = Math.abs(days);
+  return `${n} working day${n === 1 ? '' : 's'} ${days > 0 ? 'behind' : 'ahead'}`;
+}
+
+/** "Actions done 40% · plan 55%" — or "no baseline" (AM-11). */
+export function doneVsPlanWords(actionsDone: number, plannedPercent: number | null | undefined): string {
+  return plannedPercent == null
+    ? `Actions done ${pct(actionsDone)} · no baseline`
+    : `Actions done ${pct(actionsDone)} · plan ${pct(plannedPercent)}`;
+}
+
+/** A portfolio project: RAG badge, department and type, Actions done against plan, the variance. */
+export function portfolioProjectDrillRow(p: PortfolioProjectRef): DrillRow {
+  const variance = varianceWords(p.varianceWorkingDays);
+  return {
+    code: p.code,
+    title: p.name,
+    subtitle: [p.departmentName, p.typeLabel, p.statusLabel].filter(Boolean).join(' · '),
+    badge: p.rag,
+    badgeTone: ragTone(p.rag),
+    meta: variance ?? `Ends ${day(p.plannedEndDate)}`,
+    metaTone: p.isBehindSchedule ? 'bad' : 'neutral',
+    progress: Math.min(100, Math.max(0, p.actionsDone)),
+    progressLabel: doneVsPlanWords(p.actionsDone, p.plannedPercent),
+    link: ['/projects', p.id],
+  };
+}
+
+/** A milestone forecast as a colour role (PortfolioRules.Forecast*): overdue red, late / at risk amber, on track / done green. */
+export function forecastTone(m: Pick<PortfolioMilestoneRef, 'forecast' | 'overdue'>): DrillTone {
+  if (m.overdue || m.forecast === 'Overdue') return 'bad';
+  if (m.forecast === 'Late' || m.forecast === 'AtRisk' || m.forecast === 'DoneLate') return 'warn';
+  if (m.forecast === 'OnTrack' || m.forecast === 'Done') return 'good';
+  return 'neutral';
+}
+
+/** A portfolio milestone: gate / key mark, project, planned day and forecast. Leads to the milestone's page. */
+export function portfolioMilestoneDrillRow(m: PortfolioMilestoneRef): DrillRow {
+  const mark = m.isGate ? 'Gate' : m.isKeyMilestone ? 'Key milestone' : null;
+  return {
+    code: m.code,
+    title: m.name,
+    subtitle: [mark, `${m.projectCode} ${m.projectName}`, m.departmentName].filter(Boolean).join(' · '),
+    badge: m.forecastLabel ?? undefined,
+    badgeTone: forecastTone(m),
+    meta: `Due ${day(m.plannedDueDate)}`,
+    metaTone: m.overdue ? 'bad' : 'neutral',
+    link: ['/projects', m.projectId, 'milestones', m.id],
+  };
+}
+
+/**
+ * A department of the office: its head, projects under way and RAG mix. `link` is null — what a department opens is
+ * the page's (a department dashboard or this one filtered, F-8); `next` lists its projects in the drawer.
+ */
+export function departmentDrillRow(d: PortfolioDepartmentHealthRow, projects: readonly PortfolioProjectRef[]): DrillRow {
+  const mine = projects.filter(p => p.departmentKey === d.key);
+  return {
+    title: d.name,
+    subtitle: [d.headName && `Head ${d.headName}`, `${d.red} red · ${d.amber} amber · ${d.green} green`].filter(Boolean).join(' · '),
+    badge: d.trend !== 'None' ? d.trendLabel : undefined,
+    badgeTone: d.trend === 'Worse' ? 'bad' : d.trend === 'Better' ? 'good' : 'neutral',
+    meta: `${d.underWay} project${d.underWay === 1 ? '' : 's'}`,
+    link: null,
+    next: mine.length > 0
+      ? { label: `${mine.length} project${mine.length === 1 ? '' : 's'}`, request: portfolioProjectsDrill(d.name, 'Projects under way', mine) }
+      : undefined,
+  };
+}
+
+/** A pending decision: what it asks, its project; opens the project's Decisions view. */
+export function decisionDrillRow(d: { projectId: string; projectCode: string; projectName: string; title: string; code?: string | null }): DrillRow {
+  return {
+    code: d.code ?? undefined,
+    title: d.title,
+    subtitle: `${d.projectCode} ${d.projectName}`,
+    badge: 'Pending',
+    badgeTone: 'warn',
+    link: ['/projects', d.projectId],
+    linkQuery: { view: 'decisions' },
+  };
+}
+
+/** The headline of a project's last status update; opens the project's Status updates view. */
+export function statusUpdateDrillRow(u: { projectId: string; projectCode: string; projectName: string; headline: string; isStale?: boolean }): DrillRow {
+  return {
+    title: u.headline,
+    subtitle: `${u.projectCode} ${u.projectName}`,
+    badge: u.isStale ? 'Stale' : undefined,
+    badgeTone: u.isStale ? 'warn' : undefined,
+    link: ['/projects', u.projectId],
+    linkQuery: { view: 'updates' },
+  };
+}
+
+/** Portfolio projects as a drawer level. */
+export function portfolioProjectsDrill(title: string, subtitle: string, projects: readonly PortfolioProjectRef[]): RowDrill {
+  return {
+    kind: 'rows', title, subtitle, rows: projects.map(portfolioProjectDrillRow),
+    emptyText: 'No project counts here.',
+  };
+}
+
+/** Portfolio milestones as a drawer level. */
+export function portfolioMilestonesDrill(title: string, subtitle: string, milestones: readonly PortfolioMilestoneRef[]): RowDrill {
+  return {
+    kind: 'rows', title, subtitle, rows: milestones.map(portfolioMilestoneDrillRow),
+    emptyText: 'No milestone counts here.',
+  };
 }

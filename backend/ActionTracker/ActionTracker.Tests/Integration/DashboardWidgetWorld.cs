@@ -31,7 +31,10 @@ public abstract class DashboardWidgetTestBase : DashboardsIntegrationTestBase
         public string SiblingTitle = "";              // an item of the private workspace P
     }
 
-    /// <summary>Every key with a data provider — the whole catalogue since WO-2026-11 D-5.</summary>
+    /// <summary>
+    /// Every key with a data provider that existed before WO-2026-12 W-1 — the widgets that slice today's endpoints. With
+    /// <see cref="PortfolioKeys"/> they are the whole catalogue.
+    /// </summary>
     protected static readonly string[] ProviderKeys =
     [
         "actions.stats", "actions.summary", "actions.status", "actions.created-vs-completed", "actions.by-priority",
@@ -43,6 +46,12 @@ public abstract class DashboardWidgetTestBase : DashboardsIntegrationTestBase
         "strategy.stats", "strategy.kpi-health", "strategy.objectives-ranked", "strategy.kpis-weakest", "strategy.projects", "strategy.plans",
         "risks.by-rating", "risks.top-open",
     ];
+
+    /// <summary>
+    /// WO-2026-12 W-1: the portfolio widgets (IPortfolioWidgetProvider) — the F-6 row set of one office. They have no
+    /// endpoint of before to compare with, the F-8 context values narrow them, and they read gates and risk kinds.
+    /// </summary>
+    protected static readonly string[] PortfolioKeys = PortfolioFigureChecks.Keys;
 
     protected async Task<World> BuildWorldAsync()
     {

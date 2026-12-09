@@ -39,6 +39,12 @@ import { StrategyProjectsWidgetComponent } from './strategy/strategy-projects-wi
 import { StrategyPlansWidgetComponent } from './strategy/strategy-plans-widget.component';
 import { RisksByRatingWidgetComponent } from './risks/risks-by-rating-widget.component';
 import { RisksTopWidgetComponent } from './risks/risks-top-widget.component';
+import { PortfolioStatsWidgetComponent } from './portfolio/portfolio-stats-widget.component';
+import { PortfolioDepartmentHealthWidgetComponent } from './portfolio/portfolio-department-health-widget.component';
+import { PortfolioAttentionWidgetComponent } from './portfolio/portfolio-attention-widget.component';
+import { OfficeActionsByDepartmentWidgetComponent } from './portfolio/office-actions-by-department-widget.component';
+import { PortfolioTypeSplitWidgetComponent } from './portfolio/portfolio-type-split-widget.component';
+import { PortfolioUpcomingGatesWidgetComponent } from './portfolio/portfolio-upcoming-gates-widget.component';
 
 /**
  * Any widget component. A widget's data type differs per key and signal inputs make
@@ -61,7 +67,7 @@ export interface WidgetRegistration {
 }
 
 const STAT_ROWS: ReadonlySet<WidgetKey> = new Set<WidgetKey>(
-  ['actions.stats', 'actions.summary', 'projects.stats', 'projects.portfolio', 'strategy.stats']);
+  ['actions.stats', 'actions.summary', 'projects.stats', 'projects.portfolio', 'strategy.stats', 'portfolio.stats']);
 
 /** The widget for each catalogue key (WO-2026-11 D-2; the three staff-performance widgets since D-5). */
 const COMPONENTS: Record<WidgetKey, WidgetComponentType> = {
@@ -100,6 +106,13 @@ const COMPONENTS: Record<WidgetKey, WidgetComponentType> = {
   'staff.scorecard':              StaffScorecardWidgetComponent,
   'risks.by-rating':              RisksByRatingWidgetComponent,
   'risks.top-open':               RisksTopWidgetComponent,
+  // WO-2026-12 W-1: the portfolio overview
+  'portfolio.stats':               PortfolioStatsWidgetComponent,
+  'portfolio.department-health':   PortfolioDepartmentHealthWidgetComponent,
+  'portfolio.attention':           PortfolioAttentionWidgetComponent,
+  'office.actions-by-department':  OfficeActionsByDepartmentWidgetComponent,
+  'portfolio.type-split':          PortfolioTypeSplitWidgetComponent,
+  'portfolio.upcoming-gates':      PortfolioUpcomingGatesWidgetComponent,
 };
 
 /** Key → component, default column span and settings form, in catalogue (palette) order. */
