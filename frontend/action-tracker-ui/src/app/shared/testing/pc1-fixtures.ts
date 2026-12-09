@@ -16,8 +16,12 @@ export interface Pc1Fixtures {
   projectCompleted: ProjectResponse;
   /** Draft: Completion 0. */
   projectDraft: ProjectResponse;
-  /** Actions done (`completionRate`) 37.5. */
+  /** Actions done (`progress`) 37.5 — `completionRate` 37.5 too (3 of 8 items Done). */
   stats: ProjectStats;
+  /** PC-1 step 2: a Completed project with 4 of 5 items Done — `progress` 100 (the dashboards' figure), `completionRate` 80. */
+  statsCompleted: ProjectStats;
+  /** PC-1 step 2: no action items — `progress` 30 (the milestones' mean of 40 and 20), `completionRate` 0. */
+  statsNoItems: ProjectStats;
   /** Student portal (Completion 56.3, Actions done 12.5), Wi-Fi survey (15.6 / 75.0), Badge printers (100 / 100). */
   rowsData: ProjectRowsData;
 }

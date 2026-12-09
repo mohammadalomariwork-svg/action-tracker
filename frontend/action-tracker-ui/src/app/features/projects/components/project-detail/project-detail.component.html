@@ -250,9 +250,9 @@
             <i class="bi bi-check-circle"></i>
           </div>
           <div class="stat-card__body">
-            <span class="stat-card__value">{{ stats.completionRate }}%</span>
+            <span class="stat-card__value">{{ stats.progress }}%</span>
             <span class="stat-card__label">Actions done</span>
-            <span class="stat-card__hint">Action items Done</span>
+            <span class="stat-card__hint">Action items Done, else milestones</span>
           </div>
         </div>
 
@@ -402,7 +402,7 @@
     </div>
 
     @if (view() === 'gantt') {
-      <app-project-gantt class="mb-4" [project]="project" [completionRate]="stats?.completionRate"
+      <app-project-gantt class="mb-4" [project]="project" [completionRate]="stats?.progress"
                          [projectEditOpen]="showEditForm"
                          (changed)="onGanttChanged()" (editProject)="openEditFromGantt($event)" />
     } @else if (view() === 'details') {

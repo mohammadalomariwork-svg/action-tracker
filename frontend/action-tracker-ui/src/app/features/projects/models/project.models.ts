@@ -75,7 +75,7 @@ export interface ProjectResponse {
   /**
    * WO-2026-15 PC-1: Completion — the share of the planned window that has passed, in working days of the
    * project's workspace calendar, 0–100 (one decimal). It measures time, not work: shown beside "Actions done"
-   * (the project stats' `completionRate`). Worked out by the server only.
+   * (the project stats' `progress`). Worked out by the server only.
    */
   timeCompletion: number;
   /**
@@ -252,8 +252,16 @@ export interface ProjectUpdate {
 export interface ProjectStats {
   milestoneCount: number;
   actionItemCount: number;
-  /** Share of the project's action items that are Done — shown as "Actions done" since WO-2026-15 PC-1. */
+  /**
+   * Share of the project's action items that are Done. Kept for older clients; the project page's Excel export
+   * lists it as "Share of Items Done" (WO-2026-15 PC-1 step 2).
+   */
   completionRate: number;
+  /**
+   * "Actions done" (WO-2026-15 PC-1 step 2, owner 2026-12-09): the dashboards' figure for the same project
+   * (`ProjectRules.Progress` — Completed = 100; no action items = the mean of its milestones). Server only.
+   */
+  progress: number;
   onTimeRate: number;
   escalatedCount: number;
 }

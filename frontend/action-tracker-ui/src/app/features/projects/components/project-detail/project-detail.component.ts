@@ -902,7 +902,8 @@ export class ProjectDetailComponent implements OnInit {
         { Field: 'Milestones',      Value: this.stats.milestoneCount },
         { Field: 'Action Items',    Value: this.stats.actionItemCount },
         { Field: 'Completion',      Value: `${prj.timeCompletion}%` },   // WO-2026-15 PC-1: planned working days passed
-        { Field: 'Actions Done',    Value: `${this.stats.completionRate}%` },
+        { Field: 'Actions Done',    Value: `${this.stats.progress}%` },   // PC-1 step 2: the dashboards' figure
+        { Field: 'Share of Items Done', Value: `${this.stats.completionRate}%` },
         { Field: 'On-Time Rate',    Value: `${this.stats.onTimeRate}%` },
         { Field: 'Escalated',       Value: this.stats.escalatedCount },
       );

@@ -231,7 +231,7 @@ describe('ProjectGanttComponent (WO-2026-11 P-3)', () => {
   it('PC-1: the project bar’s tooltip shows Completion from the project and Actions done from the stats', async () => {
     const f = pc1();
     await render({ project: f.projectActive });
-    fixture.componentRef.setInput('completionRate', f.stats.completionRate);
+    fixture.componentRef.setInput('completionRate', f.stats.progress);
     fixture.detectChanges();
 
     host.querySelector('.gantt-bar--project')!.dispatchEvent(new MouseEvent('mouseenter', { clientX: 10, clientY: 10 }));

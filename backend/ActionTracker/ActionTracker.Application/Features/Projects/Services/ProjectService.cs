@@ -980,11 +980,24 @@ public class ProjectService : IProjectService
         int doneOnTime = items.Count(a =>
             a.Status == ActionStatus.Done && a.UpdatedAt <= a.DueDate);
 
+        // WO-2026-15 PC-1 (owner, 2026-12-09): "Actions done" on the project page is the dashboards' figure —
+        // ProjectRules.Progress over the same rows (live items; live, not Cancelled milestones). A project the
+        // caller cannot see has no status here and reads 0, like the other figures.
+        var status = await _db.Projects
+            .Where(p => p.Id == projectId)
+            .Select(p => (ProjectStatus?)p.Status)
+            .FirstOrDefaultAsync(ct);
+        var milestoneCompletion = await _db.Milestones
+            .Where(m => m.ProjectId == projectId && m.Status != MilestoneStatus.Cancelled)
+            .Select(m => m.CompletionPercentage)
+            .ToListAsync(ct);
+
         return new ProjectStatsDto
         {
             MilestoneCount  = milestoneCount,
             ActionItemCount = total,
             CompletionRate  = total > 0 ? Math.Round((decimal)done / total * 100, 1) : 0,
+            Progress        = status is { } s ? Dashboard.ProjectRules.Progress(s, total, done, milestoneCompletion) : 0m,
             OnTimeRate      = done  > 0 ? Math.Round((decimal)doneOnTime / done * 100, 1) : 0,
             EscalatedCount  = items.Count(a => a.IsEscalated),
         };

@@ -115,7 +115,24 @@
     "milestoneCount": 3,
     "actionItemCount": 8,
     "completionRate": 37.5,
+    "progress": 37.5,
     "onTimeRate": 80,
+    "escalatedCount": 0
+  },
+  "statsCompleted": {
+    "milestoneCount": 2,
+    "actionItemCount": 5,
+    "completionRate": 80,
+    "progress": 100,
+    "onTimeRate": 75,
+    "escalatedCount": 0
+  },
+  "statsNoItems": {
+    "milestoneCount": 2,
+    "actionItemCount": 0,
+    "completionRate": 0,
+    "progress": 30,
+    "onTimeRate": 0,
     "escalatedCount": 0
   },
   "rowsData": {

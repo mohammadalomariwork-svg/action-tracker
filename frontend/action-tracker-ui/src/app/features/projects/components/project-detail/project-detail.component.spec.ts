@@ -964,7 +964,7 @@ describe('ProjectDetailComponent — Completion and Actions done (WO-2026-15 PC-
   let cmp: ProjectDetailComponent;
   let host: HTMLElement;
 
-  async function render(prj: unknown, stats: unknown): Promise<void> {
+  async function render(prj: unknown, stats: unknown, view = 'details'): Promise<void> {
     localStorage.removeItem(PROJECT_VIEW_STORAGE_KEY);
     const router = jasmine.createSpyObj<Router>('Router', ['navigate']);
     router.navigate.and.returnValue(Promise.resolve(true));
@@ -973,7 +973,7 @@ describe('ProjectDetailComponent — Completion and Actions done (WO-2026-15 PC-
       providers: [
         { provide: ActivatedRoute, useValue: {
           snapshot: { paramMap: convertToParamMap({ id: 'P1' }) },
-          queryParamMap: new BehaviorSubject(convertToParamMap({ view: 'details' })),
+          queryParamMap: new BehaviorSubject(convertToParamMap({ view })),
         } },
         { provide: Router, useValue: router },
         { provide: ProjectService, useValue: {
@@ -1030,7 +1030,7 @@ describe('ProjectDetailComponent — Completion and Actions done (WO-2026-15 PC-
     await render(f.projectActive, f.stats);
 
     expect(card('pd-stat-completion')).toEqual({ value: '25%', label: 'Completion', hint: 'Planned working days passed' });
-    expect(card('pd-stat-actions-done')).toEqual({ value: '37.5%', label: 'Actions done', hint: 'Action items Done' });
+    expect(card('pd-stat-actions-done')).toEqual({ value: '37.5%', label: 'Actions done', hint: 'Action items Done, else milestones' });
     // The old single card is gone: no label reads "Completion Rate".
     const labels = [...host.querySelectorAll('.stats-grid .stat-card__label')].map(l => text(l));
     expect(labels).toEqual(['Milestones', 'Action Items', 'Completion', 'Actions done', 'On-Time Delivery', 'Escalated Items']);
@@ -1055,5 +1055,38 @@ describe('ProjectDetailComponent — Completion and Actions done (WO-2026-15 PC-
     expect(rows.find(r => r['Field'] === 'Completion')?.['Value']).toBe('25%');
     expect(rows.find(r => r['Field'] === 'Actions Done')?.['Value']).toBe('37.5%');
     expect(rows.some(r => r['Field'] === 'Completion Rate')).toBeFalse();
+  });
+
+  // PC-1 step 2 (owner, 2026-12-09): "Actions done" is the dashboards' figure (`progress`, ProjectRules.Progress), not the
+  // share of items Done (`completionRate`, kept in the API and in the export under its own name).
+  it("shows the dashboards' Actions done: 100 for a Completed project with an item still open, not the share of items", async () => {
+    const f = pc1();
+    await render(f.projectCompleted, f.statsCompleted);
+    expect(f.statsCompleted.completionRate).toBe(80);
+    expect(card('pd-stat-actions-done').value).toBe('100%');
+  });
+
+  it("shows the milestones' mean as Actions done when the project has no action items", async () => {
+    const f = pc1();
+    await render(f.projectActive, f.statsNoItems);
+    expect(f.statsNoItems.completionRate).toBe(0);
+    expect(card('pd-stat-actions-done').value).toBe('30%');
+  });
+
+  it('exports Actions done as the page shows it and keeps the share of items Done as its own row', async () => {
+    const f = pc1();
+    await render(f.projectCompleted, f.statsCompleted);
+
+    const rows = cmp.projectInfoRows(cmp.project!);
+    expect(rows.find(r => r['Field'] === 'Actions Done')?.['Value']).toBe('100%');
+    expect(rows.find(r => r['Field'] === 'Share of Items Done')?.['Value']).toBe('80%');
+  });
+
+  it("hands the Gantt the same Actions done for the project bar's tooltip", async () => {
+    const f = pc1();
+    await render(f.projectCompleted, f.statsCompleted, 'gantt');
+    const gantt = host.querySelector('app-project-gantt') as (HTMLElement & { completionRate?: number }) | null;
+    expect(gantt).not.toBeNull();
+    expect(gantt!.completionRate).toBe(100);
   });
 });

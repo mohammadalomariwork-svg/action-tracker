@@ -64,7 +64,7 @@ Status at 9 December 2026. "Runs alongside" names the lanes whose packages may b
 | – | F-8 step 1 | Dashboard context — backend | 12 | A | – | `Add_DashboardContextSettings` (pending) | – | – | Built — awaiting commit and migration |
 | 1 | F-8 step 2 | Dashboard context — frontend: filter bar, parameters, breadcrumb, drill targets, print, builder settings | 12 | A | 10 | No | F-8 step 1 committed and migrated | B, C | **Next in the other session** |
 | 2 | DB-1 | Workspace filter on every dashboard | 15 | A | 6 | No | F-8 step 2 | B, C | Done 2026-12-09 — committed `8b29c39` (`2026-12-09-1600-DB-1-01`), accepted (no migration) |
-| 3 | PC-1 | Project completion by working days | 15 | A | 10 | No | – (before W-1) | B, C — not ST-2, not MM-4 | Built 2026-12-09 — committed (`2026-12-09-1741-PC-1-01`), no migration |
+| 3 | PC-1 | Project completion by working days | 15 | A | 10 | No | – (before W-1) | B, C — not ST-2, not MM-4 | Done 2026-12-09 — committed (`2026-12-09-1741-PC-1-01`), accepted; step 2 "Actions done" aligned on the project page committed (`2026-12-09-1821-PC-1-02`); no migration |
 | 4 | DB-2 | Strategy widgets follow the dashboard's workspaces | 15 | A | 8 | No | ST-1, DB-1 | B, C | Queued |
 | 5 | W-1 | Portfolio overview widgets (6) | 12 | A | 12 | None expected | F-6, F-8, PC-1 (trend: F-7) | B, C | Queued |
 | 6 | W-2 | Department view widgets (3) | 12 | A | 8 | None expected | W-1 | B, C | Queued |

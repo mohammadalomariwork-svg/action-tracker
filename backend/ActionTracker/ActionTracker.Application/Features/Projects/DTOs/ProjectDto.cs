@@ -254,7 +254,21 @@ public class ProjectStatsDto
 {
     public int MilestoneCount       { get; set; }
     public int ActionItemCount      { get; set; }
-    public decimal CompletionRate   { get; set; }  // 0-100 %
+
+    /// <summary>
+    /// 0–100 %: the share of the project's live action items that are Done. Kept with its name and value for
+    /// older clients and the exports; the project page's "Actions done" shows <see cref="Progress"/> since
+    /// WO-2026-15 PC-1 step 2 (owner, 2026-12-09).
+    /// </summary>
+    public decimal CompletionRate   { get; set; }
+
+    /// <summary>
+    /// "Actions done" (WO-2026-15 PC-1, owner 2026-12-09): <c>ProjectRules.Progress</c> — the figure the dashboards
+    /// show for the same project (Completed = 100; no action items = the mean completion of its live, not Cancelled
+    /// milestones). Never compared with Completion (<c>timeCompletion</c>).
+    /// </summary>
+    public decimal Progress         { get; set; }
+
     public decimal OnTimeRate       { get; set; }  // 0-100 %
     public int EscalatedCount       { get; set; }
 }
