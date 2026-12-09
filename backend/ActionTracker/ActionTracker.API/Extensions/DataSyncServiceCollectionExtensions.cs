@@ -1,14 +1,15 @@
 using ActionTracker.Application.Features.DataSync;
 using ActionTracker.Infrastructure.DataSync;
 using Hangfire;
-using Hangfire.SqlServer;
 
 namespace ActionTracker.API.Extensions;
 
 /// <summary>
 /// Hangfire + Data Sync registration (Admin Panel → Data Sync).
-/// Hangfire persists its queue in the application database under the
-/// <c>HangFire</c> schema; tables are created automatically on first start.
+/// Hangfire persists its queue in the application database under its own schema,
+/// <c>Hangfire:SchemaName</c> (default <c>HangFireKUmmand</c>; never the <c>HangFire</c>
+/// schema shared with KU.AlumniAwards — <see cref="HangfireStorageSchema"/>); the tables
+/// are created automatically on the first start.
 /// </summary>
 public static class DataSyncServiceCollectionExtensions
 {
@@ -45,15 +46,7 @@ public static class DataSyncServiceCollectionExtensions
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
-            .UseSqlServerStorage(connectionString, new SqlServerStorageOptions
-            {
-                SchemaName                   = "HangFire",
-                PrepareSchemaIfNecessary     = true,
-                QueuePollInterval            = TimeSpan.FromSeconds(15),
-                SlidingInvisibilityTimeout   = TimeSpan.FromMinutes(5),
-                UseRecommendedIsolationLevel = true,
-                DisableGlobalLocks           = true,
-            }));
+            .UseSqlServerStorage(connectionString, HangfireStorageSchema.CreateStorageOptions(configuration)));
 
         // Small worker pool: sync jobs are few and serialised by DisableConcurrentExecution.
         services.AddHangfireServer(options =>
