@@ -40,10 +40,10 @@ public class DashboardPreviewTests : DashboardTestBase
             }).ToList());
         }
 
-        public Task<WidgetDataDto> GetWidgetDataAsync(Guid d, Guid w, int? y, Guid? ws = null, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<DashboardDataDto> GetDashboardDataAsync(Guid d, int? y, Guid? ws = null, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<PagedResult<ActionItemResponseDto>> GetDrilldownItemsAsync(Guid d, Guid w, ActionItemFilterDto f, bool m, string? measure = null, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<List<ActionItemStatusCountDto>> GetDrilldownStatusCountsAsync(Guid d, Guid w, ActionItemFilterDto f, bool m, string? measure = null, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<WidgetDataDto> GetWidgetDataAsync(Guid d, Guid w, int? y, Guid? ws = null, DashboardContextQuery? c = null, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<DashboardDataDto> GetDashboardDataAsync(Guid d, int? y, Guid? ws = null, DashboardContextQuery? c = null, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<PagedResult<ActionItemResponseDto>> GetDrilldownItemsAsync(Guid d, Guid w, ActionItemFilterDto f, bool m, string? measure = null, DashboardContextQuery? c = null, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<List<ActionItemStatusCountDto>> GetDrilldownStatusCountsAsync(Guid d, Guid w, ActionItemFilterDto f, bool m, string? measure = null, DashboardContextQuery? c = null, CancellationToken ct = default) => throw new NotSupportedException();
     }
 
     private readonly RecordingData _data = new();

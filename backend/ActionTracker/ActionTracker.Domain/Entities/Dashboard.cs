@@ -1,3 +1,5 @@
+using ActionTracker.Domain.Enums;
+
 namespace ActionTracker.Domain.Entities;
 
 /// <summary>
@@ -45,6 +47,41 @@ public class Dashboard
     /// what is counted. No navigation (as the workspace links): never read through the Workspace filter.
     /// </summary>
     public Guid? OfficeWorkspaceId { get; set; }
+
+    // ── WO-2026-12 F-8: dashboard context. Every default is today's behaviour. ──
+
+    /// <summary>The filter bar shows the department tabs.</summary>
+    public bool FilterDepartments { get; set; }
+
+    /// <summary>The filter bar shows the project type filter.</summary>
+    public bool FilterProjectType { get; set; }
+
+    /// <summary>The filter bar shows the RAG filter.</summary>
+    public bool FilterRag { get; set; }
+
+    /// <summary>The filter bar shows the period filter.</summary>
+    public bool FilterPeriod { get; set; }
+
+    /// <summary>What the dashboard must be opened with; without it the viewer gets a picker.</summary>
+    public DashboardParameter RequiredParameter { get; set; }
+
+    /// <summary>The paper it prints on (always landscape).</summary>
+    public DashboardPaperSize PrintPaperSize { get; set; }
+
+    /// <summary>
+    /// The dashboard a department opens (with the department as its parameter); null = a department filters this
+    /// dashboard. Like every drill target: no navigation, Restrict; a target the viewer does not get falls back.
+    /// </summary>
+    public Guid? DepartmentDashboardId { get; set; }
+
+    /// <summary>The dashboard a project opens (with the project as its parameter); null = the project's page.</summary>
+    public Guid? ProjectDashboardId { get; set; }
+
+    /// <summary>The dashboard "Open tracker" opens; null = no such link.</summary>
+    public Guid? TrackerDashboardId { get; set; }
+
+    /// <summary>The dashboard "Open roadmap" opens; null = no such link.</summary>
+    public Guid? RoadmapDashboardId { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public string? CreatedByUserId { get; set; }

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Runtime.ExceptionServices;
 using ActionTracker.Application.Common.Extensions;
 using ActionTracker.Application.Common.Interfaces;
@@ -10,6 +11,7 @@ using ActionTracker.Application.Features.Dashboards.Portfolio;
 using ActionTracker.Application.Features.Workspaces.DTOs;
 using ActionTracker.Application.Features.Workspaces.Interfaces;
 using ActionTracker.Application.Helpers;
+using ActionTracker.Domain.Entities;
 using ActionTracker.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -172,8 +174,12 @@ internal sealed class WidgetSources : IWidgetSources
         if (_portfolioSource is null || _portfolio is null)
             throw new InvalidOperationException(
                 "The portfolio source is read only by portfolio widgets (IPortfolioWidgetProvider).");
-        return Once($"portfolio-set:{period?.Key ?? "current-quarter"}",
-            () => _portfolioSource.ComputeAsync(_portfolio.Covered, _portfolio.Office, period, ct));
+        // F-8: no period of the provider's own = the request's (the filter bar's); the request's filter narrows, and its
+        // memo shares the computation with the context and the other portfolio widgets of the same covered scope.
+        var request = _portfolio.Request ?? PortfolioRequest.None();
+        var within = period ?? request.Period;
+        return Once($"portfolio-set:{within?.Key ?? "current-quarter"}",
+            () => request.ComputeOnceAsync(_portfolioSource, _portfolio.Covered, _portfolio.Office, within, ct));
     }
 
     /// <summary>
@@ -488,5 +494,19 @@ public static class WidgetScopeFilters
                 : filter.VisibleWorkspaceIds.Intersect(narrowing.WorkspaceIds).ToList();
             filter.RoleProjectIds = roleProjects.Intersect(narrowing.ProjectIds).ToList();
         }
+    }
+
+    /// <summary>Both conditions (WO-2026-12 F-8: a staff measure and a portfolio widget's item scope), one parameter.</summary>
+    public static Expression<Func<ActionItem, bool>> And(
+        Expression<Func<ActionItem, bool>> left, Expression<Func<ActionItem, bool>> right)
+    {
+        var item = left.Parameters[0];
+        var body = new ParameterSwap(right.Parameters[0], item).Visit(right.Body)!;
+        return Expression.Lambda<Func<ActionItem, bool>>(Expression.AndAlso(left.Body, body), item);
+    }
+
+    private sealed class ParameterSwap(ParameterExpression from, ParameterExpression to) : ExpressionVisitor
+    {
+        protected override Expression VisitParameter(ParameterExpression node) => node == from ? to : base.VisitParameter(node);
     }
 }

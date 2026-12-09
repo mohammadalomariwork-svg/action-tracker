@@ -1,4 +1,5 @@
 using ActionTracker.Domain.Entities;
+using ActionTracker.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -50,6 +51,25 @@ public class DashboardConfiguration : IEntityTypeConfiguration<Dashboard>
             .HasForeignKey(d => d.OfficeWorkspaceId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(d => d.OfficeWorkspaceId);
+
+        // WO-2026-12 F-8: dashboard context. The database defaults are today's behaviour (no filter bar,
+        // no parameter, A4) and let older code, which leaves the columns out of its INSERT, keep working.
+        builder.Property(d => d.FilterDepartments).HasDefaultValue(false);
+        builder.Property(d => d.FilterProjectType).HasDefaultValue(false);
+        builder.Property(d => d.FilterRag).HasDefaultValue(false);
+        builder.Property(d => d.FilterPeriod).HasDefaultValue(false);
+        builder.Property(d => d.RequiredParameter).HasConversion<int>().HasDefaultValue(DashboardParameter.None);
+        builder.Property(d => d.PrintPaperSize).HasConversion<int>().HasDefaultValue(DashboardPaperSize.A4Landscape);
+
+        // Drill targets: other dashboards (or this one). No navigation; Restrict — dashboards are only soft-deleted.
+        builder.HasOne<Dashboard>().WithMany().HasForeignKey(d => d.DepartmentDashboardId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Dashboard>().WithMany().HasForeignKey(d => d.ProjectDashboardId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Dashboard>().WithMany().HasForeignKey(d => d.TrackerDashboardId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Dashboard>().WithMany().HasForeignKey(d => d.RoadmapDashboardId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(d => d.DepartmentDashboardId);
+        builder.HasIndex(d => d.ProjectDashboardId);
+        builder.HasIndex(d => d.TrackerDashboardId);
+        builder.HasIndex(d => d.RoadmapDashboardId);
     }
 }
 

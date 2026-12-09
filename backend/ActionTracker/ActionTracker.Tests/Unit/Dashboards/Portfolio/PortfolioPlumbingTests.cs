@@ -40,10 +40,11 @@ public class PortfolioPlumbingTests : PortfolioTestData
         public readonly List<(DashboardNarrowing? Covered, PortfolioPeriod? Period)> Asked = new();
 
         public Task<PortfolioData> ComputeAsync(
-            DashboardNarrowing? covered, PortfolioOfficeChoice office, PortfolioPeriod? period, CancellationToken ct)
+            DashboardNarrowing? covered, PortfolioOfficeChoice office, PortfolioPeriod? period, PortfolioFilter? filter,
+            CancellationToken ct)
         {
             Asked.Add((covered, period));
-            return inner.ComputeAsync(covered, office, period, ct);
+            return inner.ComputeAsync(covered, office, period, filter, ct);
         }
     }
 

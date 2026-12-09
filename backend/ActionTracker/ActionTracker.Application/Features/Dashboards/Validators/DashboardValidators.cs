@@ -165,6 +165,17 @@ public class SaveDashboardDefinitionDtoValidator : AbstractValidator<SaveDashboa
             .Must(w => w is null || w.Count <= DashboardAdminService.MaxWidgets)
             .WithMessage($"A dashboard can hold at most {DashboardAdminService.MaxWidgets} widgets.");
         RuleForEach(x => x.Widgets).SetValidator(new DashboardDefinitionWidgetDtoValidator());
+
+        // WO-2026-12 F-8: the context settings (null = keep).
+        When(x => x.Context is not null, () =>
+        {
+            RuleFor(x => x.Context!.FilterBar).NotNull().OverridePropertyName("Context.FilterBar");
+            RuleFor(x => x.Context!.DrillTargets).NotNull().OverridePropertyName("Context.DrillTargets");
+            RuleFor(x => x.Context!.Requires).IsInEnum().OverridePropertyName("Context.Requires")
+                .WithMessage("A dashboard is opened with no parameter, a department or a project.");
+            RuleFor(x => x.Context!.PaperSize).IsInEnum().OverridePropertyName("Context.PaperSize")
+                .WithMessage("A dashboard prints on A4 or A3 landscape.");
+        });
     }
 }
 

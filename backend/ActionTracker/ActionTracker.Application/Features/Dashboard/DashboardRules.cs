@@ -1158,3 +1158,255 @@ public static class SnapshotRules
     /// <summary>The first week ending of a history of <paramref name="weeks"/> weeks that ends with the week of <paramref name="day"/>.</summary>
     public static DateOnly HistoryFrom(DateTime day, int? weeks) => WeekEnding(day).AddDays(-7 * (HistoryWeeks(weeks) - 1));
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+// WO-2026-12 F-8 — dashboard context: the values of the filter bar and the parameters, and what they
+// narrow. New types only: every rule above is unchanged. The values reach the portfolio widgets only
+// (IPortfolioWidgetProvider); the other widgets ignore them.
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// <summary>A context value the request got wrong (400): a period, department, type or RAG that is not one. The message says which.</summary>
+public sealed class DashboardContextRequestException : ArgumentException, IUserFacingException
+{
+    public DashboardContextRequestException(string message) : base(message) { }
+}
+
+/// <summary>
+/// A department of the filter bar (AM-1): a direct child org unit of the office's root (<see cref="UnitId"/>), or
+/// "Other" (<see cref="UnitId"/> null) — the office's projects under none of the root's children.
+/// </summary>
+public sealed record DepartmentChoice(Guid? UnitId)
+{
+    public static readonly DepartmentChoice Other = new((Guid?)null);
+
+    public bool IsOther => UnitId is null;
+
+    /// <summary>The value in an address and in a request: the unit's id, or <see cref="DashboardContextRules.OtherDepartment"/>.</summary>
+    public string Key => UnitId?.ToString() ?? DashboardContextRules.OtherDepartment;
+
+    /// <summary>A project's or an office action's department (null = Other) is this one.</summary>
+    public bool Matches(Guid? department) => department == UnitId;
+}
+
+/// <summary>What the context narrows the portfolio to; a null part narrows nothing. Every part only narrows.</summary>
+public sealed record PortfolioFilter(DepartmentChoice? Department, Guid? ProjectId, ProjectType? ProjectType, string? Rag)
+{
+    public static readonly PortfolioFilter None = new(null, null, null, null);
+
+    public bool IsEmpty => Department is null && ProjectId is null && ProjectType is null && Rag is null;
+
+    /// <summary>Narrows to projects only (project, type or RAG): standalone items, which have none, drop out.</summary>
+    public bool NarrowsToProjects => ProjectId is not null || ProjectType is not null || Rag is not null;
+
+    public string Key => $"{Department?.Key}|{ProjectId}|{ProjectType}|{Rag}";
+}
+
+/// <summary>One department tab: a child unit of the root, or "Other" (<see cref="Id"/> null, named after the office workspace).</summary>
+public sealed record DepartmentTab(Guid? Id, string Name)
+{
+    public bool IsOther => Id is null;
+    public string Key => Id?.ToString() ?? DashboardContextRules.OtherDepartment;
+}
+
+/// <summary>
+/// The dashboard context (WO-2026-12 F-8): parsing the request's values and the rules that narrow the portfolio.
+/// <list type="bullet">
+/// <item><b>Period</b> ("in the period" of the portfolio figures): this month, this quarter (the default — F-6's R7),
+/// this year, or a range of days, both inclusive, at most <see cref="MaxPeriodYears"/> years — whole UTC days, as the
+/// portfolio counts them.</item>
+/// <item><b>Department tabs</b>: the root's children, then "Other" (the office's projects under none of them, named after
+/// the office workspace), each only while it holds at least one project of the viewer's row set — a project the viewer
+/// cannot see never makes a tab.</item>
+/// <item><b>Available</b>: a department is available when it is a tab; a project when it is in the rows the department,
+/// type and RAG leave. Anything else — unknown, hidden, filtered out — is answered alike: nothing counted, no name.</item>
+/// <item><b>Narrowing</b>: a project row matches when its department, type, RAG and id match each value given (a project
+/// without a RAG never matches a RAG); an office action follows its project, and a standalone one (no project) matches
+/// only when the context names no project, type or RAG and its workspace's department matches.</item>
+/// </list>
+/// </summary>
+public static class DashboardContextRules
+{
+    /// <summary>The department value that means "Other".</summary>
+    public const string OtherDepartment = "other";
+
+    public const string ThisMonth   = "thisMonth";
+    public const string ThisQuarter = "thisQuarter";
+    public const string ThisYear    = "thisYear";
+
+    /// <summary>The named periods, in the order the filter bar offers them.</summary>
+    public static readonly string[] NamedPeriods = { ThisMonth, ThisQuarter, ThisYear };
+
+    /// <summary>A range of days may be at most this many years long.</summary>
+    public const int MaxPeriodYears = 3;
+
+    public const string ChooseDepartmentMessage = "Choose a department.";
+    public const string ChooseProjectMessage    = "Choose a project.";
+
+    private const string RangeSeparator = "..";
+    private const string DayFormat = "yyyy-MM-dd";
+
+    // ── Period ───────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The period a request names on <paramref name="today"/> (UTC): none = this quarter. 400
+    /// (<see cref="DashboardContextRequestException"/>) for anything that is not a named period or a range
+    /// <c>yyyy-MM-dd..yyyy-MM-dd</c>, a range that ends before it starts, or one longer than <see cref="MaxPeriodYears"/> years.
+    /// </summary>
+    public static PortfolioPeriod Period(string? value, DateTime today)
+    {
+        var named = NamedPeriodOf(value);
+        if (named is not null)
+        {
+            var day = DateOnly.FromDateTime(today);
+            return named switch
+            {
+                ThisMonth => new PortfolioPeriod(new DateOnly(day.Year, day.Month, 1), new DateOnly(day.Year, day.Month, 1).AddMonths(1).AddDays(-1)),
+                ThisYear  => new PortfolioPeriod(new DateOnly(day.Year, 1, 1), new DateOnly(day.Year, 12, 31)),
+                _         => PortfolioPeriod.QuarterOf(today),
+            };
+        }
+
+        var (from, to) = RangeOf(value!);
+        if (to < from)
+            throw new DashboardContextRequestException("A period cannot end before it starts.");
+        if (to >= from.AddYears(MaxPeriodYears))
+            throw new DashboardContextRequestException($"A period can be at most {MaxPeriodYears} years long.");
+        return new PortfolioPeriod(from, to);
+    }
+
+    /// <summary>The value as the response and the address carry it: a named period as written here, a range as <c>yyyy-MM-dd..yyyy-MM-dd</c>.</summary>
+    public static string PeriodValue(string? value)
+    {
+        var named = NamedPeriodOf(value);
+        if (named is not null) return named;
+        var (from, to) = RangeOf(value!);
+        return $"{from.ToString(DayFormat, System.Globalization.CultureInfo.InvariantCulture)}{RangeSeparator}"
+               + to.ToString(DayFormat, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>The named period (any case), <see cref="ThisQuarter"/> for none; null for anything else.</summary>
+    private static string? NamedPeriodOf(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return ThisQuarter;
+        return NamedPeriods.FirstOrDefault(p => string.Equals(p, value.Trim(), StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static (DateOnly From, DateOnly To) RangeOf(string value)
+    {
+        var parts = value.Trim().Split(RangeSeparator);
+        if (parts.Length == 2
+            && DateOnly.TryParseExact(parts[0], DayFormat, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var from)
+            && DateOnly.TryParseExact(parts[1], DayFormat, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var to))
+            return (from, to);
+        throw new DashboardContextRequestException(
+            $"\"{value}\" is not a period. Use {string.Join(", ", NamedPeriods)} or a range of days yyyy-MM-dd..yyyy-MM-dd.");
+    }
+
+    // ── Department, type, RAG ────────────────────────────────────────────────
+
+    /// <summary>
+    /// The department a request names: none (null), <see cref="OtherDepartment"/> (any case) or a unit id. Whether it is
+    /// available is decided against the tabs (<see cref="IsAvailable"/>); 400 only for a value that is neither.
+    /// </summary>
+    public static DepartmentChoice? Department(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var trimmed = value.Trim();
+        if (string.Equals(trimmed, OtherDepartment, StringComparison.OrdinalIgnoreCase)) return DepartmentChoice.Other;
+        if (Guid.TryParse(trimmed, out var id)) return new DepartmentChoice(id);
+        throw new DashboardContextRequestException($"\"{value}\" is not a department. Use a department's id or \"{OtherDepartment}\".");
+    }
+
+    /// <summary>The project type a request names (its name, any case); null for none; 400 for anything else.</summary>
+    public static ProjectType? ProjectTypeOf(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var name = Enum.GetNames<ProjectType>().FirstOrDefault(n => string.Equals(n, value.Trim(), StringComparison.OrdinalIgnoreCase));
+        return name is not null
+            ? Enum.Parse<ProjectType>(name)
+            : throw new DashboardContextRequestException(
+                $"\"{value}\" is not a project type. Use {string.Join(" or ", Enum.GetNames<ProjectType>())}.");
+    }
+
+    /// <summary>The RAG a request names (any case), as <see cref="PortfolioRules"/> writes it; null for none; 400 for anything else.</summary>
+    public static string? RagOf(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        return PortfolioRules.RagOrder.FirstOrDefault(r => string.Equals(r, value.Trim(), StringComparison.OrdinalIgnoreCase))
+               ?? throw new DashboardContextRequestException(
+                   $"\"{value}\" is not a RAG. Use {string.Join(", ", PortfolioRules.RagOrder)}.");
+    }
+
+    // ── Tabs and availability ────────────────────────────────────────────────
+
+    /// <summary>
+    /// The department tabs: <paramref name="children"/> (the root's child units, in their order), then "Other" named
+    /// <paramref name="otherName"/> — each only when at least one of <paramref name="projectDepartments"/> (the department
+    /// of every project in the viewer's row set; null = Other) is it.
+    /// </summary>
+    public static List<DepartmentTab> Tabs(
+        IEnumerable<(Guid Id, string Name)> children, string otherName, IEnumerable<Guid?> projectDepartments)
+    {
+        var held = projectDepartments.ToList();
+        var tabs = children.Where(c => held.Contains(c.Id)).Select(c => new DepartmentTab(c.Id, c.Name)).ToList();
+        if (held.Contains(null)) tabs.Add(new DepartmentTab(null, otherName));
+        return tabs;
+    }
+
+    /// <summary>A department is available exactly when it is one of the tabs.</summary>
+    public static bool IsAvailable(DepartmentChoice department, IEnumerable<DepartmentTab> tabs) =>
+        tabs.Any(t => t.Id == department.UnitId);
+
+    // ── Narrowing ────────────────────────────────────────────────────────────
+
+    /// <summary>A project row matches the filter's department, type and RAG (the project id is checked by <see cref="Matches"/>).</summary>
+    public static bool MatchesBeforeProject(Guid? department, ProjectType type, string? rag, PortfolioFilter filter) =>
+        (filter.Department is null || filter.Department.Matches(department))
+        && (filter.ProjectType is null || filter.ProjectType == type)
+        && (filter.Rag is null || string.Equals(filter.Rag, rag, StringComparison.Ordinal));
+
+    /// <summary>A project row matches every value of the filter.</summary>
+    public static bool Matches(Guid projectId, Guid? department, ProjectType type, string? rag, PortfolioFilter filter) =>
+        MatchesBeforeProject(department, type, rag, filter) && (filter.ProjectId is null || filter.ProjectId == projectId);
+
+    /// <summary>
+    /// An office action (or any item of the scope) under the filter: one of a project follows its project
+    /// (<paramref name="keptProjects"/> = the rows that matched); a standalone one matches only when the filter names no
+    /// project, type or RAG, and its workspace's department (<paramref name="department"/>) matches the department.
+    /// </summary>
+    public static bool ItemMatches(Guid? projectId, Guid? department, PortfolioFilter filter, IReadOnlySet<Guid> keptProjects) =>
+        projectId is { } id
+            ? keptProjects.Contains(id)
+            : !filter.NarrowsToProjects && (filter.Department is null || filter.Department.Matches(department));
+
+    /// <summary>
+    /// <see cref="ItemMatches"/> as a list condition (a portfolio widget's drill-down): an item of one of
+    /// <paramref name="keptProjects"/>, or a standalone item of one of <paramref name="standaloneWorkspaces"/> (the office
+    /// scope's workspaces whose department the context keeps — none when it names a project, type or RAG).
+    /// </summary>
+    public static Expression<Func<ActionItem, bool>> ItemPredicate(
+        IReadOnlyCollection<Guid> keptProjects, IReadOnlyCollection<Guid> standaloneWorkspaces) =>
+        a => (a.ProjectId != null && keptProjects.Contains(a.ProjectId.Value))
+             || (a.ProjectId == null && standaloneWorkspaces.Contains(a.WorkspaceId));
+
+    // ── Required parameter ───────────────────────────────────────────────────
+
+    /// <summary>
+    /// The dashboard's required parameter when the request does not give one that is available — then nothing is computed
+    /// and the picker is shown; null when none is required or it is given and available.
+    /// </summary>
+    public static DashboardParameter? MissingParameter(
+        DashboardParameter requires, DepartmentChoice? department, bool? departmentAvailable, Guid? projectId, bool? projectAvailable) =>
+        requires switch
+        {
+            DashboardParameter.Department when department is null || departmentAvailable != true => DashboardParameter.Department,
+            DashboardParameter.Project when projectId is null || projectAvailable != true => DashboardParameter.Project,
+            _ => null,
+        };
+
+    /// <summary>The note a widget carries while the parameter is missing.</summary>
+    public static string ChooseMessage(DashboardParameter missing) =>
+        missing == DashboardParameter.Project ? ChooseProjectMessage : ChooseDepartmentMessage;
+}

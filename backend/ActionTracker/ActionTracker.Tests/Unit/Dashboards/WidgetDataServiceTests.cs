@@ -157,7 +157,7 @@ public class WidgetDataServiceTests
             .Returns(() => { cancelled.Cancel(); throw new OperationCanceledException(); });
         var service = Service(W("projects.stats"));
 
-        var act = () => service.GetDashboardDataAsync(DashboardId, null, null, cancelled.Token);
+        var act = () => service.GetDashboardDataAsync(DashboardId, null, null, ct: cancelled.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
     }

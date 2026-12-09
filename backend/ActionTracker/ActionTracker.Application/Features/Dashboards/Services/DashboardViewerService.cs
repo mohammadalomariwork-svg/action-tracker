@@ -63,15 +63,20 @@ public sealed class DashboardViewerService : IDashboardViewerService
     /// Every assignment row that names the viewer (a dashboard can appear several times).
     /// The database narrows by id; <see cref="DashboardAudience.Matches"/> decides (type and id).
     /// </summary>
-    private async Task<List<(Guid DashboardId, DashboardTargetType Via)>> MatchingAssignmentsAsync(
-        DashboardViewer viewer, Guid? dashboardId, CancellationToken ct)
+    private Task<List<(Guid DashboardId, DashboardTargetType Via)>> MatchingAssignmentsAsync(
+        DashboardViewer viewer, Guid? dashboardId, CancellationToken ct) =>
+        MatchingAssignmentsInAsync(viewer, dashboardId is { } id ? new[] { id } : null, ct);
+
+    private async Task<List<(Guid DashboardId, DashboardTargetType Via)>> MatchingAssignmentsInAsync(
+        DashboardViewer viewer, IReadOnlyCollection<Guid>? dashboardIds, CancellationToken ct)
     {
         var keys = new List<string> { viewer.UserId, DashboardAudience.EveryoneId };
         keys.AddRange(viewer.RoleIds);
         keys.AddRange(viewer.GroupIds.Select(g => g.ToString()));
 
         var query = _db.DashboardAssignments.AsNoTracking().Where(a => keys.Contains(a.TargetId));
-        if (dashboardId is { } id) query = query.Where(a => a.DashboardId == id);
+        if (dashboardIds is { Count: 1 }) { var id = dashboardIds.First(); query = query.Where(a => a.DashboardId == id); }
+        else if (dashboardIds is not null) query = query.Where(a => dashboardIds.Contains(a.DashboardId));
 
         var rows = await query
             .Select(a => new { a.DashboardId, a.TargetType, a.TargetId })
@@ -147,13 +152,24 @@ public sealed class DashboardViewerService : IDashboardViewerService
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The active, live dashboards among <paramref name="assigned"/>, each with the widgets shown to the viewer.</summary>
+    /// <param name="withTargets">
+    /// WO-2026-12 F-8: also work out each dashboard's context settings, its drill targets limited to the dashboards the
+    /// viewer has with at least one widget for them (false only for that inner look-up).
+    /// </param>
     private async Task<List<Resolved>> ResolveManyAsync(
-        DashboardViewer viewer, IReadOnlyDictionary<Guid, DashboardTargetType> assigned, IReadOnlySet<string> granted, CancellationToken ct)
+        DashboardViewer viewer, IReadOnlyDictionary<Guid, DashboardTargetType> assigned, IReadOnlySet<string> granted, CancellationToken ct,
+        bool withTargets = true)
     {
         var ids = assigned.Keys.ToList();
         var dashboards = ids.Count == 0 ? new() : await _db.Dashboards.AsNoTracking()   // query filter: not deleted
             .Where(d => d.IsActive && ids.Contains(d.Id))
-            .Select(d => new { d.Id, d.Name, d.Description, d.IsSystem, d.SystemKey, d.SortOrder })
+            .Select(d => new
+            {
+                d.Id, d.Name, d.Description, d.IsSystem, d.SystemKey, d.SortOrder,
+                Context = DashboardContextSettingsDto.From(
+                    d.FilterDepartments, d.FilterProjectType, d.FilterRag, d.FilterPeriod, d.RequiredParameter, d.PrintPaperSize,
+                    d.DepartmentDashboardId, d.ProjectDashboardId, d.TrackerDashboardId, d.RoadmapDashboardId),
+            })
             .ToListAsync(ct);
         if (dashboards.Count == 0) return new List<Resolved>();
 
@@ -179,7 +195,7 @@ public sealed class DashboardViewerService : IDashboardViewerService
                 x.Row.Id, x.Row.WidgetKey, x.Row.Title, x.Row.SortOrder, x.Row.ColSpan, x.Row.ConfigJson,
                 x.Definition!, granted.Contains(x.Definition!.RequiredPermission)));
 
-        return dashboards.Select(dashboard =>
+        var resolved = dashboards.Select(dashboard =>
         {
             var own = candidates[dashboard.Id].ToList();
             return new Resolved(viewer, new DashboardViewDto
@@ -188,8 +204,50 @@ public sealed class DashboardViewerService : IDashboardViewerService
                 IsSystem = dashboard.IsSystem, SystemKey = dashboard.SystemKey, SortOrder = dashboard.SortOrder,
                 AssignedVia = assigned[dashboard.Id],
                 Widgets = own.Where(c => c.HasPermission).Select(View).ToList(),
+                Context = dashboard.Context.IsDefault ? null : dashboard.Context,
             }, own);
         }).ToList();
+
+        if (withTargets) await LimitDrillTargetsAsync(viewer, granted, resolved, ct);
+        return resolved;
+    }
+
+    /// <summary>
+    /// WO-2026-12 F-8: a drill target stays only when it is one of the viewer's dashboards with at least one widget for
+    /// them — any other (not assigned, inactive, deleted, nothing on it for them) is left out, as if none were set, and
+    /// the client falls back. Targets outside <paramref name="resolved"/> are resolved in one more look-up.
+    /// </summary>
+    private async Task LimitDrillTargetsAsync(
+        DashboardViewer viewer, IReadOnlySet<string> granted, IReadOnlyList<Resolved> resolved, CancellationToken ct)
+    {
+        static IEnumerable<Guid?> Targets(DashboardDrillTargetsDto t) => new[] { t.Department, t.Project, t.Tracker, t.Roadmap };
+
+        var withContext = resolved.Where(r => r.Dashboard.Context is not null).ToList();
+        if (withContext.Count == 0) return;
+        var wanted = withContext.SelectMany(r => Targets(r.Dashboard.Context!.DrillTargets))
+            .Where(t => t is not null).Select(t => t!.Value).ToHashSet();
+        if (wanted.Count == 0) return;
+
+        var reachable = resolved.Where(r => r.Dashboard.Widgets.Count > 0).Select(r => r.Dashboard.Id).ToHashSet();
+        var others = wanted.Where(id => resolved.All(r => r.Dashboard.Id != id)).ToList();
+        if (others.Count > 0)
+        {
+            var assigned = BestRanked(await MatchingAssignmentsInAsync(viewer, others, ct));
+            reachable.UnionWith((await ResolveManyAsync(viewer, assigned, granted, ct, withTargets: false))
+                .Where(r => r.Dashboard.Widgets.Count > 0)
+                .Select(r => r.Dashboard.Id));
+        }
+
+        Guid? Keep(Guid? target) => target is { } id && reachable.Contains(id) ? id : null;
+        foreach (var r in withContext)
+        {
+            var targets = r.Dashboard.Context!.DrillTargets;
+            r.Dashboard.Context.DrillTargets = new DashboardDrillTargetsDto
+            {
+                Department = Keep(targets.Department), Project = Keep(targets.Project),
+                Tracker = Keep(targets.Tracker), Roadmap = Keep(targets.Roadmap),
+            };
+        }
     }
 
     private static DashboardViewWidgetDto View(Candidate c) => new()
@@ -207,6 +265,24 @@ public sealed class DashboardViewerService : IDashboardViewerService
 
     public async Task<DashboardViewDto> GetAsync(Guid dashboardId, CancellationToken ct = default) =>
         (await ResolveAsync(dashboardId, ct)).Dashboard;
+
+    /// <inheritdoc />
+    public async Task<DashboardContextSetup?> GetContextSetupAsync(Guid dashboardId, CancellationToken ct = default)
+    {
+        var userId = _db.CurrentUserId;
+        if (string.IsNullOrEmpty(userId)) throw new KeyNotFoundException(NotFound);
+
+        var settings = await _db.Dashboards.AsNoTracking()   // query filter: not deleted
+            .Where(d => d.Id == dashboardId)
+            .Select(d => DashboardContextSettingsDto.From(
+                d.FilterDepartments, d.FilterProjectType, d.FilterRag, d.FilterPeriod, d.RequiredParameter, d.PrintPaperSize,
+                d.DepartmentDashboardId, d.ProjectDashboardId, d.TrackerDashboardId, d.RoadmapDashboardId))
+            .FirstOrDefaultAsync(ct);
+        if (settings is null || !settings.UsesContext) return null;
+
+        var scopes = await ScopesAsync(userId, dashboardId, new Guid?[] { null }, null, ct);
+        return new DashboardContextSetup(settings, scopes[Guid.Empty].Covered);
+    }
 
     // ─────────────────────────────────────────────────────────────────────────
     // Data scope (for D-2)

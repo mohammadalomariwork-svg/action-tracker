@@ -1,5 +1,6 @@
 using ActionTracker.API.Models;
 using ActionTracker.Application.Features.ActionItems.DTOs;
+using ActionTracker.Application.Features.Dashboard;
 using ActionTracker.Application.Features.Dashboards;
 using ActionTracker.Application.Features.Dashboards.DTOs;
 using ActionTracker.Application.Features.Dashboards.Interfaces;
@@ -93,28 +94,45 @@ public class DashboardsController : ControllerBase
     /// <c>workspaceId</c> narrows the figures to one workspace and never widens them (an unknown or
     /// hidden one leaves nothing). <c>workspaces</c> lists what can be chosen. A widget whose data
     /// cannot be loaded comes back with <c>failed</c>.
+    /// <para>
+    /// WO-2026-12 F-8 — the dashboard context: <c>departmentId</c> (a department's id or <c>other</c>), <c>projectId</c>,
+    /// <c>projectType</c> (Strategic / Operational), <c>rag</c> (Red / Amber / Green) and <c>period</c> (thisMonth /
+    /// thisQuarter / thisYear / <c>yyyy-MM-dd..yyyy-MM-dd</c>, at most three years; none = this quarter). Each narrows the
+    /// portfolio widgets and never widens anything; the other widgets ignore them. A department or project that is
+    /// unknown or hidden from the caller is answered exactly alike (<c>context.departmentUnavailable</c> /
+    /// <c>projectUnavailable</c>, nothing counted). 400 for a value that is not one. <c>context</c> is in the answer only
+    /// for a dashboard that shows a filter-bar control or requires a parameter.
+    /// </para>
     /// </summary>
     [HttpGet("{id:guid}/data")]
     [Authorize(Policy = PermissionPolicies.DashboardView)]
     [ProducesResponseType(typeof(ApiResponse<DashboardDataDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
     public Task<IActionResult> GetDashboardData(
-        Guid id, [FromQuery] int? year, [FromQuery] Guid? workspaceId, CancellationToken ct) =>
-        Run(async () => Ok(ApiResponse<DashboardDataDto>.Ok(await _data.GetDashboardDataAsync(id, year, workspaceId, ct))));
+        Guid id, [FromQuery] int? year, [FromQuery] Guid? workspaceId,
+        [FromQuery] string? departmentId, [FromQuery] Guid? projectId, [FromQuery] string? projectType,
+        [FromQuery] string? rag, [FromQuery] string? period, CancellationToken ct) =>
+        Run(async () => Ok(ApiResponse<DashboardDataDto>.Ok(await _data.GetDashboardDataAsync(
+            id, year, workspaceId, Context(departmentId, projectId, projectType, rag, period), ct))));
 
     /// <summary>
-    /// One widget's data (<c>year</c>, <c>workspaceId</c> as above). 403 with the reason when the caller
-    /// lacks the widget's permission.
+    /// One widget's data (<c>year</c>, <c>workspaceId</c> and the F-8 context as above). 403 with the reason when the
+    /// caller lacks the widget's permission.
     /// </summary>
     [HttpGet("{id:guid}/widgets/{widgetId:guid}/data")]
     [Authorize(Policy = PermissionPolicies.DashboardView)]
     [ProducesResponseType(typeof(ApiResponse<WidgetDataDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
     public Task<IActionResult> GetWidgetData(
-        Guid id, Guid widgetId, [FromQuery] int? year, [FromQuery] Guid? workspaceId, CancellationToken ct) =>
-        Run(async () => Ok(ApiResponse<WidgetDataDto>.Ok(await _data.GetWidgetDataAsync(id, widgetId, year, workspaceId, ct))));
+        Guid id, Guid widgetId, [FromQuery] int? year, [FromQuery] Guid? workspaceId,
+        [FromQuery] string? departmentId, [FromQuery] Guid? projectId, [FromQuery] string? projectType,
+        [FromQuery] string? rag, [FromQuery] string? period, CancellationToken ct) =>
+        Run(async () => Ok(ApiResponse<WidgetDataDto>.Ok(await _data.GetWidgetDataAsync(
+            id, widgetId, year, workspaceId, Context(departmentId, projectId, projectType, rag, period), ct))));
 
     /// <summary>
     /// The action items behind a widget's figure (its drill-down): the filters of
@@ -123,6 +141,9 @@ public class DashboardsController : ControllerBase
     /// WO-2026-11 D-5: <c>measure</c> (<c>assigned</c>, <c>completed</c>, <c>onTime</c>, <c>late</c>,
     /// <c>notJudged</c>, <c>noActualEnd</c>) lists the items behind a staff figure over the period stored on
     /// the widget — 400 for a widget without a period; <c>sortBy=statusDue</c> groups the rows by status.
+    /// WO-2026-12 F-8: <c>departmentId</c>, <c>projectType</c>, <c>rag</c> and <c>period</c> as on <c>/data</c> (the
+    /// filter's <c>projectId</c> is the context's project) — for a portfolio widget the list is the rows its figure
+    /// counted; the other widgets ignore them.
     /// </summary>
     [HttpGet("{id:guid}/widgets/{widgetId:guid}/items")]
     [Authorize(Policy = PermissionPolicies.DashboardView)]
@@ -133,7 +154,8 @@ public class DashboardsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> GetWidgetItems(
         Guid id, Guid widgetId, [FromQuery] ActionItemFilterDto filter, [FromQuery] bool mine,
-        [FromQuery] string? measure, CancellationToken ct)
+        [FromQuery] string? measure, [FromQuery] string? departmentId, [FromQuery] string? projectType,
+        [FromQuery] string? rag, [FromQuery] string? period, CancellationToken ct)
     {
         if (await TagFilterRefusedAsync(filter) is { } refused) return refused;
 
@@ -141,8 +163,8 @@ public class DashboardsController : ControllerBase
         {
             try
             {
-                return Ok(ApiResponse<PagedResult<ActionItemResponseDto>>.Ok(
-                    await _data.GetDrilldownItemsAsync(id, widgetId, filter, mine, measure, ct)));
+                return Ok(ApiResponse<PagedResult<ActionItemResponseDto>>.Ok(await _data.GetDrilldownItemsAsync(
+                    id, widgetId, filter, mine, measure, Context(departmentId, null, projectType, rag, period), ct)));
             }
             catch (TagsUnavailableException ex)
             {
@@ -164,7 +186,8 @@ public class DashboardsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> GetWidgetItemStatusCounts(
         Guid id, Guid widgetId, [FromQuery] ActionItemFilterDto filter, [FromQuery] bool mine,
-        [FromQuery] string? measure, CancellationToken ct)
+        [FromQuery] string? measure, [FromQuery] string? departmentId, [FromQuery] string? projectType,
+        [FromQuery] string? rag, [FromQuery] string? period, CancellationToken ct)
     {
         if (await TagFilterRefusedAsync(filter) is { } refused) return refused;
 
@@ -172,8 +195,8 @@ public class DashboardsController : ControllerBase
         {
             try
             {
-                return Ok(ApiResponse<List<ActionItemStatusCountDto>>.Ok(
-                    await _data.GetDrilldownStatusCountsAsync(id, widgetId, filter, mine, measure, ct)));
+                return Ok(ApiResponse<List<ActionItemStatusCountDto>>.Ok(await _data.GetDrilldownStatusCountsAsync(
+                    id, widgetId, filter, mine, measure, Context(departmentId, null, projectType, rag, period), ct)));
             }
             catch (TagsUnavailableException ex)
             {
@@ -236,6 +259,13 @@ public class DashboardsController : ControllerBase
                 ApiResponse<string>.Fail("You need the ActionItems.View permission to filter by tag."))
             : null;
 
+    /// <summary>The F-8 context as the request sent it (parsed — and refused with 400 — by the service).</summary>
+    private static DashboardContextQuery Context(
+        string? departmentId, Guid? projectId, string? projectType, string? rag, string? period) => new()
+    {
+        DepartmentId = departmentId, ProjectId = projectId, ProjectType = projectType, Rag = rag, Period = period,
+    };
+
     /// <summary>404 for what is not shown to the caller, 403 with the reason for a missing widget permission.</summary>
     private static async Task<IActionResult> Run(Func<Task<IActionResult>> action)
     {
@@ -252,6 +282,10 @@ public class DashboardsController : ControllerBase
             return new ObjectResult(ApiResponse<string>.Fail(ex.Message)) { StatusCode = StatusCodes.Status403Forbidden };
         }
         catch (DashboardDrillRequestException ex)   // WO-2026-11 D-5
+        {
+            return new BadRequestObjectResult(ApiResponse<string>.Fail(ex.Message));
+        }
+        catch (DashboardContextRequestException ex)   // WO-2026-12 F-8
         {
             return new BadRequestObjectResult(ApiResponse<string>.Fail(ex.Message));
         }

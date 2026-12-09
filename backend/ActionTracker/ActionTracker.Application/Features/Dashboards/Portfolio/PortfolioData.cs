@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using ActionTracker.Application.Features.Dashboard;
+
 namespace ActionTracker.Application.Features.Dashboards.Portfolio;
 
 /// <summary>What the portfolio source could work on (WO-2026-12 F-6, AM-1, R1).</summary>
@@ -62,6 +65,45 @@ public sealed class PortfolioData
 
     /// <summary>The office actions (AM-2) the viewer sees: items of the projects and standalone items of the office's workspaces.</summary>
     public List<PortfolioOfficeActionRow> OfficeActions { get; init; } = new();
+
+    // ── WO-2026-12 F-8: the dashboard context ────────────────────────────────
+
+    /// <summary>The context the rows were narrowed by (<see cref="PortfolioFilter.None"/> = none); the lists above are after it.</summary>
+    [JsonIgnore]
+    public PortfolioFilter Filter { get; init; } = PortfolioFilter.None;
+
+    /// <summary>
+    /// The department tabs (<see cref="DashboardContextRules.Tabs"/>): the root's children, then "Other", each only while it
+    /// holds a project the viewer sees — worked out before the filter. None without an office or an org unit.
+    /// </summary>
+    public List<DepartmentTab> DepartmentTabs { get; init; } = new();
+
+    /// <summary>Null when no department was asked for; else whether it is one of <see cref="DepartmentTabs"/>.</summary>
+    public bool? DepartmentAvailable { get; init; }
+
+    /// <summary>Null when no project was asked for; else whether it is one of <see cref="ProjectOptions"/>.</summary>
+    public bool? ProjectAvailable { get; init; }
+
+    /// <summary>The projects the department, type and RAG leave (the project picker's options), by code.</summary>
+    public List<PortfolioProjectOption> ProjectOptions { get; init; } = new();
+
+    /// <summary>
+    /// The office-scope workspaces whose standalone items the context keeps — the list scope of a portfolio widget's
+    /// drill-down. Server-side only: it may name a workspace the viewer cannot see (the list's own rules still apply).
+    /// </summary>
+    [JsonIgnore]
+    public List<Guid> StandaloneWorkspaceIds { get; init; } = new();
+}
+
+/// <summary>One project of the project picker (F-8).</summary>
+public sealed class PortfolioProjectOption
+{
+    public Guid Id { get; init; }
+    public string Code { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
+    public Guid? DepartmentId { get; init; }
+    public string? DepartmentName { get; init; }
+    public string? Rag { get; init; }
 }
 
 /// <summary>The office workspace the figures are for.</summary>

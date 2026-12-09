@@ -145,6 +145,9 @@ public sealed class DashboardAdminService : IDashboardAdminService
             dto.OfficeWorkspaceTitle  = seen ? t.Title : null;
             dto.OfficeWorkspaceHidden = !seen;
         }
+        dto.Context = DashboardContextSettingsDto.From(   // WO-2026-12 F-8
+            d.FilterDepartments, d.FilterProjectType, d.FilterRag, d.FilterPeriod, d.RequiredParameter, d.PrintPaperSize,
+            d.DepartmentDashboardId, d.ProjectDashboardId, d.TrackerDashboardId, d.RoadmapDashboardId);
         dto.Widgets = widgets.Select(w =>
         {
             var definition = WidgetCatalog.Find(w.WidgetKey);
@@ -295,9 +298,11 @@ public sealed class DashboardAdminService : IDashboardAdminService
         }
 
         var now = DateTime.UtcNow;
+        var cloneId = Guid.NewGuid();
+        Guid? Target(Guid? target) => target == source.Id ? cloneId : target;   // F-8: a drill to itself stays one
         var clone = new DashboardEntity
         {
-            Id = Guid.NewGuid(),
+            Id = cloneId,
             Name = name,
             NormalizedName = DashboardNameRules.Normalize(name),
             Description = source.Description,
@@ -307,6 +312,17 @@ public sealed class DashboardAdminService : IDashboardAdminService
             SortOrder = await NextSortOrderAsync(ct),
             // WO-2026-12 F-6: the pin is copied like the links, also one this administrator cannot see.
             OfficeWorkspaceId = source.OfficeWorkspaceId,
+            // WO-2026-12 F-8: the context settings are copied.
+            FilterDepartments = source.FilterDepartments,
+            FilterProjectType = source.FilterProjectType,
+            FilterRag = source.FilterRag,
+            FilterPeriod = source.FilterPeriod,
+            RequiredParameter = source.RequiredParameter,
+            PrintPaperSize = source.PrintPaperSize,
+            DepartmentDashboardId = Target(source.DepartmentDashboardId),
+            ProjectDashboardId = Target(source.ProjectDashboardId),
+            TrackerDashboardId = Target(source.TrackerDashboardId),
+            RoadmapDashboardId = Target(source.RoadmapDashboardId),
             CreatedAt = now,
             CreatedByUserId = userId,
         };
@@ -610,6 +626,10 @@ public sealed class DashboardAdminService : IDashboardAdminService
             var office = await PlanOfficeWorkspaceAsync(dashboard.OfficeWorkspaceId, dto, userId, ct);
             var officeChanged = office != dashboard.OfficeWorkspaceId;
 
+            // WO-2026-12 F-8: the context settings (null = keep).
+            var context = await PlanContextAsync(dashboard, dto.Context, ct);
+            var contextChanged = context is not null;
+
             // Assignments.
             var storedAssignments = await _db.DashboardAssignments.Where(a => a.DashboardId == dashboardId).ToListAsync(ct);
             var storedAssignmentKeys = storedAssignments.Select(a => (a.TargetType, a.TargetId)).ToList();
@@ -665,14 +685,14 @@ public sealed class DashboardAdminService : IDashboardAdminService
             var audienceChanged = plans.Any(p => p.AudienceChanged);
 
             // ── 2. What the changes need ───────────────────────────────────────────────
-            var needsEdit   = detailsChanged || activeChanged || linksChanged || layoutChanged || officeChanged;
+            var needsEdit   = detailsChanged || activeChanged || linksChanged || layoutChanged || officeChanged || contextChanged;
             var needsAssign = assignmentsChanged || audienceChanged;
             // Nothing changed: the claim is disposed without a commit, so nothing is written, not even the stamp.
             if (needsEdit || needsAssign)
             {
                 if (needsEdit && !canEdit)
                     throw new DashboardManagementForbiddenException(
-                        "Changing a dashboard's details, layout, widget settings, workspaces or office workspace needs the DashboardManagement.Edit permission.");
+                        "Changing a dashboard's details, layout, widget settings, workspaces, office workspace or filter and print settings needs the DashboardManagement.Edit permission.");
                 if (needsAssign && !canAssign)
                     throw new DashboardManagementForbiddenException(
                         "Changing who a dashboard or a widget is shown to needs the DashboardManagement.Assign permission.");
@@ -687,6 +707,7 @@ public sealed class DashboardAdminService : IDashboardAdminService
                 dashboard.SortOrder = dto.SortOrder;
                 dashboard.IsActive = dto.IsActive;
                 dashboard.OfficeWorkspaceId = office;
+                if (context is not null) ApplyContext(dashboard, context);
 
                 _db.DashboardWorkspaces.RemoveRange(storedLinks.Where(x => removeLinks.Contains(x.WorkspaceId)));
                 foreach (var workspaceId in addLinks)
@@ -819,6 +840,70 @@ public sealed class DashboardAdminService : IDashboardAdminService
         if (definition is null) return stored;
         try { return WidgetSettings.Normalize(definition, WidgetSettings.ToElement(stored)); }
         catch (ArgumentException) { return stored; }
+    }
+
+    /// <summary>
+    /// WO-2026-12 F-8: the context settings after the save — null when the draft leaves them out or sends what is stored
+    /// (nothing to change). 400 for a value that is not one, or a changed drill target that is not a live dashboard (the
+    /// dashboard itself may be one). A target left as stored is kept, whatever its state now.
+    /// </summary>
+    private async Task<DashboardContextSettingsDto?> PlanContextAsync(
+        DashboardEntity dashboard, DashboardContextSettingsDto? wanted, CancellationToken ct)
+    {
+        if (wanted is null) return null;
+        if (wanted.FilterBar is null || wanted.DrillTargets is null)
+            throw new ArgumentException("Send the filter bar and the drill targets with the context settings.");
+        if (!Enum.IsDefined(wanted.Requires))
+            throw new ArgumentException("A dashboard is opened with no parameter, a department or a project.");
+        if (!Enum.IsDefined(wanted.PaperSize))
+            throw new ArgumentException("A dashboard prints on A4 or A3 landscape.");
+
+        var stored = new (Guid? Stored, Guid? Wanted, string What)[]
+        {
+            (dashboard.DepartmentDashboardId, wanted.DrillTargets.Department, "department"),
+            (dashboard.ProjectDashboardId,    wanted.DrillTargets.Project,    "project"),
+            (dashboard.TrackerDashboardId,    wanted.DrillTargets.Tracker,    "tracker"),
+            (dashboard.RoadmapDashboardId,    wanted.DrillTargets.Roadmap,    "roadmap"),
+        };
+        if (stored.Any(t => t.Wanted == Guid.Empty))
+            throw new ArgumentException("A drill target's dashboard id is empty.");
+        var changedTargets = stored.Where(t => t.Wanted != t.Stored && t.Wanted is not null && t.Wanted != dashboard.Id).ToList();
+        if (changedTargets.Count > 0)
+        {
+            var ids = changedTargets.Select(t => t.Wanted!.Value).Distinct().ToList();
+            var live = await _db.Dashboards.AsNoTracking()   // query filter: not deleted
+                .Where(d => ids.Contains(d.Id)).Select(d => d.Id).ToListAsync(ct);
+            var dead = changedTargets.FirstOrDefault(t => !live.Contains(t.Wanted!.Value));
+            if (dead.What is not null)
+                throw new ArgumentException($"The {dead.What} drill target is not a dashboard (any more).");
+        }
+
+        var current = DashboardContextSettingsDto.From(
+            dashboard.FilterDepartments, dashboard.FilterProjectType, dashboard.FilterRag, dashboard.FilterPeriod,
+            dashboard.RequiredParameter, dashboard.PrintPaperSize, dashboard.DepartmentDashboardId, dashboard.ProjectDashboardId,
+            dashboard.TrackerDashboardId, dashboard.RoadmapDashboardId);
+        return SameContext(current, wanted) ? null : wanted;
+    }
+
+    private static bool SameContext(DashboardContextSettingsDto a, DashboardContextSettingsDto b) =>
+        a.FilterBar.Departments == b.FilterBar.Departments && a.FilterBar.ProjectType == b.FilterBar.ProjectType
+        && a.FilterBar.Rag == b.FilterBar.Rag && a.FilterBar.Period == b.FilterBar.Period
+        && a.Requires == b.Requires && a.PaperSize == b.PaperSize
+        && a.DrillTargets.Department == b.DrillTargets.Department && a.DrillTargets.Project == b.DrillTargets.Project
+        && a.DrillTargets.Tracker == b.DrillTargets.Tracker && a.DrillTargets.Roadmap == b.DrillTargets.Roadmap;
+
+    private static void ApplyContext(DashboardEntity dashboard, DashboardContextSettingsDto context)
+    {
+        dashboard.FilterDepartments     = context.FilterBar.Departments;
+        dashboard.FilterProjectType     = context.FilterBar.ProjectType;
+        dashboard.FilterRag             = context.FilterBar.Rag;
+        dashboard.FilterPeriod          = context.FilterBar.Period;
+        dashboard.RequiredParameter     = context.Requires;
+        dashboard.PrintPaperSize        = context.PaperSize;
+        dashboard.DepartmentDashboardId = context.DrillTargets.Department;
+        dashboard.ProjectDashboardId    = context.DrillTargets.Project;
+        dashboard.TrackerDashboardId    = context.DrillTargets.Tracker;
+        dashboard.RoadmapDashboardId    = context.DrillTargets.Roadmap;
     }
 
     /// <summary>

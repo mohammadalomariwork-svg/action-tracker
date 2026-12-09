@@ -22,6 +22,13 @@ public interface IDashboardViewerService
     Task<DashboardViewDto> GetAsync(Guid dashboardId, CancellationToken ct = default);
 
     /// <summary>
+    /// WO-2026-12 F-8: the dashboard's context settings and the scope it covers for the caller without a chosen workspace
+    /// — null when the dashboard shows no filter-bar control and requires no parameter (then a data request answers as
+    /// before). Checks nothing itself: call it only after <see cref="GetShownWidgetsAsync"/> for the same dashboard.
+    /// </summary>
+    Task<DashboardContextSetup?> GetContextSetupAsync(Guid dashboardId, CancellationToken ct = default);
+
+    /// <summary>
     /// The one method D-2's data providers call: the workspaces (and project-role
     /// projects) whose data the dashboard — or one of its widgets — may show to the
     /// caller. Dashboard links, narrowed by the widget's links, intersected with what

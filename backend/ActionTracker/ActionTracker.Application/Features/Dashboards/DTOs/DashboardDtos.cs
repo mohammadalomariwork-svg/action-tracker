@@ -29,6 +29,91 @@ public class MyDashboardDto
 public class DashboardViewDto : MyDashboardDto
 {
     public List<DashboardViewWidgetDto> Widgets { get; set; } = new();
+
+    /// <summary>
+    /// WO-2026-12 F-8: the context settings; null (left out of the JSON) when every one is at its default, so a
+    /// dashboard without them answers exactly as before.
+    /// </summary>
+    public DashboardContextSettingsDto? Context { get; set; }
+}
+
+/// <summary>
+/// WO-2026-12 F-8: a dashboard's context settings — the filter-bar controls it shows, the parameter it must be opened
+/// with, the dashboards it drills to and the paper it prints on. On <c>GET /api/dashboards/…</c> the drill targets are
+/// only dashboards the caller has (with at least one widget for them); any other is left out and the client falls back
+/// (a department click filters the dashboard, a project click opens the project page).
+/// </summary>
+public class DashboardContextSettingsDto
+{
+    public DashboardFilterBarDto FilterBar { get; set; } = new();
+
+    /// <summary>None, Department or Project: opened without it, the dashboard shows a picker instead of figures.</summary>
+    public DashboardParameter Requires { get; set; }
+
+    public DashboardDrillTargetsDto DrillTargets { get; set; } = new();
+
+    /// <summary>A4 landscape (default) or A3 landscape.</summary>
+    public DashboardPaperSize PaperSize { get; set; }
+
+    /// <summary>The settings from the stored columns (a database projection calls it with the columns it read).</summary>
+    public static DashboardContextSettingsDto From(
+        bool departments, bool projectType, bool rag, bool period, DashboardParameter requires, DashboardPaperSize paperSize,
+        Guid? departmentDashboardId, Guid? projectDashboardId, Guid? trackerDashboardId, Guid? roadmapDashboardId) => new()
+    {
+        FilterBar = new DashboardFilterBarDto { Departments = departments, ProjectType = projectType, Rag = rag, Period = period },
+        Requires = requires,
+        PaperSize = paperSize,
+        DrillTargets = new DashboardDrillTargetsDto
+        {
+            Department = departmentDashboardId, Project = projectDashboardId, Tracker = trackerDashboardId, Roadmap = roadmapDashboardId,
+        },
+    };
+
+    /// <summary>Every setting at its default (no control, no parameter, no target, A4): the view leaves the block out.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsDefault =>
+        !FilterBar.Departments && !FilterBar.ProjectType && !FilterBar.Rag && !FilterBar.Period
+        && Requires == DashboardParameter.None && PaperSize == DashboardPaperSize.A4Landscape
+        && DrillTargets.Department is null && DrillTargets.Project is null
+        && DrillTargets.Tracker is null && DrillTargets.Roadmap is null;
+
+    /// <summary>The block a data request answers with: a filter-bar control shown or a parameter required.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool UsesContext =>
+        FilterBar.Departments || FilterBar.ProjectType || FilterBar.Rag || FilterBar.Period
+        || Requires != DashboardParameter.None;
+}
+
+/// <summary>
+/// WO-2026-12 F-8: what a data request needs to answer with the context: the dashboard's settings and the scope the
+/// dashboard covers for the caller without a chosen workspace (its own links only) — the tabs and the picker are
+/// worked out on it, as a portfolio widget without links of its own works.
+/// </summary>
+public sealed record DashboardContextSetup(DashboardContextSettingsDto Settings, DashboardDataScope Covered);
+
+/// <summary>Which filter-bar controls a dashboard shows (F-8).</summary>
+public class DashboardFilterBarDto
+{
+    public bool Departments { get; set; }
+    public bool ProjectType { get; set; }
+    public bool Rag { get; set; }
+    public bool Period { get; set; }
+}
+
+/// <summary>The dashboards a dashboard drills to (F-8); null = none (the fall-back applies).</summary>
+public class DashboardDrillTargetsDto
+{
+    /// <summary>Opened with the department when a department is clicked.</summary>
+    public Guid? Department { get; set; }
+
+    /// <summary>Opened with the project when a project is clicked.</summary>
+    public Guid? Project { get; set; }
+
+    /// <summary>"Open tracker".</summary>
+    public Guid? Tracker { get; set; }
+
+    /// <summary>"Open roadmap".</summary>
+    public Guid? Roadmap { get; set; }
 }
 
 public class DashboardViewWidgetDto
@@ -284,6 +369,9 @@ public class DashboardDetailDto : DashboardSummaryDto
 
     /// <summary>Pinned to a workspace the caller cannot see: it stays on save and is never named.</summary>
     public bool OfficeWorkspaceHidden { get; set; }
+
+    /// <summary>WO-2026-12 F-8: the context settings as stored (drill targets by id, whatever their state now).</summary>
+    public DashboardContextSettingsDto Context { get; set; } = new();
 }
 
 /// <summary>An assignment or audience row with the name of what it points at.</summary>
@@ -359,6 +447,12 @@ public class DashboardDraftDto
 
     /// <summary>Remove the pin (with an <see cref="OfficeWorkspaceId"/> as well: 400).</summary>
     public bool ClearOfficeWorkspace { get; set; }
+
+    /// <summary>
+    /// WO-2026-12 F-8: the context settings, all of them; null = keep what is stored. A change needs
+    /// DashboardManagement.Edit (a system dashboard: 409); a changed drill target must be a live dashboard (this one included).
+    /// </summary>
+    public DashboardContextSettingsDto? Context { get; set; }
 }
 
 /// <summary>One widget of a <see cref="DashboardDraftDto"/>.</summary>

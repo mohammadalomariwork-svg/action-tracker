@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ActionTracker.Application.Features.Dashboard.DTOs;
+using ActionTracker.Application.Features.Dashboard;
 using ActionTracker.Application.Features.Dashboards.DTOs;
 
 namespace ActionTracker.Application.Features.Dashboards.Widgets;
@@ -46,6 +47,93 @@ public class DashboardDataDto
     /// request chose; empty when nothing shown follows a workspace. More than one = a selector is offered.
     /// </summary>
     public List<DashboardWorkspaceOptionDto> Workspaces { get; set; } = new();
+
+    /// <summary>
+    /// WO-2026-12 F-8: the dashboard context — only for a dashboard that shows a filter-bar control or requires a
+    /// parameter; null (left out of the JSON) for every other dashboard, whose answer is exactly what it was.
+    /// </summary>
+    public DashboardDataContextDto? Context { get; set; }
+}
+
+/// <summary>
+/// WO-2026-12 F-8: what the filter bar, the parameter picker and the breadcrumb need, for the caller and the request's
+/// values. A department or project that is unknown, hidden from the caller or outside the other values is answered
+/// alike: <c>departmentUnavailable</c> / <c>projectUnavailable</c>, nothing counted, never a name or an id.
+/// </summary>
+public class DashboardDataContextDto
+{
+    /// <summary>"Data as of": when the figures were computed.</summary>
+    public DateTime ComputedAt { get; set; }
+
+    /// <summary>The period as the address carries it (<c>thisQuarter</c> when none was asked for) and its days, both inclusive.</summary>
+    public string Period { get; set; } = DashboardContextRules.ThisQuarter;
+    public DateOnly PeriodFrom { get; set; }
+    public DateOnly PeriodTo { get; set; }
+
+    /// <summary>The office the context is for (one of <c>PortfolioStates</c>) and the sentence to show when it is not Ready.</summary>
+    public string OfficeState { get; set; } = string.Empty;
+    public string? OfficeMessage { get; set; }
+    public Portfolio.PortfolioOfficeDto? Office { get; set; }
+
+    /// <summary>The department tabs after "All departments": the root's children holding a project the caller sees, then "Other".</summary>
+    public List<DashboardDepartmentTabDto> Departments { get; set; } = new();
+
+    /// <summary>The department applied (a tab's key: its id or <c>other</c>) and its name; null when none or unavailable.</summary>
+    public string? DepartmentId { get; set; }
+    public string? DepartmentName { get; set; }
+
+    /// <summary>True when a department was asked for that is not one of <see cref="Departments"/>; null otherwise.</summary>
+    public bool? DepartmentUnavailable { get; set; }
+
+    /// <summary>The project applied, with its code and name; null when none or unavailable.</summary>
+    public Guid? ProjectId { get; set; }
+    public string? ProjectCode { get; set; }
+    public string? ProjectName { get; set; }
+
+    /// <summary>True when a project was asked for that is not among the projects the other values leave; null otherwise.</summary>
+    public bool? ProjectUnavailable { get; set; }
+
+    /// <summary>The type and RAG applied (as the request names them: <c>Strategic</c>, <c>Red</c> …); null = all.</summary>
+    public string? ProjectType { get; set; }
+    public string? Rag { get; set; }
+
+    /// <summary>The dashboard's required parameter when the request lacks it (or it is unavailable): no widget was computed.</summary>
+    public Domain.Enums.DashboardParameter? Missing { get; set; }
+
+    /// <summary>The project picker (only on a dashboard that requires a project): the projects the department, type and RAG leave.</summary>
+    public List<Portfolio.PortfolioProjectOption>? Projects { get; set; }
+}
+
+/// <summary>One department tab (F-8): a child unit of the office's root, or "Other" (<see cref="IsOther"/>, named after the office workspace).</summary>
+public class DashboardDepartmentTabDto
+{
+    /// <summary>The value of <c>departmentId</c> / <c>?dept=</c>: the unit's id, or <c>other</c>.</summary>
+    public string Key { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public bool IsOther { get; set; }
+}
+
+/// <summary>
+/// WO-2026-12 F-8: the dashboard context a data request sends, as sent. Each value narrows the portfolio widgets and
+/// never widens anything; the other widgets ignore them. Parsed by <see cref="DashboardContextRules"/> (400 for a value
+/// that is not one).
+/// </summary>
+public sealed class DashboardContextQuery
+{
+    /// <summary>A department tab's key: a unit id or <c>other</c>.</summary>
+    public string? DepartmentId { get; init; }
+    public Guid? ProjectId { get; init; }
+
+    /// <summary><c>Strategic</c> or <c>Operational</c> (any case).</summary>
+    public string? ProjectType { get; init; }
+
+    /// <summary><c>Red</c>, <c>Amber</c> or <c>Green</c> (any case).</summary>
+    public string? Rag { get; init; }
+
+    /// <summary><c>thisMonth</c>, <c>thisQuarter</c>, <c>thisYear</c> or <c>yyyy-MM-dd..yyyy-MM-dd</c>; none = this quarter.</summary>
+    public string? Period { get; init; }
+
+    public static readonly DashboardContextQuery None = new();
 }
 
 // ── Drill-down levels (WO-2026-11 D-5) ──────────────────────────────────────

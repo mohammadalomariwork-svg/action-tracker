@@ -987,9 +987,32 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<Guid?>("DepartmentDashboardId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<bool>("FilterDepartments")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("FilterPeriod")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("FilterProjectType")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("FilterRag")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
@@ -1019,12 +1042,31 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                     b.Property<Guid?>("OfficeWorkspaceId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("PrintPaperSize")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<Guid?>("ProjectDashboardId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("RequiredParameter")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<Guid?>("RoadmapDashboardId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
                     b.Property<string>("SystemKey")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid?>("TrackerDashboardId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -1035,15 +1077,23 @@ namespace ActionTracker.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DepartmentDashboardId");
+
                     b.HasIndex("NormalizedName")
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
 
                     b.HasIndex("OfficeWorkspaceId");
 
+                    b.HasIndex("ProjectDashboardId");
+
+                    b.HasIndex("RoadmapDashboardId");
+
                     b.HasIndex("SystemKey")
                         .IsUnique()
                         .HasFilter("[SystemKey] IS NOT NULL");
+
+                    b.HasIndex("TrackerDashboardId");
 
                     b.ToTable("Dashboards", (string)null);
                 });
@@ -4350,9 +4400,29 @@ namespace ActionTracker.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("ActionTracker.Domain.Entities.Dashboard", b =>
                 {
+                    b.HasOne("ActionTracker.Domain.Entities.Dashboard", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentDashboardId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ActionTracker.Domain.Entities.Workspace", null)
                         .WithMany()
                         .HasForeignKey("OfficeWorkspaceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ActionTracker.Domain.Entities.Dashboard", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectDashboardId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ActionTracker.Domain.Entities.Dashboard", null)
+                        .WithMany()
+                        .HasForeignKey("RoadmapDashboardId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ActionTracker.Domain.Entities.Dashboard", null)
+                        .WithMany()
+                        .HasForeignKey("TrackerDashboardId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 

@@ -64,6 +64,46 @@ public sealed class PortfolioOfficeChoice
 /// <summary>
 /// What a portfolio widget's sources need on top of its scope: the scope it covers without the chosen workspace
 /// (<c>ShownWidget.Covered</c> — the chosen workspace is the office, whose sub-workspaces the portfolio adds) and the
-/// request's office choice.
+/// request's office choice. WO-2026-12 F-8: <c>Request</c> is the request's dashboard context and memo (null = none:
+/// F-6's computation).
 /// </summary>
-public sealed record PortfolioInput(DashboardNarrowing? Covered, PortfolioOfficeChoice Office);
+public sealed record PortfolioInput(DashboardNarrowing? Covered, PortfolioOfficeChoice Office, PortfolioRequest? Request = null);
+
+/// <summary>
+/// WO-2026-12 F-8: the dashboard context of one request for its portfolio computations — the filter and the period
+/// (null = the source's own default, the current quarter) — and the memo that lets the context (tabs, picker, "Data as
+/// of") and every portfolio widget of the same covered scope share one computation. Sequential use only (one DbContext).
+/// </summary>
+public sealed class PortfolioRequest
+{
+    private readonly Dictionary<string, Task<PortfolioData>> _memo = new(StringComparer.Ordinal);
+
+    public PortfolioRequest(PortfolioFilter filter, PortfolioPeriod? period)
+    {
+        Filter = filter;
+        Period = period;
+    }
+
+    /// <summary>No context: no filter, the default period (what F-6 computed).</summary>
+    public static PortfolioRequest None() => new(PortfolioFilter.None, null);
+
+    public PortfolioFilter Filter { get; }
+
+    /// <summary>The period the request names; null = none named (the source's default).</summary>
+    public PortfolioPeriod? Period { get; }
+
+    /// <summary>
+    /// The row set of (<paramref name="covered"/>, the request's office, <paramref name="period"/> ?? the request's period,
+    /// the request's filter), computed once per request. A failure is remembered like a success (the task rethrows).
+    /// </summary>
+    public Task<PortfolioData> ComputeOnceAsync(
+        IPortfolioSource source, DashboardNarrowing? covered, PortfolioOfficeChoice office, PortfolioPeriod? period,
+        CancellationToken ct)
+    {
+        var within = period ?? Period;
+        var key = $"{covered?.Key ?? "all"}#{within?.Key ?? "default"}#{Filter.Key}";
+        if (!_memo.TryGetValue(key, out var task))
+            _memo[key] = task = source.ComputeAsync(covered, office, within, Filter, ct);
+        return task;
+    }
+}

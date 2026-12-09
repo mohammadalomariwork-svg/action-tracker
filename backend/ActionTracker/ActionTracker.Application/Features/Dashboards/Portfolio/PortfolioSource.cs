@@ -21,8 +21,13 @@ public interface IPortfolioSource
     /// <param name="covered">The widget's scope without the chosen workspace (null = not narrowed: today's scope).</param>
     /// <param name="office">The request's office choice (R1).</param>
     /// <param name="period">"In the period"; null = the current calendar quarter (R7).</param>
+    /// <param name="filter">
+    /// WO-2026-12 F-8: the dashboard context's department, project, type and RAG (null = none) — it only narrows. The
+    /// department tabs and the project picker's options are worked out before it (<see cref="DashboardContextRules"/>).
+    /// </param>
     Task<PortfolioData> ComputeAsync(
-        DashboardNarrowing? covered, PortfolioOfficeChoice office, PortfolioPeriod? period, CancellationToken ct);
+        DashboardNarrowing? covered, PortfolioOfficeChoice office, PortfolioPeriod? period, PortfolioFilter? filter,
+        CancellationToken ct);
 }
 
 /// <summary>
@@ -60,20 +65,31 @@ public sealed class PortfolioSource : IPortfolioSource
         _clock     = clock ?? TimeProvider.System;
     }
 
+    /// <summary>The row set without a context filter (F-6).</summary>
+    public Task<PortfolioData> ComputeAsync(
+        DashboardNarrowing? covered, PortfolioOfficeChoice office, PortfolioPeriod? period, CancellationToken ct) =>
+        ComputeAsync(covered, office, period, null, ct);
+
     public async Task<PortfolioData> ComputeAsync(
-        DashboardNarrowing? covered, PortfolioOfficeChoice office, PortfolioPeriod? period, CancellationToken ct)
+        DashboardNarrowing? covered, PortfolioOfficeChoice office, PortfolioPeriod? period, PortfolioFilter? filter,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(office);
         var now    = _clock.GetUtcNow().UtcDateTime;
         var today  = now.Date;
         var within = period ?? PortfolioPeriod.QuarterOf(today);
         var system = _options.EffectiveThresholds;
+        var narrow = filter ?? PortfolioFilter.None;
 
+        // Without an office nothing is available: a department or project asked for is answered like one that does not exist.
         PortfolioData Empty(string state, string message, PortfolioOfficeDto? officeDto = null) => new()
         {
             State = state, Message = message, Office = officeDto, AsOf = today, ComputedAt = now,
             PeriodFrom = within.From, PeriodTo = within.To,
             SystemAmberFromWorkingDays = system.AmberFromWorkingDays, SystemRedAboveWorkingDays = system.RedAboveWorkingDays,
+            Filter = narrow,
+            DepartmentAvailable = narrow.Department is null ? null : false,
+            ProjectAvailable    = narrow.ProjectId is null ? null : false,
         };
 
         // ── 1. The office ───────────────────────────────────────────────────────
@@ -295,13 +311,67 @@ public sealed class PortfolioSource : IPortfolioSource
             });
         }
 
-        var orderedProjects = projectRows
+        // ── 5. WO-2026-12 F-8: the context ─────────────────────────────────────
+        // Tabs and availability come from every row the viewer sees, before the filter; then the filter narrows.
+        var tabs = root is null
+            ? new List<DepartmentTab>()
+            : DashboardContextRules.Tabs(
+                units.Where(u => u.ParentId == root.Id && u.Id != root.Id)
+                    .OrderBy(u => u.Name, StringComparer.OrdinalIgnoreCase).ThenBy(u => u.Id)
+                    .Select(u => (u.Id, u.Name)),
+                officeRow.Title, projectRows.Select(p => p.DepartmentId));
+        bool? departmentAvailable = narrow.Department is null ? null : DashboardContextRules.IsAvailable(narrow.Department, tabs);
+        var beforeProject = departmentAvailable == false
+            ? new List<PortfolioProjectRow>()
+            : projectRows.Where(p => DashboardContextRules.MatchesBeforeProject(
+                p.DepartmentId, (ProjectType)p.ProjectType, p.Rag, narrow)).ToList();
+        bool? projectAvailable = narrow.ProjectId is null ? null : beforeProject.Any(p => p.Id == narrow.ProjectId);
+        var nothing = departmentAvailable == false || projectAvailable == false;
+        var kept = nothing
+            ? new List<PortfolioProjectRow>()
+            : beforeProject.Where(p => DashboardContextRules.Matches(
+                p.Id, p.DepartmentId, (ProjectType)p.ProjectType, p.Rag, narrow)).ToList();
+        var keptIds = kept.Select(p => p.Id).ToHashSet();
+        var keptOffice = nothing
+            ? new List<PortfolioOfficeActionRow>()
+            : officeActions.Where(a => DashboardContextRules.ItemMatches(a.ProjectId, a.DepartmentId, narrow, keptIds)).ToList();
+        var keptMilestones = milestoneRows.Where(m => keptIds.Contains(m.ProjectId)).ToList();
+
+        // The workspaces whose standalone items the context keeps (the /items scope of a portfolio widget). Server-side
+        // only: the office scope may name workspaces the viewer cannot see — the list's own visibility rules still apply.
+        var standalone = new List<Guid>();
+        if (!nothing && !narrow.NarrowsToProjects)
+        {
+            if (narrow.Department is null)
+            {
+                standalone = scopeWorkspaces;
+            }
+            else
+            {
+                var scopeUnits = await _db.Workspaces.IgnoreQueryFilters().AsNoTracking()   // structural, like the office scope
+                    .Where(w => scopeWorkspaces.Contains(w.Id))
+                    .Select(w => new { w.Id, w.OrgUnitId })
+                    .ToListAsync(ct);
+                standalone = scopeUnits
+                    .Where(w => narrow.Department.Matches(PortfolioRules.DepartmentOf(null, w.OrgUnitId, departmentOfUnit)))
+                    .Select(w => w.Id)
+                    .ToList();
+            }
+        }
+
+        var orderedProjects = kept
             .OrderBy(r => r.Rag is null ? PortfolioRules.RagOrder.Length : Array.IndexOf(PortfolioRules.RagOrder, r.Rag))
             .ThenBy(r => r.PlannedEndDate)
             .ThenBy(r => r.Code, StringComparer.Ordinal)
             .ThenBy(r => r.Id)
             .ToList();
         var order = orderedProjects.Select((r, i) => (r.Id, i)).ToDictionary(x => x.Id, x => x.i);
+        // Nothing available: no roll-up either — a unit's row would name a department that is no tab (hidden = unknown).
+        var departments = root is null || nothing
+            ? new List<PortfolioDepartmentRow>()
+            : Departments(units, root, heads, officeRow.Title, orderedProjects, keptMilestones, keptOffice, today);
+        if (narrow.Department is { } chosenDepartment)
+            departments = departments.Where(d => chosenDepartment.Matches(d.Id)).ToList();
 
         return new PortfolioData
         {
@@ -310,13 +380,24 @@ public sealed class PortfolioSource : IPortfolioSource
             Office = officeDto, AsOf = today, ComputedAt = now, PeriodFrom = within.From, PeriodTo = within.To,
             SystemAmberFromWorkingDays = system.AmberFromWorkingDays, SystemRedAboveWorkingDays = system.RedAboveWorkingDays,
             Projects = orderedProjects,
-            Departments = root is null
-                ? new List<PortfolioDepartmentRow>()
-                : Departments(units, root, heads, officeRow.Title, orderedProjects, milestoneRows, officeActions, today),
-            Milestones = milestoneRows
+            Departments = departments,
+            Milestones = keptMilestones
                 .OrderBy(m => order[m.ProjectId]).ThenBy(m => m.PlannedDueDate).ThenBy(m => m.Code, StringComparer.Ordinal).ThenBy(m => m.Id)
                 .ToList(),
-            OfficeActions = officeActions,
+            OfficeActions = keptOffice,
+            Filter = narrow,
+            DepartmentTabs = tabs,
+            DepartmentAvailable = departmentAvailable,
+            ProjectAvailable = projectAvailable,
+            ProjectOptions = beforeProject
+                .OrderBy(p => p.Code, StringComparer.Ordinal).ThenBy(p => p.Id)
+                .Select(p => new PortfolioProjectOption
+                {
+                    Id = p.Id, Code = p.Code, Name = p.Name, DepartmentId = p.DepartmentId, DepartmentName = p.DepartmentName,
+                    Rag = p.Rag,
+                })
+                .ToList(),
+            StandaloneWorkspaceIds = standalone,
         };
     }
 
