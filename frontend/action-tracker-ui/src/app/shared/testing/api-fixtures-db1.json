@@ -1,0 +1,283 @@
+{
+  "viewMixed": {
+    "widgets": [
+      {
+        "id": "db100000-0000-4000-8000-000000000a01",
+        "widgetKey": "actions.stats",
+        "category": "tasks",
+        "title": "Action items at a glance",
+        "takesYear": false,
+        "workspaceFilter": "follows",
+        "colSpan": 3,
+        "sortOrder": 1,
+        "settings": {}
+      },
+      {
+        "id": "db100000-0000-4000-8000-000000000a02",
+        "widgetKey": "actions.by-priority",
+        "category": "tasks",
+        "title": "Open items by priority",
+        "takesYear": false,
+        "workspaceFilter": "follows",
+        "colSpan": 1,
+        "sortOrder": 2,
+        "settings": {}
+      },
+      {
+        "id": "db100000-0000-4000-8000-000000000a03",
+        "widgetKey": "strategy.stats",
+        "category": "strategy",
+        "title": "Strategy at a glance",
+        "takesYear": true,
+        "workspaceFilter": "partly",
+        "colSpan": 3,
+        "sortOrder": 3,
+        "settings": {}
+      },
+      {
+        "id": "db100000-0000-4000-8000-000000000a04",
+        "widgetKey": "strategy.kpi-health",
+        "category": "strategy",
+        "title": "KPI health",
+        "takesYear": true,
+        "workspaceFilter": "none",
+        "colSpan": 2,
+        "sortOrder": 4,
+        "settings": {}
+      }
+    ],
+    "id": "db100000-0000-4000-8000-0000000000d1",
+    "name": "Unit overview",
+    "description": "About Unit overview",
+    "isSystem": false,
+    "sortOrder": 6,
+    "assignedVia": "role"
+  },
+  "viewActions": {
+    "widgets": [
+      {
+        "id": "db100000-0000-4000-8000-000000000b01",
+        "widgetKey": "actions.stats",
+        "category": "tasks",
+        "title": "Action items at a glance",
+        "takesYear": false,
+        "workspaceFilter": "follows",
+        "colSpan": 3,
+        "sortOrder": 1,
+        "settings": {}
+      },
+      {
+        "id": "db100000-0000-4000-8000-000000000b02",
+        "widgetKey": "actions.by-priority",
+        "category": "tasks",
+        "title": "Open items by priority",
+        "takesYear": false,
+        "workspaceFilter": "follows",
+        "colSpan": 1,
+        "sortOrder": 2,
+        "settings": {}
+      }
+    ],
+    "id": "db100000-0000-4000-8000-0000000000d2",
+    "name": "Team items",
+    "description": "About Team items",
+    "isSystem": false,
+    "sortOrder": 7,
+    "assignedVia": "role"
+  },
+  "viewStrategy": {
+    "widgets": [
+      {
+        "id": "db100000-0000-4000-8000-000000000c01",
+        "widgetKey": "strategy.stats",
+        "category": "strategy",
+        "title": "Strategy at a glance",
+        "takesYear": true,
+        "workspaceFilter": "partly",
+        "colSpan": 3,
+        "sortOrder": 1,
+        "settings": {}
+      },
+      {
+        "id": "db100000-0000-4000-8000-000000000c02",
+        "widgetKey": "strategy.kpi-health",
+        "category": "strategy",
+        "title": "KPI health",
+        "takesYear": true,
+        "workspaceFilter": "none",
+        "colSpan": 2,
+        "sortOrder": 2,
+        "settings": {}
+      }
+    ],
+    "id": "db100000-0000-4000-8000-0000000000d3",
+    "name": "Plan health",
+    "description": "About Plan health",
+    "isSystem": false,
+    "sortOrder": 8,
+    "assignedVia": "role"
+  },
+  "workspacesTwo": [
+    {
+      "id": "db100000-0000-4000-8000-000000000001",
+      "title": "Finance Office"
+    },
+    {
+      "id": "db100000-0000-4000-8000-000000000002",
+      "title": "Research \u003COffice\u003E"
+    }
+  ],
+  "workspacesOne": [
+    {
+      "id": "db100000-0000-4000-8000-000000000001",
+      "title": "Finance Office"
+    }
+  ],
+  "dataMixedTwo": {
+    "dashboardId": "db100000-0000-4000-8000-0000000000d1",
+    "year": 2026,
+    "widgets": [
+      {
+        "widgetId": "db100000-0000-4000-8000-000000000a01",
+        "widgetKey": "actions.stats",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db100000-0000-4000-8000-000000000a02",
+        "widgetKey": "actions.by-priority",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db100000-0000-4000-8000-000000000a03",
+        "widgetKey": "strategy.stats",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db100000-0000-4000-8000-000000000a04",
+        "widgetKey": "strategy.kpi-health",
+        "settings": {},
+        "failed": false
+      }
+    ],
+    "workspaces": [
+      {
+        "id": "db100000-0000-4000-8000-000000000001",
+        "title": "Finance Office"
+      },
+      {
+        "id": "db100000-0000-4000-8000-000000000002",
+        "title": "Research \u003COffice\u003E"
+      }
+    ]
+  },
+  "dataMixedOne": {
+    "dashboardId": "db100000-0000-4000-8000-0000000000d1",
+    "year": 2026,
+    "widgets": [
+      {
+        "widgetId": "db100000-0000-4000-8000-000000000a01",
+        "widgetKey": "actions.stats",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db100000-0000-4000-8000-000000000a02",
+        "widgetKey": "actions.by-priority",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db100000-0000-4000-8000-000000000a03",
+        "widgetKey": "strategy.stats",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db100000-0000-4000-8000-000000000a04",
+        "widgetKey": "strategy.kpi-health",
+        "settings": {},
+        "failed": false
+      }
+    ],
+    "workspaces": [
+      {
+        "id": "db100000-0000-4000-8000-000000000001",
+        "title": "Finance Office"
+      }
+    ]
+  },
+  "dataActionsTwo": {
+    "dashboardId": "db100000-0000-4000-8000-0000000000d2",
+    "year": 2026,
+    "widgets": [
+      {
+        "widgetId": "db100000-0000-4000-8000-000000000b01",
+        "widgetKey": "actions.stats",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db100000-0000-4000-8000-000000000b02",
+        "widgetKey": "actions.by-priority",
+        "settings": {},
+        "failed": false
+      }
+    ],
+    "workspaces": [
+      {
+        "id": "db100000-0000-4000-8000-000000000001",
+        "title": "Finance Office"
+      },
+      {
+        "id": "db100000-0000-4000-8000-000000000002",
+        "title": "Research \u003COffice\u003E"
+      }
+    ]
+  },
+  "dataActionsOne": {
+    "dashboardId": "db100000-0000-4000-8000-0000000000d2",
+    "year": 2026,
+    "widgets": [
+      {
+        "widgetId": "db100000-0000-4000-8000-000000000b01",
+        "widgetKey": "actions.stats",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db100000-0000-4000-8000-000000000b02",
+        "widgetKey": "actions.by-priority",
+        "settings": {},
+        "failed": false
+      }
+    ],
+    "workspaces": [
+      {
+        "id": "db100000-0000-4000-8000-000000000001",
+        "title": "Finance Office"
+      }
+    ]
+  },
+  "dataStrategy": {
+    "dashboardId": "db100000-0000-4000-8000-0000000000d3",
+    "year": 2026,
+    "widgets": [
+      {
+        "widgetId": "db100000-0000-4000-8000-000000000c01",
+        "widgetKey": "strategy.stats",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db100000-0000-4000-8000-000000000c02",
+        "widgetKey": "strategy.kpi-health",
+        "settings": {},
+        "failed": false
+      }
+    ],
+    "workspaces": []
+  }
+}

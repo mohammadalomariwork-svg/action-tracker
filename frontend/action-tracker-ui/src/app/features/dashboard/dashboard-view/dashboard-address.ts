@@ -25,6 +25,14 @@ export interface DashboardAddress {
 /** The order the keys are written in (an address written twice the same way compares equal). */
 const KEYS: readonly (keyof DashboardAddress)[] = ['ws', 'year', 'dept', 'project', 'type', 'rag', 'period', 'root'];
 
+/** Another name the address may give the workspace (WO-2026-15 DB-1); read, never written. */
+const WORKSPACE_ALIAS = 'workspaceId';
+
+/** The address names a workspace itself (as `ws` or `workspaceId`), valid or not — then no remembered choice applies. */
+export function namesWorkspace(query: ParamMap): boolean {
+  return query.has('ws') || query.has(WORKSPACE_ALIAS);
+}
+
 /** A dashboard uses the context when it shows a filter-bar control or requires a parameter (DashboardContextSettingsDto.UsesContext). */
 export function usesContext(settings: DashboardContextSettings | null | undefined): boolean {
   if (!settings) return false;
@@ -56,7 +64,8 @@ export function readAddress(
   };
   const raw = (key: string) => query.get(key);
 
-  take('ws', parseId(raw('ws'), 'workspace'));
+  // WO-2026-15 DB-1: `workspaceId` (the API's name) is read as `ws` when there is none; the page then writes `ws`.
+  take('ws', parseId(raw('ws') ?? raw(WORKSPACE_ALIAS), 'workspace'));
   if (dashboard.widgets.some(w => w.takesYear)) take('year', parseYear(raw('year'), years));
   if (usesContext(dashboard.context)) {
     take('dept', parseDepartment(raw('dept')));

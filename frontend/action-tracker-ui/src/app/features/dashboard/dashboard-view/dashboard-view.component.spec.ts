@@ -10,19 +10,27 @@ import { errorInterceptor } from '../../../core/interceptors/error.interceptor';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import {
-  DashboardData, DashboardView, DashboardViewWidget, DashboardWorkspaceOption, WidgetKey,
+  DashboardData, DashboardView, DashboardViewWidget, DashboardWorkspaceOption, WidgetKey, WidgetWorkspaceFilter,
 } from '../../../models/dashboard-widget.model';
 import { PermissionStateService } from '../../permissions/services/permission-state.service';
 import { WIDGET_DATA } from '../widgets/testing/widget-test-data';
 import { DashboardViewComponent } from './dashboard-view.component';
+import { DASHBOARD_WORKSPACE_MEMORY_KEY } from './dashboard-workspace-memory';
+import { Db1Fixtures, db1 } from '../../../shared/testing/db1-fixtures';
 import { dashboardMatcher } from './dashboard.matcher';
 
 @Component({ standalone: true, template: 'elsewhere' })
 class ElsewhereComponent {}
 
 const id = (n: number) => `d3000000-0000-4000-8000-00000000000${n}`;
+/** How a catalogue widget follows a chosen workspace (WidgetCatalog.cs, WO-2026-15 DB-1). */
+const RELATION: Partial<Record<WidgetKey, WidgetWorkspaceFilter>> = {
+  'strategy.stats': 'partly', 'strategy.objectives-ranked': 'partly',
+  'strategy.kpi-health': 'none', 'strategy.kpis-weakest': 'none', 'strategy.plans': 'none',
+};
 const widget = (key: WidgetKey, colSpan = 3, over: Partial<DashboardViewWidget> = {}): DashboardViewWidget => ({
-  id: `w-${key}`, widgetKey: key, title: key, takesYear: key.startsWith('strategy.'), colSpan, sortOrder: 1, settings: {}, ...over });
+  id: `w-${key}`, widgetKey: key, title: key, takesYear: key.startsWith('strategy.'), colSpan, sortOrder: 1, settings: {},
+  workspaceFilter: RELATION[key] ?? 'follows', ...over });
 const board = (n: number, name: string, widgets: DashboardViewWidget[], over: Partial<DashboardView> = {}): DashboardView => ({
   id: id(n), name, description: `About ${name}`, isSystem: false, sortOrder: n, assignedVia: 'everyone', widgets, ...over });
 
@@ -46,6 +54,7 @@ describe('DashboardViewComponent (WO-2026-11 D-3)', () => {
   beforeEach(() => {
     canCreate = true;
     toasts = [];
+    sessionStorage.removeItem(DASHBOARD_WORKSPACE_MEMORY_KEY);
     TestBed.configureTestingModule({ providers: [
       provideRouter([{ matcher: dashboardMatcher, component: DashboardViewComponent }, { path: '**', component: ElsewhereComponent }]),
       provideHttpClient(withInterceptors([errorInterceptor])), provideHttpClientTesting(),
@@ -256,10 +265,11 @@ describe('DashboardViewComponent (WO-2026-11 D-3)', () => {
     const WB = 'd3000000-0000-4000-8000-0000000000b1';
     const workspaces: DashboardWorkspaceOption[] = [{ id: WA, title: 'Library' }, { id: WB, title: 'Finance' }];
 
-    it('is offered only when the dashboard covers more than one', async () => {
+    it('is offered only when the dashboard covers more than one; one is named (WO-2026-15 DB-1)', async () => {
       await open('/dashboard', [CUSTOM]);
       await answer(CUSTOM, { workspaces: workspaces.slice(0, 1) });
       expect(el().querySelector('select')).toBeNull();
+      expect(text('#fb-workspace-one')).toEqual(['Workspace Library']);
     });
 
     it('narrows the figures and their lists, and starts over on another dashboard', async () => {
@@ -293,6 +303,135 @@ describe('DashboardViewComponent (WO-2026-11 D-3)', () => {
       expect(list.request.params.get('workspaceId')).toBe('W0');
       list.flush({ success: true, data: { items: [], totalCount: 0 } });
     });
+  });
+
+  describe('WO-2026-15 DB-1: the workspace in the filter bar, remembered per dashboard', () => {
+    let fx: Db1Fixtures;
+    let FIN: string, RES: string;
+    const MADE_UP = 'db100000-0000-4000-8000-0000000000ff';
+    beforeEach(() => {
+      fx = db1();
+      [FIN, RES] = fx.workspacesTwo.map(w => w.id);
+    });
+
+    /** The answer for a fixture's data, with each widget's sample figures. */
+    async function reply(d: DashboardData): Promise<TestRequest> {
+      const request = one(new RegExp(`/dashboards/${d.dashboardId}/data(\\?|$)`));
+      request.flush({ success: true, data: { ...d, widgets: d.widgets.map(w => ({ ...w, data: WIDGET_DATA[w.widgetKey] })) } });
+      await render();
+      return request;
+    }
+    const url = () => TestBed.inject(Router).url;
+    const picker = () => el().querySelector<HTMLSelectElement>('app-dashboard-filter-bar #fb-workspace');
+    const relationNotes = () => text('.dp__note, .wh__note');
+    const remember = (user: string, choices: Record<string, string>) =>
+      sessionStorage.setItem(DASHBOARD_WORKSPACE_MEMORY_KEY, JSON.stringify({ user, choices }));
+    const remembered = () => JSON.parse(sessionStorage.getItem(DASHBOARD_WORKSPACE_MEMORY_KEY) ?? 'null')?.choices ?? null;
+    const tab = async (n: number) => { (el().querySelectorAll('app-dash-tabs a')[n] as HTMLElement).click(); await render(); };
+
+    it('two or more: a selector in the filter bar, "All workspaces" first — none in the header, no time or Refresh without the context', async () => {
+      await open(`/dashboard/${fx.viewActions.id}`, [fx.viewActions]);
+      await reply(fx.dataActionsTwo);
+      expect([...picker()!.options].map(o => o.textContent!.trim())).toEqual(['All workspaces', 'Finance Office', 'Research <Office>']);
+      expect(picker()!.value).toBe('');
+      expect(el().querySelector('app-page-header select')).toBeNull();
+      expect(el().querySelector('app-dashboard-filter-bar #fb-refresh, app-dashboard-filter-bar .fb-asof')).toBeNull();
+    });
+
+    it('one: named as text, nothing to remember', async () => {
+      await open(`/dashboard/${fx.viewActions.id}`, [fx.viewActions]);
+      await reply(fx.dataActionsOne);
+      expect(picker()).toBeNull();
+      expect(text('#fb-workspace-one')).toEqual(['Workspace Finance Office']);
+      expect(remembered()).toBeNull();
+    });
+
+    it('none (a dashboard of strategy widgets): no filter bar and no notes', async () => {
+      await open(`/dashboard/${fx.viewStrategy.id}`, [fx.viewStrategy]);
+      await reply(fx.dataStrategy);
+      expect(el().querySelector('app-dashboard-filter-bar')).toBeNull();
+      expect(relationNotes()).toEqual([]);
+    });
+
+    it('a widget that does not follow says so while a workspace is offered — chosen or named', async () => {
+      await open(`/dashboard/${fx.viewMixed.id}`, [fx.viewMixed]);
+      await reply(fx.dataMixedTwo);
+      expect(relationNotes()).toEqual(['Only project figures are filtered by workspace', 'Not filtered by workspace']);
+      const hosts = [...el().querySelectorAll('app-widget-host')].map(h => h.querySelector('.dp__note, .wh__note') ? 'note' : '-');
+      expect(hosts).withContext('actions.stats, actions.by-priority, strategy.stats, strategy.kpi-health').toEqual(['-', '-', 'note', 'note']);
+      await choose('Workspace', 'Finance Office');
+      await reply(fx.dataMixedOne);
+      expect(text('#fb-workspace-one')).toEqual(['Workspace Finance Office']);
+      expect(relationNotes().length).toBe(2);
+    });
+
+    it('the choice lives in the address and comes back to its dashboard — another dashboard keeps its own; "All" is a choice too', async () => {
+      await open(`/dashboard/${fx.viewActions.id}`, [fx.viewActions, fx.viewMixed]);
+      await reply(fx.dataActionsTwo);
+      await choose('Workspace', 'Research <Office>');
+      let r = await reply(fx.dataActionsTwo);
+      expect(r.request.params.get('workspaceId')).toBe(RES);
+      expect(url()).toBe(`/dashboard/${fx.viewActions.id}?ws=${RES}`);
+
+      await tab(1);
+      r = await reply(fx.dataMixedTwo);
+      expect(r.request.params.has('workspaceId')).withContext('nothing chosen on this one').toBeFalse();
+      expect(picker()!.value).toBe('');
+
+      await tab(0);
+      r = await reply(fx.dataActionsTwo);
+      expect(r.request.params.get('workspaceId')).withContext('one request, already for the choice').toBe(RES);
+      expect(url()).toBe(`/dashboard/${fx.viewActions.id}?ws=${RES}`);
+      expect(picker()!.value).toBe(RES);
+
+      await choose('Workspace', 'All workspaces');
+      await reply(fx.dataActionsTwo);
+      await tab(1);
+      await reply(fx.dataMixedTwo);
+      await tab(0);
+      r = await reply(fx.dataActionsTwo);
+      expect(r.request.params.has('workspaceId')).toBeFalse();
+      expect(url()).toBe(`/dashboard/${fx.viewActions.id}`);
+    });
+
+    it('a page opened anew takes the session\'s choice; the address wins over it, and ?workspaceId= becomes ws', async () => {
+      remember('u1', { [fx.viewActions.id]: RES });
+      await open(`/dashboard/${fx.viewActions.id}`, [fx.viewActions]);
+      let r = await reply(fx.dataActionsTwo);
+      expect(r.request.params.get('workspaceId')).toBe(RES);
+      expect(url()).toBe(`/dashboard/${fx.viewActions.id}?ws=${RES}`);
+
+      await harness.navigateByUrl(`/dashboard/${fx.viewActions.id}?workspaceId=${FIN}`);
+      await render();
+      r = await reply(fx.dataActionsTwo);
+      expect(r.request.params.get('workspaceId')).toBe(FIN);
+      expect(url()).toBe(`/dashboard/${fx.viewActions.id}?ws=${FIN}`);
+      expect(remembered()).toEqual({ [fx.viewActions.id]: FIN });
+    });
+
+    it('another user\'s choice in this browser is not used', async () => {
+      remember('u2', { [fx.viewActions.id]: RES });
+      await open(`/dashboard/${fx.viewActions.id}`, [fx.viewActions]);
+      const r = await reply(fx.dataActionsTwo);
+      expect(r.request.params.has('workspaceId')).toBeFalse();
+      expect(url()).toBe(`/dashboard/${fx.viewActions.id}`);
+    });
+
+    for (const via of ['the address', 'the session'] as const) {
+      it(`a workspace the dashboard does not offer (unknown or hidden alike), from ${via}, is left out, said and forgotten`, async () => {
+        if (via === 'the session') remember('u1', { [fx.viewActions.id]: MADE_UP });
+        await open(`/dashboard/${fx.viewActions.id}${via === 'the address' ? `?ws=${MADE_UP}` : ''}`, [fx.viewActions]);
+        let r = await reply(fx.dataActionsTwo);
+        expect(r.request.params.get('workspaceId')).toBe(MADE_UP);
+        r = await reply(fx.dataActionsTwo);
+        expect(r.request.params.has('workspaceId')).toBeFalse();
+        expect(url()).toBe(`/dashboard/${fx.viewActions.id}`);
+        expect(text('.dash-note')).toEqual(['The workspace in the address is not one this dashboard offers you, so it was left out.']);
+        expect(picker()!.value).toBe('');
+        expect(remembered()).toEqual({ [fx.viewActions.id]: '' });
+        expect(el().textContent).not.toContain(MADE_UP);
+      });
+    }
   });
 
   it('nothing to report on: the panels give way to one message, the figures stay', async () => {

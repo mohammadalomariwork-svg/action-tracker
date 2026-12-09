@@ -72,6 +72,30 @@ public class WidgetCatalogTests
         WidgetCatalog.All.Where(w => w.Key.StartsWith("staff.")).Should().OnlyContain(w => w.Category == WidgetCategory.StaffPerformance);
     }
 
+    /// <summary>
+    /// WO-2026-15 DB-1: how each widget relates to a chosen workspace — what <c>GetStrategyAsync</c> narrows (the
+    /// strategic projects: rows, counts, the objectives' project figures) and what it leaves on the org-unit scope.
+    /// Only the non-strategy widgets are a reason to offer the selector (WO-2026-11 D-3).
+    /// </summary>
+    [Fact]
+    public void Each_widget_says_how_it_follows_a_chosen_workspace_and_only_non_strategy_widgets_offer_the_choice()
+    {
+        var expected = new Dictionary<string, WidgetWorkspaceFilter>
+        {
+            ["strategy.stats"]             = WidgetWorkspaceFilter.Partly,
+            ["strategy.kpi-health"]        = WidgetWorkspaceFilter.None,
+            ["strategy.objectives-ranked"] = WidgetWorkspaceFilter.Partly,
+            ["strategy.kpis-weakest"]      = WidgetWorkspaceFilter.None,
+            ["strategy.projects"]          = WidgetWorkspaceFilter.Follows,
+            ["strategy.plans"]             = WidgetWorkspaceFilter.None,
+        };
+        foreach (var w in WidgetCatalog.All)
+        {
+            w.WorkspaceFilter.Should().Be(expected.GetValueOrDefault(w.Key, WidgetWorkspaceFilter.Follows), w.Key);
+            w.OffersWorkspaceChoice.Should().Be(w.Category != WidgetCategory.Strategy, w.Key);
+        }
+    }
+
     [Fact]
     public void Every_required_permission_is_a_registered_policy()
     {

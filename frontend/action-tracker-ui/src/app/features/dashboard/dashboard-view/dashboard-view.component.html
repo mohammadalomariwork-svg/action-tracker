@@ -1,18 +1,6 @@
 <!-- ── Header tools, the same on every dashboard ─────────────────── -->
 <ng-template #tools>
   @if (page() === 'dashboard') {
-    @if (workspaces().length > 1) {
-      <label class="dash-pick">
-        <span>Workspace</span>
-        <select class="form-select form-select-sm" [ngModel]="workspaceId()" (ngModelChange)="setWorkspace($event)"
-                aria-label="Workspace to show this dashboard for">
-          <option value="">All workspaces</option>
-          @for (w of workspaces(); track w.id) {
-            <option [value]="w.id">{{ w.title }}</option>
-          }
-        </select>
-      </label>
-    }
     @if (takesYear()) {
       <label class="dash-pick">
         <span>Year</span>
@@ -117,8 +105,10 @@
       </div>
     }
     @case ('dashboard') {
-      @if (usesContext()) {
-        <app-dashboard-filter-bar [settings]="settings()!" [context]="context()" [values]="values()" [refreshing]="refreshing()"
+      <!-- WO-2026-15 DB-1: the workspace is in the filter bar on every dashboard that offers one -->
+      @if (usesContext() || workspaceFilterShown()) {
+        <app-dashboard-filter-bar [settings]="usesContext() ? settings() : null" [context]="context()" [values]="values()" [refreshing]="refreshing()"
+                                  [workspaces]="workspaces()" [workspaceId]="workspaceId()" (workspace)="setWorkspace($event)"
                                   (department)="setDepartment($event)" (projectType)="setFilter('type', $event)" (rag)="setFilter('rag', $event)"
                                   (period)="setFilter('period', $event)" (refresh)="load(true)" />
       }
@@ -156,7 +146,7 @@
           <app-dashboard-picker [context]="context()!" [workspaces]="workspaces()" [inline]="true" (workspace)="setWorkspace($event)" />
         }
         <app-dashboard-body [widgets]="dashboard()!.widgets" [dashboardId]="dashboard()!.id" [states]="states()" [notes]="notes()"
-                            (drill)="openDrill($event)" (retry)="retry($event)" />
+                            [workspaceFilterShown]="workspaceFilterShown()" (drill)="openDrill($event)" (retry)="retry($event)" />
       }
     }
   }

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { DashboardContextSettings, DashboardDataContext } from '../../../models/dashboard-widget.model';
+import { DashboardContextSettings, DashboardDataContext, DashboardWorkspaceOption } from '../../../models/dashboard-widget.model';
+import { db1 } from '../../../shared/testing/db1-fixtures';
 import { f8 } from '../../../shared/testing/f8-fixtures';
 import { DashboardAddress } from './dashboard-address';
 import { DashboardFilterBarComponent } from './dashboard-filter-bar.component';
@@ -13,14 +14,19 @@ describe('DashboardFilterBarComponent (WO-2026-12 F-8)', () => {
   let emitted: { what: string; value: unknown }[];
   let fx: ReturnType<typeof f8>;
 
-  function make(settings: DashboardContextSettings, context: DashboardDataContext | null, values: DashboardAddress = {}): void {
+  function make(
+    settings: DashboardContextSettings | null, context: DashboardDataContext | null, values: DashboardAddress = {},
+    workspaces: DashboardWorkspaceOption[] = [], workspaceId = '',
+  ): void {
     fixture = TestBed.createComponent(DashboardFilterBarComponent);
     fixture.componentRef.setInput('settings', settings);
     fixture.componentRef.setInput('context', context);
     fixture.componentRef.setInput('values', values);
+    fixture.componentRef.setInput('workspaces', workspaces);
+    fixture.componentRef.setInput('workspaceId', workspaceId);
     const c = fixture.componentInstance;
     emitted = [];
-    for (const what of ['department', 'projectType', 'rag', 'period', 'refresh'] as const) {
+    for (const what of ['workspace', 'department', 'projectType', 'rag', 'period', 'refresh'] as const) {
       c[what].subscribe((value: unknown) => emitted.push({ what, value }));
     }
     fixture.detectChanges();
@@ -199,5 +205,56 @@ describe('DashboardFilterBarComponent (WO-2026-12 F-8)', () => {
   it('keeps the department of the answer even when another arrives for the other department (A2)', () => {
     make(fx.viewPortfolio.context!, { ...fx.contextReady, departmentId: A2, departmentName: 'Finance' }, { dept: A2 });
     expect(pressed()).toEqual(['Finance']);
+  });
+
+  describe('WO-2026-15 DB-1: the workspace', () => {
+    const { workspacesTwo: two, workspacesOne: one } = db1();
+    const [FIN, RES] = two.map(w => w.id);
+    const ws = () => el().querySelector<HTMLSelectElement>('#fb-workspace');
+    const options = () => [...ws()!.options].map(o => `${o.textContent!.trim()}${o.selected ? '*' : ''}`);
+
+    it('from two: a selector, "All workspaces" first and chosen without one; a choice is reported, the same one is not', () => {
+      make(null, null, {}, two);
+      expect(ws()!.getAttribute('aria-label')).toBe('Workspace to show this dashboard for');
+      expect(options()).toEqual(['All workspaces*', 'Finance Office', 'Research <Office>']);
+      select('fb-workspace', RES);
+      fixture.componentRef.setInput('workspaceId', RES);   // as the page answers the choice
+      fixture.detectChanges();
+      select('fb-workspace', '');
+      fixture.componentRef.setInput('workspaceId', FIN);
+      fixture.detectChanges();
+      expect(options()).toEqual(['All workspaces', 'Finance Office*', 'Research <Office>']);
+      select('fb-workspace', FIN);
+      expect(emitted).toEqual([{ what: 'workspace', value: RES }, { what: 'workspace', value: '' }]);
+    });
+
+    it('from one: named, not chosen', () => {
+      make(null, null, {}, one);
+      expect(ws()).toBeNull();
+      expect(el().querySelector('#fb-workspace-one')!.textContent).toBe('Workspace Finance Office');
+    });
+
+    it('none offered: no workspace part', () => {
+      make(null, null, {}, []);
+      expect(ws()).toBeNull();
+      expect(el().querySelector('#fb-workspace-one')).toBeNull();
+    });
+
+    it('without the context the bar is the workspace alone — no time, no Refresh', () => {
+      make(null, fx.contextReady, {}, two);
+      expect(el().querySelectorAll('.fb-row').length).toBe(1);
+      expect(el().querySelector('.fb-depts, #fb-type, #fb-rag, #fb-period, .fb-asof, #fb-refresh')).toBeNull();
+    });
+
+    it('it opens the filter row; with department tabs it stands above them, as it narrows them', () => {
+      make(fx.viewTracker.context!, fx.contextReady, {}, two);
+      const row = el().querySelector('.fb-row')!;
+      expect(row.firstElementChild!.querySelector('#fb-workspace')).withContext('first in the row').not.toBeNull();
+      expect(row.querySelector('#fb-refresh')).not.toBeNull();
+
+      make(fx.viewPortfolio.context!, fx.contextReady, {}, two);
+      const parts = [...el().querySelector('.fb')!.children].map(c => c.querySelector('#fb-workspace') ? 'workspace' : c.className);
+      expect(parts).toEqual(['workspace', 'fb-depts', 'fb-row']);
+    });
   });
 });

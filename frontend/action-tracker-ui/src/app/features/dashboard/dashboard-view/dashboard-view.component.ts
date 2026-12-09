@@ -5,7 +5,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router, RouterLink, convertToParamMap } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import { showErrorHere } from '../../../core/http/server-reason';
@@ -26,7 +26,7 @@ import { DrilldownPanelComponent } from '../shared/drilldown-panel.component';
 import { DrilldownRequest, WidgetDrill } from '../shared/drilldown.model';
 import { dayWords, periodLabel } from '../../../shared/utils/dashboard-context.util';
 import {
-  AddressChange, DashboardAddress, addressParams, dashboardBreadcrumb, rawParams, readAddress, sameParams, usesContext,
+  AddressChange, DashboardAddress, addressParams, dashboardBreadcrumb, namesWorkspace, rawParams, readAddress, sameParams, usesContext,
   withDepartment, withFilter, withProject, withWorkspace,
 } from './dashboard-address';
 import { DashboardBodyComponent } from './dashboard-body.component';
@@ -34,6 +34,7 @@ import { DashboardFilterBarComponent } from './dashboard-filter-bar.component';
 import { DashboardNavigator } from './dashboard-navigator';
 import { DashboardPickerComponent, pickerKind } from './dashboard-picker.component';
 import { DashboardPrint } from './dashboard-print';
+import { DashboardWorkspaceMemory } from './dashboard-workspace-memory';
 
 const LOADING: WidgetState<unknown> = { data: null, loading: true, failed: false };
 
@@ -61,6 +62,12 @@ function greeting(): string {
  * figures. A value that is not one is left out of the address (and said); department, project and drills add a
  * history entry, the other filters replace it. The filter bar, the pickers, the breadcrumb, the drills between
  * dashboards and Print follow the dashboard's context settings.
+ *
+ * WO-2026-15 DB-1: the workspace is in the filter bar on every dashboard that offers one (a selector from two, the
+ * name for one); `?workspaceId=` is read as `ws`. The choice is remembered per dashboard for the session
+ * (`DashboardWorkspaceMemory`) and comes back when the dashboard is opened without one in its address; a workspace the
+ * answer does not offer — unknown or hidden alike — is left out and forgotten. While the page offers a workspace, a
+ * widget that does not follow it says so.
  */
 @Component({
   selector: 'app-dashboard-view',
@@ -83,6 +90,7 @@ export class DashboardViewComponent {
   private readonly route      = inject(ActivatedRoute);
   readonly navigator          = inject(DashboardNavigator);
   private readonly printer    = inject(DashboardPrint);
+  private readonly memory     = inject(DashboardWorkspaceMemory);
 
   // ── Which dashboard ───────────────────────────────────
   private readonly address = toSignal(this.route.paramMap, { requireSync: true });
@@ -133,7 +141,7 @@ export class DashboardViewComponent {
   /** The address as the page uses it: each value as the API takes it, and why any other was left out. */
   private readonly read = computed(() => {
     const dashboard = this.dashboard();
-    return dashboard ? readAddress(this.query(), dashboard, this.tabs(), this.years) : null;
+    return dashboard ? readAddress(this.remembered(this.query(), dashboard.id), dashboard, this.tabs(), this.years) : null;
   });
   readonly values = computed<DashboardAddress>(() => this.read()?.values ?? {});
 
@@ -144,6 +152,8 @@ export class DashboardViewComponent {
   /** '' = all the workspaces the dashboard covers for the user. Starts over on another dashboard (its address has none). */
   readonly workspaceId = computed(() => this.values().ws ?? '');
   readonly workspaces  = computed(() => this.data()?.workspaces ?? []);
+  /** DB-1: the page offers a workspace (chosen or named), so a widget that does not follow it says so. */
+  readonly workspaceFilterShown = computed(() => this.workspaces().length > 0);
 
   readonly settings     = computed(() => this.dashboard()?.context ?? null);
   readonly usesContext  = computed(() => usesContext(this.settings()));
@@ -217,6 +227,7 @@ export class DashboardViewComponent {
     const context = this.context();
     const office = context?.office;
     if (office?.isPinned) facts.push({ label: 'Workspace', value: office.title });
+    else if (this.workspaces().length === 1) facts.push({ label: 'Workspace', value: this.workspaces()[0].title });
     else if (this.workspaces().length > 1 || ws) facts.push({ label: 'Workspace', value: this.workspaces().find(w => w.id === ws)?.title ?? 'All workspaces' });
     if (this.takesYear()) facts.push({ label: 'Year', value: String(this.year()) });
     if (context) {
@@ -314,11 +325,17 @@ export class DashboardViewComponent {
         this.loadedAt.set(new Date());
         // The dashboard changed since the list was loaded: take its new layout.
         if (data.widgets.map(w => w.widgetId).join() !== dashboard.widgets.map(w => w.id).join()) this.loadMine();
-        // A workspace in the address that the dashboard does not offer (unknown or hidden alike) is left out.
+        // A workspace in the address that the dashboard does not offer (unknown or hidden alike) is left out and
+        // forgotten; the one in use (or all) is remembered for the session when there is a choice (DB-1) — chosen
+        // here or come with a link.
         const ws = this.values().ws;
+        const userId = this.user()?.userId;
         if (ws && !data.workspaces.some(w => w.id.toLowerCase() === ws)) {
+          this.memory.forget(userId, dashboard.id);
           this.addressNotes.set([...this.addressNotes(), 'The workspace in the address is not one this dashboard offers you, so it was left out.']);
           this.write(withWorkspace(this.values(), null), false);
+        } else if (data.workspaces.length > 1) {
+          this.memory.set(userId, dashboard.id, ws ?? '');
         }
       },
       error: (err: HttpErrorResponse) => {
@@ -338,7 +355,15 @@ export class DashboardViewComponent {
     this.router.navigate([], { relativeTo: this.route, queryParams: addressParams(change.values), replaceUrl: !change.push });
   }
 
-  setWorkspace(id: string): void { this.write(withWorkspace(this.values(), id || null)); }
+  /**
+   * Remembered at once: an address without `ws` reads the memory, so "All workspaces" must replace the remembered one
+   * before the address loses it. The answer then confirms (or forgets) it in `load`.
+   */
+  setWorkspace(id: string): void {
+    const dashboard = this.dashboard();
+    if (dashboard) this.memory.set(this.user()?.userId, dashboard.id, id);
+    this.write(withWorkspace(this.values(), id || null));
+  }
   setYear(year: number): void { this.write(withFilter(this.values(), 'year', year === this.thisYear ? null : String(year))); }
   setDepartment(key: string | null): void { this.write(withDepartment(this.values(), key)); }
   setProject(id: string | null): void { this.write(withProject(this.values(), id)); }
@@ -346,6 +371,13 @@ export class DashboardViewComponent {
 
   print(): void {
     this.printer.print();
+  }
+
+  /** DB-1: an address without a workspace takes the one last chosen on this dashboard in this session ('' = all). */
+  private remembered(query: ParamMap, dashboardId: string): ParamMap {
+    if (namesWorkspace(query)) return query;
+    const ws = this.memory.get(this.user()?.userId, dashboardId);
+    return ws ? convertToParamMap({ ...rawParams(query), ws }) : query;
   }
 
   /** One widget's "Try again". */

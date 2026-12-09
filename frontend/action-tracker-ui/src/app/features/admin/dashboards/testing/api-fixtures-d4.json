@@ -695,6 +695,17 @@
       }
     ],
     "officeWorkspaceHidden": false,
+    "context": {
+      "filterBar": {
+        "departments": false,
+        "projectType": false,
+        "rag": false,
+        "period": false
+      },
+      "requires": "none",
+      "drillTargets": {},
+      "paperSize": "a4Landscape"
+    },
     "id": "d4d4d4d4-1111-4222-8333-444444444444",
     "name": "Unit performance",
     "description": "For the unit leads",
@@ -763,6 +774,17 @@
       }
     ],
     "officeWorkspaceHidden": false,
+    "context": {
+      "filterBar": {
+        "departments": false,
+        "projectType": false,
+        "rag": false,
+        "period": false
+      },
+      "requires": "none",
+      "drillTargets": {},
+      "paperSize": "a4Landscape"
+    },
     "id": "5a5a5a5a-1111-4222-8333-444444444444",
     "name": "Overview",
     "description": "Your day at a glance",
@@ -817,6 +839,7 @@
         "category": "tasks",
         "title": "Action items at a glance",
         "takesYear": false,
+        "workspaceFilter": "follows",
         "colSpan": 3,
         "settings": {},
         "shown": true,
@@ -839,6 +862,7 @@
         "category": "tasks",
         "title": "Open items by priority",
         "takesYear": false,
+        "workspaceFilter": "follows",
         "colSpan": 1,
         "settings": {},
         "shown": true,
@@ -854,6 +878,7 @@
         "title": "Latest items",
         "customTitle": "Latest items",
         "takesYear": false,
+        "workspaceFilter": "follows",
         "colSpan": 2,
         "settings": {
           "topN": 9
@@ -870,6 +895,7 @@
         "category": "strategy",
         "title": "Strategy at a glance",
         "takesYear": true,
+        "workspaceFilter": "partly",
         "colSpan": 3,
         "settings": {},
         "shown": false,
@@ -884,6 +910,7 @@
         "category": "staffPerformance",
         "title": "Person scorecard",
         "takesYear": false,
+        "workspaceFilter": "follows",
         "colSpan": 1,
         "settings": {},
         "shown": false,

@@ -50,6 +50,17 @@
   line-height: 1.4;
 }
 
+// WO-2026-15 DB-1: "Not filtered by workspace" — secondary text, 4.5:1 or more in both themes
+.dp__note {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--t2);
+  line-height: 1.4;
+
+  .bi { font-size: 11px; }
+}
+
 .dp__actions {
   display: flex;
   align-items: center;

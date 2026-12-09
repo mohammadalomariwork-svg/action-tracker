@@ -1,5 +1,26 @@
+<!-- WO-2026-15 DB-1: the workspace — chosen when two or more are offered, named when there is one -->
+<ng-template #workspacePart>
+  @if (workspaces().length > 1) {
+    <label class="fb-pick">
+      <span>Workspace</span>
+      <select id="fb-workspace" class="form-select form-select-sm" aria-label="Workspace to show this dashboard for"
+              (change)="chooseWorkspace($any($event.target).value)">
+        <option value="" [selected]="!workspaceId()">All workspaces</option>
+        @for (w of workspaces(); track w.id) {
+          <option [value]="w.id" [selected]="workspaceId() === w.id">{{ w.title }}</option>
+        }
+      </select>
+    </label>
+  } @else if (onlyWorkspace(); as w) {
+    <p class="fb-pick fb-ws-one" id="fb-workspace-one"><span>Workspace</span>&ngsp;<strong>{{ w.title }}</strong></p>
+  }
+</ng-template>
+
 <section class="fb" aria-label="Filters">
-  @if (bar().departments && buttons().length > 0) {
+  @if (workspacesAbove()) {
+    <div class="fb-row"><ng-container [ngTemplateOutlet]="workspacePart" /></div>
+  }
+  @if (showDepartments()) {
     <div class="fb-depts" role="group" aria-label="Department">
       @for (b of buttons(); track b.key ?? '*'; let i = $index) {
         <button type="button" class="fb-dept" [class.fb-dept--on]="b.key === chosenKey()" [attr.aria-pressed]="b.key === chosenKey()"
@@ -10,7 +31,9 @@
     </div>
   }
 
+  @if (settings() || !workspacesAbove()) {
   <div class="fb-row">
+    @if (!workspacesAbove()) { <ng-container [ngTemplateOutlet]="workspacePart" /> }
     @if (bar().projectType) {
       <label class="fb-pick">
         <span>Type</span>
@@ -65,18 +88,21 @@
       @if (periodDays()) { <span class="fb-days" id="fb-period-days">{{ periodDays() }}</span> }
     }
 
-    <span class="fb-asof">
-      @if (context(); as c) {
-        Data as of <time [attr.datetime]="c.computedAt">{{ c.computedAt | date:'d MMM y, HH:mm' }}</time>
-      }
-    </span>
-    <button type="button" id="fb-refresh" class="btn btn-sm btn-outline-secondary" (click)="refresh.emit()" [disabled]="refreshing()">
-      @if (refreshing()) {
-        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-      } @else {
-        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
-      }
-      Refresh
-    </button>
+    @if (settings()) {
+      <span class="fb-asof">
+        @if (context(); as c) {
+          Data as of <time [attr.datetime]="c.computedAt">{{ c.computedAt | date:'d MMM y, HH:mm' }}</time>
+        }
+      </span>
+      <button type="button" id="fb-refresh" class="btn btn-sm btn-outline-secondary" (click)="refresh.emit()" [disabled]="refreshing()">
+        @if (refreshing()) {
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        } @else {
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+        }
+        Refresh
+      </button>
+    }
   </div>
+  }
 </section>

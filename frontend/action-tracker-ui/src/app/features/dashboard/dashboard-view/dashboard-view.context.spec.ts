@@ -15,6 +15,7 @@ import { f8 } from '../../../shared/testing/f8-fixtures';
 import { PermissionStateService } from '../../permissions/services/permission-state.service';
 import { WIDGET_DATA } from '../widgets/testing/widget-test-data';
 import { DashboardViewComponent } from './dashboard-view.component';
+import { DASHBOARD_WORKSPACE_MEMORY_KEY } from './dashboard-workspace-memory';
 import { dashboardMatcher } from './dashboard.matcher';
 
 @Component({ standalone: true, template: 'elsewhere' })
@@ -43,6 +44,7 @@ describe('DashboardViewComponent — dashboard context (WO-2026-12 F-8)', () => 
   let mine: DashboardView[];
 
   beforeEach(() => {
+    sessionStorage.removeItem(DASHBOARD_WORKSPACE_MEMORY_KEY);   // WO-2026-15 DB-1: no choice of another spec's
     fx = f8();
     mine = [fx.viewPlain, fx.viewPortfolio, fx.viewDepartment, fx.viewProject, fx.viewTracker];
     TestBed.configureTestingModule({ providers: [
@@ -248,8 +250,8 @@ describe('DashboardViewComponent — dashboard context (WO-2026-12 F-8)', () => 
       expect(text('.dash-note')).toEqual([]);
       await harness.navigateByUrl(`/dashboard/${D1}?dept=Other`);
       await render();
-      expect(url()).toBe(`/dashboard/${D1}?dept=other`);
-      expect(params(await answer(fx.viewPortfolio, fx.contextOther))).toEqual({ departmentId: 'other' });
+      expect(url()).withContext('WO-2026-15 DB-1: the workspace chosen on this dashboard comes back').toBe(`/dashboard/${D1}?ws=${WS}&dept=other`);
+      expect(params(await answer(fx.viewPortfolio, fx.contextOther))).toEqual({ workspaceId: WS, departmentId: 'other' });
     });
 
     it('a dashboard without the context ignores its values, silently: the same request as before F-8', async () => {
@@ -258,7 +260,9 @@ describe('DashboardViewComponent — dashboard context (WO-2026-12 F-8)', () => 
       expect(request.request.urlWithParams).toMatch(/\/data$/);
       expect(url()).toBe(`/dashboard/${D0}`);
       expect(text('.dash-note')).toEqual([]);
-      expect(el().querySelector('app-dashboard-filter-bar')).toBeNull();
+      expect(el().querySelector('.fb-depts, #fb-type, #fb-rag, #fb-period, .fb-asof, #fb-refresh'))
+        .withContext('WO-2026-15 DB-1: the filter bar holds only the workspace').toBeNull();
+      expect(el().querySelector('app-dashboard-filter-bar #fb-workspace')).not.toBeNull();
       expect(text('.breadcrumb-item')).toEqual(['Home', 'Dashboard', 'Action Items']);
     });
 
@@ -284,7 +288,7 @@ describe('DashboardViewComponent — dashboard context (WO-2026-12 F-8)', () => 
       mine = [onlyProject];
       await open(`/dashboard/${D3}?project=${B1.toUpperCase()}&rag=Red`);
       expect(params(await answer(onlyProject, fx.contextMissingProject))).toEqual({ projectId: B1, rag: 'Red' });
-      expect(el().querySelectorAll('.fb-dept, .fb-pick').length).toBe(0);
+      expect(el().querySelectorAll('.fb-dept, #fb-type, #fb-rag, #fb-period').length).toBe(0);
       expect(el().querySelector('.fb-asof time')).not.toBeNull();
       expect(el().querySelector('#fb-refresh')).not.toBeNull();
       expect(text('.pk__title')).toEqual(['Choose a project']);

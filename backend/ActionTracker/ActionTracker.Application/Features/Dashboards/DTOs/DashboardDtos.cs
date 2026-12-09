@@ -130,6 +130,9 @@ public class DashboardViewWidgetDto
 
     /// <summary>The widget measures the year of the data request (the strategy widgets).</summary>
     public bool TakesYear { get; set; }
+
+    /// <summary>How its figures relate to a chosen workspace (WO-2026-15 DB-1): follows, partly (project figures only), none.</summary>
+    public WidgetWorkspaceFilter WorkspaceFilter { get; set; }
     public int ColSpan { get; set; }
     public int SortOrder { get; set; }
     public JsonElement Settings { get; set; }
@@ -557,6 +560,9 @@ public class DashboardPreviewWidgetDto
     public string Title { get; set; } = string.Empty;
     public string? CustomTitle { get; set; }
     public bool TakesYear { get; set; }
+
+    /// <summary>As on the dashboard page (WO-2026-15 DB-1); null for a key that is not in the catalogue.</summary>
+    public WidgetWorkspaceFilter? WorkspaceFilter { get; set; }
     public int ColSpan { get; set; }
     public JsonElement Settings { get; set; }
 

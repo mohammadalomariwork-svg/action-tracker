@@ -258,6 +258,7 @@ public sealed class DashboardViewerService : IDashboardViewerService
         Title       = c.Title ?? c.Definition.Title,
         CustomTitle = c.Title,
         TakesYear   = c.Definition.TakesYear,
+        WorkspaceFilter = c.Definition.WorkspaceFilter,
         ColSpan     = c.ColSpan,
         SortOrder   = c.SortOrder,
         Settings    = WidgetSettings.ToElement(c.ConfigJson),
@@ -450,7 +451,7 @@ public sealed class DashboardViewerService : IDashboardViewerService
     {
         var userId = _db.CurrentUserId;
         var scopes = widgets
-            .Where(w => WidgetCatalog.Find(w.WidgetKey) is { FollowsWorkspace: true })
+            .Where(w => WidgetCatalog.Find(w.WidgetKey) is { OffersWorkspaceChoice: true })
             .Select(w => w.Covered)
             .ToList();
         if (scopes.Count == 0 || string.IsNullOrEmpty(userId)) return new List<DashboardWorkspaceOptionDto>();

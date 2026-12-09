@@ -20,4 +20,14 @@
   color: var(--th);
 }
 
+// WO-2026-15 DB-1: a stat row's "Not filtered by workspace" (on the page canvas: --t2 keeps 4.5:1 in both themes)
+.wh__note {
+  margin: 0 0 -0.25rem;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--t2);
+
+  .bi { font-size: 11px; }
+}
+
 @include blocks.panel-empty;

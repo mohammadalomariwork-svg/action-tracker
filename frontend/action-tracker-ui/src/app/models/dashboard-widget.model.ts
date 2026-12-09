@@ -105,6 +105,12 @@ export interface WidgetCatalogEntry {
 
 // ── The dashboards assigned to the caller (GET /api/dashboards/mine) ─────────
 
+/**
+ * How a widget's figures relate to the workspace chosen on a dashboard (WO-2026-15 DB-1, `WidgetWorkspaceFilter`):
+ * every figure follows it, only its project figures do (`strategy.stats`, `strategy.objectives-ranked`), or none do.
+ */
+export type WidgetWorkspaceFilter = 'follows' | 'partly' | 'none';
+
 /** One widget of a dashboard, as the caller may see it. */
 export interface DashboardViewWidget {
   id: string;
@@ -115,6 +121,8 @@ export interface DashboardViewWidget {
   customTitle?: string | null;
   /** The widget measures the year of the data request. */
   takesYear: boolean;
+  /** How its figures relate to a chosen workspace (WO-2026-15 DB-1). */
+  workspaceFilter: WidgetWorkspaceFilter;
   /** 1 = a third, 3 = the whole row; two 2-wide widgets next to each other share a row (dashboard-rows.util.ts). */
   colSpan: number;
   sortOrder: number;

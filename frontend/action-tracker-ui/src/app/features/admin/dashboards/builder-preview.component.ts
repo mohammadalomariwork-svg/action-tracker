@@ -96,9 +96,12 @@ export class BuilderPreviewComponent implements AfterViewInit {
       id: uids[w.index] ?? `w${w.index}`,
       widgetKey: (w.dataShown ? w.widgetKey : NO_FIGURES) as WidgetKey,
       title: w.title, customTitle: w.customTitle ?? null, takesYear: w.takesYear, colSpan: w.colSpan, sortOrder: w.index,
-      settings: w.settings ?? {},
+      settings: w.settings ?? {}, workspaceFilter: w.workspaceFilter ?? 'follows',
     }));
   });
+
+  /** WO-2026-15 DB-1: the preview offers a workspace, so a widget that does not follow it says so (as on the dashboard). */
+  readonly workspaceFilterShown = computed(() => (this.result()?.workspaces?.length ?? 0) > 0);
 
   readonly states = computed<ReadonlyMap<string, WidgetState<unknown>>>(() => {
     const result = this.result();

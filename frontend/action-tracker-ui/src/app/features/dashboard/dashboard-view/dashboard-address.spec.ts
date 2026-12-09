@@ -3,8 +3,8 @@ import { convertToParamMap } from '@angular/router';
 import { DashboardView } from '../../../models/dashboard-widget.model';
 import { f8 } from '../../../shared/testing/f8-fixtures';
 import {
-  addressParams, dashboardBreadcrumb, drillDestination, drillTarget, readAddress, sameParams, usesContext, withDepartment, withFilter,
-  withProject, withWorkspace,
+  addressParams, dashboardBreadcrumb, drillDestination, drillTarget, namesWorkspace, readAddress, sameParams, usesContext, withDepartment,
+  withFilter, withProject, withWorkspace,
 } from './dashboard-address';
 
 const YEARS = [2024, 2025, 2026, 2027];
@@ -59,6 +59,23 @@ describe('dashboard-address (WO-2026-12 F-8)', () => {
       const { values, problems } = read({ ws: WS, dept: A1, type: 'Strategic', rag: 'bad', period: 'bad' }, plain);
       expect(values).toEqual({ ws: WS });
       expect(problems).toEqual([]);
+    });
+
+    it('WO-2026-15 DB-1: ?workspaceId= is read as ws, which wins over it; it is never written back', () => {
+      expect(read({ workspaceId: WS.toUpperCase() }, plain).values).toEqual({ ws: WS });
+      expect(read({ ws: A1, workspaceId: WS }, plain).values).toEqual({ ws: A1 });
+      expect(addressParams(read({ workspaceId: WS }, plain).values)).toEqual({ ws: WS });
+      const bad = read({ workspaceId: 'not-an-id' }, plain);
+      expect(bad.values).toEqual({});
+      expect(bad.problems.length).withContext('a value that is not one is said, as for ws').toBe(1);
+      expect(bad.problems).toEqual(read({ ws: 'not-an-id' }, plain).problems);
+    });
+
+    it('WO-2026-15 DB-1: namesWorkspace — the address names one itself, valid or not', () => {
+      expect(namesWorkspace(convertToParamMap({ ws: WS }))).toBeTrue();
+      expect(namesWorkspace(convertToParamMap({ workspaceId: 'x' }))).toBeTrue();
+      expect(namesWorkspace(convertToParamMap({ ws: '' }))).toBeTrue();
+      expect(namesWorkspace(convertToParamMap({ dept: A1, year: '2025' }))).toBeFalse();
     });
 
     it('the year only where a widget measures one, and only one it offers', () => {

@@ -85,7 +85,7 @@ public sealed class DashboardPreviewService : IDashboardPreviewService
             {
                 Index = w.Index, WidgetId = w.StoredId, WidgetKey = w.Key, Category = w.Definition?.Category,
                 Title = w.Title ?? w.Definition?.Title ?? w.Key, CustomTitle = w.Title,
-                TakesYear = w.Definition?.TakesYear ?? false, ColSpan = w.ColSpan,
+                TakesYear = w.Definition?.TakesYear ?? false, WorkspaceFilter = w.Definition?.WorkspaceFilter, ColSpan = w.ColSpan,
                 Settings = WidgetSettings.ToElement(w.ConfigJson),
                 Shown = reason is null, HiddenReason = reason,
                 RequiredPermission = reason == DashboardPreviewHiddenReason.Permission ? w.Definition!.RequiredPermission : null,

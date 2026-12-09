@@ -2,7 +2,9 @@
 // /api/dashboards/widget-catalog. Enums arrive as camelCase strings and the API leaves null properties out,
 // so every value that can be null is optional here.
 
-import { DashboardContextSettings, DashboardWorkspaceOption, WidgetKey, WidgetSettingField, WidgetSettingValues } from './dashboard-widget.model';
+import {
+  DashboardContextSettings, DashboardWorkspaceOption, WidgetKey, WidgetSettingField, WidgetSettingValues, WidgetWorkspaceFilter,
+} from './dashboard-widget.model';
 
 /** `DashboardTargetType` as the API sends it. */
 export type DashboardTargetTypeName = 'role' | 'user' | 'group' | 'everyone';
@@ -150,6 +152,8 @@ export interface DashboardPreviewWidget {
   title: string;
   customTitle?: string | null;
   takesYear: boolean;
+  /** As on the dashboard page (WO-2026-15 DB-1); missing for a key that is not in the catalogue. */
+  workspaceFilter?: WidgetWorkspaceFilter | null;
   colSpan: number;
   settings: WidgetSettingValues;
   /** Drawn for the person previewed (or, without one, switched on and in the catalogue). */

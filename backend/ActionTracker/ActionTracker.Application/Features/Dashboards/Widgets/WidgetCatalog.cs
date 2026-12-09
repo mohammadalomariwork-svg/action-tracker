@@ -22,6 +22,22 @@ public enum WidgetSettingType
     MultiChoice = 4,
 }
 
+/// <summary>
+/// How a widget's figures relate to the workspace the viewer chooses on a dashboard (WO-2026-15 DB-1). The dashboard
+/// page says so on every widget that does not follow it fully.
+/// </summary>
+public enum WidgetWorkspaceFilter
+{
+    /// <summary>Every figure follows the chosen workspace.</summary>
+    Follows = 1,
+
+    /// <summary>Only its project figures follow it; plans, objectives and KPIs keep their org-unit scope (WO-2026-11 D-2, decision 3a).</summary>
+    Partly = 2,
+
+    /// <summary>Not filtered by workspace: plans, objectives and KPIs only.</summary>
+    None = 3,
+}
+
 /// <summary>One option of a <see cref="WidgetSettingType.Choice"/> or <see cref="WidgetSettingType.MultiChoice"/> setting.</summary>
 public sealed record WidgetSettingOption(string Value, string Label);
 
@@ -93,10 +109,20 @@ public sealed record WidgetDefinition(
     public bool TakesYear => Category == WidgetCategory.Strategy;
 
     /// <summary>
-    /// Its figures follow the workspace the viewer picks (WO-2026-11 D-3). Strategy figures keep their
-    /// org-unit scope (D-2, decision 3a), so they alone are no reason to offer a workspace selector.
+    /// How its figures relate to the workspace the viewer picks (WO-2026-15 DB-1). Every widget follows it but the
+    /// strategy widgets, whose plans, objectives and KPIs keep their org-unit scope (WO-2026-11 D-2, decision 3a):
+    /// <c>strategy.projects</c> follows it, <c>strategy.stats</c> and <c>strategy.objectives-ranked</c> follow it in
+    /// their project figures only, the others not at all. Set per key in <see cref="WidgetCatalog.All"/>.
     /// </summary>
-    public bool FollowsWorkspace => Category != WidgetCategory.Strategy;
+    public WidgetWorkspaceFilter WorkspaceFilter { get; init; } = WidgetWorkspaceFilter.Follows;
+
+    /// <summary>
+    /// A reason to offer the workspace selector (WO-2026-11 D-3): its main figures follow a chosen workspace. Not the
+    /// strategy widgets — not even <c>strategy.projects</c>, which follows a workspace chosen for the other widgets:
+    /// their plans, objectives and KPIs keep the org-unit scope, so a selector on a strategy-only dashboard would change
+    /// almost nothing (WO-2026-15 DB-1 keeps that until DB-2 makes the strategy widgets follow the workspace).
+    /// </summary>
+    public bool OffersWorkspaceChoice => Category != WidgetCategory.Strategy;
 }
 
 /// <summary>
@@ -166,22 +192,32 @@ public static class WidgetCatalog
     private const string Mgmt   = WidgetPermissions.ManagementDashboardView;
     private const string Ws     = WidgetPermissions.WorkspacesView;
 
+    private const WidgetWorkspaceFilter ProjectFiguresOnly = WidgetWorkspaceFilter.Partly;
+    private const WidgetWorkspaceFilter NotByWorkspace     = WidgetWorkspaceFilter.None;
+
     /// <summary>Every widget, in palette order.</summary>
     public static IReadOnlyList<WidgetDefinition> All { get; } =
     [
         // ── Strategy ─────────────────────────────────────────────────────────
+        // DB-1: what a chosen workspace changes — the strategic projects (rows, counts, the objectives' project
+        // figures); plans, objectives and KPIs keep their org-unit scope (D-2, decision 3a) until WO-2026-15 DB-2.
         W("strategy.stats",             Strategy, "Strategy at a glance",
-          "Plans, objectives, KPIs, average achievement, KPIs reporting, strategic projects and actuals awaiting approval.", Plans, 3),
+          "Plans, objectives, KPIs, average achievement, KPIs reporting, strategic projects and actuals awaiting approval.", Plans, 3)
+          with { WorkspaceFilter = ProjectFiguresOnly },
         W("strategy.kpi-health",        Strategy, "KPI health",
-          "KPIs by achievement band: on track, at risk, off track, no data.", Plans, 1),
+          "KPIs by achievement band: on track, at risk, off track, no data.", Plans, 1)
+          with { WorkspaceFilter = NotByWorkspace },
         W("strategy.objectives-ranked", Strategy, "Objectives by KPI health",
-          "Strategic objectives ranked by the health of their KPIs.", Plans, 1, TopN(6)),
+          "Strategic objectives ranked by the health of their KPIs.", Plans, 1, TopN(6))
+          with { WorkspaceFilter = ProjectFiguresOnly },
         W("strategy.kpis-weakest",      Strategy, "Weakest KPIs",
-          "KPIs with the lowest achievement first.", Plans, 2, TopN(8)),
+          "KPIs with the lowest achievement first.", Plans, 2, TopN(8))
+          with { WorkspaceFilter = NotByWorkspace },
         W("strategy.projects",          Strategy, "Strategic project delivery",
           "Projects linked to strategic objectives, with progress and health.", Plans, 2, TopN(8)),
         W("strategy.plans",             Strategy, "Strategic plans",
-          "Plans in scope with their cycle, status and KPI achievement.", Plans, 3),
+          "Plans in scope with their cycle, status and KPI achievement.", Plans, 3)
+          with { WorkspaceFilter = NotByWorkspace },
 
         // ── Projects ─────────────────────────────────────────────────────────
         W("projects.stats",               Projects, "Portfolio at a glance",

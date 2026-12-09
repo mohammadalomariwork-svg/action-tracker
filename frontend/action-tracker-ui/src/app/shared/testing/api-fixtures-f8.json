@@ -7,6 +7,7 @@
         "category": "tasks",
         "title": "Action item stats",
         "takesYear": false,
+        "workspaceFilter": "follows",
         "colSpan": 3,
         "sortOrder": 1,
         "settings": {}
@@ -17,6 +18,7 @@
         "category": "tasks",
         "title": "By priority",
         "takesYear": false,
+        "workspaceFilter": "follows",
         "colSpan": 1,
         "sortOrder": 2,
         "settings": {}
@@ -52,6 +54,7 @@
         "category": "tasks",
         "title": "Action item stats",
         "takesYear": false,
+        "workspaceFilter": "follows",
         "colSpan": 3,
         "sortOrder": 1,
         "settings": {}
@@ -62,6 +65,7 @@
         "category": "tasks",
         "title": "By priority",
         "takesYear": false,
+        "workspaceFilter": "follows",
         "colSpan": 1,
         "sortOrder": 2,
         "settings": {}
@@ -96,6 +100,7 @@
         "category": "tasks",
         "title": "Action item stats",
         "takesYear": false,
+        "workspaceFilter": "follows",
         "colSpan": 3,
         "sortOrder": 1,
         "settings": {}
@@ -106,6 +111,7 @@
         "category": "tasks",
         "title": "By priority",
         "takesYear": false,
+        "workspaceFilter": "follows",
         "colSpan": 1,
         "sortOrder": 2,
         "settings": {}
@@ -139,6 +145,7 @@
         "category": "tasks",
         "title": "Action item stats",
         "takesYear": false,
+        "workspaceFilter": "follows",
         "colSpan": 3,
         "sortOrder": 1,
         "settings": {}
@@ -149,6 +156,7 @@
         "category": "tasks",
         "title": "By priority",
         "takesYear": false,
+        "workspaceFilter": "follows",
         "colSpan": 1,
         "sortOrder": 2,
         "settings": {}
@@ -180,6 +188,7 @@
         "category": "tasks",
         "title": "Action item stats",
         "takesYear": false,
+        "workspaceFilter": "follows",
         "colSpan": 3,
         "sortOrder": 1,
         "settings": {}
@@ -190,6 +199,7 @@
         "category": "tasks",
         "title": "By priority",
         "takesYear": false,
+        "workspaceFilter": "follows",
         "colSpan": 1,
         "sortOrder": 2,
         "settings": {}

@@ -123,7 +123,8 @@
       @if (widgets().length === 0) {
         <p class="bp-state">Nothing on this dashboard is drawn{{ result()!.as ? ' for them' : '' }}.</p>
       } @else {
-        <app-dashboard-body [widgets]="widgets()" [dashboardId]="dashboardId()" [states]="states()" [notes]="notes()" />
+        <app-dashboard-body [widgets]="widgets()" [dashboardId]="dashboardId()" [states]="states()" [notes]="notes()"
+                            [workspaceFilterShown]="workspaceFilterShown()" />
       }
     }
   </div>

@@ -131,6 +131,16 @@ public class DashboardPreviewTests : DashboardTestBase
     }
 
     [Fact]
+    public async Task WO_2026_15_DB1_each_widget_says_how_it_follows_a_chosen_workspace_as_on_the_dashboard()
+    {
+        var result = await RunAsync(Draft(W("actions.stats"), W("strategy.stats"), W("strategy.kpi-health"), W("retired.widget")));
+
+        result.Widgets.Select(w => (w.WidgetKey, w.WorkspaceFilter)).Should().Equal(
+            ("actions.stats", WidgetWorkspaceFilter.Follows), ("strategy.stats", WidgetWorkspaceFilter.Partly),
+            ("strategy.kpi-health", WidgetWorkspaceFilter.None), ("retired.widget", (WidgetWorkspaceFilter?)null));
+    }
+
+    [Fact]
     public async Task A_widget_whose_permission_the_caller_lacks_is_drawn_without_figures()
     {
         Revoke(Me, "StrategicPlans");

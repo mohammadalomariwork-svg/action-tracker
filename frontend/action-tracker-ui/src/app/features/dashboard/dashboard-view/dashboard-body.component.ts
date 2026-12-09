@@ -39,7 +39,7 @@ const ROW_CLASS = {
         @for (block of row.blocks; track block.id) {
           @if (block.widget; as widget) {
             <app-widget-host [widget]="widget" [dashboardId]="dashboardId()" [state]="stateOf(widget)" [note]="noteOf(widget)"
-                             (drill)="drill.emit($event)" (retry)="retry.emit(widget)" />
+                             [workspaceFilterShown]="workspaceFilterShown()" (drill)="drill.emit($event)" (retry)="retry.emit(widget)" />
           } @else if (block.message; as message) {
             <div class="dash-state">
               <i [class]="message.icon" aria-hidden="true"></i>
@@ -63,6 +63,8 @@ export class DashboardBodyComponent {
   readonly states      = input.required<ReadonlyMap<string, WidgetState<unknown>>>();
   /** Why a widget has no data (WidgetData.note), by id. */
   readonly notes       = input<ReadonlyMap<string, string | null | undefined>>(new Map());
+  /** The page offers or names a workspace (WO-2026-15 DB-1): each widget that does not follow it says so. */
+  readonly workspaceFilterShown = input(false);
 
   readonly drill = output<WidgetDrill>();
   readonly retry = output<DashboardViewWidget>();
