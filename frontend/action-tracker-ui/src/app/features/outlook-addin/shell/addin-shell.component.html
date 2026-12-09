@@ -1,0 +1,17 @@
+<div class="addin-pane">
+  <header class="addin-header">
+    <img class="addin-header__icon" src="assets/outlook-addin/icon-32.png" alt="" width="20" height="20" />
+    <span class="addin-header__name">KUmmand Center</span>
+  </header>
+
+  <main class="addin-main" id="addin-main">
+    <router-outlet />
+  </main>
+
+  @if (session.context(); as ctx) {
+    <footer class="addin-footer">
+      <span class="addin-footer__user" id="addin-signed-in-as">Signed in as <strong>{{ ctx.user.name }}</strong></span>
+      <button type="button" class="addin-link" id="addin-sign-out" (click)="signOut()">Sign out</button>
+    </footer>
+  }
+</div>

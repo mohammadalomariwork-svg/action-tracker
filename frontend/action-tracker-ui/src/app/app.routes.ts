@@ -38,6 +38,13 @@ export const routes: Routes = [
   // dashboard — authGuard will bounce them to /login if init failed.
   { path: 'auth_fallback', redirectTo: 'dashboard', pathMatch: 'full' },
 
+  // WO-2026-13 O-3: the Outlook add-in's task pane — no shell; Office.js is loaded by these routes only.
+  {
+    path: 'outlook-addin',
+    loadChildren: () =>
+      import('./features/outlook-addin/outlook-addin.routes').then(m => m.OUTLOOK_ADDIN_ROUTES),
+  },
+
   {
     path: '',
     loadComponent: () =>

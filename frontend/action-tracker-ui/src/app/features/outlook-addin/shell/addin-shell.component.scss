@@ -1,0 +1,182 @@
+// WO-2026-13 O-3 — the Outlook add-in's task pane and its sign-in dialog page.
+// Unencapsulated, but every rule sits under .addin-pane / .addin-dialog, and the file loads only with the pane's lazy
+// chunk. Colours come from the theme tokens, so both themes work; Office's theme picks which one is shown.
+
+.addin-pane,
+.addin-dialog {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--canvas);
+  color: var(--t1);
+  font-size: 14px;
+  line-height: 1.5;
+  min-width: 0;
+}
+
+.addin-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--bd);
+
+  &__icon { flex: none; border-radius: 4px; }
+  &__name { font-weight: 700; color: var(--th); letter-spacing: 0.01em; }
+}
+
+.addin-main {
+  flex: 1 1 auto;
+  padding: 16px;
+  min-width: 0;
+}
+
+.addin-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 10px 16px;
+  background: var(--bg);
+  border-top: 1px solid var(--bd);
+  color: var(--t2);
+  font-size: 13px;
+
+  &__user { min-width: 0; overflow-wrap: anywhere; }
+  strong { color: var(--t1); font-weight: 600; }
+}
+
+.addin-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 480px;
+
+  h1 {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--th);
+    margin: 0;
+    outline-offset: 4px;
+  }
+
+  p { margin: 0; color: var(--t2); overflow-wrap: anywhere; }
+}
+
+.addin-card {
+  background: var(--bg);
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+
+  ul { margin: 6px 0 0; padding-left: 20px; color: var(--t1); }
+  li + li { margin-top: 2px; }
+}
+
+.addin-alert {
+  border: 1px solid rgba(var(--errr), 0.45);
+  border-left-width: 4px;
+  background: rgba(var(--errr), 0.10);
+  color: var(--t1);
+  border-radius: 6px;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+}
+
+.addin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  width: 100%;
+
+  // A flat logo royal, white text 7.4:1 (the --accent-fill gradient is 4.4:1 in dark).
+  &--primary {
+    background: var(--brand-royal-deep);
+    color: #FFFFFF;
+    &:hover:not(:disabled) { background: var(--brand-royal); } // 5.4:1
+  }
+
+  &--secondary {
+    background: var(--bg);
+    color: var(--t1);
+    border-color: var(--inp-bd);
+    &:hover:not(:disabled) { background: var(--sfh); }
+  }
+
+  &:disabled { opacity: 0.65; cursor: default; }
+}
+
+.addin-link {
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+.addin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  label { display: block; font-weight: 600; color: var(--t1); margin-bottom: 4px; }
+  .form-control { width: 100%; }
+}
+
+// Text in --t1 with a red bar: plain --err text is below 4.5:1 on the dark canvas.
+.addin-field-error {
+  margin-top: 4px;
+  padding-left: 8px;
+  border-left: 3px solid var(--err);
+  color: var(--t1);
+  font-size: 13px;
+}
+
+.addin-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--t2);
+}
+
+.addin-spinner {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--bd);
+  border-top-color: var(--accent);
+  animation: addin-spin 0.9s linear infinite;
+}
+
+@keyframes addin-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .addin-spinner { animation-duration: 3s; }
+}
+
+.addin-dialog {
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+
+  .addin-screen { align-items: center; }
+}

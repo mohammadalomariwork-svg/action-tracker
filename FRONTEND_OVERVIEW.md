@@ -1,6 +1,6 @@
 # KU Action Tracker - Frontend Overview
 
-> Last updated: 2026-12-09 (WO-2026-15 PC-1 step 2 — the project page's "Actions done" is the dashboards' figure: `progress` (`ProjectRules.Progress`) on `GET /api/projects/{id}/stats`, `completionRate` kept; no migration. WO-2026-13 O-3 is being built in parallel by another session. Earlier entries: git history)
+> Last updated: 2026-12-09 (WO-2026-13 O-3 — the Outlook add-in's task pane: lazy route group `/outlook-addin` without the shell, Office.js loaded by its guard only, sign-in through `AddinSessionService` (session, NAA, Office dialog, local account), manifests in `frontend/outlook-addin-manifest/`. WO-2026-15 PC-1 step 2 — the project page's "Actions done" is the dashboards' figure: `progress` (`ProjectRules.Progress`) on `GET /api/projects/{id}/stats`, `completionRate` kept; no migration. Earlier entries: git history)
 
 ## Tech Stack
 
@@ -69,6 +69,8 @@
 | `/unauthorized` | Unauthorized page | - |
 | `/access-denied` | Access denied page | - |
 | `/auth_fallback` | MSAL redirect handler | - |
+| `/outlook-addin` | WO-2026-13 O-3: the Outlook add-in's task pane — lazy route group (`OUTLOOK_ADDIN_ROUTES`), drawn without the web app's shell; children `''` (start), `sign-in`, `home` (needs a loaded context, else back to the start), `no-access`, `open-from-outlook`. Every pane route waits for `officeReadyGuard`, which loads Office.js from Microsoft's CDN — the only place it is loaded | none (the pane signs in itself; `GET /api/outlook-addin/context` needs OutlookAddin.Use — 403 = the access screen) |
+| `/outlook-addin/auth-dialog` | The page the Office dialog opens for Microsoft sign-in where NAA is not available (`officeReadyGuard`) | - |
 | `/dashboard` | The user's first dashboard (`DashboardViewComponent`; the address stays). WO-2026-12 F-8: on every dashboard address the query keys `ws`, `year` and — on a dashboard that uses the context — `dept`, `project`, `type`, `rag`, `period`, plus `root` (the dashboard a drill started from); a value that is not one is left out with a note (`dashboard-address.ts`) | Dashboard.View |
 | `/dashboard/:id` | A given dashboard; not assigned → "not found" (only GUIDs; anything else → `/dashboard`) | Dashboard.View |
 | `/dashboard/actions`, `/dashboard/projects` | Lead to the standard dashboard of that name | Dashboard.View |
@@ -116,7 +118,7 @@
 
 ---
 
-## Components (~148 Total)
+## Components (~155 Total)
 
 ### Layout
 | Component | Description |
@@ -410,6 +412,19 @@ One standalone component per catalogue key. Each extends **`DashboardWidget<T>`*
 | `JustificationDialogComponent` | Reusable right-side dialog with a single 2000-char justification textarea. Reused by both Submit for Approval and Request Revision flows; the title and primary button label are inputs (CR-001-D + CR-001-E) |
 | `ManageApproversDialogComponent` | Right-side dialog for configuring the per-plan **sequential approval chain**. Inputs: `planId`, `existingApprovers`. Uses `WorkspaceService.getActiveUsersForDropdown()` for the active-users picker (search by name / email / org-unit, filters out users already in the chain). Add via picker, reorder with up/down arrows, remove with ×. Save calls `PUT /api/strategic-plans/{id}/approvers` (replace-the-chain). Backend rejects edits while the plan is not in Draft, so the parent only mounts this dialog when `canManageApprovers()` is true |
 
+### Outlook add-in (7) — WO-2026-13 O-3 (`features/outlook-addin/`)
+| Component | Description |
+|-----------|-------------|
+| `AddinShellComponent` | The pane's frame for 320–450 px (header with the add-in icon, `<router-outlet>`, footer "Signed in as …" + Sign out once a context is loaded); starts `AddinRouteLock`. Unencapsulated styles under `.addin-pane` / `.addin-dialog`, loaded with the lazy chunk only; app tokens, so Office's light / dark theme follows |
+| `AddinStartComponent` | Runs the sign-in order (`AddinSessionService.start`) and moves on; stays only with a problem and Try again (reloads the page when Office.js did not load) |
+| `AddinSignInComponent` | "Sign in with Microsoft" inside Office (NAA's popup, else the Office dialog), else a note; "Use a KUmmand Center account" toggle (`aria-expanded`) with the e-mail / password form (the existing local sign-in); the server's reason in an alert |
+| `AddinHomeComponent` | Who is signed in and "From an e-mail you can:" — only the paths `GET /api/outlook-addin/context` allows (none → a sentence). The e-mail card and the buttons come with O-4 |
+| `AddinNoAccessComponent` | 403 from the context: "You do not have access to the Outlook add-in. Ask your administrator for the OutlookAddin permission." — a normal screen, no toast; Sign out |
+| `AddinOpenFromOutlookComponent` | A production build outside Outlook: one sentence and a link to the web app, nothing else to click |
+| `AddinAuthDialogComponent` | `/outlook-addin/auth-dialog` in the Office dialog: the web app's own Microsoft redirect sign-in (`redirectUri` = this page, `prompt=select_account`), then the access token to the pane by `messageParent` (origin-restricted where Office allows); a failure sends a fixed sentence, never the error's text |
+
+Every screen moves focus to its heading when drawn (`focusHeading`, `afterNextRender`). Specs: 55 (services, guard, screens, dialog, routes) with `testing/fake-office.ts` and fixtures `testing/api-fixtures-o3.json` (`o3()`), generated from the DTOs.
+
 ### Reports (1)
 | Component | Description |
 |-----------|-------------|
@@ -477,7 +492,11 @@ One standalone component per catalogue key. Each extends **`DashboardWidget<T>`*
 | `WorkflowService` | Full CRUD on `/action-items/workflow` (date/status change requests, review, escalate, give direction, pending summary). `canReview(id)` returns `Observable<boolean>`: the API answers `ApiResponse<bool>` (fixed 2026-11-27 — the callers read `data.canReview`, always undefined, so the action page's Review buttons never showed); spec `workflow.service.spec.ts` |
 | `ProjectWorkflowService` | Project approval workflow: submit for approval, review, get pending/my requests, pending summary, can-review check |
 | `WorkflowStateService` | Shared pending approval count (BehaviorSubject) — combines action item + project + strategic plan + **KPI actual** pending counts, refreshed on SignalR events and 60s interval. Catches 403 from `StrategicPlanWorkflowService.getPendingSummary()` and `KpiActualsService.getPendingSummary()` for users without the corresponding View permissions |
-| `ThemeService` | Dark/light theme toggle (persisted to localStorage). WO-2026-12 F-8: `showWithoutSaving(theme)` shows a theme without saving it or changing the choice, `showChosen()` returns to the choice — used by `DashboardPrint`; `toggleTheme` / `setTheme` still save |
+| `ThemeService` | Dark/light theme toggle (persisted to localStorage). WO-2026-12 F-8: `showWithoutSaving(theme)` shows a theme without saving it or changing the choice, `showChosen()` returns to the choice — used by `DashboardPrint` and the Outlook pane (Office's theme, WO-2026-13 O-3); `toggleTheme` / `setTheme` still save |
+| `OfficeHostService` (`features/outlook-addin/services/`) | WO-2026-13 O-3 — the pane's only door to Office.js: `ready()` loads it once from Microsoft's CDN (`OFFICE_JS_URL`, `OFFICE_JS_LOADER` token; puts back `history.pushState` / `replaceState`, which Office.js nulls) and reports `outlook` / `other-host` / `outside` / `unavailable`; `naaSupported()` (`NestedAppAuth` 1.1), `dialogAvailable()`, `themeBackground()`, `openAuthDialog(url)` (only a message of this origin and shape counts; 12006 = closed), `messageParent()` |
+| `NaaAuthService` (same folder) | O-3 — MSAL's nestable client (`createNestablePublicClientApplication`, `@azure/msal-browser` 3.30.0; `NAA_CLIENT_FACTORY` token): `silentToken()` (null on any failure), `interactiveToken()` (NAA's popup); the web app's scope `environment.msalScopes` |
+| `AddinSessionService` (same folder) | O-3 — the sign-in order around the existing `AuthService` (no second implementation): session → NAA silent → `/auth/azure-login` → context; `signInWithMicrosoft()` (NAA popup, else the Office dialog on `/outlook-addin/auth-dialog`), `signInWithAccount()`, `signOut()` (the existing logout; no silent sign-in straight back); `context` signal; 403 → `no-access`, every error claimed with `showErrorHere` (no toast). `ADDIN_PRODUCTION_BUILD`: a production build outside Outlook → `open-from-outlook` |
+| `OutlookAddinApiService`, `AddinNavigator`, `AddinRouteLock` (same folder) | O-3 — `GET /api/outlook-addin/context`; the move to a screen with its sentence; any navigation away from `/outlook-addin` (e.g. the shared logout's `/login`) turned back to the pane's sign-in |
 
 ---
 
@@ -507,6 +526,7 @@ One standalone component per catalogue key. Each extends **`DashboardWidget<T>`*
 |-------|-----------|
 | `dashboard-admin.model.ts` | WO-2026-11 D-4 — Dashboards Management as the API sends it: `DashboardTargetTypeName` (`role` / `user` / `group` / `everyone`), `WidgetCategoryName` (`strategy` / `projects` / `tasks` / `staffPerformance` / `risks`), `DashboardSummary`, `DashboardDetail` (+ `version`; WO-2026-12 F-6: `officeWorkspaceId` / `officeWorkspaceTitle` / `officeWorkspaceHidden`), `DashboardWidgetAdmin`, `DashboardTargetView` (`isAvailable`, `note`), `DashboardWorkspaceView`, the builder bodies (`DashboardDraftBody` — F-6: `officeWorkspaceId` / `clearOfficeWorkspace` —, `SaveDashboardDefinition`, `DashboardPreviewRequest`, `DashboardDefinitionWidget`, `DashboardTargetInput`), `DashboardPreview` (+ `DashboardPreviewWidget` with `DashboardPreviewHiddenReason`, `DashboardPreviewTab`), `WidgetCatalogItem`, `UserGroupSummary` / `UserGroupDetail` / `UserGroupMember`; null properties optional (the API leaves them out). Spec fixtures: `features/admin/dashboards/testing/api-fixtures-d4.json` (generated from the DTOs with the API's JSON options) |
 | `Workspace` | id, title, organizationUnit, orgUnitId, **strategicPlanId**, **strategicPlanName**, isActive, admins, members, **projectManagers**, **strategicProjectApprovers** |
+| `outlook-addin.models.ts` (`features/outlook-addin/models/`) | WO-2026-13 O-3 — `OutlookAddinContext` (= `OutlookAddinContextDto`: `user`, `canCreateActionItem`, `canCreateProject`, `canAddToProject`, `documents`, `webAppBaseUrl`), `OfficeHostState`, `AddinScreen`, `AddinOutcome`, `AuthDialogMessage` (`source` `kummand-addin-auth`), `AuthDialogResult` |
 | `WorkspaceMember` | userId, userName, email, orgUnitName, addedAt |
 | `WorkspaceProjectManager` | userId, userName, email, orgUnitName, addedAt — drives the workspace-scoped PM dropdown on the project form |
 | `WorkspaceStrategicProjectApprover` | userId, userName, email, orgUnitName, **order**, addedAt — one entry per level in the workspace's sequential strategic-project approval chain |
@@ -785,6 +805,7 @@ One standalone component per catalogue key. Each extends **`DashboardWidget<T>`*
 | Azure AD Client ID | Configured in `environment.ts` |
 | Azure AD Authority | `https://login.microsoftonline.com/{tenantId}` |
 | MSAL Redirect URI | `http://localhost:4200/auth_fallback` |
+| Outlook add-in (O-3) | Served over HTTPS: `frontend/outlook-addin-manifest/serve-https.ps1` (`https://localhost:4200`); NAA redirect `brk-multihub://localhost:4200` and dialog `https://localhost:4200/outlook-addin/auth-dialog` on the app registration (IT — `Docs/Outlook-Addin-Deployment.md`) |
 | MSAL Scopes | `api://{clientId}/access_as_user` |
 | Cache Location | localStorage |
 
