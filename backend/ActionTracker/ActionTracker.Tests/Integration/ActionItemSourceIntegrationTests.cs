@@ -103,7 +103,7 @@ public class ActionItemSourceIntegrationTests : DashboardsIntegrationTestBase, I
     // ── The VP role ──────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task The_host_seeds_the_VP_role_with_its_ten_default_grants()
+    public async Task The_host_seeds_the_VP_role_with_its_eleven_default_grants()
     {
         using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -115,7 +115,9 @@ public class ActionItemSourceIntegrationTests : DashboardsIntegrationTestBase, I
             .ToListAsync();
         grants.Should().BeEquivalentTo(
             "Dashboard.View", "Workspaces.View", "Projects.View", "Milestones.View", "ActionItems.View",
-            "StrategicObjectives.View", "KPIs.View", "StrategicPlans.View", "KpiActuals.View", "ActionItems.Create");
+            "StrategicObjectives.View", "KPIs.View", "StrategicPlans.View", "KpiActuals.View", "ActionItems.Create",
+            // WO-2026-13 O-1: every role holding ActionItems.Create also gets OutlookAddin.Use.
+            "OutlookAddin.Use");
     }
 
     [Fact]

@@ -282,4 +282,12 @@ public interface IProjectAccessService
 
     /// <summary>Of <paramref name="workspaceIds"/>, those whose settings the caller may change (<c>canManageSettings</c>).</summary>
     Task<IReadOnlySet<Guid>> GetManageableWorkspaceIdsAsync(IReadOnlyCollection<Guid> workspaceIds);
+
+    /// <summary>
+    /// WO-2026-13 O-1: of <paramref name="workspaceIds"/>, those where
+    /// <see cref="EnsureCanCreateInWorkspaceAsync"/> succeeds for the caller (B2) — a standalone
+    /// action item, or a project when <paramref name="project"/>. The single-workspace guard and
+    /// flag use the same decision, so the two never differ.
+    /// </summary>
+    Task<IReadOnlySet<Guid>> GetCreatableWorkspaceIdsAsync(IReadOnlyCollection<Guid> workspaceIds, bool project);
 }

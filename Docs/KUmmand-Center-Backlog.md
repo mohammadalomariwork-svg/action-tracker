@@ -63,7 +63,7 @@ Status at 9 December 2026. "Runs alongside" names the lanes whose packages may b
 |---|---|---|---|---|---|---|---|---|---|
 | – | F-8 step 1 | Dashboard context — backend | 12 | A | – | `Add_DashboardContextSettings` (pending) | – | – | Built — awaiting commit and migration |
 | 1 | F-8 step 2 | Dashboard context — frontend: filter bar, parameters, breadcrumb, drill targets, print, builder settings | 12 | A | 10 | No | F-8 step 1 committed and migrated | B, C | **Next in the other session** |
-| 2 | DB-1 | Workspace filter on every dashboard | 15 | A | 6 | No | F-8 step 2 | B, C | Queued |
+| 2 | DB-1 | Workspace filter on every dashboard | 15 | A | 6 | No | F-8 step 2 | B, C | Built 2026-12-09 — awaiting commit (no migration) |
 | 3 | PC-1 | Project completion by working days | 15 | A | 10 | No | – (before W-1) | B, C — not ST-2, not MM-4 | Queued |
 | 4 | DB-2 | Strategy widgets follow the dashboard's workspaces | 15 | A | 8 | No | ST-1, DB-1 | B, C | Queued |
 | 5 | W-1 | Portfolio overview widgets (6) | 12 | A | 12 | None expected | F-6, F-8, PC-1 (trend: F-7) | B, C | Queued |
@@ -85,7 +85,7 @@ Status at 9 December 2026. "Runs alongside" names the lanes whose packages may b
 | 21 | MM-4 | Frontend: settings page; Meetings section and upload | 14 | B | 8 | No | MM-1, MM-2 | A (not PC-1), C | Queued |
 | 22 | MM-5 | Frontend: review and convert; "from meeting" on the action item | 14 | B | 12 | No | MM-3, MM-4 | A, C — not O-5 | Queued |
 | 23 | MM-6 | Hardening, test record with real minutes, deployment notes | 14 | B | 8 | No | MM-5; Q1 and Q16 of WO-2026-14 | A, C | Queued |
-| 24 | O-1 | Outlook: permission, e-mail link, context and targets | 13 | C | 8 | Yes | – (F-5 built) | A — not CM-1 | Queued |
+| 24 | O-1 | Outlook: permission, e-mail link, context and targets | 13 | C | 8 | `Add_EmailLinks` (applied 2026-12-09) | – (F-5 built) | A — not CM-1 | Built 2026-12-09 — migration applied, awaiting commit (targets service `Features/CreateTargets` shared with CM-1) |
 | 25 | O-2 | Outlook: convert an e-mail into an action item or a project | 13 | C | 8 | No | O-1 | A, B | Queued |
 | 26 | O-3 | Outlook: task-pane shell, manifest, sign-in | 13 | C | 12 | No | O-1 | A, B | Queued |
 | 27 | O-4 | Outlook: pane home and reading the e-mail | 13 | C | 8 | No | O-3 | A, B | Queued |

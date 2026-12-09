@@ -13,8 +13,9 @@ namespace ActionTracker.Tests.Unit;
 /// <summary>
 /// WO-2026-12 F-5 (AM-4) — the VP role: <see cref="RoleSeeder"/> adds it when no role of that name
 /// exists and never touches one that does; <see cref="DefaultRolePermissionsSeeder"/> gives it exactly
-/// ten default grants (View on Dashboard, Workspaces, Projects, Milestones, ActionItems,
-/// StrategicObjectives, KPIs, StrategicPlans, KpiActuals; ActionItems.Create) under the seeder's
+/// eleven default grants (View on Dashboard, Workspaces, Projects, Milestones, ActionItems,
+/// StrategicObjectives, KPIs, StrategicPlans, KpiActuals; ActionItems.Create; since WO-2026-13 O-1 also
+/// OutlookAddin.Use, which every holder of ActionItems.Create gets) under the seeder's
 /// insert-only rule.
 /// </summary>
 public class VpRoleSeedTests : IDisposable
@@ -36,18 +37,20 @@ public class VpRoleSeedTests : IDisposable
         (PermissionCatalogSeeder.AreaStrategicPlans,      "StrategicPlans",      PermissionCatalogSeeder.ActionView,   "View"),
         (PermissionCatalogSeeder.AreaKpiActuals,          "KpiActuals",          PermissionCatalogSeeder.ActionView,   "View"),
         (PermissionCatalogSeeder.AreaActionItems,         "ActionItems",         PermissionCatalogSeeder.ActionCreate, "Create"),
+        // WO-2026-13 O-1 (Q2): every role holding ActionItems.Create also gets OutlookAddin.Use.
+        (PermissionCatalogSeeder.AreaOutlookAddin,        "OutlookAddin",        PermissionCatalogSeeder.ActionUse,    "Use"),
     ];
 
     private Task SeedGrantsAsync() => DefaultRolePermissionsSeeder.SeedAsync(_db, NullLogger.Instance);
 
     [Fact]
-    public async Task A_fresh_database_gives_the_VP_role_exactly_the_ten_grants()
+    public async Task A_fresh_database_gives_the_VP_role_exactly_its_eleven_grants()
     {
         await SeedGrantsAsync();
 
         var rows = await _db.RolePermissions.IgnoreQueryFilters().AsNoTracking()
             .Where(r => r.RoleName == AppRoles.VP).ToListAsync();
-        rows.Should().HaveCount(10);
+        rows.Should().HaveCount(11);
         rows.Should().OnlyContain(r => r.IsActive && !r.IsDeleted);
         rows.Select(r => (r.AreaId, r.AreaName, r.ActionId, r.ActionName)).Should().BeEquivalentTo(Expected);
         rows.Select(r => r.AreaName).Should().NotContain(["Reports", "UserManagement", "PermissionsManagement", "Roles",
@@ -78,7 +81,7 @@ public class VpRoleSeedTests : IDisposable
         await SeedGrantsAsync();
         var vpRows = await _db.RolePermissions.IgnoreQueryFilters().CountAsync(r => r.RoleName == AppRoles.VP);
         var senior = await _db.RolePermissions.IgnoreQueryFilters().CountAsync(r => r.RoleName == "SVP");
-        vpRows.Should().Be(10);
+        vpRows.Should().Be(11);
         senior.Should().Be(0, "the existing SVP role is someone else's and gets nothing from the seeder");
     }
 

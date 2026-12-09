@@ -35,6 +35,7 @@ public static class PermissionCatalogSeeder
     public static readonly Guid AreaDataSync                 = new("1000001a-0000-0000-0000-000000000000");
     public static readonly Guid AreaCalendars                = new("1000001b-0000-0000-0000-000000000000");
     public static readonly Guid AreaDashboardManagement      = new("1000001c-0000-0000-0000-000000000000");   // WO-2026-11 D-1
+    public static readonly Guid AreaOutlookAddin             = new("1000001d-0000-0000-0000-000000000000");   // WO-2026-13 O-1
 
     // ── Action IDs (stable across re-runs) ───────────────────────────────────
 
@@ -46,6 +47,7 @@ public static class PermissionCatalogSeeder
     public static readonly Guid ActionExport  = new("20000006-0000-0000-0000-000000000000");
     public static readonly Guid ActionAssign  = new("20000007-0000-0000-0000-000000000000");
     public static readonly Guid ActionAssignHead = new("20000008-0000-0000-0000-000000000000");
+    public static readonly Guid ActionUse        = new("20000009-0000-0000-0000-000000000000");   // WO-2026-13 O-1
 
     // ─────────────────────────────────────────────────────────────────────────
 
@@ -97,6 +99,7 @@ public static class PermissionCatalogSeeder
             Area(AreaDataSync,              "DataSync",              "Data Sync",             20),
             Area(AreaCalendars,             "Calendars",             "Calendars",             21),
             Area(AreaDashboardManagement,   "DashboardManagement",   "Dashboards Management", 22),
+            Area(AreaOutlookAddin,          "OutlookAddin",          "Outlook Add-in",        23),
         };
 
         var toInsert = areas.Where(a => !existingIds.Contains(a.Id)).ToList();
@@ -127,6 +130,7 @@ public static class PermissionCatalogSeeder
             Action(ActionExport,  "Export",  "Export",  6),
             Action(ActionAssign,  "Assign",  "Assign",  7),
             Action(ActionAssignHead, "AssignHead", "Assign Head", 8),
+            Action(ActionUse,        "Use",        "Use",         9),   // WO-2026-13 O-1
         };
 
         var toInsert = actions.Where(a => !existingIds.Contains(a.Id)).ToList();
@@ -293,6 +297,9 @@ public static class PermissionCatalogSeeder
             (AreaDashboardManagement, "DashboardManagement", 22, ActionEdit,   "Edit",   3),
             (AreaDashboardManagement, "DashboardManagement", 22, ActionDelete, "Delete", 4),
             (AreaDashboardManagement, "DashboardManagement", 22, ActionAssign, "Assign", 7),
+
+            // Outlook add-in (WO-2026-13 O-1, Q2): Use only — opens the add-in's routes.
+            (AreaOutlookAddin, "OutlookAddin", 23, ActionUse, "Use", 9),
         };
 
         var toInsert = desiredMappings

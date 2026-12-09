@@ -102,6 +102,29 @@ public class DocumentService : IDocumentService
         ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
     };
 
+    // ── The upload rules, read by others (WO-2026-13 O-1: the Outlook add-in's context) ──
+    // Read-only views of the fields above — never a second copy of them.
+
+    /// <summary>The largest file an upload accepts, in bytes.</summary>
+    public static long MaxFileSizeBytes => MaxFileSize;
+
+    /// <summary>The file extensions an upload accepts (with the dot, lower case).</summary>
+    public static IReadOnlyList<string> AllowedFileExtensions => AllowedExtensions.ToList();
+
+    /// <summary>The content types an upload accepts.</summary>
+    public static IReadOnlyList<string> AllowedFileContentTypes => AllowedContentTypes.ToList();
+
+    /// <summary>How many files one record of <paramref name="entityType"/> may hold; null = no cap.</summary>
+    public static int? MaxFilesPerRecord(string entityType) =>
+        MaxDocumentsPerEntity.TryGetValue(entityType, out var max) ? max : null;
+
+    /// <summary>
+    /// Whether new files can be added to a record of <paramref name="entityType"/> at all — false for
+    /// the project itself since 2026-12-08 (<see cref="DocumentEntityTypes.ProjectFilesClosedMessage"/>).
+    /// </summary>
+    public static bool AcceptsNewFiles(string entityType) =>
+        DocumentEntityTypes.Normalize(entityType) is { } type && type != DocumentEntityTypes.Project;
+
     public DocumentService(
         IAppDbContext            dbContext,
         ILogger<DocumentService> logger,
@@ -520,7 +543,7 @@ public class DocumentService : IDocumentService
     /// </summary>
     private static void RefuseProjectFileWrite(Parent parent)
     {
-        if (parent.Type == DocumentEntityTypes.Project)
+        if (!AcceptsNewFiles(parent.Type))
             throw new ArgumentException(DocumentEntityTypes.ProjectFilesClosedMessage);
     }
 

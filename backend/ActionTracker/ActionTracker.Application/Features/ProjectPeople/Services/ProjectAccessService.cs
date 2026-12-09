@@ -424,17 +424,52 @@ public class ProjectAccessService : IProjectAccessService
     public async Task<bool> CanCreateInWorkspaceAsync(Guid workspaceId, bool project)
         => await DecideCreateAsync(workspaceId, project) == true;
 
+    /// <inheritdoc />
+    public async Task<IReadOnlySet<Guid>> GetCreatableWorkspaceIdsAsync(IReadOnlyCollection<Guid> workspaceIds, bool project)
+    {
+        var decisions = await DecideCreateManyAsync(workspaceIds, project);
+        return decisions.Where(d => d.Value == true).Select(d => d.Key).ToHashSet();
+    }
+
     /// <summary>null = not seen at workspace level; otherwise whether the caller may create there (B2).</summary>
     private async Task<bool?> DecideCreateAsync(Guid workspaceId, bool project)
-    {
-        var userId = _db.CurrentUserId;
-        if (userId == null) return true;
-        if (!await WorkspaceLevelAsync(userId, workspaceId)) return null;
+        => (await DecideCreateManyAsync(new[] { workspaceId }, project))[workspaceId];
 
-        return HasRole(CreateRoles)
-            || await IsWorkspaceAdminAsync(userId, workspaceId)
-            || await _db.WorkspaceMembers.AnyAsync(m => m.WorkspaceId == workspaceId && m.UserId == userId)
-            || (project && await _db.WorkspaceProjectManagers.AnyAsync(m => m.WorkspaceId == workspaceId && m.UserId == userId));
+    /// <summary>
+    /// The create rule (P-2b, B2) for several workspaces at once — the only copy of it: per id,
+    /// null = not seen at workspace level (404); otherwise whether the caller is an admin or member
+    /// of the workspace, holds the Admin / PMO Head / PMO Analyst role, or — for a project — is on
+    /// its Project Managers list. System context: every id allowed.
+    /// </summary>
+    private async Task<Dictionary<Guid, bool?>> DecideCreateManyAsync(IReadOnlyCollection<Guid> workspaceIds, bool project)
+    {
+        var ids = workspaceIds.Distinct().ToList();
+        var result = new Dictionary<Guid, bool?>();
+        if (ids.Count == 0) return result;
+        var userId = _db.CurrentUserId;
+        if (userId == null)
+        {
+            foreach (var id in ids) result[id] = true;
+            return result;
+        }
+
+        var level = await WorkspaceLevelSetAsync(userId, ids);
+        var byRole = HasRole(CreateRoles);
+        var linked = byRole ? new HashSet<Guid>() : await WorkspaceAdminSetAsync(userId, ids);
+        if (!byRole)
+        {
+            linked.UnionWith(await _db.WorkspaceMembers.AsNoTracking()
+                .Where(m => m.UserId == userId && ids.Contains(m.WorkspaceId))
+                .Select(m => m.WorkspaceId).ToListAsync());
+            if (project)
+                linked.UnionWith(await _db.WorkspaceProjectManagers.AsNoTracking()
+                    .Where(m => m.UserId == userId && ids.Contains(m.WorkspaceId))
+                    .Select(m => m.WorkspaceId).ToListAsync());
+        }
+
+        foreach (var id in ids)
+            result[id] = level.Contains(id) ? byRole || linked.Contains(id) : null;
+        return result;
     }
 
     /// <inheritdoc />

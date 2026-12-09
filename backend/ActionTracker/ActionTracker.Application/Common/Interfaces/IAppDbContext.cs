@@ -48,6 +48,11 @@ public interface IAppDbContext
     DbSet<ProjectDecision>            ProjectDecisions            { get; }   // WO-2026-12 F-3
     DbSet<ProjectDependency>          ProjectDependencies         { get; }   // WO-2026-12 F-4
     DbSet<ProjectSnapshot>            ProjectSnapshots            { get; }   // WO-2026-12 F-7
+    /// <summary>
+    /// WO-2026-13 O-1: records created from an e-mail. No query filter — read a row only after
+    /// loading its record through the record's own filters (<c>OutlookAddinService.GetLinksAsync</c>).
+    /// </summary>
+    DbSet<EmailLink>                  EmailLinks                  { get; }   // WO-2026-13 O-1
 
     DbSet<StrategicObjective> StrategicObjectives { get; }
     DbSet<StrategicPlan>      StrategicPlans      { get; }

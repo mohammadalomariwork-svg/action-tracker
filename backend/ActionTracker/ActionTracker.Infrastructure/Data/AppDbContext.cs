@@ -171,6 +171,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
     public DbSet<ProjectDecision>            ProjectDecisions            => Set<ProjectDecision>();              // WO-2026-12 F-3
     public DbSet<ProjectDependency>          ProjectDependencies         => Set<ProjectDependency>();            // WO-2026-12 F-4
     public DbSet<ProjectSnapshot>            ProjectSnapshots            => Set<ProjectSnapshot>();              // WO-2026-12 F-7
+    public DbSet<EmailLink>                  EmailLinks                  => Set<EmailLink>();                    // WO-2026-13 O-1 (no query filter)
 
     // ── Email feature sets ───────────────────────────────────────────────────
     public DbSet<EmailTemplate>     EmailTemplates       => Set<EmailTemplate>();

@@ -312,7 +312,26 @@ public static class DefaultRolePermissionsSeeder
         foreach (var area in new[] { dash, proj, mile, ai, ws, so, kpi, sp, ka })
             yield return P(AppRoles.VP, area, view);
         yield return P(AppRoles.VP, ai, create);
+
+        // ══════════════════════════════════════════════════════════════════════
+        // Outlook add-in (WO-2026-13 O-1, Q2) — Use, for every role that holds
+        // ActionItems.Create above (OutlookAddinPermissionSeedTests keeps the two
+        // lists equal). What a person can do inside the add-in is still decided by
+        // ActionItems.Create / Projects.Create and the ownership rule. As for every
+        // grant, a row an administrator removed is never added again.
+        // ══════════════════════════════════════════════════════════════════════
+        var outlook = (PermissionCatalogSeeder.AreaOutlookAddin, "OutlookAddin");
+        var use     = (PermissionCatalogSeeder.ActionUse,        "Use");
+        foreach (var role in OutlookAddinRoles)
+            yield return P(role, outlook, use);
     }
+
+    /// <summary>The roles granted <c>OutlookAddin.Use</c> by default: those holding <c>ActionItems.Create</c> in this seeder.</summary>
+    private static readonly string[] OutlookAddinRoles =
+    {
+        AppRoles.Admin, AppRoles.PmoHead, AppRoles.PmoAnalyst, AppRoles.ProjectManager,
+        AppRoles.ProjectCoordinator, AppRoles.TeamMember, AppRoles.VP,
+    };
 
     // ─────────────────────────────────────────────────────────────────────────
     // Helper — value-equality key for duplicate detection

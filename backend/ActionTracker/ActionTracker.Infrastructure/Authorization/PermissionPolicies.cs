@@ -138,4 +138,9 @@ public static class PermissionPolicies
     public const string DashboardManagementEdit   = "DashboardManagement.Edit";
     public const string DashboardManagementDelete = "DashboardManagement.Delete";
     public const string DashboardManagementAssign = "DashboardManagement.Assign";
+
+    // ── Outlook add-in (WO-2026-13 O-1, Q2) ───────────────────────────────────
+    // Opens the add-in's routes (/api/outlook-addin). What a person can do inside it is still
+    // decided by the existing permissions and the ownership rule.
+    public const string OutlookAddinUse = "OutlookAddin.Use";
 }

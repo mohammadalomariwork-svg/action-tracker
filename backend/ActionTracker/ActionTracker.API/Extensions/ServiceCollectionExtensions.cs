@@ -184,6 +184,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ActionTracker.Application.Features.ProjectDependencies.Interfaces.IProjectDependencyService, ActionTracker.Application.Features.ProjectDependencies.Services.ProjectDependencyService>();
         services.AddScoped<ActionTracker.Application.Features.ProjectDependencies.Interfaces.IProjectDependencyWriteLock, ActionTracker.Infrastructure.Services.ProjectDependencyWriteLock>();
         services.AddScoped<ActionTracker.Application.Features.PlanningPeriods.Interfaces.IPlanningPeriodService, ActionTracker.Application.Features.PlanningPeriods.Services.PlanningPeriodService>();
+        // WO-2026-13 O-1: where the caller may create (shared with WO-2026-15 CM-1) and the Outlook add-in's reads
+        services.AddScoped<ActionTracker.Application.Features.CreateTargets.Interfaces.ICreateTargetsService, ActionTracker.Application.Features.CreateTargets.Services.CreateTargetsService>();
+        services.AddScoped<ActionTracker.Application.Features.OutlookAddin.Interfaces.IOutlookAddinService, ActionTracker.Application.Features.OutlookAddin.Services.OutlookAddinService>();
 
         // Work calendars — the cache is process-wide, the service per request
         services.AddSingleton<WorkCalendarCache>();

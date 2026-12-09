@@ -349,6 +349,12 @@ public class OwnershipRuleTests
             var guard = await Succeeds(() => new ProjectAccessService(ctx.As(user)).EnsureCanCreateInWorkspaceAsync(ws, project));
             var flag = await new ProjectAccessService(ctx.As(user)).CanCreateInWorkspaceAsync(ws, project);
             flag.Should().Be(guard, $"the create flag equals the guard for {user} (project: {project})");
+            // WO-2026-13 O-1: the batch (the add-in's target lists) decides the same, asked alone or with others.
+            var alone = await new ProjectAccessService(ctx.As(user)).GetCreatableWorkspaceIdsAsync(new[] { ws }, project);
+            var many = await new ProjectAccessService(ctx.As(user)).GetCreatableWorkspaceIdsAsync(new[] { Pub, Priv, Guid.NewGuid(), ws }, project);
+            alone.Contains(ws).Should().Be(guard, $"the batch equals the guard for {user} (project: {project})");
+            many.Contains(ws).Should().Be(guard, $"the batch of several equals the guard for {user} (project: {project})");
+            alone.Should().BeSubsetOf(new[] { ws });
             return guard;
         }
 
@@ -366,6 +372,45 @@ public class OwnershipRuleTests
         await ctx.Db.SaveChangesAsync();
         (await Can(Lead, Pub, project: true)).Should().BeTrue();
         (await Can(Lead, Pub, project: false)).Should().BeFalse();
+    }
+
+    /// <summary>
+    /// WO-2026-13 O-1: the batch behind the add-in's target lists, for every person and both
+    /// workspaces in one call, equals the single-workspace guard — also with a private
+    /// workspace's PM list and with the system context (every id).
+    /// </summary>
+    [Fact]
+    public async Task The_create_batch_equals_the_guard_for_every_person_and_workspace()
+    {
+        using var ctx = new Ctx();
+        ctx.Db.WorkspaceProjectManagers.AddRange(
+            new WorkspaceProjectManager { WorkspaceId = Pub, UserId = Lead, UserName = Lead },
+            new WorkspaceProjectManager { WorkspaceId = Priv, UserId = PrivLead, UserName = PrivLead });
+        await ctx.Db.SaveChangesAsync();
+
+        var checkedPairs = 0;
+        foreach (var project in new[] { false, true })
+        foreach (var user in People)
+        {
+            var batch = await new ProjectAccessService(ctx.As(user)).GetCreatableWorkspaceIdsAsync(new[] { Pub, Priv }, project);
+            batch.Should().BeSubsetOf(new[] { Pub, Priv });
+            foreach (var ws in new[] { Pub, Priv })
+            {
+                var guard = await Succeeds(() => new ProjectAccessService(ctx.As(user)).EnsureCanCreateInWorkspaceAsync(ws, project));
+                batch.Contains(ws).Should().Be(guard, $"{user} in {(ws == Pub ? "Pub" : "Priv")} (project: {project})");
+                checkedPairs++;
+            }
+        }
+        checkedPairs.Should().Be(People.Length * 4);
+
+        // The private workspace's PM list: projects there, never a standalone item; hidden to outsiders.
+        (await new ProjectAccessService(ctx.As(PrivLead)).GetCreatableWorkspaceIdsAsync(new[] { Pub, Priv }, true)).Should().BeEmpty(
+            "PrivLead is not a member of Priv: a PM-list entry alone does not show the workspace at workspace level");
+        (await new ProjectAccessService(ctx.As(AdminRole)).GetCreatableWorkspaceIdsAsync(new[] { Pub, Priv }, false))
+            .Should().BeEquivalentTo(new[] { Pub }, "the Admin role does not see a private workspace it is not part of");
+        (await new ProjectAccessService(ctx.As(null)).GetCreatableWorkspaceIdsAsync(new[] { Pub, Priv }, true))
+            .Should().BeEquivalentTo(new[] { Pub, Priv }, "the system context may create anywhere");
+        (await new ProjectAccessService(ctx.As(Member)).GetCreatableWorkspaceIdsAsync(Array.Empty<Guid>(), false)).Should().BeEmpty();
     }
 
     // ── WO-2026-11 P-4: the flags that follow the project's status ───────────
