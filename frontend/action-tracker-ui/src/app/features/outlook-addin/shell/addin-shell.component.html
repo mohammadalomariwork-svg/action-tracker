@@ -5,6 +5,9 @@
   </header>
 
   <main class="addin-main" id="addin-main">
+    @if (mail.isSample) {
+      <app-addin-sample-bar />
+    }
     <router-outlet />
   </main>
 

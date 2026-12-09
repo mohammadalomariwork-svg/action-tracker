@@ -1,0 +1,105 @@
+<section class="addin-screen" aria-labelledby="addin-home-title">
+  <h1 #heading id="addin-home-title" tabindex="-1">From this e-mail</h1>
+  <div class="visually-hidden" aria-live="polite" id="addin-home-announce">{{ store.announcement() }}</div>
+
+  @switch (state().kind) {
+    @case ('loading') {
+      <div class="addin-status" role="status" id="addin-mail-loading">
+        <span class="addin-spinner" aria-hidden="true"></span>
+        <span>Reading the e-mail…</span>
+      </div>
+    }
+    @case ('none') {
+      <p id="addin-mail-none">Select an e-mail in Outlook to create an action item or a project from it.</p>
+    }
+    @case ('no-host') {
+      <p id="addin-mail-no-host">Open this pane from an e-mail in Outlook.</p>
+      @if (!production) {
+        <p id="addin-mail-no-host-dev">Development build: add <code>?mock=1</code> to the address to use sample e-mails.</p>
+      }
+    }
+    @case ('unsupported') {
+      <p id="addin-mail-unsupported">{{ unsupportedText() }}</p>
+      @if (unsupportedRetry()) {
+        <button type="button" class="addin-btn addin-btn--secondary" id="addin-mail-retry" (click)="retry()">Try again</button>
+      }
+    }
+    @case ('failed') {
+      <div class="addin-alert" role="alert" id="addin-mail-failed">Outlook did not give the pane the selected e-mail. Try again.</div>
+      <button type="button" class="addin-btn addin-btn--secondary" id="addin-mail-retry" (click)="retry()">Try again</button>
+    }
+    @case ('ready') {
+      @if (email(); as mail) {
+        <article class="addin-card addin-mail" id="addin-mail-card" aria-label="The selected e-mail">
+          <p class="addin-mail__subject" id="addin-mail-subject">{{ mail.subject.trim() || '(No subject)' }}</p>
+          @if (mail.sender; as sender) {
+            <p class="addin-mail__line" id="addin-mail-sender">
+              From {{ sender.name || sender.email }}
+              @if (sender.name && sender.email) { <span class="addin-mail__address">&lt;{{ sender.email }}&gt;</span> }
+            </p>
+          }
+          @if (received(); as when) {
+            <p class="addin-mail__line" id="addin-mail-received"><time [attr.datetime]="mail.receivedAt">{{ when }}</time></p>
+          }
+          <p class="addin-mail__line" id="addin-mail-attachments">{{ attachmentText() }}</p>
+        </article>
+
+        @if (!readable()) {
+          <div class="addin-note" role="note" id="addin-mail-unreadable">
+            <p>The e-mail's content could not be read — it may be protected. You can still create a record from its subject and your own text.</p>
+            <button type="button" class="addin-link" id="addin-mail-read-again" (click)="retry()">Read it again</button>
+          </div>
+        }
+
+        <section class="addin-section" aria-labelledby="addin-links-title">
+          <h2 id="addin-links-title">Already in KUmmand Center</h2>
+          @switch (store.links().kind) {
+            @case ('loading') {
+              <div class="addin-status" role="status" id="addin-links-loading">
+                <span class="addin-spinner" aria-hidden="true"></span>
+                <span>Looking for records made from this e-mail…</span>
+              </div>
+            }
+            @case ('failed') {
+              <div class="addin-alert" role="alert" id="addin-links-failed">{{ linksMessage() }}</div>
+              <button type="button" class="addin-link" id="addin-links-retry" (click)="store.refreshLinks()">Try again</button>
+            }
+            @case ('ready') {
+              @if (records().length) {
+                <ul class="addin-links" id="addin-links-list">
+                  @for (record of records(); track record.entityType + record.entityId) {
+                    <li class="addin-links__row">
+                      <a class="addin-links__open" [href]="record.url" target="_blank" rel="noopener noreferrer">
+                        <span class="addin-links__code">{{ record.code }}</span> {{ record.title }}<span class="visually-hidden"> (opens in your browser)</span>
+                      </a>
+                      <span class="addin-links__meta">{{ typeLabel(record) }} · {{ record.statusLabel }}</span>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p id="addin-links-none">Nothing has been created from this e-mail yet.</p>
+              }
+            }
+          }
+        </section>
+
+        <section class="addin-section" aria-labelledby="addin-actions-title">
+          <h2 id="addin-actions-title">Create from this e-mail</h2>
+          @if (paths().length) {
+            <div class="addin-actions" id="addin-actions">
+              @for (path of paths(); track path.kind; let first = $first) {
+                <button type="button" class="addin-btn" [class.addin-btn--primary]="first" [class.addin-btn--secondary]="!first"
+                        [id]="'addin-action-' + path.kind" (click)="open(path.kind)">{{ path.label }}</button>
+              }
+            </div>
+          } @else {
+            <p id="addin-actions-none">
+              Your account cannot create action items or projects in any workspace yet. Ask a workspace administrator to add
+              you if you need to.
+            </p>
+          }
+        </section>
+      }
+    }
+  }
+</section>

@@ -35,6 +35,32 @@ export interface OutlookAddinContext {
   webAppBaseUrl: string;
 }
 
+/**
+ * WO-2026-13 O-4: one record created from an e-mail, as `GET /api/outlook-addin/links` (O-1) answers it — only records
+ * the caller may see, each through its own query filters; newest first. `status` is the enum's camelCase name,
+ * `statusLabel` its words; `url` opens the record in the web app.
+ */
+export interface EmailLinkRecord {
+  entityType: 'ActionItem' | 'Project';
+  entityId: string;
+  code: string;
+  title: string;
+  status: string;
+  statusLabel: string;
+  url: string;
+  linkedAt: string;
+}
+
+/** The pane's "Already in KUmmand Center" list. */
+export type EmailLinksState =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'ready'; records: EmailLinkRecord[] }
+  | { kind: 'failed'; message: string };
+
+/** The three things the pane can make from an e-mail (O-5's forms). */
+export type ConvertKind = 'action-item' | 'project-item' | 'project';
+
 /** Where the pane is running, as Office.js reports it. */
 export type OfficeHostState =
   /** Inside Outlook. */

@@ -5,10 +5,11 @@ import { AddinOutcome, OfficeHostState, OutlookAddinContext } from '../models/ou
 import { AddinNavigator } from '../services/addin-navigator.service';
 import { AddinRouteLock } from '../services/addin-route-lock.service';
 import { AddinSessionService, NO_ACCESS_MESSAGE } from '../services/addin-session.service';
+import { FakeOutlookMailService } from '../services/fake-outlook-mail.service';
 import { OfficeHostService } from '../services/office-host.service';
+import { OutlookMailService } from '../services/outlook-mail.service';
 import { AddinShellComponent } from '../shell/addin-shell.component';
 import { o3 } from '../testing/o3-fixtures';
-import { AddinHomeComponent } from './addin-home.component';
 import { AddinNoAccessComponent } from './addin-no-access.component';
 import { AddinOpenFromOutlookComponent } from './addin-open-from-outlook.component';
 import { AddinSignInComponent } from './addin-sign-in.component';
@@ -46,6 +47,8 @@ function fakes(opts: { microsoft?: boolean; context?: OutlookAddinContext | null
       { provide: AddinSessionService, useValue: session },
       { provide: OfficeHostService, useValue: office },
       { provide: AddinRouteLock, useValue: lock },
+      FakeOutlookMailService,
+      { provide: OutlookMailService, useValue: { isSample: false } },
     ],
   });
   return { nav, session, office, lock };
@@ -138,29 +141,7 @@ describe('Outlook add-in screens (WO-2026-13 O-3)', () => {
     });
   });
 
-  describe('home', () => {
-    it('names the user and only the paths the server says lead somewhere', async () => {
-      fakes({ context: o3().contextAll.data });
-      let f = await render(AddinHomeComponent);
-      expect(q(f, '#addin-home-user')?.textContent).toContain('Mariam Pane');
-      expect([...f.nativeElement.querySelectorAll('#addin-home-paths li')].map((li: Element) => li.textContent?.trim()))
-        .toEqual(['Create an action item', 'Add an action item to a project', 'Create a project']);
-      expect(document.activeElement).toBe(q(f, 'h1'));
-
-      TestBed.resetTestingModule();
-      fakes({ context: o3().contextItemOnly.data });
-      f = await render(AddinHomeComponent);
-      expect([...f.nativeElement.querySelectorAll('#addin-home-paths li')].map((li: Element) => li.textContent?.trim()))
-        .toEqual(['Create an action item']);
-    });
-
-    it('says so when the account can create nothing', async () => {
-      fakes({ context: o3().contextNone.data });
-      const f = await render(AddinHomeComponent);
-      expect(q(f, '#addin-home-paths')).toBeNull();
-      expect(q(f, '#addin-home-nothing')?.textContent).toContain('cannot create action items or projects');
-    });
-  });
+  // The home screen (O-4) has its own spec: addin-home.component.spec.ts.
 
   it('no access: the work order\'s sentence, and Sign out', async () => {
     const { session } = fakes();
@@ -181,15 +162,34 @@ describe('Outlook add-in screens (WO-2026-13 O-3)', () => {
     expect(link.rel).toBe('noopener');
   });
 
-  it('shell: starts the route lock; the footer names the user and signs out', async () => {
+  it('shell: starts the route lock; the footer names the user and signs out; no sample picker with the real e-mail', async () => {
     const { lock, session } = fakes();
+    TestBed.overrideProvider(OutlookMailService, { useValue: { isSample: false } });
     const f = await render(AddinShellComponent);
     expect(lock.start).toHaveBeenCalled();
     expect(q(f, '#addin-sign-out')).toBeNull();
+    expect(q(f, '#addin-sample-select')).toBeNull();
     session.context.set(o3().contextAll.data);
     f.detectChanges();
     expect(q(f, '#addin-signed-in-as')?.textContent).toContain('Mariam Pane');
     q(f, '#addin-sign-out')!.click();
     expect(session.signOut).toHaveBeenCalled();
+  });
+
+  it('shell with the sample e-mails (development, ?mock=1): the picker plays a new selection', async () => {
+    fakes();
+    TestBed.overrideProvider(OutlookMailService, { useFactory: () => TestBed.inject(FakeOutlookMailService) });
+    const f = await render(AddinShellComponent);
+    const fake = TestBed.inject(FakeOutlookMailService);
+    const changes: number[] = [];
+    await fake.watch(() => changes.push(1));
+    const select = q(f, '#addin-sample-select') as HTMLSelectElement;
+    expect(select).not.toBeNull();
+    expect(q(f, 'label[for="addin-sample-select"]')?.textContent).toContain('development');
+    expect(select.value).toBe('standard');
+    select.value = 'protected';
+    select.dispatchEvent(new Event('change'));
+    expect(fake.selected()).toBe('protected');
+    expect(changes).toEqual([1]);
   });
 });

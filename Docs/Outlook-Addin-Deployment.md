@@ -1,6 +1,6 @@
 # KUmmand Center — Outlook add-in: sign-in, framing and deployment
 
-> WO-2026-13 O-3 (task-pane shell, manifest, sign-in). Last updated: 2026-12-09.
+> WO-2026-13 O-3 (task-pane shell, manifest, sign-in), O-4 (reading the e-mail). Last updated: 2026-12-09.
 > Written for the owner and Digital Services IT. Nothing in this file has been done on Entra ID or IIS by the
 > developers: each step names who does it.
 
@@ -19,8 +19,11 @@ Add-in ids: localhost `a4d0300b-0569-4b3d-adfd-34b482574321` ("KUmmand Center (l
 **Outlook clients** (WO-2026-13 Q3): Outlook on the web, new Outlook for Windows, classic Outlook for Windows
 (Microsoft 365), Outlook for Mac — reading an e-mail. Not Outlook mobile, not compose.
 
-The manifest was not run through Microsoft's validator (`office-addin-manifest`); that package is not installed here
-and adding it is an owner decision. Outlook itself checks the manifest when it is sideloaded or uploaded.
+Microsoft's validator (`npx office-addin-manifest validate`, version 3.0.1, run once on 2026-12-09 without adding it to
+`package.json`): **both manifests are valid** — 0 errors, 0 warnings, 25 information items each; platforms named: Outlook
+on Windows (Microsoft 365), Outlook on Mac, Outlook on the web. Nothing had to be changed. Here the validator reaches
+Microsoft's service only with `NODE_OPTIONS=--use-system-ca` (the network's TLS inspection; certificate checks stay on).
+Outlook itself checks the manifest again when it is sideloaded or uploaded.
 
 ## 2. How the pane signs in
 
@@ -127,6 +130,11 @@ client and which domain it was, so the list can be corrected and option (b) rest
 
 The localhost add-in works only on this machine (Outlook on the desktop, or Outlook on the web in this machine's
 browser). The development registration needs the two development addresses of section 3.
+
+**Without Outlook (O-4):** a development build opened in a plain browser tab as `/outlook-addin?mock=1` shows sample
+e-mails (a picker above the pane; each choice acts like selecting another e-mail) — sign in with a KUmmand Center
+account. The tab remembers it; `?mock=0` ends it. A production build ignores it, and inside Outlook the real e-mail is
+always read.
 
 ## 6. Production (O-6)
 

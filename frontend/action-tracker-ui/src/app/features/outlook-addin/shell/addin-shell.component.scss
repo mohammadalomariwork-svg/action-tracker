@@ -180,3 +180,105 @@
 
   .addin-screen { align-items: center; }
 }
+
+// ── WO-2026-13 O-4: the e-mail, "Already in KUmmand Center", the paths, notes and the sample picker ─────────────────
+
+.addin-screen h2 {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--th);
+  margin: 0 0 6px;
+}
+
+.addin-section { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+
+.addin-mail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  p { margin: 0; }
+  &__subject { font-weight: 600; color: var(--t1); }
+  &__line { color: var(--t2); }
+  &__address { color: var(--t2); }
+}
+
+// Information, not an error: accent bar on its own light tint; text stays --t1.
+.addin-note {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid rgba(var(--ar), 0.40);
+  border-left-width: 4px;
+  background: rgba(var(--ar), 0.08);
+  color: var(--t1);
+  border-radius: 6px;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+
+  p { margin: 0; color: var(--t1); }
+}
+
+.addin-actions { display: flex; flex-direction: column; gap: 8px; }
+
+.addin-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  &__row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    background: var(--bg);
+    border: 1px solid var(--bd);
+    border-radius: 8px;
+    padding: 8px 12px;
+    min-width: 0;
+  }
+
+  &__open {
+    color: var(--accent);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    overflow-wrap: anywhere;
+  }
+
+  &__code { font-variant-numeric: tabular-nums; }
+  &__meta { color: var(--t2); font-size: 13px; }
+}
+
+.addin-from {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  &__label { color: var(--t2); font-size: 13px; }
+  &__subject { font-weight: 600; color: var(--t1); }
+  &__sender { color: var(--t2); }
+}
+
+.addin-sample-bar {
+  border: 1px dashed var(--inp-bd);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  label { font-weight: 600; color: var(--t1); font-size: 13px; }
+  &__hint { font-weight: 400; color: var(--t2); }
+}
+
+.addin-pane code {
+  color: var(--t1);
+  background: var(--sfh);
+  border-radius: 4px;
+  padding: 0 4px;
+}
