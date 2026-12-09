@@ -35,6 +35,12 @@ public class WidgetCatalogTests
         "portfolio.upcoming-gates", "office.actions-by-department",
     ];
 
+    // WO-2026-12 W-2: the department view.
+    private static readonly string[] AddedByW2 =
+    [
+        "portfolio.project-table", "portfolio.baseline-vs-forecast", "office.actions-list",
+    ];
+
     /// <summary>Added by WO-2026-12 W-3 (project drill-down).</summary>
     private static readonly string[] AddedByW3 =
     [
@@ -45,7 +51,7 @@ public class WidgetCatalogTests
     [Fact]
     public void The_catalogue_holds_exactly_the_keys_of_Appendix_A_D2_and_W1_once_each()
     {
-        WidgetCatalog.All.Select(w => w.Key).Should().BeEquivalentTo(AppendixA.Concat(AddedByD2).Concat(AddedByW1).Concat(AddedByW3));
+        WidgetCatalog.All.Select(w => w.Key).Should().BeEquivalentTo(AppendixA.Concat(AddedByD2).Concat(AddedByW1).Concat(AddedByW2).Concat(AddedByW3));
         WidgetCatalog.All.Select(w => w.Key).Should().OnlyHaveUniqueItems();
         WidgetCatalog.Find("actions.status").Should().NotBeNull();
         WidgetCatalog.Find("Actions.Status").Should().BeNull("keys are exact");
@@ -112,6 +118,10 @@ public class WidgetCatalogTests
             ["portfolio.type-split"]          = WidgetWorkspaceFilter.Office,
             ["portfolio.upcoming-gates"]      = WidgetWorkspaceFilter.Office,
             ["office.actions-by-department"]  = WidgetWorkspaceFilter.Office,
+            // WO-2026-12 W-2: the department view, on the same office.
+            ["portfolio.project-table"]        = WidgetWorkspaceFilter.Office,
+            ["portfolio.baseline-vs-forecast"] = WidgetWorkspaceFilter.Office,
+            ["office.actions-list"]            = WidgetWorkspaceFilter.Office,
             // WO-2026-12 W-3: the project widgets read the same office's portfolio.
             ["project.header"]                = WidgetWorkspaceFilter.Office,
             ["project.stats"]                 = WidgetWorkspaceFilter.Office,
@@ -147,6 +157,8 @@ public class WidgetCatalogTests
             ["topN", "weeks", "periodDays",
              // WO-2026-12 W-1 (Appendix A): the first catalogue widgets with switch / choice / multiple-choice settings.
              "tiles", "columns", "showOther", "includeAmber", "groupBy", "daysAhead", "allMilestones", "showAgeing",
+             // WO-2026-12 W-2 (Appendix A): the project table's sort, Draft switch and page size; the chart's months.
+             "sortBy", "includeDraft", "pageSize", "monthsBack", "monthsAhead",
              // WO-2026-12 W-3 (Appendix A "Project").
              "buttons", "keyOnly", "showPhase", "onlyMine", "kinds", "lines"]);
         // WO-2026-11 D-5: the staff measures' period; W-1: the office actions' on-time closure uses the same measures.

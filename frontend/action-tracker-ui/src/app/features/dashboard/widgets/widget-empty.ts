@@ -8,6 +8,7 @@ import {
   PortfolioAttentionData, PortfolioDepartmentHealthData, PortfolioStatsData, PortfolioTypeSplitData,
   PortfolioUpcomingGatesData, PortfolioWidgetFrame,
 } from '../../../models/portfolio-widget.model';
+import { BaselineForecastData, ProjectTableData } from '../../../models/department-view-widget.model';
 import { underWay } from './project-groups';
 
 /** Widgets that speak of the same records: their panels say "nothing to report yet" together. */
@@ -77,6 +78,11 @@ const RULES: Partial<Record<WidgetKey, EmptyRule<any>>> = {
   'portfolio.type-split':         { group: 'portfolio', empty: (d: PortfolioTypeSplitData) => ready(d) && d.rows.length === 0,
                                     none: (d: PortfolioTypeSplitData) => ready(d) && d.projects.length === 0 },
   'portfolio.upcoming-gates':     { group: 'portfolio', empty: (d: PortfolioUpcomingGatesData) => ready(d) && d.milestones.length === 0 },
+  // WO-2026-12 W-2: the department view. The office actions list speaks for itself, like W-1's office actions.
+  'portfolio.project-table':        { group: 'portfolio', empty: (d: ProjectTableData) => ready(d) && d.rows.length === 0,
+                                      none: (d: ProjectTableData) => ready(d) && d.rows.length === 0 },
+  'portfolio.baseline-vs-forecast': { group: 'portfolio', empty: (d: BaselineForecastData) => ready(d) && d.rows.length === 0,
+                                      none: (d: BaselineForecastData) => ready(d) && d.total === 0 },
 };
 
 function ready(data: PortfolioWidgetFrame): boolean {

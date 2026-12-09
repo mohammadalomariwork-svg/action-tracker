@@ -1,0 +1,277 @@
+// WO-2026-12 W-2: the department view widgets — added to W-1's portfolio-table.scss (tables, figure buttons, row buttons,
+// chips, panel foot). Theme tokens only, so both themes and print follow; RAG colours are the `--rag-*` tokens.
+
+.quiet { color: var(--t2); font-size: 12.5px; }
+.bad { color: var(--rag-red); font-weight: 600; }
+.sep { margin: 0 3px; color: var(--t2); }
+.dash-table .chip { margin-left: 4px; }
+
+// ── portfolio.project-table: pager and export ───────────────────────────────
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--t2);
+}
+
+.pager__where { font-variant-numeric: tabular-nums; }
+
+// The other pages' rows stay in the table, hidden on screen: on paper every row prints and the pager does not.
+.off-page { display: none; }
+
+@media print {
+  .off-page { display: table-row; }
+  .pager { display: none; }
+
+  // On paper the table has the page's width and nothing scrolls: tighter cells, a smaller type, and every cell may wrap
+  // (the screen scrolls a wide table sideways instead). Bootstrap's `.text-nowrap` is `!important`.
+  .dash-table { font-size: 11px; }
+  .dash-table th, .dash-table td { padding-left: 0.3rem; padding-right: 0.3rem; }
+  .dash-table thead th { font-size: 9.5px; letter-spacing: 0.02em; }
+  .dash-table .cell-title { min-width: 0; }
+  .dash-table td, .dash-table .num, .dash-table .text-nowrap { white-space: normal !important; }
+}
+// `.disabled` (aria-disabled) rather than `:disabled`, so the focus stays on the button; Bootstrap's look, no pointer.
+.pager .btn.disabled { pointer-events: auto; cursor: default; }
+
+.export-error {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--rag-red);
+}
+
+// ── portfolio.baseline-vs-forecast ───────────────────────────────────────────
+
+.bvf { --bvf-name: 170px; }
+
+.bvf__head,
+.bvf__row {
+  display: grid;
+  grid-template-columns: var(--bvf-name) minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+
+.bvf__scale { position: relative; }
+
+.bvf__band {
+  position: relative;
+  height: 18px;
+}
+
+.bvf__tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding-left: 4px;
+  border-left: 1px solid var(--bd);
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--t2);
+}
+
+.bvf__band--months .bvf__tick { font-weight: 400; }
+
+// A quarter's label in two parts on one line of fixed height: where the band is too narrow for "Q3 2027", the year wraps
+// onto the hidden second line and "Q3" stays — at any width and any number of months.
+.bvf__tick--split {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  column-gap: 0.3em;
+  height: 18px;
+}
+
+.bvf__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bvf__row {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--bd);
+
+  &:last-child { border-bottom: none; }
+}
+
+.bvf__name {
+  min-width: 0;
+
+  .row-btn {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+
+  small {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--t2);
+  }
+}
+
+.bvf__track {
+  position: relative;
+  height: 26px;
+  overflow: hidden;
+}
+
+.bvf__grid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--bd);
+}
+
+.bvf__today {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--rag-red-fill);   // solid: 3:1 against the panel in both themes (the Gantt's 60 % does not reach it)
+}
+
+.bvf__bar {
+  position: absolute;
+  z-index: 1;
+  border-radius: 3px;
+  min-width: 2px;
+
+  &--baseline { top: 3px; height: 7px; background: var(--t3); }
+  &--forecast { top: 13px; height: 10px; background: var(--accent); }
+  // The forecast's days after the baseline end: hatched over the forecast, so it never reads by colour alone.
+  &--past {
+    z-index: 2;
+    top: 13px;
+    height: 10px;
+    border-radius: 0 3px 3px 0;
+    background: repeating-linear-gradient(135deg, var(--rag-red) 0 3px, transparent 3px 6px);
+    box-shadow: inset 0 0 0 1px var(--rag-red);
+  }
+
+  &.cut-start { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+  &.cut-end { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+}
+
+.bvf__none {
+  position: absolute;
+  top: 0;
+  left: 6px;
+  font-size: 11px;
+  font-style: italic;
+  line-height: 13px;
+  color: var(--t2);
+
+  &--right { top: 12px; left: auto; right: 6px; }
+}
+
+.bvf__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11.5px;
+  color: var(--t2);
+
+  li { display: inline-flex; align-items: center; gap: 6px; }
+}
+
+.sw {
+  display: inline-block;
+  width: 14px;
+  height: 8px;
+  border-radius: 2px;
+
+  &--baseline { background: var(--t3); }
+  &--forecast { background: var(--accent); }
+  &--past { background: repeating-linear-gradient(135deg, var(--rag-red) 0 3px, var(--accent) 3px 6px); }
+  &--today { width: 2px; height: 14px; border-radius: 1px; background: var(--rag-red-fill); }
+}
+
+// A phone: the name above its bars, the header without the name column.
+@media (max-width: 575.98px) {
+  .bvf__head,
+  .bvf__row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .bvf__corner { display: none; }
+}
+
+@media print {
+  .bvf__bar, .bvf__today, .bvf__grid, .sw {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+// ── office.actions-list ──────────────────────────────────────────────────────
+
+.oal {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.oal__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--bd);
+
+  &:last-child { border-bottom: none; }
+}
+
+.oal__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  small { font-size: 11.5px; color: var(--t2); overflow-wrap: anywhere; }
+}
+
+.oal__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+
+  &:hover, &:focus-visible { text-decoration: underline; }
+}
+
+.oal__state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.oal__late {
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--rag-red);
+}

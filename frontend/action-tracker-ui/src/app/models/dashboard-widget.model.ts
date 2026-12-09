@@ -27,6 +27,8 @@ export type WidgetKey =
   // WO-2026-12 W-1: the portfolio overview widgets (models/portfolio-widget.model.ts).
   | 'portfolio.stats' | 'portfolio.department-health' | 'portfolio.attention' | 'portfolio.type-split'
   | 'portfolio.upcoming-gates' | 'office.actions-by-department'
+  // WO-2026-12 W-2: the department view widgets (models/department-view-widget.model.ts).
+  | 'portfolio.project-table' | 'portfolio.baseline-vs-forecast' | 'office.actions-list'
   // WO-2026-12 W-3: the project drill-down widgets (models/project-widget.model.ts).
   | 'project.header' | 'project.stats' | 'project.milestones' | 'project.progress-history' | 'project.decisions'
   | 'project.risks-issues' | 'project.latest-status';

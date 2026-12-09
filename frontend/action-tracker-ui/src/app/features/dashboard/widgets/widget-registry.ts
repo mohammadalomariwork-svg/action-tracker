@@ -45,6 +45,9 @@ import { PortfolioAttentionWidgetComponent } from './portfolio/portfolio-attenti
 import { OfficeActionsByDepartmentWidgetComponent } from './portfolio/office-actions-by-department-widget.component';
 import { PortfolioTypeSplitWidgetComponent } from './portfolio/portfolio-type-split-widget.component';
 import { PortfolioUpcomingGatesWidgetComponent } from './portfolio/portfolio-upcoming-gates-widget.component';
+import { PortfolioProjectTableWidgetComponent } from './department/portfolio-project-table-widget.component';
+import { PortfolioBaselineForecastWidgetComponent } from './department/portfolio-baseline-forecast-widget.component';
+import { OfficeActionsListWidgetComponent } from './department/office-actions-list-widget.component';
 import { ProjectHeaderWidgetComponent } from './project/project-header-widget.component';
 import { ProjectStatsWidgetComponent } from './project/project-stats-widget.component';
 import { ProjectMilestonesWidgetComponent } from './project/project-milestones-widget.component';
@@ -129,6 +132,10 @@ const COMPONENTS: Record<WidgetKey, WidgetComponentType> = {
   'project.latest-status':         ProjectLatestStatusWidgetComponent,
   'portfolio.type-split':          PortfolioTypeSplitWidgetComponent,
   'portfolio.upcoming-gates':      PortfolioUpcomingGatesWidgetComponent,
+  // WO-2026-12 W-2: the department view
+  'portfolio.project-table':        PortfolioProjectTableWidgetComponent,
+  'portfolio.baseline-vs-forecast': PortfolioBaselineForecastWidgetComponent,
+  'office.actions-list':            OfficeActionsListWidgetComponent,
 };
 
 /** Key → component, default column span and settings form, in catalogue (palette) order. */

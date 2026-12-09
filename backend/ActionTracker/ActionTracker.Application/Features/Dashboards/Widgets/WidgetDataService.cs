@@ -370,9 +370,8 @@ public sealed class WidgetDataService : IWidgetDataService
         var data = await request.ComputeOnceAsync(
             _portfolio ?? throw new InvalidOperationException("A portfolio widget needs the portfolio source."),
             covered, OfficeChoice(dashboardId, filter.WorkspaceId), null, ct);
-        filter.WorkspaceId = null;   // the office, not an item filter: the scope below holds its workspaces
-        await WidgetScopeFilters.ApplyListScopeAsync(filter, _db.CurrentUserId, mine, covered, _access);
-        var scope = DashboardContextRules.ItemPredicate(data.Projects.Select(p => p.Id).ToList(), data.StandaloneWorkspaceIds);
+        // The office, not an item filter: the scope holds its workspaces (shared with IWidgetSources.PortfolioItemsAsync, W-2).
+        var scope = await WidgetScopeFilters.PortfolioItemScopeAsync(filter, _db.CurrentUserId, covered, _access, data, mine);
         return also is null ? scope : WidgetScopeFilters.And(also, scope);
     }
 

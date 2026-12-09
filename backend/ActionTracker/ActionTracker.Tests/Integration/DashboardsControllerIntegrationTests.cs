@@ -67,7 +67,7 @@ public class DashboardsControllerIntegrationTests : DashboardsIntegrationTestBas
 
         (await StatusAsync(HttpMethod.Get, "/api/dashboards/widget-catalog", team)).Should().Be(HttpStatusCode.Forbidden);
         var catalog = await ReadAsync<List<WidgetCatalogEntryDto>>(await SendAsync(HttpMethod.Get, "/api/dashboards/widget-catalog", admin));
-        catalog.Should().HaveCount(48);   // Appendix A (32) + the three D-2 keys + the six W-1 keys + the seven W-3 keys
+        catalog.Should().HaveCount(51);   // Appendix A (32) + the three D-2 keys + the six W-1 keys + the three W-2 keys + the seven W-3 keys
         catalog.Single(c => c.Key == "actions.recent").Settings.Should().ContainSingle(s => s.Name == "topN" && s.Max == 50);
         catalog.Single(c => c.Key == "risks.top-open").RequiredPermission.Should().Be("Projects.View");
     }

@@ -73,6 +73,14 @@ public partial interface IWidgetSources
     /// Portfolio widgets only, like <see cref="PortfolioDataAsync"/>.
     /// </summary>
     Task<IReadOnlyDictionary<Guid, ProjectSnapshotDto>> PreviousWeekAsync(IReadOnlyCollection<Guid> projectIds, CancellationToken ct);
+
+    /// <summary>
+    /// WO-2026-12 W-2: the action-item list under the portfolio widget's list scope — exactly what its <c>/items</c>
+    /// drill-down lists (<see cref="WidgetScopeFilters.PortfolioItemScopeAsync"/>) for <paramref name="filter"/>, with
+    /// <paramref name="also"/> (server-built) on top. Portfolio widgets only, like <see cref="PortfolioDataAsync"/>.
+    /// </summary>
+    Task<PagedResult<ActionItemResponseDto>> PortfolioItemsAsync(
+        ActionItemFilterDto filter, Expression<Func<ActionItem, bool>>? also, CancellationToken ct);
 }
 
 /// <summary>Creates the <see cref="IWidgetSources"/> of one (narrowing, year) — and, for portfolio widgets, one portfolio input.</summary>
@@ -209,6 +217,17 @@ internal sealed partial class WidgetSources : IWidgetSources
                 "The previous week's snapshots are read only by portfolio widgets (IPortfolioWidgetProvider).");
         var ids = projectIds.Distinct().OrderBy(id => id).ToList();
         return Once($"previous-week:{string.Join(",", ids)}", () => _snapshots.GetPreviousWeekAsync(ids, _portfolio.Covered, ct));
+    }
+
+    public async Task<PagedResult<ActionItemResponseDto>> PortfolioItemsAsync(
+        ActionItemFilterDto filter, Expression<Func<ActionItem, bool>>? also, CancellationToken ct)
+    {
+        if (_portfolioSource is null || _portfolio is null)
+            throw new InvalidOperationException(
+                "The portfolio's action-item list is read only by portfolio widgets (IPortfolioWidgetProvider).");
+        var data = await PortfolioDataAsync(null, ct);
+        var scope = await WidgetScopeFilters.PortfolioItemScopeAsync(filter, _db.CurrentUserId, _portfolio.Covered, _access, data);
+        return await _actions.GetAllAsync(filter, also is null ? scope : WidgetScopeFilters.And(also, scope), ct);
     }
 
     /// <summary>
@@ -541,6 +560,22 @@ public static class WidgetScopeFilters
                 : filter.VisibleWorkspaceIds.Intersect(narrowing.WorkspaceIds).ToList();
             filter.RoleProjectIds = roleProjects.Intersect(narrowing.ProjectIds).ToList();
         }
+    }
+
+    /// <summary>
+    /// WO-2026-12 F-8, shared since W-2: a portfolio widget's list scope over <paramref name="data"/> (its portfolio, already
+    /// narrowed by the context) — the filter's workspace is the office, not an item filter (taken off); the list covers
+    /// what the widget covers; the condition returned keeps the items of <paramref name="data"/>'s projects and the
+    /// standalone items of its kept workspaces (<see cref="DashboardContextRules.ItemPredicate"/>). Used by the
+    /// <c>/items</c> drill-down and by <see cref="IWidgetSources.PortfolioItemsAsync"/>, so a list equals its figure.
+    /// </summary>
+    public static async Task<Expression<Func<ActionItem, bool>>> PortfolioItemScopeAsync(
+        ActionItemFilterDto filter, string? userId, DashboardNarrowing? covered, IWorkspaceAccessResolver access, PortfolioData data,
+        bool mine = false)
+    {
+        filter.WorkspaceId = null;
+        await ApplyListScopeAsync(filter, userId, mine, covered, access);
+        return DashboardContextRules.ItemPredicate(data.Projects.Select(p => p.Id).ToList(), data.StandaloneWorkspaceIds);
     }
 
     /// <summary>Both conditions (WO-2026-12 F-8: a staff measure and a portfolio widget's item scope), one parameter.</summary>

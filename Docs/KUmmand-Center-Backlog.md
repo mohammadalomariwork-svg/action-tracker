@@ -67,7 +67,7 @@ Status at 9 December 2026. "Runs alongside" names the lanes whose packages may b
 | 3 | PC-1 | Project completion by working days | 15 | A | 10 | No | – (before W-1) | B, C — not ST-2, not MM-4 | Done 2026-12-09 — committed (`2026-12-09-1741-PC-1-01`), accepted; step 2 "Actions done" aligned on the project page committed (`2026-12-09-1821-PC-1-02`); no migration |
 | 4 | DB-2 | Strategy widgets follow the dashboard's workspaces | 15 | A | 8 | No | ST-1, DB-1 | B, C | Queued |
 | 5 | W-1 | Portfolio overview widgets (6) | 12 | A | 12 | None expected | F-6, F-8, PC-1 (trend: F-7) | B, C | Done 2026-12-09 — committed (`2026-12-09-2057-W-1-01`); on no system dashboard (W-6); no migration |
-| 6 | W-2 | Department view widgets (3) | 12 | A | 8 | None expected | W-1 | B, C | Queued |
+| 6 | W-2 | Department view widgets (3) | 12 | A | 8 | None expected | W-1 | B, C | Done 2026-12-10 — committed (`2026-12-10-0033-W-2-01`); on no system dashboard (W-6); no migration |
 | 7 | W-3 | Project drill-down widgets (7) | 12 | A | 12 | None expected | F-7, F-8 | B, C | Done 2026-12-10 — committed (`2026-12-10-0014-W-3-01`); on no system dashboard (W-6); no migration |
 | 8 | W-4 | Office action tracker widgets (5) | 12 | A | 12 | None expected | F-5, F-8 | B, C | Queued |
 | 9 | W-5 | Roadmap widgets (3) | 12 | A | 12 | None expected | F-4, F-8 | B, C | Queued |

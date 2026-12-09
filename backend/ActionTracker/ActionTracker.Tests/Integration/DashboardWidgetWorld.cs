@@ -51,9 +51,8 @@ public abstract class DashboardWidgetTestBase : DashboardsIntegrationTestBase
     /// WO-2026-12 W-1: the portfolio widgets (IPortfolioWidgetProvider) — the F-6 row set of one office. They have no
     /// endpoint of before to compare with, the F-8 context values narrow them, and they read gates and risk kinds.
     /// </summary>
-    protected static readonly string[] PortfolioKeys = PortfolioFigureChecks.Keys
-        .Concat(ProjectFigureChecks.Keys)   // WO-2026-12 W-3: the project drill-down widgets read the same row set
-        .ToArray();
+    protected static readonly string[] PortfolioKeys =
+        [.. PortfolioFigureChecks.Keys, .. DepartmentViewFigureChecks.Keys, .. ProjectFigureChecks.Keys];   // W-1, W-2, W-3: the same row set
 
     protected async Task<World> BuildWorldAsync()
     {

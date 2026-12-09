@@ -148,10 +148,10 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
                 WidgetWorkspaceFilter.Follows => "follows", WidgetWorkspaceFilter.Partly => "partly",
                 WidgetWorkspaceFilter.Office => "office", _ => "none",
             }, d.Key);
-        said.Count(x => x.Value != "follows").Should().Be(18,
-            "strategy.stats and objectives-ranked partly; kpi-health, kpis-weakest, plans not; the six W-1 and seven W-3 widgets take it as the office");
+        said.Count(x => x.Value != "follows").Should().Be(21,
+            "strategy.stats and objectives-ranked partly; kpi-health, kpis-weakest, plans not; the six W-1, three W-2 and seven W-3 widgets take it as the office");
         said.Where(x => x.Value == "office").Select(x => x.Key).Should().BeEquivalentTo(
-            PortfolioFigureChecks.Keys.Concat(ProjectFigureChecks.Keys));
+            PortfolioFigureChecks.Keys.Concat(DepartmentViewFigureChecks.Keys).Concat(ProjectFigureChecks.Keys));
     }
 
     // ── Figure = list, with a workspace chosen ───────────────────────────────
@@ -414,6 +414,12 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
         ["portfolio.upcoming-gates"]     = (t, c) => t.PortfolioAsync(c, "portfolio.upcoming-gates"),
         ["office.actions-by-department"] = (t, c) => t.PortfolioAsync(c, "office.actions-by-department"),
 
+        // WO-2026-12 W-2: the department view — the table's and chart's projects are their own rows; a project's open and
+        // overdue actions and the office actions through /items (DepartmentViewFigureChecks).
+        ["portfolio.project-table"]        = (t, c) => t.DepartmentViewAsync(c, "portfolio.project-table"),
+        ["portfolio.baseline-vs-forecast"] = (t, c) => t.DepartmentViewAsync(c, "portfolio.baseline-vs-forecast"),
+        ["office.actions-list"]            = (t, c) => t.DepartmentViewAsync(c, "office.actions-list"),
+
         // WO-2026-12 W-3: the same office; no project in the context here, so project.decisions lists the office's pending
         // decisions and the others ask for a project (ProjectFigureChecks; with a project: ProjectDrilldownWidgetsIntegrationTests).
         ["project.header"]           = (t, c) => t.ProjectAsync(c, "project.header"),
@@ -424,6 +430,9 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
         ["project.risks-issues"]     = (t, c) => t.ProjectAsync(c, "project.risks-issues"),
         ["project.latest-status"]    = (t, c) => t.ProjectAsync(c, "project.latest-status"),
     };
+
+    private Task<int> DepartmentViewAsync(Ctx c, string key) =>
+        DepartmentViewFigureChecks.CheckAsync(key, DataOf(c.Batch, key), (k, query) => ItemsAsync(c, k, query));
 
     private Task<int> ProjectAsync(Ctx c, string key) =>
         ProjectFigureChecks.CheckAsync(key, DataOf(c.Batch, key), (k, query) => ItemsAsync(c, k, query));
@@ -499,13 +508,13 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
             Int(DataOf(JsonNode.Parse(asHidden)!["data"]!, "actions.stats"), "total").Should().Be(0);
 
             foreach (var key in new[] { "actions.stats", "projects.stats", "strategy.projects", "staff.scorecard" }
-                         .Concat(PortfolioFigureChecks.Keys).Concat(ProjectFigureChecks.Keys))
+                         .Concat(PortfolioFigureChecks.Keys).Concat(DepartmentViewFigureChecks.Keys).Concat(ProjectFigureChecks.Keys))
             {
                 var widget = widgetIds[key];
                 (await BodyAsync($"/api/dashboards/{board}/widgets/{widget}/data?workspaceId={hidden}", w.Admin))
                     .Should().Be(await BodyAsync($"/api/dashboards/{board}/widgets/{widget}/data?workspaceId={madeUp}", w.Admin), key);
             }
-            foreach (var key in new[] { "actions.stats", "portfolio.stats", "office.actions-by-department" })
+            foreach (var key in new[] { "actions.stats", "portfolio.stats", "office.actions-by-department", "office.actions-list" })
                 (await BodyAsync($"/api/dashboards/{board}/widgets/{widgetIds[key]}/items?workspaceId={hidden}", w.Admin))
                     .Should().Be(await BodyAsync($"/api/dashboards/{board}/widgets/{widgetIds[key]}/items?workspaceId={madeUp}", w.Admin), key);
         }

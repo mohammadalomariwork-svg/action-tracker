@@ -244,6 +244,52 @@ public static class WidgetCatalog
 
     public static readonly WidgetSettingDefinition AllMilestones = WidgetSettingDefinition.Switch("allMilestones", "All milestones", false);
 
+    // ── WO-2026-12 W-2 settings ──────────────────────────────────────────────
+
+    /// <summary>The columns of <c>portfolio.project-table</c>, in the order chosen (the project's name and code always show).</summary>
+    public static readonly IReadOnlyList<WidgetSettingOption> ProjectTableColumnOptions =
+    [
+        O("department", "Department"),
+        O("type", "Type"),
+        O("status", "Status"),
+        O("rag", "RAG"),
+        O("pm", "Project manager"),
+        O("doneVsPlan", "Actions done / plan"),
+        O("completion", "Completion"),
+        O("nextMilestone", "Next milestone"),
+        O("due", "Planned end"),
+        O("variance", "Variance (WD)"),
+        O("openActions", "Open actions"),
+        O("lastUpdate", "Last update"),
+    ];
+
+    public static readonly WidgetSettingDefinition ProjectTableColumns = WidgetSettingDefinition.SomeOf("columns", "Columns",
+        ProjectTableColumnOptions,
+        ["type", "rag", "pm", "doneVsPlan", "nextMilestone", "due", "variance", "openActions", "lastUpdate"]);
+
+    public static readonly WidgetSettingDefinition ProjectTableSort = WidgetSettingDefinition.OneOf("sortBy", "Default sort",
+        [
+            O(DepartmentViewRules.SortRag, "RAG, worst first"),
+            O(DepartmentViewRules.SortVariance, "Most behind baseline first"),
+            O(DepartmentViewRules.SortPlannedEnd, "Planned end, soonest first"),
+            O(DepartmentViewRules.SortLastUpdate, "Longest without an update first"),
+            O(DepartmentViewRules.SortCode, "Code"),
+            O(DepartmentViewRules.SortName, "Name"),
+        ],
+        DepartmentViewRules.SortRag);
+
+    public static readonly WidgetSettingDefinition IncludeNotStarted =
+        WidgetSettingDefinition.Switch("includeDraft", "Include Draft and Pending Approval", false);
+
+    public static readonly WidgetSettingDefinition RowsPerPage = new("pageSize", "Rows per page", WidgetSettingType.Integer,
+        DepartmentViewRules.PageSizeMin, DepartmentViewRules.PageSizeMax, DepartmentViewRules.PageSizeDefault);
+
+    public static readonly WidgetSettingDefinition MonthsBack = new("monthsBack", "Months back", WidgetSettingType.Integer,
+        DepartmentViewRules.MonthsBackMin, DepartmentViewRules.MonthsBackMax, DepartmentViewRules.MonthsBackDefault);
+
+    public static readonly WidgetSettingDefinition MonthsAhead = new("monthsAhead", "Months ahead", WidgetSettingType.Integer,
+        DepartmentViewRules.MonthsAheadMin, DepartmentViewRules.MonthsAheadMax, DepartmentViewRules.MonthsAheadDefault);
+
     // ── WO-2026-12 W-3 settings ──────────────────────────────────────────────
 
     /// <summary><c>project.header</c>: the buttons shown (each still only where the server's flag allows it).</summary>
@@ -426,6 +472,18 @@ public static class WidgetCatalog
         W("office.actions-by-department", Office, "Office actions by department",
           "Open, overdue, due in 7 days and on-time closure of the office's actions per department, with their age.",
           Dash, 1, PeriodDays, ShowAgeing) with { WorkspaceFilter = AsOffice },
+
+        // ── Department view (WO-2026-12 W-2, Appendix A, slide 4) ───────────
+        // The same F-6 portfolio as W-1: the chosen workspace is the office, the department tab narrows it (F-8).
+        W("portfolio.project-table",        Folio, "Projects",
+          "The office's projects with RAG, project manager, actions done against plan, next milestone, variance and last update; sortable by setting, exported to Excel.",
+          Proj, 3, ProjectTableColumns, ProjectTableSort, IncludeNotStarted, RowsPerPage) with { WorkspaceFilter = AsOffice },
+        W("portfolio.baseline-vs-forecast", Folio, "Baseline vs forecast",
+          "Per project over the months: the baseline, the forecast finish (the current planned end) and the part past the baseline, with today.",
+          Proj, 2, MonthsBack, MonthsAhead, TopN(10)) with { WorkspaceFilter = AsOffice },
+        W("office.actions-list",            Office, "Office actions",
+          "The office's most urgent open actions: most days overdue first, with owner, planned end and status.",
+          Dash, 1, TopN(5)) with { WorkspaceFilter = AsOffice },
 
         // ── Project (WO-2026-12 W-3, Appendix A) ────────────────────────────
         // One project of the office's portfolio — the dashboard context's project (F-8); without one they ask for it

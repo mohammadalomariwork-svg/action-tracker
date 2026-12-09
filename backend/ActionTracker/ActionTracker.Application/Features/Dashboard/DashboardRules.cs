@@ -1666,3 +1666,124 @@ public static class PortfolioWidgetRules
     private static string BehindWords(int days) =>
         days == 1 ? "1 working day behind baseline" : $"{days} working days behind baseline";
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+// WO-2026-12 W-2 — the department view widgets (Appendix A, slide 4; AM-1 / AM-2 / AM-9 / AM-11). A new class only:
+// every class above is unchanged. The figures read the F-6 row set (PortfolioRules) like W-1's; "Actions done / plan"
+// compares Actions done (ProjectRules.Progress) with the planned % — Completion is a column of its own, never compared.
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// <summary>
+/// The definitions of the W-2 widgets (<c>portfolio.project-table</c>, <c>portfolio.baseline-vs-forecast</c>,
+/// <c>office.actions-list</c>): which projects the table lists and in what order, the months the baseline-vs-forecast
+/// chart covers, and which office actions are the most urgent. Days are whole UTC days, as the portfolio counts them.
+/// </summary>
+public static class DepartmentViewRules
+{
+    // ── portfolio.project-table ──────────────────────────────────────────────
+
+    /// <summary>RAG worst first (Red, Amber, Green, none), then the most working days behind — the attention order.</summary>
+    public const string SortRag        = "rag";
+    /// <summary>The most working days behind baseline first; a project without a baseline last.</summary>
+    public const string SortVariance   = "variance";
+    /// <summary>The soonest planned end (forecast finish) first.</summary>
+    public const string SortPlannedEnd = "plannedEnd";
+    /// <summary>The longest without a submitted status update first; never updated first of all.</summary>
+    public const string SortLastUpdate = "lastUpdate";
+    public const string SortCode       = "code";
+    public const string SortName       = "name";
+
+    /// <summary>
+    /// Listed by the project table: the projects with a RAG (Active and On Hold — <see cref="PortfolioRules.HasRag"/>);
+    /// Draft and Pending Approval too when <paramref name="includeNotStarted"/>; Completed and Cancelled never.
+    /// </summary>
+    public static bool IsListed(ProjectStatus status, bool includeNotStarted) =>
+        PortfolioRules.HasRag(status)
+        || (includeNotStarted && status is ProjectStatus.Draft or ProjectStatus.PendingApproval);
+
+    /// <summary>Red 0, Amber 1, Green 2, no RAG 3.</summary>
+    public static int RagRank(string? rag) => rag switch
+    {
+        PortfolioRules.RagRed   => 0,
+        PortfolioRules.RagAmber => 1,
+        PortfolioRules.RagGreen => 2,
+        _                       => 3,
+    };
+
+    /// <summary>What a project table row is sorted by.</summary>
+    public sealed record TableKey(
+        Guid Id, string Code, string Name, string? Rag, int? VarianceWorkingDays, DateTime PlannedEndDate, DateTime? LastStatusUpdateAt);
+
+    /// <summary>
+    /// The rows in the order <paramref name="sortBy"/> names (an unknown value = <see cref="SortRag"/>), ties broken by code
+    /// and id — the same order on every request. <see cref="SortVariance"/> is also the baseline-vs-forecast order.
+    /// </summary>
+    public static List<T> Sort<T>(IEnumerable<T> rows, Func<T, TableKey> key, string sortBy)
+    {
+        var keyed = rows.Select(r => (Row: r, Key: key(r)));
+        var ordered = sortBy switch
+        {
+            SortVariance   => keyed.OrderBy(x => x.Key.VarianceWorkingDays is null ? 1 : 0)
+                                   .ThenByDescending(x => x.Key.VarianceWorkingDays ?? 0),
+            SortPlannedEnd => keyed.OrderBy(x => x.Key.PlannedEndDate.Date),
+            SortLastUpdate => keyed.OrderBy(x => x.Key.LastStatusUpdateAt ?? DateTime.MinValue),
+            SortCode       => keyed.OrderBy(x => x.Key.Code, StringComparer.Ordinal),
+            SortName       => keyed.OrderBy(x => x.Key.Name, StringComparer.OrdinalIgnoreCase),
+            _              => keyed.OrderBy(x => RagRank(x.Key.Rag))
+                                   .ThenBy(x => x.Key.VarianceWorkingDays is null ? 1 : 0)
+                                   .ThenByDescending(x => x.Key.VarianceWorkingDays ?? 0),
+        };
+        return ordered.ThenBy(x => x.Key.Code, StringComparer.Ordinal).ThenBy(x => x.Key.Id).Select(x => x.Row).ToList();
+    }
+
+    public const int PageSizeMin     = 5;
+    public const int PageSizeMax     = 50;
+    public const int PageSizeDefault = 10;
+
+    // ── portfolio.baseline-vs-forecast ───────────────────────────────────────
+
+    public const int MonthsBackMin      = 0;
+    public const int MonthsBackMax      = 12;
+    public const int MonthsBackDefault  = 1;
+    public const int MonthsAheadMin     = 1;
+    public const int MonthsAheadMax     = 24;
+    public const int MonthsAheadDefault = 7;
+
+    /// <summary>
+    /// The months the chart covers: from the first day of the month <paramref name="monthsBack"/> months before today's
+    /// to the last day of the month <paramref name="monthsAhead"/> months after it, both inclusive.
+    /// </summary>
+    public static PortfolioPeriod MonthRange(DateTime today, int monthsBack, int monthsAhead)
+    {
+        var first = new DateOnly(today.Year, today.Month, 1);
+        return new PortfolioPeriod(first.AddMonths(-monthsBack), first.AddMonths(monthsAhead + 1).AddDays(-1));
+    }
+
+    /// <summary>Past the baseline: the forecast finish (the planned end) is a later day than the baseline end. No baseline: false.</summary>
+    public static bool IsPastBaseline(DateTime plannedEndDate, DateTime? baselineEndDate) =>
+        baselineEndDate is { } baseline && plannedEndDate.Date > baseline.Date;
+
+    /// <summary>Whether a span of days lies (partly) inside the range; a span without a start is its end day.</summary>
+    public static bool Overlaps(DateTime? start, DateTime end, PortfolioPeriod range)
+    {
+        var to = DateOnly.FromDateTime(end);
+        var from = start is { } s && s.Date <= end.Date ? DateOnly.FromDateTime(s) : to;
+        return from <= range.To && to >= range.From;
+    }
+
+    // ── office.actions-list ──────────────────────────────────────────────────
+
+    /// <summary>
+    /// The most urgent office actions first (Appendix A: "open items, most days overdue first"): open only
+    /// (<see cref="ActionItemRules.IsOpen"/>); the most days overdue (<see cref="ActionItemRules.DaysOverdue"/>) first, then
+    /// the earliest planned end, the oldest, the id.
+    /// </summary>
+    public static List<T> MostUrgentFirst<T>(
+        IEnumerable<T> items, Func<T, (ActionStatus Status, DateTime DueDate, DateTime CreatedAt, Guid Id)> key, DateTime today) =>
+        items.Select(i => (Item: i, Key: key(i)))
+            .Where(x => ActionItemRules.IsOpen(x.Key.Status))
+            .OrderByDescending(x => ActionItemRules.DaysOverdue(x.Key.Status, x.Key.DueDate, today))
+            .ThenBy(x => x.Key.DueDate.Date).ThenBy(x => x.Key.CreatedAt).ThenBy(x => x.Key.Id)
+            .Select(x => x.Item)
+            .ToList();
+}

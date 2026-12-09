@@ -7,9 +7,11 @@ import { ActionItem } from '../../../../core/models/action-item.model';
 import { WidgetKey } from '../../../../models/dashboard-widget.model';
 import D5 from './api-fixtures-d5.json';
 import { w1 } from '../../../../shared/testing/w1-fixtures';
+import { w2 } from '../../../../shared/testing/w2-fixtures';
 import { w3 } from '../../../../shared/testing/w3-fixtures';
 
 const W1 = w1();
+const W2 = w2();
 const W3 = w3();   // WO-2026-12 W-3
 
 const slices = (pairs: [string, string, number][]) => pairs.map(([key, label, count]) => ({ key, label, count }));
@@ -149,6 +151,10 @@ export const WIDGET_DATA: Record<string, unknown> = {
   'office.actions-by-department': W1.officeActions,
   'portfolio.type-split': W1.typeSplit,
   'portfolio.upcoming-gates': W1.gates,
+  // WO-2026-12 W-2: the department view
+  'portfolio.project-table': W2.table,
+  'portfolio.baseline-vs-forecast': W2.chart,
+  'office.actions-list': W2.officeList,
   // WO-2026-12 W-3: generated from the DTOs with the API's JSON options (api-fixtures-w3.json)
   'project.header': W3.header,
   'project.stats': W3.stats,
@@ -180,6 +186,9 @@ export const NO_RECORDS: Record<string, unknown> = {
   'portfolio.attention': { ...W1.attention, rows: [], total: 0 },
   'portfolio.type-split': { ...W1.typeSplit, rows: [], projects: [] },
   'portfolio.upcoming-gates': W1.gatesNone,
+  // WO-2026-12 W-2: a Ready office without a project (the office actions list says it has none)
+  'portfolio.project-table': { ...W2.table, rows: [], total: 0 },
+  'portfolio.baseline-vs-forecast': W2.chartNone,
   // WO-2026-12 W-3: a project without milestones, decisions, risks or a status update
   'project.milestones': { ...W3.milestones, milestones: [] },
   'project.decisions': W3.decisionsNone,
