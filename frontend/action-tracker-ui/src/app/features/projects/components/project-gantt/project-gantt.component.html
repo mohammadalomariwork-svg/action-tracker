@@ -141,7 +141,7 @@
                       [attr.aria-label]="projectLabel()"
                       (click)="onProjectBar()"
                       (pointerdown)="onBarPointerDown($event, pKey, 'move', pSpan)"
-                      (mouseenter)="showTooltip($event, 'project', prj.name, prj.statusLabel, pSpan?.start ?? null, pSpan?.end ?? null, { progress: completionRate() ?? undefined, baselineStart: prj.baselinePlannedStartDate ?? null, baselineEnd: prj.baselinePlannedEndDate ?? null })"
+                      (mouseenter)="showTooltip($event, 'project', prj.name, prj.statusLabel, pSpan?.start ?? null, pSpan?.end ?? null, { completion: prj.timeCompletion, actionsDone: completionRate() ?? undefined, baselineStart: prj.baselinePlannedStartDate ?? null, baselineEnd: prj.baselinePlannedEndDate ?? null })"
                       (mousemove)="moveTooltip($event)" (mouseleave)="hideTooltip()">
                 <span class="gantt-bar__label">{{ prj.statusLabel }}</span>
                 @if (projectResizable()) {
@@ -421,6 +421,12 @@
       }
       @if (tip.progress != null) {
         <div class="gantt-tooltip__row"><span class="gantt-tooltip__label">Progress</span><span class="gantt-tooltip__value">{{ tip.progress }}%</span></div>
+      }
+      @if (tip.completion != null) {
+        <div class="gantt-tooltip__row"><span class="gantt-tooltip__label">Completion</span><span class="gantt-tooltip__value">{{ tip.completion }}%</span></div>
+      }
+      @if (tip.actionsDone != null) {
+        <div class="gantt-tooltip__row"><span class="gantt-tooltip__label">Actions done</span><span class="gantt-tooltip__value">{{ tip.actionsDone }}%</span></div>
       }
       @if (tip.priority) {
         <div class="gantt-tooltip__row"><span class="gantt-tooltip__label">Priority</span><span class="gantt-tooltip__value">{{ tip.priority }}</span></div>

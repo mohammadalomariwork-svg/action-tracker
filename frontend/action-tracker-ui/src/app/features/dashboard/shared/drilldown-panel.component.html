@@ -221,9 +221,13 @@
       <span class="dd-row__sub">{{ row.subtitle }}</span>
     }
     @if (row.progress != null) {
-      <span class="dd-bar" role="progressbar" [attr.aria-valuenow]="row.progress" aria-valuemin="0" aria-valuemax="100">
+      <span class="dd-bar" role="progressbar" [attr.aria-valuenow]="row.progress" aria-valuemin="0" aria-valuemax="100"
+            [attr.aria-label]="row.progressLabel ?? null">
         <span class="dd-bar__fill" [class]="'dd-bar__fill--' + (row.badgeTone ?? 'brand')" [style.width.%]="row.progress"></span>
       </span>
+      @if (row.progressLabel) {
+        <span class="dd-row__sub dd-row__figures">{{ row.progressLabel }}</span>
+      }
     }
   </div>
   <div class="dd-row__side">

@@ -138,8 +138,10 @@ public class ProjectRowDto
     public Guid?    StrategicObjectiveId { get; set; }
     public DateTime PlannedStartDate   { get; set; }
     public DateTime PlannedEndDate     { get; set; }
-    /// <summary>0–100. See <c>ProjectRules.Progress</c>.</summary>
+    /// <summary>0–100. See <c>ProjectRules.Progress</c> — shown as "Actions done" since WO-2026-15 PC-1.</summary>
     public decimal  Progress           { get; set; }
+    /// <summary>WO-2026-15 PC-1: Completion — 0–100, the planned window passed in working days (<c>ProjectRules.TimeCompletion</c>).</summary>
+    public decimal  TimeCompletion     { get; set; }
     public int      ActionsTotal       { get; set; }
     public int      ActionsDone        { get; set; }
     public int      ActionsOverdue     { get; set; }

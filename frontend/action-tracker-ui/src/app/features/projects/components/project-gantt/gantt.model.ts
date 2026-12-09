@@ -16,6 +16,10 @@ export interface GanttTooltip {
   startDate: string | null;
   endDate: string | null;
   progress?: number;
+  /** WO-2026-15 PC-1 (the project bar only): Completion — the planned window passed in working days. */
+  completion?: number;
+  /** WO-2026-15 PC-1 (the project bar only): Actions done — the project stats' completion rate. */
+  actionsDone?: number;
   priority?: string;
   assignees?: string[];
   actualStartDate?: string | null;

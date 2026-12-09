@@ -31,7 +31,7 @@ export function projectRow(i: number, over: Partial<ProjectRow> = {}): ProjectRo
   return {
     id: `P${i}`, code: `PRJ-${i}`, name: `Project ${i}`, workspaceId: `W${i % 3}`, workspaceTitle: `Workspace ${i % 3}`, status: 2, statusLabel: 'Active',
     projectType: i % 2 ? 2 : 1, typeLabel: i % 2 ? 'Strategic' : 'Operational', priority: 2, priorityLabel: 'Medium', projectManagerName: 'Lena Lead',
-    strategicObjectiveId: null, plannedStartDate: '2026-01-01T00:00:00', plannedEndDate: '2026-12-31T00:00:00', progress: 10 * i,
+    strategicObjectiveId: null, plannedStartDate: '2026-01-01T00:00:00', plannedEndDate: '2026-12-31T00:00:00', progress: 10 * i, timeCompletion: 5 * i + 2.5,
     actionsTotal: 4, actionsDone: 1, actionsOverdue: 0, milestonesTotal: 2, milestonesDone: 1, milestonesDelayed: 0,
     health: ['OnTrack', 'AtRisk', 'Delayed', 'Completed'][i % 4] as ProjectRow['health'], healthLabel: ['On track', 'At risk', 'Delayed', 'Completed'][i % 4], daysToEnd: 30,
     ...over,

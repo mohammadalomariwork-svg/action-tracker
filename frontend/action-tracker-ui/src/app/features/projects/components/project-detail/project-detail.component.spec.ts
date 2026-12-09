@@ -28,6 +28,8 @@ import { ProjectDecisionStats } from '../../../../models/project-decision.model'
 import type { WorkspaceCalendarRules } from '../../../../services/workspace-calendar.service';
 // WO-2026-12 F-3: decision stats generated from the DTOs (apishape F3Fixtures).
 import F3 from '../project-decisions/testing/api-fixtures-f3.json';
+// WO-2026-15 PC-1: a project response and its stats generated from the DTOs (apishape Pc1Fixtures).
+import { pc1 } from '../../../../shared/testing/pc1-fixtures';
 import { PROJECT_ACTUAL_END_HINT, PROJECT_ACTUAL_END_LOCKED_HINT } from '../../../../shared/utils/project-actual-dates.util';
 import { todayInTimeZone } from '../../../../shared/utils/actual-dates.util';
 
@@ -954,5 +956,104 @@ describe('ProjectDetailComponent — header facts and the actual end (2026-12-08
     cmp.saveEdit();
     expect(update.calls.mostRecent().args[1].clearOwnerOrgUnit).toBeTrue();
     expect('ownerOrgUnitId' in update.calls.mostRecent().args[1]).toBeFalse();
+  });
+});
+
+describe('ProjectDetailComponent — Completion and Actions done (WO-2026-15 PC-1)', () => {
+  let fixture: ComponentFixture<ProjectDetailComponent>;
+  let cmp: ProjectDetailComponent;
+  let host: HTMLElement;
+
+  async function render(prj: unknown, stats: unknown): Promise<void> {
+    localStorage.removeItem(PROJECT_VIEW_STORAGE_KEY);
+    const router = jasmine.createSpyObj<Router>('Router', ['navigate']);
+    router.navigate.and.returnValue(Promise.resolve(true));
+    await TestBed.configureTestingModule({
+      imports: [ProjectDetailComponent],
+      providers: [
+        { provide: ActivatedRoute, useValue: {
+          snapshot: { paramMap: convertToParamMap({ id: 'P1' }) },
+          queryParamMap: new BehaviorSubject(convertToParamMap({ view: 'details' })),
+        } },
+        { provide: Router, useValue: router },
+        { provide: ProjectService, useValue: {
+          getById: () => of({ success: true, data: prj }),
+          getStats: () => of({ success: true, data: stats }),
+        } },
+        { provide: ActionItemService, useValue: {
+          getAll: () => of({ success: true, data: { items: [], totalCount: 0, pageNumber: 1, pageSize: 100, totalPages: 0 } }),
+        } },
+        { provide: WorkspaceService, useValue: {
+          getAssignableUsers: () => of({ success: true, data: [] }),
+          getProjectManagers: () => of({ success: true, data: [] }),
+        } },
+        { provide: ProjectWorkflowService, useValue: {
+          getApprovalRequestsForProject: () => of({ success: true, data: [] }),
+          canReviewProject: () => of({ success: true, data: { canReview: false } }),
+        } },
+        { provide: AuthService, useValue: { currentUser$: of(null) } },
+        { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error']) },
+        { provide: ProjectPeopleService, useValue: { get: () => of({ success: true, data: null }) } },
+        { provide: ProjectRiskService, useValue: { getRiskStats: () => of({ success: true, data: riskStats(0) }) } },
+        { provide: ProjectDecisionService, useValue: decisionStatsSvc() },
+        { provide: WorkspaceCalendarService, useValue: { get: () => of(null), getViaProject: () => of(null) } },
+        { provide: PermissionStateService, useValue: { permissions$: new BehaviorSubject<unknown[]>([]), hasPermission: () => true } },
+      ],
+    })
+      .overrideComponent(ProjectDetailComponent, {
+        set: {
+          imports: [CommonModule, FormsModule, HasPermissionDirective, StubRiskRegisterSectionComponent,
+            StubProjectStatusUpdatesComponent, StubProjectDecisionsComponent, StubProjectPeoplePanelComponent,
+            StubCommentsSectionComponent, StubDocumentsSectionComponent, StubClassificationSelectComponent,
+            StubOwnerOrgUnitSelectComponent],
+          schemas: [NO_ERRORS_SCHEMA],
+        },
+      })
+      .compileComponents();
+    fixture = TestBed.createComponent(ProjectDetailComponent);
+    cmp = fixture.componentInstance;
+    fixture.detectChanges();
+    host = fixture.nativeElement;
+  }
+
+  afterEach(() => localStorage.removeItem(PROJECT_VIEW_STORAGE_KEY));
+
+  const text = (n: Element | null) => (n?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const card = (id: string) => ({
+    value: text(host.querySelector(`#${id} .stat-card__value`)),
+    label: text(host.querySelector(`#${id} .stat-card__label`)),
+    hint: text(host.querySelector(`#${id} .stat-card__hint`)),
+  });
+
+  it('shows Completion from the project response and Actions done from the stats, side by side', async () => {
+    const f = pc1();
+    await render(f.projectActive, f.stats);
+
+    expect(card('pd-stat-completion')).toEqual({ value: '25%', label: 'Completion', hint: 'Planned working days passed' });
+    expect(card('pd-stat-actions-done')).toEqual({ value: '37.5%', label: 'Actions done', hint: 'Action items Done' });
+    // The old single card is gone: no label reads "Completion Rate".
+    const labels = [...host.querySelectorAll('.stats-grid .stat-card__label')].map(l => text(l));
+    expect(labels).toEqual(['Milestones', 'Action Items', 'Completion', 'Actions done', 'On-Time Delivery', 'Escalated Items']);
+  });
+
+  it('shows the server figure whatever the status — 100 when Completed, 0 for a Draft', async () => {
+    const f = pc1();
+    await render(f.projectCompleted, f.stats);
+    expect(card('pd-stat-completion').value).toBe('100%');
+
+    TestBed.resetTestingModule();
+    await render(f.projectDraft, f.stats);
+    expect(card('pd-stat-completion').value).toBe('0%');
+    expect(card('pd-stat-actions-done').value).toBe('37.5%');
+  });
+
+  it('exports Completion and Actions done as two rows of the Project Info sheet', async () => {
+    const f = pc1();
+    await render(f.projectActive, f.stats);
+
+    const rows = cmp.projectInfoRows(cmp.project!);
+    expect(rows.find(r => r['Field'] === 'Completion')?.['Value']).toBe('25%');
+    expect(rows.find(r => r['Field'] === 'Actions Done')?.['Value']).toBe('37.5%');
+    expect(rows.some(r => r['Field'] === 'Completion Rate')).toBeFalse();
   });
 });

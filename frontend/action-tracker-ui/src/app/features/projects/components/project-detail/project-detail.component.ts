@@ -867,8 +867,14 @@ export class ProjectDetailComponent implements OnInit {
     if (!prj) return;
 
     const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(this.projectInfoRows(prj)), 'Project Info');
 
-    // Sheet 1: Project Info
+    const filename = `project-${prj.projectCode}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    XLSX.writeFile(wb, filename);
+  }
+
+  /** The Excel export's "Project Info" sheet: one row per field. */
+  projectInfoRows(prj: ProjectResponse): Record<string, unknown>[] {
     const infoRows: Record<string, unknown>[] = [
       { Field: 'Code',                    Value: prj.projectCode },
       { Field: 'Name',                    Value: prj.name },
@@ -895,15 +901,13 @@ export class ProjectDetailComponent implements OnInit {
       infoRows.push(
         { Field: 'Milestones',      Value: this.stats.milestoneCount },
         { Field: 'Action Items',    Value: this.stats.actionItemCount },
-        { Field: 'Completion Rate', Value: `${this.stats.completionRate}%` },
+        { Field: 'Completion',      Value: `${prj.timeCompletion}%` },   // WO-2026-15 PC-1: planned working days passed
+        { Field: 'Actions Done',    Value: `${this.stats.completionRate}%` },
         { Field: 'On-Time Rate',    Value: `${this.stats.onTimeRate}%` },
         { Field: 'Escalated',       Value: this.stats.escalatedCount },
       );
     }
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(infoRows), 'Project Info');
-
-    const filename = `project-${prj.projectCode}-${new Date().toISOString().slice(0, 10)}.xlsx`;
-    XLSX.writeFile(wb, filename);
+    return infoRows;
   }
 
   printToPDF(): void {

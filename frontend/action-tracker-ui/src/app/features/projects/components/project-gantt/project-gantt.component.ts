@@ -99,7 +99,7 @@ export class ProjectGanttComponent implements OnInit, AfterViewInit {
   private readonly host = inject(ElementRef<HTMLElement>);
 
   readonly project = input.required<ProjectResponse>();
-  /** The project's completion rate (project stats), shown in the project bar's tooltip. */
+  /** The project's completion rate (project stats), shown as "Actions done" in the project bar's tooltip (WO-2026-15 PC-1). */
   readonly completionRate = input<number | null | undefined>(null);
   /** The page's Edit Project drawer is open (the project bar waits for it). */
   readonly projectEditOpen = input(false);

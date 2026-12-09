@@ -44,6 +44,7 @@ public class WidgetSourcesTests : DashboardTestBase
 
     private DashboardAnalyticsService Analytics() =>
         new(Db, CurrentUser, Access(), Mock.Of<ActionTracker.Application.Helpers.IStrategicScopeService>(),
+            Mock.Of<ActionTracker.Application.Features.Calendars.Interfaces.IWorkCalendarService>(),
             NullLogger<DashboardAnalyticsService>.Instance);
 
     private IWidgetSources Sources(DashboardNarrowing? narrowing = null, bool tagsAvailable = true) =>

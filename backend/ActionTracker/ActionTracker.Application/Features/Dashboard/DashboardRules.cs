@@ -306,6 +306,31 @@ public static class ProjectRules
     }
 
     /// <summary>
+    /// WO-2026-15 PC-1 (Q15, Q16): a project's <b>Completion</b> — the share of its planned window
+    /// (planned start … planned end, inclusive) that has passed by the start of <paramref name="asOf"/>, in
+    /// working days of its own workspace's calendar (<paramref name="isWorkingDay"/>), one decimal. The
+    /// arithmetic is <see cref="PortfolioRules.WindowPercent"/>: working days up to and including the day
+    /// before <paramref name="asOf"/>; 0 on or before the start; 100 after the end; a window without a
+    /// working day is 0 until it has passed. Completed = 100; Draft and Pending Approval = 0; Active, On
+    /// Hold and Cancelled = the formula (not frozen when the project stopped).
+    /// <para>It measures <b>time passed, not work done</b>: a late project reads 100 while work remains, so it is
+    /// always shown beside <see cref="Progress"/> ("Actions done"), which is unchanged. RAG, variance and
+    /// planned % do not read it.</para>
+    /// </summary>
+    public static decimal TimeCompletion(
+        ProjectStatus status, Func<DateOnly, bool> isWorkingDay, DateTime asOf, DateTime plannedStart, DateTime plannedEnd)
+    {
+        ArgumentNullException.ThrowIfNull(isWorkingDay);
+        return status switch
+        {
+            ProjectStatus.Completed => 100m,
+            ProjectStatus.Draft or ProjectStatus.PendingApproval => 0m,
+            _ => Math.Round(PortfolioRules.WindowPercent(isWorkingDay, DateOnly.FromDateTime(asOf),
+                DateOnly.FromDateTime(plannedStart), DateOnly.FromDateTime(plannedEnd)), 1),
+        };
+    }
+
+    /// <summary>
     /// Delayed: active and past its planned end date. At risk: active, not yet
     /// late, but carrying overdue action items or late milestones. Everything
     /// else that is active is on track.

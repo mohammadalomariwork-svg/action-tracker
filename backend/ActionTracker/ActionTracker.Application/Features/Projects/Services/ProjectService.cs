@@ -208,6 +208,7 @@ public class ProjectService : IProjectService
 
         var page = await PagedResult<ProjectResponseDto>.CreateAsync(projected, filter.PageNumber, filter.PageSize, ct);
         await FillMyAccessAsync(page.Items);
+        await FillTimeCompletionAsync(page.Items, ct);   // WO-2026-15 PC-1
         return page;
     }
 
@@ -265,6 +266,19 @@ public class ProjectService : IProjectService
         }
     }
 
+    /// <summary>
+    /// WO-2026-15 PC-1: Completion by working days on every project response (<see cref="ProjectTimeCompletion"/>) —
+    /// each workspace's calendar resolved once for the whole list.
+    /// </summary>
+    private async Task FillTimeCompletionAsync(IReadOnlyCollection<ProjectResponseDto> items, CancellationToken ct)
+    {
+        if (items.Count == 0) return;
+        var completion = await ProjectTimeCompletion.ForWorkspacesAsync(
+            _calendars, items.Select(i => i.WorkspaceId), _clock.GetUtcNow().UtcDateTime, ct);
+        foreach (var item in items)
+            item.TimeCompletion = completion.Of(item.WorkspaceId, item.Status, item.PlannedStartDate, item.PlannedEndDate);
+    }
+
     public async Task<ProjectResponseDto?> GetByIdAsync(Guid id, CancellationToken ct)
     {
         var project = await _db.Projects
@@ -280,6 +294,7 @@ public class ProjectService : IProjectService
         var dto = MapToDto(project);
         dto.ActionItemCount = await _db.ActionItems.CountAsync(a => a.ProjectId == id, ct);
         await FillMyAccessAsync(new[] { dto });
+        await FillTimeCompletionAsync(new[] { dto }, ct);   // WO-2026-15 PC-1
         return dto;
     }
 

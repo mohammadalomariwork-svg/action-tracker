@@ -63,8 +63,8 @@ Status at 9 December 2026. "Runs alongside" names the lanes whose packages may b
 |---|---|---|---|---|---|---|---|---|---|
 | – | F-8 step 1 | Dashboard context — backend | 12 | A | – | `Add_DashboardContextSettings` (pending) | – | – | Built — awaiting commit and migration |
 | 1 | F-8 step 2 | Dashboard context — frontend: filter bar, parameters, breadcrumb, drill targets, print, builder settings | 12 | A | 10 | No | F-8 step 1 committed and migrated | B, C | **Next in the other session** |
-| 2 | DB-1 | Workspace filter on every dashboard | 15 | A | 6 | No | F-8 step 2 | B, C | Built 2026-12-09 — awaiting commit (no migration) |
-| 3 | PC-1 | Project completion by working days | 15 | A | 10 | No | – (before W-1) | B, C — not ST-2, not MM-4 | Queued |
+| 2 | DB-1 | Workspace filter on every dashboard | 15 | A | 6 | No | F-8 step 2 | B, C | Done 2026-12-09 — committed `8b29c39` (`2026-12-09-1600-DB-1-01`), accepted (no migration) |
+| 3 | PC-1 | Project completion by working days | 15 | A | 10 | No | – (before W-1) | B, C — not ST-2, not MM-4 | Built 2026-12-09 — committed (`2026-12-09-1741-PC-1-01`), no migration |
 | 4 | DB-2 | Strategy widgets follow the dashboard's workspaces | 15 | A | 8 | No | ST-1, DB-1 | B, C | Queued |
 | 5 | W-1 | Portfolio overview widgets (6) | 12 | A | 12 | None expected | F-6, F-8, PC-1 (trend: F-7) | B, C | Queued |
 | 6 | W-2 | Department view widgets (3) | 12 | A | 8 | None expected | W-1 | B, C | Queued |
@@ -85,7 +85,7 @@ Status at 9 December 2026. "Runs alongside" names the lanes whose packages may b
 | 21 | MM-4 | Frontend: settings page; Meetings section and upload | 14 | B | 8 | No | MM-1, MM-2 | A (not PC-1), C | Queued |
 | 22 | MM-5 | Frontend: review and convert; "from meeting" on the action item | 14 | B | 12 | No | MM-3, MM-4 | A, C — not O-5 | Queued |
 | 23 | MM-6 | Hardening, test record with real minutes, deployment notes | 14 | B | 8 | No | MM-5; Q1 and Q16 of WO-2026-14 | A, C | Queued |
-| 24 | O-1 | Outlook: permission, e-mail link, context and targets | 13 | C | 8 | `Add_EmailLinks` (applied 2026-12-09) | – (F-5 built) | A — not CM-1 | Done 2026-12-09 — committed `6a990b2`, accepted (targets service `Features/CreateTargets` shared with CM-1) |
+| 24 | O-1 | Outlook: permission, e-mail link, context and targets | 13 | C | 8 | `Add_EmailLinks` (applied 2026-12-09) | – (F-5 built) | A — not CM-1 | Done 2026-12-09 — committed `6a990b2` (`2026-12-09-1550-O-1-01`), accepted (targets service `Features/CreateTargets` shared with CM-1) |
 | 25 | O-2 | Outlook: convert an e-mail into an action item or a project | 13 | C | 8 | `Add_EmailLinkBodyText` (AM-3) | O-1 | A, B | Done 2026-12-09 — migration applied to ActionsCenter 13:35 UTC (17:35 UTC+4); committed as `2026-12-09-1737-O-2-01` |
 | 26 | O-3 | Outlook: task-pane shell, manifest, sign-in | 13 | C | 12 | No | O-1 | A, B | Queued |
 | 27 | O-4 | Outlook: pane home and reading the e-mail | 13 | C | 8 | No | O-3 | A, B | Queued |

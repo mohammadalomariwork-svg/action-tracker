@@ -163,9 +163,20 @@ public sealed class PortfolioProjectRow
     public int RedAboveWorkingDays { get; init; }
     public bool UsesWorkspaceThresholds { get; init; }
 
-    /// <summary>% complete (<c>ProjectRules.Progress</c>) and planned % (Q5; null without a baseline).</summary>
+    /// <summary>
+    /// % complete (<c>ProjectRules.Progress</c>) and planned % (Q5; null without a baseline). Since WO-2026-15 PC-1
+    /// and WO-2026-12 AM-11 <see cref="PercentComplete"/> is labelled "Actions done" and is the figure every
+    /// "vs plan" comparison uses; the weekly snapshot records it.
+    /// </summary>
     public decimal PercentComplete { get; init; }
     public decimal? PlannedPercent { get; init; }
+
+    /// <summary>
+    /// WO-2026-15 PC-1: Completion — the planned window passed in working days of the project's workspace calendar
+    /// (<c>ProjectRules.TimeCompletion</c>). Never compared with <see cref="PlannedPercent"/> (AM-11: both would
+    /// measure time); RAG, variance and planned % do not read it; the weekly snapshot does not record it.
+    /// </summary>
+    public decimal TimeCompletion { get; init; }
 
     public DateTime PlannedStartDate { get; init; }
 

@@ -273,8 +273,8 @@ public class PortfolioSourceTests : PortfolioTestData
 
     private sealed class PinnedAnalytics(
         ActionTracker.Infrastructure.Data.AppDbContext db, ActionTracker.Application.Common.Interfaces.ICurrentUserService user,
-        IWorkspaceAccessResolver access)
-        : DashboardAnalyticsService(db, user, access, Mock.Of<IStrategicScopeService>(), NullLogger<DashboardAnalyticsService>.Instance)
+        IWorkspaceAccessResolver access, ActionTracker.Application.Features.Calendars.Interfaces.IWorkCalendarService calendars)
+        : DashboardAnalyticsService(db, user, access, Mock.Of<IStrategicScopeService>(), calendars, NullLogger<DashboardAnalyticsService>.Instance)
     {
         protected override DateTime UtcNow => Now;
     }
@@ -283,13 +283,15 @@ public class PortfolioSourceTests : PortfolioTestData
     public async Task Health_and_percent_complete_equal_the_Projects_dashboards_rows()
     {
         var data = await ExecOnOffice();
-        var dashboard = await As(Exec, () => new PinnedAnalytics(Db, CurrentUser, Access()).GetProjectsAsync(null, default));
+        var dashboard = await As(Exec, () => new PinnedAnalytics(Db, CurrentUser, Access(), Calendars()).GetProjectsAsync(null, default));
 
         var rows = dashboard.Projects.ToDictionary(p => p.Id);
         data.Projects.Should().OnlyContain(p => rows.ContainsKey(p.Id));
-        data.Projects.Select(p => (p.Code, p.Health, p.PercentComplete, p.ActionsOverdue, p.ProjectManagerName))
+        // WO-2026-15 PC-1: Completion too — the same rule and the same workspace calendar on both sides.
+        data.Projects.Select(p => (p.Code, p.Health, p.PercentComplete, p.TimeCompletion, p.ActionsOverdue, p.ProjectManagerName))
             .Should().Equal(data.Projects.Select(p =>
-                (p.Code, rows[p.Id].Health, rows[p.Id].Progress, rows[p.Id].ActionsOverdue, rows[p.Id].ProjectManagerName)));
+                (p.Code, rows[p.Id].Health, rows[p.Id].Progress, rows[p.Id].TimeCompletion, rows[p.Id].ActionsOverdue,
+                 rows[p.Id].ProjectManagerName)));
     }
 
     // ── The office (R1) and the states ───────────────────────────────────────

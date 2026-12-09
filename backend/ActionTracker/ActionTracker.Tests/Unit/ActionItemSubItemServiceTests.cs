@@ -809,6 +809,7 @@ public class ActionItemSubItemServiceTests : IDisposable
         access.Setup(r => r.GetVisibleWorkspaceIdsAsync(It.IsAny<string>())).ReturnsAsync((List<Guid>?)null);
         var scope = new Mock<IStrategicScopeService>();
         var dashboards = new DashboardAnalyticsService(_db, currentUser.Object, access.Object, scope.Object,
+            Mock.Of<ActionTracker.Application.Features.Calendars.Interfaces.IWorkCalendarService>(),
             NullLogger<DashboardAnalyticsService>.Instance);
 
         _currentUserId = Alice;

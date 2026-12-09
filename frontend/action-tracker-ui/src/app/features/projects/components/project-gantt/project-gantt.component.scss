@@ -806,9 +806,11 @@
   }
   &__body { padding: 0.5rem 0.75rem; display: flex; flex-direction: column; gap: 0.3rem; }
   &__row { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
-  &__label { color: var(--t3); flex-shrink: 0; font-size: 0.73rem; }
+  // WO-2026-15 PC-1: --t2 — --t3 is 4.27:1 on the dark tooltip (the light theme keeps --t3, 6.3:1, below)
+  &__label { color: var(--t2); flex-shrink: 0; font-size: 0.73rem; }
   &__value { color: var(--t1); text-align: right; font-size: 0.75rem; word-break: break-word; }
 }
+:host-context([data-theme="light"]) .gantt-tooltip__label { color: var(--t3); }
 
 @keyframes gantt-tooltip-in {
   from { opacity: 0; transform: translateY(4px) scale(0.97); }

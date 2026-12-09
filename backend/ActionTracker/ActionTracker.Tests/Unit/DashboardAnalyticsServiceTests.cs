@@ -57,7 +57,7 @@ public class DashboardAnalyticsServiceTests : IDisposable
             .ReturnsAsync((List<Guid>?)null);
 
         _service = new DashboardAnalyticsService(
-            _db, _currentUser.Object, _workspaceAccess.Object, _strategicScope.Object,
+            _db, _currentUser.Object, _workspaceAccess.Object, _strategicScope.Object, Mock.Of<IWorkCalendarService>(),
             Mock.Of<ILogger<DashboardAnalyticsService>>());
 
         _db.Users.AddRange(

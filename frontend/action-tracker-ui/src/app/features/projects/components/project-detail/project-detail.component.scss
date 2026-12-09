@@ -203,7 +203,7 @@ $stat-purple:  var(--accent2, #7C5CFC);
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);   // WO-2026-15 PC-1: Completion and Actions done
   gap: 1rem;
 }
 
@@ -257,6 +257,13 @@ $stat-purple:  var(--accent2, #7C5CFC);
     letter-spacing: 0.04em;
     color: var(--t2);
     white-space: nowrap;
+  }
+
+  // WO-2026-15 PC-1: what Completion and Actions done measure
+  &__hint {
+    font-size: 0.72rem;
+    color: var(--t2);
+    line-height: 1.25;
   }
 }
 

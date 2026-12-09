@@ -92,8 +92,10 @@ export interface ProjectRow {
   strategicObjectiveId: string | null;
   plannedStartDate: string;
   plannedEndDate: string;
-  /** 0–100 */
+  /** 0–100 — shown as "Actions done" since WO-2026-15 PC-1. */
   progress: number;
+  /** WO-2026-15 PC-1: Completion — 0–100, the planned window passed in working days (server rule). */
+  timeCompletion: number;
   actionsTotal: number;
   actionsDone: number;
   actionsOverdue: number;

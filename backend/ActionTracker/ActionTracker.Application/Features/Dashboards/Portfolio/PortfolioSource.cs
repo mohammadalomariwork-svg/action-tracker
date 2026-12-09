@@ -268,6 +268,7 @@ public sealed class PortfolioSource : IPortfolioSource
                 UsesWorkspaceThresholds = usesWorkspace,
                 PercentComplete = core.PercentComplete,
                 PlannedPercent = core.PlannedPercent,
+                TimeCompletion = core.TimeCompletion,   // WO-2026-15 PC-1
                 PlannedStartDate = p.PlannedStartDate, PlannedEndDate = p.PlannedEndDate, HasBaseline = core.HasBaseline,
                 BaselineStartDate = p.BaselineStartDate, BaselineEndDate = p.BaselineEndDate, VarianceWorkingDays = core.Variance,
                 ActualStartDate = p.ActualStartDate, ActualEndDate = p.ActualEndDate,
@@ -575,6 +576,7 @@ public sealed class PortfolioSource : IPortfolioSource
             Health = health, RagHealth = ragHealth, Variance = variance,
             Rag = PortfolioRules.Rag(p.Status, ragHealth, variance, thresholds),
             PercentComplete = ProjectRules.Progress(p.Status, items.Count, done, live.Select(r => r.Data.Completion).ToList()),
+            TimeCompletion  = ProjectRules.TimeCompletion(p.Status, isWorkingDay, today, p.PlannedStartDate, p.PlannedEndDate),
             PlannedPercent = hasBaseline
                 ? PortfolioRules.PlannedPercent(isWorkingDay, today,
                     live.Where(r => r.Data.BaselineDueDate is not null)
@@ -599,6 +601,7 @@ public sealed class PortfolioSource : IPortfolioSource
         public string? Rag { get; init; }
         public int? Variance { get; init; }
         public decimal PercentComplete { get; init; }
+        public decimal TimeCompletion { get; init; }
         public decimal? PlannedPercent { get; init; }
         public int MilestonesTotal { get; init; }
         public int MilestonesDone { get; init; }

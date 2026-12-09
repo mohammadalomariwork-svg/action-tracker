@@ -1,7 +1,9 @@
 using ActionTracker.Application.Common.Extensions;
 using ActionTracker.Application.Common.Interfaces;
+using ActionTracker.Application.Features.Calendars.Interfaces;
 using ActionTracker.Application.Features.Dashboard.DTOs;
 using ActionTracker.Application.Features.Dashboard.Interfaces;
+using ActionTracker.Application.Features.Projects;
 using ActionTracker.Application.Helpers;
 using ActionTracker.Domain.Entities;
 using ActionTracker.Domain.Enums;
@@ -31,6 +33,7 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
     private readonly ICurrentUserService _currentUser;
     private readonly IWorkspaceAccessResolver _workspaceAccess;
     private readonly IStrategicScopeService _strategicScope;
+    private readonly IWorkCalendarService _calendars;   // WO-2026-15 PC-1
     private readonly ILogger<DashboardAnalyticsService> _logger;
 
     public DashboardAnalyticsService(
@@ -38,12 +41,14 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
         ICurrentUserService currentUser,
         IWorkspaceAccessResolver workspaceAccess,
         IStrategicScopeService strategicScope,
+        IWorkCalendarService calendars,
         ILogger<DashboardAnalyticsService> logger)
     {
         _db              = db;
         _currentUser     = currentUser;
         _workspaceAccess = workspaceAccess;
         _strategicScope  = strategicScope;
+        _calendars       = calendars;
         _logger          = logger;
     }
 
@@ -523,6 +528,10 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
             .ToList();
         var milestonesByProject = milestones.ToLookup(m => m.ProjectId);
 
+        // WO-2026-15 PC-1: Completion by working days — each workspace's calendar once.
+        var completion = await ProjectTimeCompletion.ForWorkspacesAsync(
+            _calendars, projects.Select(p => p.WorkspaceId), UtcNow, ct);
+
         var rows = projects.Select(p =>
         {
             var items   = actions[p.Id].ToList();
@@ -551,6 +560,7 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
                 PlannedEndDate       = p.PlannedEndDate,
                 Progress             = ProjectRules.Progress(
                     p.Status, items.Count, done, live.Select(m => m.Completion).ToList()),
+                TimeCompletion       = completion.Of(p.WorkspaceId, p.Status, p.PlannedStartDate, p.PlannedEndDate),
                 ActionsTotal         = items.Count,
                 ActionsDone          = done,
                 ActionsOverdue       = overdue,

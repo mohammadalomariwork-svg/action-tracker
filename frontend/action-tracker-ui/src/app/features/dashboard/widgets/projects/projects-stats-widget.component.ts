@@ -28,8 +28,8 @@ import { allProjectsDrill, healthDrill, projectsDrill, underWay } from '../proje
       <app-dash-stat icon="bi bi-alarm" label="Delayed" [value]="figure(data()?.delayed)" [loading]="loading()"
                      [tone]="(data()?.delayed ?? 0) > 0 ? 'danger' : 'brand'"
                      hint="Show delayed projects" (activate)="openHealth('Delayed')" />
-      <app-dash-stat icon="bi bi-speedometer" label="Average progress" [value]="figure(pct(data()?.avgProgress))" [loading]="loading()"
-                     hint="Show projects under way, least progress first" (activate)="openUnderWay()" />
+      <app-dash-stat icon="bi bi-speedometer" label="Average actions done" [value]="figure(pct(data()?.avgProgress))" [loading]="loading()"
+                     hint="Show projects under way, fewest actions done first" (activate)="openUnderWay()" />
     </div>
   `,
   styleUrl: '../styles/stat-widget.scss',
@@ -46,6 +46,6 @@ export class ProjectsStatsWidgetComponent extends DashboardWidget<ProjectsStatsD
   openHealth(key: string): void { this.open(healthDrill(this.projects(), key)); }
   openUnderWay(): void {
     this.open(projectsDrill('Projects under way', [...underWay(this.projects())].sort((a, b) => a.progress - b.progress),
-      'Active and on-hold projects, least progress first'));
+      'Active and on-hold projects, fewest actions done first'));
   }
 }

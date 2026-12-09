@@ -26,6 +26,11 @@ export interface DrillRow {
   metaTone?: DrillTone;
   /** 0–100; draws a progress bar under the title. */
   progress?: number | null;
+  /**
+   * WO-2026-15 PC-1: what the bar and the row's other figures mean, in words — shown under the bar and read as the
+   * bar's label (a project: "Completion 40% · Actions done 25%").
+   */
+  progressLabel?: string;
   /** Where the row leads — its details page. Null: a row that only leads a level down (a person's figure). */
   link: unknown[] | null;
   /** WO-2026-11 D-5: a deeper level, opened inside the drawer. */

@@ -20,6 +20,8 @@ import { PlanningPeriodService } from '../../../../services/planning-period.serv
 import { ProjectDependencyService } from '../../../../services/project-dependency.service';
 import { ProjectPlanningPeriod } from '../../../../models/planning-period.model';
 import { ProjectDependency, ProjectDependencyList } from '../../../../models/project-dependency.model';
+// WO-2026-15 PC-1: a project response and its stats generated from the DTOs (apishape Pc1Fixtures).
+import { pc1 } from '../../../../shared/testing/pc1-fixtures';
 
 @Component({ selector: 'app-confirm-dialog', standalone: true, template: '' })
 class StubConfirmDialogComponent {
@@ -224,6 +226,23 @@ describe('ProjectGanttComponent (WO-2026-11 P-3)', () => {
     expect(c.milestoneTooltipExtra(milestone({})).marks).toBeUndefined();
     expect(milestoneMarks({ isGate: false, isKeyMilestone: true })).toBe('Key milestone');
     expect(milestoneMarks({ isGate: false, isKeyMilestone: false })).toBeNull();
+  });
+
+  it('PC-1: the project bar’s tooltip shows Completion from the project and Actions done from the stats', async () => {
+    const f = pc1();
+    await render({ project: f.projectActive });
+    fixture.componentRef.setInput('completionRate', f.stats.completionRate);
+    fixture.detectChanges();
+
+    host.querySelector('.gantt-bar--project')!.dispatchEvent(new MouseEvent('mouseenter', { clientX: 10, clientY: 10 }));
+    fixture.detectChanges();
+    const rows = [...host.querySelectorAll('.gantt-tooltip__row')].map(r => [
+      (r.querySelector('.gantt-tooltip__label')?.textContent ?? '').trim(),
+      (r.querySelector('.gantt-tooltip__value')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    ]);
+    expect(rows).toContain(['Completion', '25%']);
+    expect(rows).toContain(['Actions done', '37.5%']);
+    expect(rows.map(r => r[0])).not.toContain('Progress');   // the project bar has no Progress row any more
   });
 
 

@@ -464,6 +464,14 @@ Built in F-6 step 1 (migration `Add_WorkspaceHealthThresholds_DashboardOfficeWor
 
 Every package still open is run under `Docs/Fast-Track-to-18-Dec.md`. It replaces Section 1's plan-and-wait cycle, the per-step reports, the live run and browser comparison in every package, and the "every API stopped" rule before a migration; it keeps the migration trial and comparison, the hidden-project test, "a list equals its figure", the access guards and DTO-generated fixtures. Where it differs from Sections 1, 6 and 7 of this file, it wins. Scope and acceptance points are unchanged. W-6's "office dashboard set" stays removed (AM-5), whatever another list says.
 
+### AM-11 — "% complete" in the executive widgets after WO-2026-15 PC-1 (9 December 2026)
+
+WO-2026-15 PC-1 gives projects a second figure: **Completion** = the share of the planned window that has passed, in working days (`ProjectRules.TimeCompletion`), shown beside **Actions done** = the existing progress (`ProjectRules.Progress`, `PercentComplete`). PC-1 runs before W-1.
+
+- Every "% complete vs plan" in this work order — the tiles of `portfolio.stats` and `project.stats`, the "% done / plan" columns of `portfolio.department-health`, `portfolio.type-split` and `portfolio.project-table`, the bar fill of `roadmap.gantt`, the bars of `project.progress-history` — compares **Actions done** with the planned % of the baseline. It is labelled "Actions done" (or "Done"), never "Completion".
+- `TimeCompletion` is **not** used in any "vs plan" comparison: both sides would then measure time passed, and a project behind on its work would read as on plan. Where a widget shows a project's own figures (`project.stats`, `portfolio.project-table`), Completion may be shown as a third, separately labelled figure.
+- RAG, variance and planned % are unchanged, as PC-1 itself says. `PortfolioTestData`'s expected figures for "% complete" stay the Actions-done figures.
+
 ### Effect on the packages
 
 | Package | Change |

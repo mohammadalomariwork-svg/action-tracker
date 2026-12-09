@@ -233,13 +233,26 @@
           </div>
         </div>
 
-        <div class="stat-card stat-card--success">
+        <!-- WO-2026-15 PC-1: Completion = the planned window passed in working days; Actions done = the former completion rate -->
+        <div class="stat-card stat-card--primary" id="pd-stat-completion">
+          <div class="stat-card__icon">
+            <i class="bi bi-calendar-check"></i>
+          </div>
+          <div class="stat-card__body">
+            <span class="stat-card__value">{{ project.timeCompletion }}%</span>
+            <span class="stat-card__label">Completion</span>
+            <span class="stat-card__hint">Planned working days passed</span>
+          </div>
+        </div>
+
+        <div class="stat-card stat-card--success" id="pd-stat-actions-done">
           <div class="stat-card__icon">
             <i class="bi bi-check-circle"></i>
           </div>
           <div class="stat-card__body">
             <span class="stat-card__value">{{ stats.completionRate }}%</span>
-            <span class="stat-card__label">Completion Rate</span>
+            <span class="stat-card__label">Actions done</span>
+            <span class="stat-card__hint">Action items Done</span>
           </div>
         </div>
 

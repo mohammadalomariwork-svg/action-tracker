@@ -71,6 +71,13 @@ public class ProjectResponseDto
     public int ActionItemCount { get; set; }
 
     /// <summary>
+    /// WO-2026-15 PC-1: <b>Completion</b> — the share of the planned window that has passed, in working days of the
+    /// project's workspace calendar, 0–100, one decimal (<c>ProjectRules.TimeCompletion</c>). It measures time, not
+    /// work: screens show it beside "Actions done" (the project stats' <c>completionRate</c>, unchanged).
+    /// </summary>
+    public decimal TimeCompletion { get; set; }
+
+    /// <summary>
     /// WO-2026-11 P-2: the caller's roles on this project — <c>leadProjectManager</c>,
     /// <c>projectManager</c>, <c>sponsor</c>, <c>viewer</c>, <c>teamMember</c>.
     /// </summary>

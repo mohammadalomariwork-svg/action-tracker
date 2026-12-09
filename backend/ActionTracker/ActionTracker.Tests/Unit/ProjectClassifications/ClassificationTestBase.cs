@@ -62,6 +62,22 @@ public abstract class ClassificationTestBase : IDisposable
             Ws(Beta, "Beta", false),
             Ws(Hidden, "Hidden", true));
         Db.WorkspaceProjectManagers.Add(new WorkspaceProjectManager { WorkspaceId = Alpha, UserId = Pm, UserName = "pm" });
+
+        // The default calendar (Mon–Fri) — every project response works out its
+        // completion with the workspace's calendar (WO-2026-15 PC-1), as production
+        // always has one (WorkCalendarSeeder).
+        var calendarId = Guid.NewGuid();
+        var calendar = new WorkCalendar { Id = calendarId, Name = "Default", IsDefault = true, IsActive = true };
+        foreach (var day in Enum.GetValues<DayOfWeek>())
+        {
+            var working = day is not (DayOfWeek.Saturday or DayOfWeek.Sunday);
+            calendar.Days.Add(new WorkCalendarDay
+            {
+                WorkCalendarId = calendarId, DayOfWeek = day, IsWorkingDay = working,
+                StartTime = working ? new TimeOnly(8, 0) : null, EndTime = working ? new TimeOnly(17, 0) : null,
+            });
+        }
+        Db.WorkCalendars.Add(calendar);
         Db.SaveChanges();
         Db.ChangeTracker.Clear();
     }

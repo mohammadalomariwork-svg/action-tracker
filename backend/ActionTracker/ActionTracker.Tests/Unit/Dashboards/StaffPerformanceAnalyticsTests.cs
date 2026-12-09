@@ -48,7 +48,7 @@ public class StaffPerformanceAnalyticsTests : IDisposable
         _access.Setup(a => a.GetVisibleWorkspaceIdsAsync(It.IsAny<string>())).ReturnsAsync(new List<Guid> { Ws1 });
         _access.Setup(a => a.GetProjectRoleProjectIdsAsync(It.IsAny<string>())).ReturnsAsync(new List<Guid>());
         _service = new DashboardAnalyticsService(_db, me.Object, _access.Object, Mock.Of<IStrategicScopeService>(),
-            Mock.Of<ILogger<DashboardAnalyticsService>>());
+            Mock.Of<IWorkCalendarService>(), Mock.Of<ILogger<DashboardAnalyticsService>>());
 
         foreach (var (id, first) in new[] { (Alice, "Alice"), (Bob, "Bob"), (Carol, "Carol"), (Dan, "Dan") })
             _db.Users.Add(new ApplicationUser { Id = id, UserName = id, Email = $"{id}@t", FirstName = first, LastName = "T", IsActive = true });

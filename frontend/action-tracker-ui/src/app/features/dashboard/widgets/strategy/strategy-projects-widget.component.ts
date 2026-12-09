@@ -8,7 +8,10 @@ import { DashboardWidget } from '../dashboard-widget';
 import { WidgetStatusComponent } from '../widget-status.component';
 import { healthTone, projectDrillRow } from '../drill-rows';
 
-/** `strategy.projects` — projects linked to the objectives in scope, with health and progress; `topN` rows. */
+/**
+ * `strategy.projects` — projects linked to the objectives in scope, with health, Completion (the planned window passed in
+ * working days) and Actions done (WO-2026-15 PC-1); `topN` rows.
+ */
 @Component({
   selector: 'app-strategy-projects-widget',
   standalone: true,
@@ -31,7 +34,8 @@ import { healthTone, projectDrillRow } from '../drill-rows';
                 <tr>
                   <th>Project</th>
                   <th>Health</th>
-                  <th>Progress</th>
+                  <th>Completion</th>
+                  <th class="num">Actions done</th>
                 </tr>
               </thead>
               <tbody>
@@ -46,10 +50,11 @@ import { healthTone, projectDrillRow } from '../drill-rows';
                     <td><span class="chip" [class]="'chip--' + healthTone(p.health)">{{ p.healthLabel }}</span></td>
                     <td>
                       <div class="pbar">
-                        <span class="pbar__track"><span class="pbar__fill" [class]="'pbar__fill--' + healthTone(p.health)" [style.width.%]="p.progress"></span></span>
-                        <span class="pbar__val">{{ pct(p.progress) }}</span>
+                        <span class="pbar__track"><span class="pbar__fill" [class]="'pbar__fill--' + healthTone(p.health)" [style.width.%]="p.timeCompletion"></span></span>
+                        <span class="pbar__val">{{ pct(p.timeCompletion) }}</span>
                       </div>
                     </td>
+                    <td class="num">{{ pct(p.progress) }}</td>
                   </tr>
                 }
               </tbody>

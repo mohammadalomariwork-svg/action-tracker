@@ -73,6 +73,12 @@ export interface ProjectResponse {
   plannedEndBaselineVarianceDays?: number | null;
   actionItemCount: number;
   /**
+   * WO-2026-15 PC-1: Completion — the share of the planned window that has passed, in working days of the
+   * project's workspace calendar, 0–100 (one decimal). It measures time, not work: shown beside "Actions done"
+   * (the project stats' `completionRate`). Worked out by the server only.
+   */
+  timeCompletion: number;
+  /**
    * WO-2026-11 P-2: the caller's roles on this project — `leadProjectManager`,
    * `projectManager`, `sponsor`, `viewer`, `teamMember` (empty = none).
    */
@@ -246,6 +252,7 @@ export interface ProjectUpdate {
 export interface ProjectStats {
   milestoneCount: number;
   actionItemCount: number;
+  /** Share of the project's action items that are Done — shown as "Actions done" since WO-2026-15 PC-1. */
   completionRate: number;
   onTimeRate: number;
   escalatedCount: number;

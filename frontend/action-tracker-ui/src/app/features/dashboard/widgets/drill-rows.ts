@@ -21,7 +21,10 @@ export function healthTone(health: string): DrillTone {
   }
 }
 
-/** Drill-down row for a project. */
+/**
+ * Drill-down row for a project. WO-2026-15 PC-1: the bar is Completion (the planned window passed in working days),
+ * with Completion and Actions done in words under it.
+ */
 export function projectDrillRow(p: ProjectRow): DrillRow {
   const end = new Date(p.plannedEndDate).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   const late = p.health === 'Delayed';
@@ -33,7 +36,8 @@ export function projectDrillRow(p: ProjectRow): DrillRow {
     badgeTone: healthTone(p.health),
     meta: late ? `${Math.abs(p.daysToEnd)}d past ${end}` : `Ends ${end}`,
     metaTone: late ? 'bad' : 'neutral',
-    progress: p.progress,
+    progress: p.timeCompletion,
+    progressLabel: `Completion ${pct(p.timeCompletion)} · Actions done ${pct(p.progress)}`,
     link: ['/projects', p.id],
     next: p.milestonesTotal > 0 ? projectMilestonesNext(p.id, p.name, p.milestonesTotal) : undefined,
   };

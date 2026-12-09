@@ -13,7 +13,8 @@ import { allProjectsDrill } from '../project-groups';
 
 /**
  * `projects.attention` — projects in the server's order (delayed, then at risk, then by
- * end date); `topN` rows, "View all" lists every one.
+ * end date); `topN` rows, "View all" lists every one. WO-2026-15 PC-1: Completion (the planned
+ * window passed in working days) as the bar, Actions done beside it.
  */
 @Component({
   selector: 'app-projects-attention-widget',
@@ -37,7 +38,8 @@ import { allProjectsDrill } from '../project-groups';
               <tr>
                 <th>Project</th>
                 <th>Health</th>
-                <th>Progress</th>
+                <th>Completion</th>
+                <th class="num">Actions done</th>
                 <th class="num">Ends</th>
               </tr>
             </thead>
@@ -53,10 +55,11 @@ import { allProjectsDrill } from '../project-groups';
                   <td><span class="chip" [class]="'chip--' + healthTone(p.health)">{{ p.healthLabel }}</span></td>
                   <td>
                     <div class="pbar">
-                      <span class="pbar__track"><span class="pbar__fill" [class]="'pbar__fill--' + healthTone(p.health)" [style.width.%]="p.progress"></span></span>
-                      <span class="pbar__val">{{ pct(p.progress) }}</span>
+                      <span class="pbar__track"><span class="pbar__fill" [class]="'pbar__fill--' + healthTone(p.health)" [style.width.%]="p.timeCompletion"></span></span>
+                      <span class="pbar__val">{{ pct(p.timeCompletion) }}</span>
                     </div>
                   </td>
+                  <td class="num">{{ pct(p.progress) }}</td>
                   <td class="num">{{ p.plannedEndDate | date:'MMM d, y' }}</td>
                 </tr>
               }
