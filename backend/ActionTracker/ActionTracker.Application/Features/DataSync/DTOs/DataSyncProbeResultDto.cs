@@ -21,4 +21,13 @@ public class DataSyncProbeResultDto
     public int CommonColumnCount { get; set; }
 
     public long ElapsedMs { get; set; }
+
+    /// <summary>
+    /// True for a job that copies a table column by column (the column lines above mean something); false for a
+    /// job that computes its rows (the weekly snapshot).
+    /// </summary>
+    public bool HasColumnMapping { get; set; } = true;
+
+    /// <summary>An optional sentence the page shows under the checks, as text.</summary>
+    public string? Note { get; set; }
 }

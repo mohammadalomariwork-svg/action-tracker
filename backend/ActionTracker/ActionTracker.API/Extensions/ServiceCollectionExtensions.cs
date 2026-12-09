@@ -131,8 +131,18 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ActionTracker.Application.Features.WorkspaceOffice.Interfaces.IWorkspaceOfficeSettingsService,
             ActionTracker.Application.Features.WorkspaceOffice.Services.WorkspaceOfficeSettingsService>();
         // WO-2026-12 F-6: the portfolio row set of the executive widgets (read through IWidgetSources.PortfolioDataAsync).
-        services.AddScoped<ActionTracker.Application.Features.Dashboards.Portfolio.IPortfolioSource,
-            ActionTracker.Application.Features.Dashboards.Portfolio.PortfolioSource>();
+        // The concrete type too (WO-2026-12 F-7): the weekly snapshot job calls its internal entry point.
+        services.AddScoped<ActionTracker.Application.Features.Dashboards.Portfolio.PortfolioSource>();
+        services.AddScoped<ActionTracker.Application.Features.Dashboards.Portfolio.IPortfolioSource>(sp =>
+            sp.GetRequiredService<ActionTracker.Application.Features.Dashboards.Portfolio.PortfolioSource>());
+        // WO-2026-12 F-7: weekly snapshots — the read side (through the caller's visibility), the write lock and
+        // the background check of the job's entry point (the job itself is registered with the Data Sync jobs).
+        services.AddScoped<ActionTracker.Application.Features.Dashboards.Snapshots.IProjectSnapshotReader,
+            ActionTracker.Application.Features.Dashboards.Snapshots.ProjectSnapshotReader>();
+        services.AddScoped<ActionTracker.Application.Features.Dashboards.Snapshots.IProjectSnapshotWriteLock,
+            ActionTracker.Infrastructure.Services.ProjectSnapshotWriteLock>();
+        services.AddScoped<ActionTracker.Application.Common.Interfaces.IBackgroundContext,
+            ActionTracker.Infrastructure.Services.HttpBackgroundContext>();
         services.AddScoped<IActionItemSubItemService, ActionItemSubItemService>();   // WO-2026-11 A-2
         services.AddScoped<IActionItemUpdateService,  ActionItemUpdateService>();    // WO-2026-11 A-3
         // Tags (WO-2026-11 A-5) — the schema check is process-wide, the service per request

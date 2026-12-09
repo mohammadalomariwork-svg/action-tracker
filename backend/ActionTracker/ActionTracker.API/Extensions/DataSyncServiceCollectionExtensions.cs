@@ -23,6 +23,8 @@ public static class DataSyncServiceCollectionExtensions
 
         // ── Data-sync services ───────────────────────────────────────────────
         services.AddScoped<IDataSyncJobHandler, EmployeeInfoSyncJobHandler>();
+        // WO-2026-12 F-7: the weekly portfolio snapshot (seeded disabled; runs only without a signed-in user).
+        services.AddScoped<IDataSyncJobHandler, ActionTracker.Application.Features.Dashboards.Snapshots.PortfolioSnapshotJobHandler>();
         services.AddScoped<IDataSyncJobRunner,  DataSyncJobRunner>();
         services.AddScoped<IDataSyncService,    DataSyncService>();
         services.AddScoped<DataSyncHangfireJob>();

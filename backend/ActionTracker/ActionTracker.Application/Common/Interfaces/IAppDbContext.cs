@@ -47,6 +47,7 @@ public interface IAppDbContext
     DbSet<ProjectStatusUpdateRequest> ProjectStatusUpdateRequests { get; }   // WO-2026-12 F-2
     DbSet<ProjectDecision>            ProjectDecisions            { get; }   // WO-2026-12 F-3
     DbSet<ProjectDependency>          ProjectDependencies         { get; }   // WO-2026-12 F-4
+    DbSet<ProjectSnapshot>            ProjectSnapshots            { get; }   // WO-2026-12 F-7
 
     DbSet<StrategicObjective> StrategicObjectives { get; }
     DbSet<StrategicPlan>      StrategicPlans      { get; }

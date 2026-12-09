@@ -1,0 +1,106 @@
+{
+  "jobs": [
+    {
+      "id": "f7000000-0000-4000-8000-000000000001",
+      "jobKey": "employee-info-sync",
+      "name": "HR Employee Info Sync",
+      "description": "Copies ku_employee_info from the HR database.",
+      "cronExpression": "0 2 * * *",
+      "isEnabled": true,
+      "scheduleDescription": "At 02:00",
+      "nextRunAt": "2026-12-09T02:00:00.125Z",
+      "isRunning": false,
+      "lastRunAt": "2026-12-08T02:30:00.125Z",
+      "lastRunStatus": "Succeeded",
+      "lastRunMessage": "Copied 4,210 rows.",
+      "lastRunRowCount": 4210,
+      "lastRunDurationMs": 5321,
+      "sourceSummary": "KU_BOT_PROD \u2014 ku_employee_info",
+      "targetSummary": "Application database \u2014 ku_employee_info",
+      "hasHandler": true,
+      "createdAt": "2026-11-08T09:30:00.125Z"
+    },
+    {
+      "id": "f7000000-0000-4000-8000-000000000002",
+      "jobKey": "portfolio-snapshot",
+      "name": "Weekly portfolio snapshot",
+      "description": "Records the portfolio figures of every live Active or On Hold project once a week.",
+      "cronExpression": "0 18 * * 5",
+      "timeZoneId": "Arabian Standard Time",
+      "isEnabled": false,
+      "scheduleDescription": "At 18:00, only on Friday",
+      "isRunning": false,
+      "lastRunAt": "2026-12-08T09:25:00.125Z",
+      "lastRunStatus": "Succeeded",
+      "lastRunMessage": "Recorded the week ending Sunday 13 December 2026.",
+      "lastRunDurationMs": 812,
+      "sourceSummary": "Application database \u2014 live Active and On Hold projects (portfolio figures)",
+      "targetSummary": "Application database \u2014 ProjectSnapshots (one row per project and week)",
+      "hasHandler": true,
+      "createdAt": "2026-12-07T09:30:00.125Z"
+    }
+  ],
+  "snapshotProbe": {
+    "sourceReachable": true,
+    "sourceRowCount": 3,
+    "targetReachable": true,
+    "targetRowCount": 0,
+    "sourceOnlyColumns": [],
+    "targetOnlyColumns": [],
+    "commonColumnCount": 0,
+    "elapsedMs": 41,
+    "hasColumnMapping": false,
+    "note": "Counts are of the projects you can see. A run now records the week ending Sunday 13 December 2026; the job itself runs without a signed-in user and records every live Active or On Hold project."
+  },
+  "snapshotProbeTargetMissing": {
+    "sourceReachable": true,
+    "sourceRowCount": 3,
+    "targetReachable": false,
+    "targetError": "The snapshot table could not be read (is the migration Add_ProjectSnapshots applied?).",
+    "sourceOnlyColumns": [],
+    "targetOnlyColumns": [],
+    "commonColumnCount": 0,
+    "elapsedMs": 37,
+    "hasColumnMapping": false,
+    "note": "Counts are of the projects you can see. A run now records the week ending Sunday 13 December 2026; the job itself runs without a signed-in user and records every live Active or On Hold project."
+  },
+  "employeeProbe": {
+    "sourceReachable": true,
+    "sourceRowCount": 4210,
+    "targetReachable": true,
+    "targetRowCount": 4210,
+    "sourceOnlyColumns": [
+      "legacy_code"
+    ],
+    "targetOnlyColumns": [
+      "synced_at"
+    ],
+    "commonColumnCount": 18,
+    "elapsedMs": 230,
+    "hasColumnMapping": true
+  },
+  "snapshotRuns": [
+    {
+      "id": "f7000000-0000-4000-8000-0000000000a1",
+      "jobId": "f7000000-0000-4000-8000-000000000002",
+      "startedAt": "2026-12-08T09:25:00.125Z",
+      "finishedAt": "2026-12-08T09:25:00.937Z",
+      "durationMs": 812,
+      "status": "Succeeded",
+      "trigger": "Manual",
+      "triggeredBy": "u-admin",
+      "message": "Recorded the week ending Sunday 13 December 2026."
+    },
+    {
+      "id": "f7000000-0000-4000-8000-0000000000b2",
+      "jobId": "f7000000-0000-4000-8000-000000000002",
+      "startedAt": "2026-12-08T09:10:00.125Z",
+      "finishedAt": "2026-12-08T09:10:00.220Z",
+      "durationMs": 95,
+      "status": "Failed",
+      "trigger": "Manual",
+      "triggeredBy": "u-admin",
+      "message": "The snapshot run failed. The server log has the details."
+    }
+  ]
+}

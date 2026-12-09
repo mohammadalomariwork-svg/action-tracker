@@ -170,6 +170,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
     public DbSet<ProjectStatusUpdateRequest> ProjectStatusUpdateRequests => Set<ProjectStatusUpdateRequest>();   // WO-2026-12 F-2
     public DbSet<ProjectDecision>            ProjectDecisions            => Set<ProjectDecision>();              // WO-2026-12 F-3
     public DbSet<ProjectDependency>          ProjectDependencies         => Set<ProjectDependency>();            // WO-2026-12 F-4
+    public DbSet<ProjectSnapshot>            ProjectSnapshots            => Set<ProjectSnapshot>();              // WO-2026-12 F-7
 
     // ── Email feature sets ───────────────────────────────────────────────────
     public DbSet<EmailTemplate>     EmailTemplates       => Set<EmailTemplate>();
@@ -405,6 +406,14 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
                 || d.SuccessorProject.Workspace.Admins.Any(a => a.AdminUserId == CurrentUserId)
                 || d.SuccessorProject.Workspace.Members.Any(wm => wm.UserId == CurrentUserId)
                 || ProjectRoleProjectIds.Contains(d.SuccessorProjectId)));
+        // Weekly project snapshots (WO-2026-12 F-7) follow their project like the schedule changes:
+        // hidden with a deleted project and for anyone who cannot see it. Project → Workspace only.
+        // CurrentUserId == null (the snapshot job) sees every live project's rows.
+        modelBuilder.Entity<ProjectSnapshot>().HasQueryFilter(s => !s.Project.IsDeleted
+            && (CurrentUserId == null || !s.Project.Workspace.IsPrivate
+                || s.Project.Workspace.Admins.Any(a => a.AdminUserId == CurrentUserId)
+                || s.Project.Workspace.Members.Any(wm => wm.UserId == CurrentUserId)
+                || ProjectRoleProjectIds.Contains(s.ProjectId)));
         // Planning periods (F-4) hang off no workspace: soft delete only.
         modelBuilder.Entity<PlanningPeriod>().HasQueryFilter(p => !p.IsDeleted);
         modelBuilder.Entity<ProjectApprovalRequest>().HasQueryFilter(r => !r.IsDeleted);

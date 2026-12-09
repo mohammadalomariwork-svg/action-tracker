@@ -21,6 +21,15 @@ public interface IDataSyncJobHandler
     /// <summary>Cron used when the DB row is first seeded.</summary>
     string DefaultCron { get; }
 
+    /// <summary>Time zone of the cron when the DB row is first seeded; null = UTC.</summary>
+    string? DefaultTimeZoneId => null;
+
+    /// <summary>
+    /// Whether the job is scheduled when the DB row is first seeded. Seeding is insert-only: an existing row
+    /// keeps the administrator's choice.
+    /// </summary>
+    bool DefaultEnabled => true;
+
     /// <summary>Non-secret description of the source (server / db / table) for the admin UI.</summary>
     string SourceSummary { get; }
 

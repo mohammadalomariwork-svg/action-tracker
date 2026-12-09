@@ -57,6 +57,13 @@ export interface DataSyncProbeResult {
   targetOnlyColumns: string[];
   commonColumnCount: number;
   elapsedMs: number;
+  /**
+   * False for a job that computes its rows instead of copying a table (the weekly portfolio snapshot, WO-2026-12 F-7):
+   * the column lines are then left out. Missing (an older API) = true.
+   */
+  hasColumnMapping?: boolean;
+  /** An optional sentence from the server, shown under the checks as text. */
+  note?: string | null;
 }
 
 /** Common schedules offered in the UI; "custom" keeps whatever is typed. */

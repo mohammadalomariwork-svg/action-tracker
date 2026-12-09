@@ -315,8 +315,8 @@
                         }
                       </span>
                     </div>
-                    @if (p.sourceReachable && p.targetReachable) {
-                      <div class="ds-probe-row">
+                    @if (p.sourceReachable && p.targetReachable && p.hasColumnMapping !== false) {
+                      <div class="ds-probe-row" data-probe="columns">
                         <i class="bi bi-columns-gap text-muted"></i>
                         <span><strong>{{ p.commonColumnCount }}</strong> columns will be copied.</span>
                       </div>
@@ -332,6 +332,12 @@
                           <span>Left empty (target only): {{ p.targetOnlyColumns.join(', ') }}</span>
                         </div>
                       }
+                    }
+                    @if (p.note) {
+                      <div class="ds-probe-row small text-muted" data-probe="note">
+                        <i class="bi bi-info-circle"></i>
+                        <span>{{ p.note }}</span>
+                      </div>
                     }
                     <div class="text-muted small mt-1">Checked in {{ duration(p.elapsedMs) }}.</div>
                   </div>

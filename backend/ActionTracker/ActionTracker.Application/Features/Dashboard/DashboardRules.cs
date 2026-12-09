@@ -1107,3 +1107,54 @@ public static class PortfolioRules
         return count;
     }
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+// WO-2026-12 F-7 — weekly snapshots. A new class only: the rules above are unchanged.
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// <summary>
+/// Which projects the weekly snapshot job records, which week a run writes, and the read side's
+/// windows. Days are whole UTC days, as the portfolio figures count them (<c>PortfolioData.AsOf</c>);
+/// weeks run Monday to Sunday, as the Actions dashboard's weekly trend.
+/// </summary>
+public static class SnapshotRules
+{
+    /// <summary>The history a widget shows when it asks for no number of weeks (W-3's default).</summary>
+    public const int DefaultHistoryWeeks = 8;
+
+    /// <summary>The most weeks one history read returns.</summary>
+    public const int MaxHistoryWeeks = 52;
+
+    /// <summary>
+    /// The week a run on <paramref name="day"/> writes: the last day (Sunday) of the Monday-based week
+    /// holding the day's date. Every run of one week writes the same row; the latest run's figures stay.
+    /// </summary>
+    public static DateOnly WeekEnding(DateTime day)
+    {
+        var date = DateOnly.FromDateTime(day);
+        var daysSinceMonday = ((int)date.DayOfWeek + 6) % 7;
+        return date.AddDays(6 - daysSinceMonday);
+    }
+
+    /// <summary>
+    /// "Previous week" for a trend on <paramref name="day"/>: exactly the week before the day's week.
+    /// A week the job did not record gives no trend — never an older one.
+    /// </summary>
+    public static DateOnly PreviousWeekEnding(DateTime day) => WeekEnding(day).AddDays(-7);
+
+    /// <summary>Recorded: Active and On Hold — the projects that have a RAG (<see cref="PortfolioRules.HasRag"/>).</summary>
+    public static bool IsRecorded(ProjectStatus status) => PortfolioRules.HasRag(status);
+
+    /// <summary>The same rule as a database predicate (the query filters add "live").</summary>
+    public static Expression<Func<Project, bool>> RecordedPredicate() =>
+        p => p.Status == ProjectStatus.Active || p.Status == ProjectStatus.OnHold;
+
+    /// <summary>"High" in <c>ActiveHighRisks</c>: rated High or Critical (risks and issues alike).</summary>
+    public static bool IsHighOrAbove(RiskRating rating) => rating == RiskRating.Critical || rating == RiskRating.High;
+
+    /// <summary>The number of weeks a history read covers: the default when none is asked, 1 to <see cref="MaxHistoryWeeks"/>.</summary>
+    public static int HistoryWeeks(int? weeks) => Math.Clamp(weeks ?? DefaultHistoryWeeks, 1, MaxHistoryWeeks);
+
+    /// <summary>The first week ending of a history of <paramref name="weeks"/> weeks that ends with the week of <paramref name="day"/>.</summary>
+    public static DateOnly HistoryFrom(DateTime day, int? weeks) => WeekEnding(day).AddDays(-7 * (HistoryWeeks(weeks) - 1));
+}

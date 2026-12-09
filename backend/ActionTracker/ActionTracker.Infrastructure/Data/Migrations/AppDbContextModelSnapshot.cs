@@ -2977,6 +2977,75 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                     b.ToTable("ProjectScheduleChanges", (string)null);
                 });
 
+            modelBuilder.Entity("ActionTracker.Domain.Entities.ProjectSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<int>("ActiveHighRisks")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<int>("MilestonesDone")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MilestonesLate")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MilestonesTotal")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OpenActions")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OverdueActions")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PendingDecisions")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("PercentComplete")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<DateTime>("PlannedEndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("PlannedPercent")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Rag")
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)");
+
+                    b.Property<DateOnly>("SnapshotDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("VarianceWorkingDays")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "SnapshotDate")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ProjectSnapshots_ProjectId_SnapshotDate");
+
+                    b.ToTable("ProjectSnapshots", (string)null);
+                });
+
             modelBuilder.Entity("ActionTracker.Domain.Entities.ProjectSponsor", b =>
                 {
                     b.Property<Guid>("ProjectId")
@@ -4652,6 +4721,17 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("ChangedBy");
+
+                    b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("ActionTracker.Domain.Entities.ProjectSnapshot", b =>
+                {
+                    b.HasOne("ActionTracker.Domain.Entities.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("Project");
                 });

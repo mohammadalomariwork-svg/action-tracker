@@ -146,8 +146,8 @@ public sealed class DataSyncService : IDataSyncService
                 Name           = handler.DefaultName,
                 Description    = handler.DefaultDescription,
                 CronExpression = handler.DefaultCron,
-                TimeZoneId     = null,
-                IsEnabled      = true,
+                TimeZoneId     = handler.DefaultTimeZoneId,
+                IsEnabled      = handler.DefaultEnabled,
                 CreatedAt      = DateTime.UtcNow,
             };
             _db.DataSyncJobs.Add(job);
