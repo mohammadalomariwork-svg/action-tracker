@@ -1,12 +1,22 @@
+using System.Security.Claims;
+using System.Text.Json;
 using ActionTracker.API.Models;
+using ActionTracker.Application.Features.ActionItems;
+using ActionTracker.Application.Features.ActionItems.DTOs;
+using ActionTracker.Application.Features.Calendars;
 using ActionTracker.Application.Features.CreateTargets.DTOs;
 using ActionTracker.Application.Features.CreateTargets.Interfaces;
 using ActionTracker.Application.Features.CreateTargets.Services;
+using ActionTracker.Application.Features.Documents;
+using ActionTracker.Application.Features.OutlookAddin;
 using ActionTracker.Application.Features.OutlookAddin.DTOs;
 using ActionTracker.Application.Features.OutlookAddin.Interfaces;
+using ActionTracker.Application.Features.Projects.DTOs;
+using ActionTracker.Application.Features.Tags;
 using ActionTracker.Infrastructure.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace ActionTracker.API.Controllers;
 
@@ -23,6 +33,13 @@ namespace ActionTracker.API.Controllers;
 /// — which needs the workspace-level rule — and 404 with the same text for any other id, hidden
 /// or not (the <c>[WorkspaceLevelAccess]</c> filter reads route values only).
 /// </para>
+/// <para>
+/// WO-2026-13 O-2: the two convert routes write. Each needs <c>OutlookAddin.Use</c> <b>and</b> the
+/// web create route's policy, builds the web route's create DTO from the <c>payload</c> part, runs
+/// the same validation and the same service, and answers a refusal with the web route's status and
+/// message. The record and its <c>EmailLink</c> are one save; files follow, each through
+/// <c>DocumentService</c>, and a refused file never cancels the record (AM-3: a project takes none).
+/// </para>
 /// </summary>
 [ApiController]
 [Route("api/outlook-addin")]
@@ -31,21 +48,51 @@ public class OutlookAddinController : ControllerBase
 {
     public const string ForMustBeKnown = "'for' must be actionItem or project.";
 
+    /// <summary>
+    /// The largest convert request (payload and files together). Each file is held to
+    /// <c>DocumentService</c>'s own limit after the record is saved; this only stops a request
+    /// that could never be stored.
+    /// </summary>
+    public const long MaxConvertRequestBytes = 64L * 1024 * 1024;
+
+    public const string PayloadRequired =
+        "The payload is required: send the record's fields and 'email' as a JSON part named 'payload'.";
+    public const string PayloadNotJson = "The payload is not valid JSON.";
+
     private readonly IOutlookAddinService _addin;
     private readonly ICreateTargetsService _targets;
+    private readonly IEmailConversionService _conversion;
     private readonly IAuthorizationService _authorization;
+    private readonly JsonSerializerOptions _json;
+    private readonly ILogger<OutlookAddinController> _logger;
 
-    public OutlookAddinController(IOutlookAddinService addin, ICreateTargetsService targets, IAuthorizationService authorization)
+    public OutlookAddinController(
+        IOutlookAddinService addin, ICreateTargetsService targets, IEmailConversionService conversion,
+        IAuthorizationService authorization, IOptions<JsonOptions> json, ILogger<OutlookAddinController> logger)
     {
         _addin = addin;
         _targets = targets;
+        _conversion = conversion;
         _authorization = authorization;
+        // MVC's own options, so the payload reads exactly like the web route's [FromBody].
+        _json = json.Value.JsonSerializerOptions;
+        _logger = logger;
     }
+
+    private string CurrentUserId => User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
 
     /// <summary>The create policies of the web routes, evaluated for the caller.</summary>
     private async Task<CreatePermissions> CreatePermissionsAsync() => new(
         (await _authorization.AuthorizeAsync(User, PermissionPolicies.ActionItemsCreate)).Succeeded,
         (await _authorization.AuthorizeAsync(User, PermissionPolicies.ProjectsCreate)).Succeeded);
+
+    /// <summary>The caller as <c>DocumentsController</c> builds it, so each file meets the upload route's rules.</summary>
+    private async Task<DocumentCaller> DocumentCallerAsync() => new(
+        CurrentUserId,
+        (await _authorization.AuthorizeAsync(User, PermissionPolicies.ActionItemsView)).Succeeded,
+        (await _authorization.AuthorizeAsync(User, PermissionPolicies.ActionItemsEdit)).Succeeded,
+        (await _authorization.AuthorizeAsync(User, PermissionPolicies.ProjectsView)).Succeeded,
+        (await _authorization.AuthorizeAsync(User, PermissionPolicies.ProjectsEdit)).Succeeded);
 
     /// <summary>The read policies of the records' own routes, evaluated for the caller.</summary>
     private async Task<LinkReadPermissions> ReadPermissionsAsync() => new(
@@ -176,5 +223,157 @@ public class OutlookAddinController : ControllerBase
         {
             return BadRequest(ApiResponse<object>.Fail(ex.Message));
         }
+    }
+    // -------------------------------------------------------------------------
+    // WO-2026-13 O-2 — convert an e-mail
+    // -------------------------------------------------------------------------
+
+    /// <summary>
+    /// Creates an action item from an e-mail. <c>multipart/form-data</c>: a part <c>payload</c> — the
+    /// web create body (<c>POST /api/action-items</c>) with <c>email</c> { internetMessageId,
+    /// conversationId, subject, senderName, senderEmail, receivedAt, bodyText } beside its fields — and
+    /// file parts (any name). The item gets source Email, "&lt;sender&gt;, &lt;received day&gt;" and the
+    /// received day; the description is cleaned and cut at its limit; the e-mail's text is kept on the
+    /// link. 201 with the item as the web route answers it, the link id and each file attached or
+    /// skipped with the reason.
+    /// </summary>
+    [HttpPost("action-items")]
+    [Authorize(Policy = PermissionPolicies.ActionItemsCreate)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(MaxConvertRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxConvertRequestBytes)]
+    [ProducesResponseType(typeof(ApiResponse<EmailActionItemResultDto>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ConvertToActionItem([FromForm] string? payload, CancellationToken ct)
+    {
+        if (ReadPayload<ActionItemCreateDto>(payload, out var dto, out var email) is { } refused)
+            return refused;
+
+        var (description, descriptionCut) = _conversion.PrepareDescription(dto!.Description, EmailLinkEntityTypes.ActionItem);
+        dto.Description = description!;
+        if (!Validate(dto))
+            return ValidationProblem(ModelState);
+
+        EmailActionItemResultDto result;
+        try
+        {
+            result = await _conversion.CreateActionItemAsync(
+                dto, email!, descriptionCut, Request.Form.Files.ToList(), await DocumentCallerAsync(), ct);
+        }
+        // The web route's own answers (ActionItemsController.Create); everything else goes to the
+        // exception middleware there and here alike.
+        catch (NonWorkingDateException ex)
+        {
+            return BadRequest(ApiResponse<EmailActionItemResultDto>.Fail(ex.Message));
+        }
+        catch (TagRuleException ex)
+        {
+            return BadRequest(ApiResponse<EmailActionItemResultDto>.Fail(ex.Message));
+        }
+        catch (ActionSourceRuleException ex)
+        {
+            return BadRequest(ApiResponse<EmailActionItemResultDto>.Fail(ex.Message));
+        }
+        catch (TagsUnavailableException ex)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, ApiResponse<EmailActionItemResultDto>.Fail(ex.Message));
+        }
+
+        _logger.LogInformation("ActionItem {ActionId} created from an e-mail", result.ActionItem.ActionId);
+        return CreatedAtRoute(
+            nameof(ActionItemsController.GetById),
+            new { id = result.ActionItem.Id },
+            ApiResponse<EmailActionItemResultDto>.Ok(result));
+    }
+
+    /// <summary>
+    /// Creates a project from an e-mail. <c>multipart/form-data</c>: a part <c>payload</c> — the web
+    /// create body (<c>POST /api/projects</c>) with the same <c>email</c> block. The description is
+    /// cleaned and cut at its limit; the e-mail's text is kept on the link; the project-created
+    /// notifications go out as on the web route. A project takes no files (AM-3): any file part is
+    /// reported skipped with the upload route's reason.
+    /// </summary>
+    [HttpPost("projects")]
+    [Authorize(Policy = PermissionPolicies.ProjectsCreate)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(MaxConvertRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxConvertRequestBytes)]
+    [ProducesResponseType(typeof(ApiResponse<EmailProjectResultDto>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> ConvertToProject([FromForm] string? payload, CancellationToken ct)
+    {
+        if (ReadPayload<ProjectCreateDto>(payload, out var dto, out var email) is { } refused)
+            return refused;
+
+        var (description, descriptionCut) = _conversion.PrepareDescription(dto!.Description, EmailLinkEntityTypes.Project);
+        dto.Description = description;
+        if (!Validate(dto))
+            return ValidationProblem(ModelState);
+
+        try
+        {
+            var result = await _conversion.CreateProjectAsync(
+                dto, email!, descriptionCut, Request.Form.Files.ToList(), await DocumentCallerAsync(), ct);
+            _logger.LogInformation("Project {ProjectCode} created from an e-mail", result.Project.ProjectCode);
+            return Created($"/api/projects/{result.Project.Id}", ApiResponse<EmailProjectResultDto>.Ok(result));
+        }
+        // The web route's own answer (ProjectsController.Create).
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ApiResponse<EmailProjectResultDto>.Fail(ex.Message));
+        }
+    }
+
+    /// <summary>
+    /// Reads the payload into the web route's create DTO and the <c>email</c> block (unknown fields are
+    /// ignored, as on the web route); null when both are usable, else the 400 to answer.
+    /// </summary>
+    private IActionResult? ReadPayload<T>(string? payload, out T? dto, out EmailConversionRules.EmailOrigin? email)
+        where T : class
+    {
+        dto = null;
+        email = null;
+        if (string.IsNullOrWhiteSpace(payload))
+            return BadRequest(ApiResponse<object>.Fail(PayloadRequired));
+
+        EmailEnvelope? envelope;
+        try
+        {
+            dto = JsonSerializer.Deserialize<T>(payload, _json);
+            envelope = JsonSerializer.Deserialize<EmailEnvelope>(payload, _json);
+        }
+        catch (JsonException ex)
+        {
+            // The same shape as the web route's answer to a body it cannot read.
+            ModelState.AddModelError(ex.Path is { Length: > 0 } path ? path : "payload", PayloadNotJson);
+            return ValidationProblem(ModelState);
+        }
+        if (dto is null)
+            return BadRequest(ApiResponse<object>.Fail(PayloadRequired));
+
+        try
+        {
+            email = EmailConversionRules.Check(envelope?.Email);
+        }
+        catch (EmailConversionRuleException ex)
+        {
+            return BadRequest(ApiResponse<object>.Fail(ex.Message));
+        }
+        return null;
+    }
+
+    /// <summary>The web route's model validation (data annotations and FluentValidation), run on the DTO.</summary>
+    private bool Validate(object dto)
+    {
+        ModelState.Clear();
+        return TryValidateModel(dto);
+    }
+
+    private sealed class EmailEnvelope
+    {
+        public EmailMessageDto? Email { get; set; }
     }
 }

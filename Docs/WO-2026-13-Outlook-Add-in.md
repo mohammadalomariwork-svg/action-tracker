@@ -257,3 +257,25 @@ Baseline changes since this file was written: `ActionItem.Source` exists (WO-202
 
 1. a non-production database for development (preferred; also closes owner action 8), or
 2. the owner's explicit permission to test in production inside **one named private test workspace**, with every record created there listed in the test record and soft-deleted afterwards.
+
+### AM-3 — What O-1 found, and how O-2 and O-5 keep the e-mail (9 December 2026)
+
+O-1 is built (migration `Add_EmailLinks` applied 9 December). Two rules of the application, both newer than this work order, change O-2 and O-5. They replace Q6's "attach the full text as a `.txt` file" and the project attachments of O-2 and O-5.
+
+**The rules found**
+
+- **Uploads accept only** `.pdf`, `.doc`, `.docx`, `.xls`, `.xlsx`, `.ppt`, `.pptx` (`DocumentService`). No `.txt`, no images, no `.msg`.
+- **A project takes no new files** (owner's decision of 8 December: comments and documents left the project level; files now belong to action items, status updates and decisions).
+
+**Decisions (defaults, taken so the work does not wait; the owner may change them)**
+
+1. **The e-mail's text is kept on the e-mail link, not as a file.** O-2 adds one nullable column, `EmailLinks.BodyText` (plain text, at most 100,000 characters; the table is new and empty, so the migration is additive on an empty table). The description still receives the text cut to its limit. `attachEmailText` is dropped from both payloads; the text is always kept. A read route returns it only to someone who can see the linked record.
+2. **A project created from an e-mail takes no attachments.** The pane's project form shows the e-mail's files as a list with the sentence "Files are not kept on a project. Add them to an action item, a status update or a decision." The upload rule for projects is not reopened.
+3. **Action items take the e-mail's files of the accepted types only.** Any other file (an image, a `.msg`, a `.zip`) is listed disabled with the reason, as the pane already does for files that are too large. The accepted list is not widened in this work order.
+4. **The web application shows the origin and the text.** O-6's "Created from e-mail — sender, date" line on the action item and project pages gains "Show the e-mail text", read from the link.
+
+**Also from O-1**
+
+- The create-targets lists are a shared service, `Application/Features/CreateTargets` (`ICreateTargetsService`), built on `IProjectAccessService.GetCreatableWorkspaceIdsAsync`, now the only copy of the create rule. WO-2026-15 CM-1 reuses it.
+- `OutlookAddin.Use` is held by all active users through their roles (the Q2 default). Who actually gets the add-in is decided when it is deployed to a pilot group (O-6); to limit it before then, remove the grant from a role in Roles Management — the seeder does not put it back.
+- Known gap, not fixed here: an inactive workspace is never offered as a target, but the web create routes still accept a create there. A separate small fix, on the owner's word, because it changes who may write.

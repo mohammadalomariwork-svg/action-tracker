@@ -135,6 +135,63 @@ public class OutlookAddinService : IOutlookAddinService
         return result;
     }
 
+    public const string EntityTypeMustBeKnown = "'entityType' must be ActionItem or Project.";
+    public const string RecordNotFound = "The record was not found.";
+    public const string ActionItemsViewNeeded = "You need the ActionItems.View permission to read an action item's e-mail.";
+    public const string ProjectsViewNeeded = "You need the Projects.View permission to read a project's e-mail.";
+
+    /// <inheritdoc />
+    public async Task<List<EmailLinkDetailDto>> GetRecordLinksAsync(
+        string? entityType, Guid entityId, LinkReadPermissions permissions, CancellationToken ct)
+    {
+        var type = entityType?.Trim() switch
+        {
+            { } t when t.Equals(EmailLinkEntityTypes.ActionItem, StringComparison.OrdinalIgnoreCase) => EmailLinkEntityTypes.ActionItem,
+            { } t when t.Equals(EmailLinkEntityTypes.Project, StringComparison.OrdinalIgnoreCase) => EmailLinkEntityTypes.Project,
+            _ => throw new ArgumentException(EntityTypeMustBeKnown),
+        };
+
+        // The record's own read permission and query filters decide (deleted, private workspace,
+        // project roles); a record the caller cannot see is answered like one that does not exist.
+        bool visible;
+        if (type == EmailLinkEntityTypes.ActionItem)
+        {
+            if (!permissions.ActionItemsView) throw new UnauthorizedAccessException(ActionItemsViewNeeded);
+            visible = await _db.ActionItems.AsNoTracking().AnyAsync(a => a.Id == entityId, ct);
+        }
+        else
+        {
+            if (!permissions.ProjectsView) throw new UnauthorizedAccessException(ProjectsViewNeeded);
+            visible = await _db.Projects.AsNoTracking().AnyAsync(p => p.Id == entityId, ct);
+        }
+        if (!visible) throw new KeyNotFoundException(RecordNotFound);
+
+        var links = await _db.EmailLinks.AsNoTracking()
+            .Where(l => l.EntityType == type && l.EntityId == entityId)
+            .OrderByDescending(l => l.CreatedAt)
+            .ToListAsync(ct);
+        var creatorIds = links.Select(l => l.CreatedByUserId).Distinct().ToList();
+        var creators = await _db.Users.AsNoTracking()
+            .Where(u => creatorIds.Contains(u.Id))
+            .Select(u => new { u.Id, u.FirstName, u.LastName })
+            .ToDictionaryAsync(u => u.Id, u => $"{u.FirstName} {u.LastName}".Trim(), ct);
+
+        return links.Select(l => new EmailLinkDetailDto
+        {
+            Id = l.Id,
+            EntityType = l.EntityType,
+            EntityId = l.EntityId,
+            Subject = l.Subject,
+            SenderName = l.SenderName,
+            SenderEmail = l.SenderEmail,
+            ReceivedAt = l.ReceivedAt,
+            BodyText = l.BodyText,
+            CreatedByUserId = l.CreatedByUserId,
+            CreatedByName = creators.TryGetValue(l.CreatedByUserId, out var name) ? name : string.Empty,
+            CreatedAt = l.CreatedAt,
+        }).ToList();
+    }
+
     private string BaseUrl => (_settings.FrontendBaseUrl ?? string.Empty).TrimEnd('/');
 
     private static RecordFileRulesDto FileRules(string entityType) => new()

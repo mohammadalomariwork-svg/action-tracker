@@ -85,8 +85,8 @@ Status at 9 December 2026. "Runs alongside" names the lanes whose packages may b
 | 21 | MM-4 | Frontend: settings page; Meetings section and upload | 14 | B | 8 | No | MM-1, MM-2 | A (not PC-1), C | Queued |
 | 22 | MM-5 | Frontend: review and convert; "from meeting" on the action item | 14 | B | 12 | No | MM-3, MM-4 | A, C — not O-5 | Queued |
 | 23 | MM-6 | Hardening, test record with real minutes, deployment notes | 14 | B | 8 | No | MM-5; Q1 and Q16 of WO-2026-14 | A, C | Queued |
-| 24 | O-1 | Outlook: permission, e-mail link, context and targets | 13 | C | 8 | `Add_EmailLinks` (applied 2026-12-09) | – (F-5 built) | A — not CM-1 | Built 2026-12-09 — migration applied, awaiting commit (targets service `Features/CreateTargets` shared with CM-1) |
-| 25 | O-2 | Outlook: convert an e-mail into an action item or a project | 13 | C | 8 | No | O-1 | A, B | Queued |
+| 24 | O-1 | Outlook: permission, e-mail link, context and targets | 13 | C | 8 | `Add_EmailLinks` (applied 2026-12-09) | – (F-5 built) | A — not CM-1 | Done 2026-12-09 — committed `6a990b2`, accepted (targets service `Features/CreateTargets` shared with CM-1) |
+| 25 | O-2 | Outlook: convert an e-mail into an action item or a project | 13 | C | 8 | `Add_EmailLinkBodyText` (AM-3) | O-1 | A, B | Done 2026-12-09 — migration applied to ActionsCenter 13:35 UTC (17:35 UTC+4); committed as `2026-12-09-1737-O-2-01` |
 | 26 | O-3 | Outlook: task-pane shell, manifest, sign-in | 13 | C | 12 | No | O-1 | A, B | Queued |
 | 27 | O-4 | Outlook: pane home and reading the e-mail | 13 | C | 8 | No | O-3 | A, B | Queued |
 | 28 | O-5 | Outlook: convert forms | 13 | C | 12 | No | O-2, O-4 | A, B — not MM-5, not CM-2 | Queued |

@@ -169,21 +169,36 @@ public class OutlookAddinIntegrationTests : ProjectPeopleIntegrationTestBase, IC
 
     // ── Permission ───────────────────────────────────────────────────────────
 
-    private List<string> AddinRoutes()
+    private List<(HttpMethod Method, string Route)> AddinRoutes()
     {
         var provider = Factory.Services.GetRequiredService<IActionDescriptorCollectionProvider>();
         return provider.ActionDescriptors.Items.OfType<ControllerActionDescriptor>()
             .Where(d => d.ControllerTypeInfo.AsType() == typeof(OutlookAddinController))
-            .Select(d => "/" + d.AttributeRouteInfo!.Template!.Replace("{projectId:guid}", Guid.NewGuid().ToString())
-                + "?for=actionItem&internetMessageId=x&workspaceId=" + Guid.NewGuid())
+            .Select(d => (
+                new HttpMethod(d.ActionConstraints!.OfType<Microsoft.AspNetCore.Mvc.ActionConstraints.HttpMethodActionConstraint>()
+                    .Single().HttpMethods.Single()),
+                "/" + d.AttributeRouteInfo!.Template!.Replace("{projectId:guid}", Guid.NewGuid().ToString())
+                + "?for=actionItem&internetMessageId=x&workspaceId=" + Guid.NewGuid()))
             .ToList();
+    }
+
+    /// <summary>A GET as it is, a POST (O-2's convert routes) with an empty multipart form — the content type they consume.</summary>
+    private async Task<HttpStatusCode> RouteStatusAsync(HttpMethod method, string route, Session? as_)
+    {
+        var request = new HttpRequestMessage(method, route);
+        if (method == HttpMethod.Post) request.Content = new MultipartFormDataContent();
+        if (as_ is not null)
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", as_.Token);
+        return (await Client.SendAsync(request)).StatusCode;
     }
 
     [Fact]
     public async Task Every_route_needs_a_signed_in_user_with_OutlookAddin_Use()
     {
         var routes = AddinRoutes();
-        routes.Should().HaveCount(6, "context, three target lists, the milestones of a project target and the links");
+        routes.Should().HaveCount(8,
+            "context, three target lists, the milestones of a project target, the links and O-2's two convert routes");
+        routes.Count(r => r.Method == HttpMethod.Post).Should().Be(2);
 
         var n = Guid.NewGuid().ToString("N")[..8];
         var viewer = await SignInAsync($"o1.viewer.{n}", AppRoles.Viewer);
@@ -206,11 +221,11 @@ public class OutlookAddinIntegrationTests : ProjectPeopleIntegrationTestBase, IC
             overrideId = row.Id;
         }
 
-        foreach (var route in routes)
+        foreach (var (method, route) in routes)
         {
-            (await StatusAsync(HttpMethod.Get, route, null!)).Should().Be(HttpStatusCode.Unauthorized, route);
-            (await StatusAsync(HttpMethod.Get, route, viewer)).Should().Be(HttpStatusCode.Forbidden, route);
-            (await StatusAsync(HttpMethod.Get, route, revoked)).Should().Be(HttpStatusCode.Forbidden, route);
+            (await RouteStatusAsync(method, route, null)).Should().Be(HttpStatusCode.Unauthorized, route);
+            (await RouteStatusAsync(method, route, viewer)).Should().Be(HttpStatusCode.Forbidden, route);
+            (await RouteStatusAsync(method, route, revoked)).Should().Be(HttpStatusCode.Forbidden, route);
         }
         // Only Use is missing: the same person still creates through the web route.
         (await CreateStandaloneAsync(revoked, ws)).StatusCode.Should().Be(HttpStatusCode.Created);

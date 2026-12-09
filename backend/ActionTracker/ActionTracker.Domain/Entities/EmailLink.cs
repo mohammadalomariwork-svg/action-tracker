@@ -34,6 +34,13 @@ public class EmailLink
     /// <summary>When the e-mail was received (UTC).</summary>
     public DateTime? ReceivedAt { get; set; }
 
+    /// <summary>
+    /// WO-2026-13 O-2 (AM-3): the e-mail's text — plain text, markup removed, line breaks normalised,
+    /// at most 100,000 characters. Kept here instead of as a file; read only by someone who can see
+    /// the linked record. Null when the e-mail had no text.
+    /// </summary>
+    public string? BodyText { get; set; }
+
     /// <summary><c>ActionItem</c> or <c>Project</c> (<c>EmailLinkEntityTypes</c>).</summary>
     public string EntityType { get; set; } = string.Empty;
 

@@ -35,6 +35,9 @@ public class EmailLinkConfiguration : IEntityTypeConfiguration<EmailLink>
         builder.Property(e => e.Subject).HasMaxLength(SubjectMaxLength);
         builder.Property(e => e.SenderName).HasMaxLength(SenderNameMaxLength);
         builder.Property(e => e.SenderEmail).HasMaxLength(SenderEmailMaxLength);
+        // WO-2026-13 O-2 (AM-3): the e-mail's text, nvarchar(max), nullable; the 100,000-character
+        // limit is applied by EmailConversionRules before the save.
+        builder.Property(e => e.BodyText);
         builder.Property(e => e.EntityType).IsRequired().HasMaxLength(EntityTypeMaxLength);
         builder.Property(e => e.CreatedByUserId).IsRequired().HasMaxLength(450);
         builder.Property(e => e.CreatedAt).IsRequired().HasDefaultValueSql("GETUTCDATE()");

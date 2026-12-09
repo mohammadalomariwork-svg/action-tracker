@@ -187,6 +187,8 @@ public static class ServiceCollectionExtensions
         // WO-2026-13 O-1: where the caller may create (shared with WO-2026-15 CM-1) and the Outlook add-in's reads
         services.AddScoped<ActionTracker.Application.Features.CreateTargets.Interfaces.ICreateTargetsService, ActionTracker.Application.Features.CreateTargets.Services.CreateTargetsService>();
         services.AddScoped<ActionTracker.Application.Features.OutlookAddin.Interfaces.IOutlookAddinService, ActionTracker.Application.Features.OutlookAddin.Services.OutlookAddinService>();
+        // WO-2026-13 O-2: convert an e-mail (the web create services, the link, then the files)
+        services.AddScoped<ActionTracker.Application.Features.OutlookAddin.Interfaces.IEmailConversionService, ActionTracker.Application.Features.OutlookAddin.Services.EmailConversionService>();
 
         // Work calendars — the cache is process-wide, the service per request
         services.AddSingleton<WorkCalendarCache>();

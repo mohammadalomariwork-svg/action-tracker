@@ -8,6 +8,33 @@
 | Prepared | 9 December 2026, from the measured times of WO-2026-12 F-1 to F-8 step 1 |
 | Package list | `Docs/KUmmand-Center-Backlog.md` (29 open packages, lanes A, B, C) |
 
+> **Change of 9 December 2026 (owner): one repository and one folder — no lanes, no worktrees — with up to two packages being built in it at the same time.** This replaces Sections 5 and 6 and the "one folder per lane" rule of `KUmmand-Center-Backlog.md` Section 4. Sections 2, 3, 4, 7 and 8 stand, with "lane" removed from the prompt.
+>
+> **Two sessions in one folder is the owner's decision, not a stop reason.** The rules for it:
+>
+> - The two packages are of different kinds: one dashboard package and one that touches no dashboard file (today: the Outlook packages).
+> - Only one of the two may have a migration. That session's uncommitted migration is expected; the other session does not stop for it and creates none itself.
+> - Each session leaves the other's files alone. If a build or test fails in a file it did not touch, it waits and retries; it does not change that file.
+> - Each session uses its own build output folder and API port, and **commits its own work** under the rules of "Commits by the session" below.
+> - `status.md`, `CLAUDE.md` and the two overview files are shared: each session edits only its own entry, never the other's. The "Last updated" line names every package not yet committed, not only the session's own.
+> - Read-only plans for further packages may run beside the two builds.
+>
+>
+> **Commits by the session (owner, 9 December 2026, evening).** Everything else stays as it is; the one change is that the session commits its own package. The owner reviews after the commit.
+>
+> - **Name.** The commit summary is exactly `yyyy-mm-dd-hhmm-packageId-sequenceNo`: the machine's local date and 24-hour time at the moment of the commit, the package id as the work order writes it, and a two-digit number that starts at 01 for each package. Example: `2026-12-09-1845-DB-1-01`. The description may hold one line with the package's title; nothing else is required.
+> - **When.** Once, at the end of the package: after the builds and the full test run are green, the checks of Sections 2 and 3 are done, the documentation is written and — for a package with a migration — the migration has been applied to ActionsCenter with the owner's yes. The report gives the commit's hash and summary. A later change to the same package (a fix the owner asks for, a missed file) is a new commit with the next number (`-02`, `-03`); earlier commits are never changed.
+> - **What.** Only the session's own files, added by path. Never `git add .`, `git add -A` or `git commit -a`. Never the other session's files, the two stray `nul` files, or anything git ignores. The migration files and `AppDbContextModelSnapshot.cs` belong to the session that owns the migration. The shared files (`status.md`, `CLAUDE.md`, the two overview files, the backlog) are committed whole by whichever session commits; they may carry the other session's documentation entry — that is accepted.
+> - **Check the commit stands alone.** After committing, build that commit in a scratch copy (backend build when it has backend files, frontend build when it has frontend files). If it does not build without the other session's uncommitted files, fix it with the next-numbered commit and say so in the report.
+> - **Never.** No push, no force, no amend, no rebase, no reset, no stash, no clean, no tag, and **no switching branch** — a checkout of another branch can replace or remove git-ignored files such as `appsettings.json`. Stay on the branch the folder is on.
+> - **Still the owner's.** Pushing to GitHub, merging branches, the yes before a migration is created and before it is applied, and starting the next package: the session still stops after its report.
+>
+> One stream has about 70 working hours before 19 December against about 108 hours of open packages, so the order below decides what is finished by then (two at a time shortens it):
+>
+> 1. **Dashboards (WO-2026-12, with the two WO-2026-15 packages they build on):** DB-1 → PC-1 → W-1 → W-2 → W-3 → W-4 → W-5 → W-6 — about 34 hours, target Mon 14 Dec.
+> 2. **Outlook add-in (WO-2026-13):** O-1 → O-6 — about 26 hours, target Thu 17 Dec.
+> 3. **As time allows, in this order:** ST-1 → DB-2 → ST-2 → CM-1 → CM-2 → DB-3 → RV-1 → MM-1 … MM-6 → W-7 — about 48 hours; most of it falls after 18 December unless weekend days are used or the owner changes the order.
+
 ---
 
 ## 1. Where the time went (measured, F-1 to F-7)
@@ -19,7 +46,7 @@ A medium package took about 3 hours from go-ahead to commit: plan 20–30 min, b
 | # | Removed or reduced | Replaced by | Why it is safe |
 |---|---|---|---|
 | 1 | **The plan-and-wait step** | The session starts building at once and opens its report with "Findings and assumptions". It stops and asks only on a stop condition (Section 4) | Every default is already decided (WO-2026-12 AM-6 and the answers in each work order). Seven plans so far produced four owner decisions; those cases are now stop conditions |
-| 2 | **Report and commit after each step** | Backend and frontend in one run, one report, one commit per package | Nothing ships unseen; only the checkpoint moves |
+| 2 | **Report and commit after each step** | Backend and frontend in one run, one report, one commit per package, made by the session | Nothing ships unseen; only the checkpoint moves |
 | 3 | **Live run on ActionsCenter in every package** | Automated tests plus one browser pass on a mocked API whose responses are generated from the DTOs. A live run only where the package has a migration, changes who may see or change something, or talks to an outside system — and one full live pass at the end of each lane (W-6, O-6, MM-6, CM-2) | Live runs found almost nothing the automated tests missed; most reruns fixed the check scripts. It also stops test records using up project and action codes |
 | 4 | **Old-against-new browser comparison in every package** | Only when the package changes a screen that exists today. A package that only adds screens or widgets skips it. The automated byte comparison of the existing dashboards' API answers stays in every Lane A package (it is cheap) | A page that no file of the package touches cannot change |
 | 5 | **Rule-removal checks for wording, styling and layout** | One pass for rules that decide access, counting, validation and what a save sends — on every screen that uses a shared rule, not only the helper | Those are the rules whose silent failure costs data or trust; a wrong label is seen on screen |
@@ -101,17 +128,18 @@ These cannot be compressed by any process change, and each blocks a package on t
 ```
 Read Docs/Fast-Track-to-18-Dec.md first: it sets how to work and overrides the process
 sections of the work order. Then read <work order file> including its amendments.
-Work on package <ID> only, in lane <A | B | C> (folder <folder>, branch <branch>,
-API port <port>).
+Work on package <ID> only. If another session is building in this folder, I will name
+its package; use your own build output folder and API port <port>.
 
 Build it now, backend and frontend in one run. Do not wait for a plan approval; stop and
 ask only for the reasons in Section 4 of the fast-track file. Run the checks of its
 Sections 2 and 3. If the package has a migration, tell me before creating it and again
 before applying it.
 
-Finish with the one-page report, rebase on the main branch and re-run the builds and
-tests, and update this package's status in Docs/KUmmand-Center-Backlog.md.
-Do not start the next package.
+Finish by committing your own files under the "Commits by the session" rules at the top of
+the fast-track file (summary yyyy-mm-dd-hhmm-<ID>-01, local time), then give me the
+one-page report with the commit's hash, and update this package's status in
+Docs/KUmmand-Center-Backlog.md. Do not start the next package.
 ```
 
 For O-3, ST-1, CM-1, MM-1 and RV-1 add: "Give me the one-page plan first and wait for my answers."

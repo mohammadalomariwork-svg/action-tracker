@@ -18,4 +18,13 @@ public interface IOutlookAddinService
     /// only with its read permission; newest link first. 400 for a missing or too long id.
     /// </summary>
     Task<List<EmailLinkRecordDto>> GetLinksAsync(string? internetMessageId, LinkReadPermissions permissions, CancellationToken ct);
+
+    /// <summary>
+    /// WO-2026-13 O-2 (AM-3): the e-mails one record was created from, with their text, newest first —
+    /// only when the record loads through its own query filters for the caller. 400 for an unknown
+    /// <paramref name="entityType"/>, 403 (<see cref="UnauthorizedAccessException"/>) without the
+    /// record type's read permission, 404 (one text) for a record that is hidden, deleted or unknown.
+    /// </summary>
+    Task<List<EmailLinkDetailDto>> GetRecordLinksAsync(
+        string? entityType, Guid entityId, LinkReadPermissions permissions, CancellationToken ct);
 }

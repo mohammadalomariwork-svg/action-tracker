@@ -1469,6 +1469,9 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasDefaultValueSql("NEWID()");
 
+                    b.Property<string>("BodyText")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("ConversationId")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
