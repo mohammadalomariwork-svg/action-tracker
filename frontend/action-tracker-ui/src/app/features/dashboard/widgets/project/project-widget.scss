@@ -1,0 +1,68 @@
+// WO-2026-12 W-3: the project panels — W-1's portfolio table panel (tables, chips, bars, buttons that read as numbers,
+// gate / key marks), plus the header's facts, the history columns, the decision and risk lists and the update texts.
+// Colours are theme tokens only; RAG only through the `--rag-*` tokens and always with its word.
+@use '../portfolio/portfolio-table';
+
+.pw-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li { padding: 0.65rem 0; border-bottom: 1px solid var(--bd); }
+  > li:first-child { padding-top: 0; }
+  > li:last-child { border-bottom: none; padding-bottom: 0; }
+}
+
+.pw-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.pw-code {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--t2);
+  font-variant-numeric: tabular-nums;
+}
+
+.pw-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--t2);
+}
+
+.pw-text {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--t1);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.pw-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--t2);
+}
+
+.pw-bad { color: var(--err-on-tint); font-weight: 600; }
+
+.pw-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+// The milestone table sits in a two-thirds panel: chips, variance words and the bar may take less room (dates stay whole).
+.pw-ms .chip { white-space: normal; }
+.pw-ms th, .pw-ms td { padding-left: 0.45rem; padding-right: 0.45rem; }
+.pw-ms .pbar { min-width: 72px; }

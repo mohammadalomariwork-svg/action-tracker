@@ -45,6 +45,13 @@ import { PortfolioAttentionWidgetComponent } from './portfolio/portfolio-attenti
 import { OfficeActionsByDepartmentWidgetComponent } from './portfolio/office-actions-by-department-widget.component';
 import { PortfolioTypeSplitWidgetComponent } from './portfolio/portfolio-type-split-widget.component';
 import { PortfolioUpcomingGatesWidgetComponent } from './portfolio/portfolio-upcoming-gates-widget.component';
+import { ProjectHeaderWidgetComponent } from './project/project-header-widget.component';
+import { ProjectStatsWidgetComponent } from './project/project-stats-widget.component';
+import { ProjectMilestonesWidgetComponent } from './project/project-milestones-widget.component';
+import { ProjectProgressHistoryWidgetComponent } from './project/project-progress-history-widget.component';
+import { ProjectDecisionsWidgetComponent } from './project/project-decisions-widget.component';
+import { ProjectRisksIssuesWidgetComponent } from './project/project-risks-issues-widget.component';
+import { ProjectLatestStatusWidgetComponent } from './project/project-latest-status-widget.component';
 
 /**
  * Any widget component. A widget's data type differs per key and signal inputs make
@@ -67,7 +74,8 @@ export interface WidgetRegistration {
 }
 
 const STAT_ROWS: ReadonlySet<WidgetKey> = new Set<WidgetKey>(
-  ['actions.stats', 'actions.summary', 'projects.stats', 'projects.portfolio', 'strategy.stats', 'portfolio.stats']);
+  ['actions.stats', 'actions.summary', 'projects.stats', 'projects.portfolio', 'strategy.stats', 'portfolio.stats',
+   'project.stats']);   // WO-2026-12 W-3
 
 /** The widget for each catalogue key (WO-2026-11 D-2; the three staff-performance widgets since D-5). */
 const COMPONENTS: Record<WidgetKey, WidgetComponentType> = {
@@ -111,6 +119,14 @@ const COMPONENTS: Record<WidgetKey, WidgetComponentType> = {
   'portfolio.department-health':   PortfolioDepartmentHealthWidgetComponent,
   'portfolio.attention':           PortfolioAttentionWidgetComponent,
   'office.actions-by-department':  OfficeActionsByDepartmentWidgetComponent,
+  // WO-2026-12 W-3: the project drill-down
+  'project.header':                ProjectHeaderWidgetComponent,
+  'project.stats':                 ProjectStatsWidgetComponent,
+  'project.milestones':            ProjectMilestonesWidgetComponent,
+  'project.progress-history':      ProjectProgressHistoryWidgetComponent,
+  'project.decisions':             ProjectDecisionsWidgetComponent,
+  'project.risks-issues':          ProjectRisksIssuesWidgetComponent,
+  'project.latest-status':         ProjectLatestStatusWidgetComponent,
   'portfolio.type-split':          PortfolioTypeSplitWidgetComponent,
   'portfolio.upcoming-gates':      PortfolioUpcomingGatesWidgetComponent,
 };

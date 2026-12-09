@@ -16,6 +16,9 @@ public enum WidgetCategory
 
     /// <summary>WO-2026-12 W-1: the office-action widgets (Appendix A "Office actions", AM-2 / AM-9).</summary>
     OfficeActions    = 7,
+
+    /// <summary>WO-2026-12 W-3: the project drill-down widgets (Appendix A "Project").</summary>
+    Project          = 8,
 }
 
 /// <summary>
@@ -241,6 +244,48 @@ public static class WidgetCatalog
 
     public static readonly WidgetSettingDefinition AllMilestones = WidgetSettingDefinition.Switch("allMilestones", "All milestones", false);
 
+    // ── WO-2026-12 W-3 settings ──────────────────────────────────────────────
+
+    /// <summary><c>project.header</c>: the buttons shown (each still only where the server's flag allows it).</summary>
+    public static readonly WidgetSettingDefinition HeaderButtons = WidgetSettingDefinition.SomeOf("buttons", "Buttons",
+        [
+            O(ProjectWidgetRules.ButtonOpen, "Open full project plan"),
+            O(ProjectWidgetRules.ButtonRequest, "Request status update"),
+            O(ProjectWidgetRules.ButtonAssign, "Assign action"),
+        ],
+        [ProjectWidgetRules.ButtonOpen, ProjectWidgetRules.ButtonRequest, ProjectWidgetRules.ButtonAssign]);
+
+    /// <summary><c>project.stats</c>: the tiles and their order.</summary>
+    public static readonly WidgetSettingDefinition ProjectStatsTiles = WidgetSettingDefinition.SomeOf("tiles", "Tiles",
+        [
+            O(ProjectWidgetRules.TileDoneVsPlan, "Actions done vs plan"),
+            O(ProjectWidgetRules.TileCompletion, "Completion"),
+            O(ProjectWidgetRules.TileLastUpdate, "Last status update"),
+            O(ProjectWidgetRules.TileForecast, "Forecast finish"),
+            O(ProjectWidgetRules.TileMilestones, "Milestones"),
+            O(ProjectWidgetRules.TileActions, "Open actions"),
+            O(ProjectWidgetRules.TileRisks, "Risks and issues"),
+        ],
+        [
+            ProjectWidgetRules.TileDoneVsPlan, ProjectWidgetRules.TileCompletion, ProjectWidgetRules.TileLastUpdate,
+            ProjectWidgetRules.TileForecast, ProjectWidgetRules.TileMilestones, ProjectWidgetRules.TileActions,
+            ProjectWidgetRules.TileRisks,
+        ]);
+
+    public static readonly WidgetSettingDefinition KeyMilestonesOnly =
+        WidgetSettingDefinition.Switch("keyOnly", "Gates and key milestones only", false);
+    public static readonly WidgetSettingDefinition PhaseColumn = WidgetSettingDefinition.Switch("showPhase", "Phase column", false);
+    public static readonly WidgetSettingDefinition OnlyMine = WidgetSettingDefinition.Switch("onlyMine", "Only mine", false);
+
+    /// <summary><c>project.risks-issues</c>: the kinds listed (F-1 <c>RiskKind</c>).</summary>
+    public static readonly WidgetSettingDefinition RiskKinds = WidgetSettingDefinition.SomeOf("kinds", "Kinds",
+        [O(ProjectWidgetRules.KindRisk, "Risks"), O(ProjectWidgetRules.KindIssue, "Issues")],
+        [ProjectWidgetRules.KindRisk, ProjectWidgetRules.KindIssue]);
+
+    /// <summary><c>project.latest-status</c>: the lines of each text shown before "Show more".</summary>
+    public static readonly WidgetSettingDefinition StatusLines = new("lines", "Lines before \"Show more\"", WidgetSettingType.Integer,
+        ProjectWidgetRules.LinesMin, ProjectWidgetRules.LinesMax, ProjectWidgetRules.LinesDefault);
+
     private static readonly WidgetSettingDefinition[] None = [];
 
     private static WidgetDefinition W(
@@ -255,6 +300,7 @@ public static class WidgetCatalog
     private const WidgetCategory Risks    = WidgetCategory.Risks;
     private const WidgetCategory Folio    = WidgetCategory.Portfolio;
     private const WidgetCategory Office   = WidgetCategory.OfficeActions;
+    private const WidgetCategory Project  = WidgetCategory.Project;
 
     private const string Dash   = WidgetPermissions.DashboardView;
     private const string Plans  = WidgetPermissions.StrategicPlansView;
@@ -380,6 +426,31 @@ public static class WidgetCatalog
         W("office.actions-by-department", Office, "Office actions by department",
           "Open, overdue, due in 7 days and on-time closure of the office's actions per department, with their age.",
           Dash, 1, PeriodDays, ShowAgeing) with { WorkspaceFilter = AsOffice },
+
+        // ── Project (WO-2026-12 W-3, Appendix A) ────────────────────────────
+        // One project of the office's portfolio — the dashboard context's project (F-8); without one they ask for it
+        // (project.decisions lists the whole portfolio instead). The row set's figures; "vs plan" = Actions done (AM-11).
+        W("project.header",           Project, "Project header",
+          "The project's code, name, RAG, objective, baseline end and last status update, with the buttons the viewer may use.",
+          Proj, 3, HeaderButtons) with { WorkspaceFilter = AsOffice },
+        W("project.stats",            Project, "Project figures",
+          "Actions done vs plan, Completion, last status update, forecast finish, milestones, open actions, risks and issues.",
+          Proj, 3, ProjectStatsTiles) with { WorkspaceFilter = AsOffice },
+        W("project.milestones",       Project, "Project milestones",
+          "Each milestone with its baseline, forecast, variance in working days, % done and status; gates marked.",
+          Proj, 2, KeyMilestonesOnly, PhaseColumn) with { WorkspaceFilter = AsOffice },
+        W("project.progress-history", Project, "Progress history",
+          "Actions done week by week, coloured by that week's RAG, against the planned %.",
+          Proj, 1, Weeks) with { WorkspaceFilter = AsOffice },
+        W("project.decisions",        Project, "Pending decisions",
+          "Pending decisions with when they were raised, the impact if late and the needed-by date; old ones marked. Without a project, every project of the office.",
+          Proj, 1, OnlyMine, TopN(5)) with { WorkspaceFilter = AsOffice },
+        W("project.risks-issues",     Project, "Top risks and issues",
+          "The project's highest-scored active risks and issues, with kind, rating, owner and mitigation.",
+          Proj, 1, TopN(3), RiskKinds) with { WorkspaceFilter = AsOffice },
+        W("project.latest-status",    Project, "Latest status update",
+          "Done, Next and Blockers of the last submitted status update, a stale notice and the last request.",
+          Proj, 1, StatusLines) with { WorkspaceFilter = AsOffice },
     ];
 
     private static readonly Dictionary<string, WidgetDefinition> ByKey =

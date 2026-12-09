@@ -35,10 +35,17 @@ public class WidgetCatalogTests
         "portfolio.upcoming-gates", "office.actions-by-department",
     ];
 
+    /// <summary>Added by WO-2026-12 W-3 (project drill-down).</summary>
+    private static readonly string[] AddedByW3 =
+    [
+        "project.header", "project.stats", "project.milestones", "project.progress-history", "project.decisions",
+        "project.risks-issues", "project.latest-status",
+    ];
+
     [Fact]
     public void The_catalogue_holds_exactly_the_keys_of_Appendix_A_D2_and_W1_once_each()
     {
-        WidgetCatalog.All.Select(w => w.Key).Should().BeEquivalentTo(AppendixA.Concat(AddedByD2).Concat(AddedByW1));
+        WidgetCatalog.All.Select(w => w.Key).Should().BeEquivalentTo(AppendixA.Concat(AddedByD2).Concat(AddedByW1).Concat(AddedByW3));
         WidgetCatalog.All.Select(w => w.Key).Should().OnlyHaveUniqueItems();
         WidgetCatalog.Find("actions.status").Should().NotBeNull();
         WidgetCatalog.Find("Actions.Status").Should().BeNull("keys are exact");
@@ -52,6 +59,7 @@ public class WidgetCatalogTests
     [InlineData("risks.", WidgetCategory.Risks, PermissionPolicies.ProjectsView)]
     [InlineData("portfolio.", WidgetCategory.Portfolio, PermissionPolicies.ProjectsView)]
     [InlineData("office.", WidgetCategory.OfficeActions, PermissionPolicies.DashboardView)]
+    [InlineData("project.", WidgetCategory.Project, PermissionPolicies.ProjectsView)]
     public void Each_category_requires_the_permission_of_the_data_it_shows(string prefix, WidgetCategory category, string permission)
     {
         var widgets = WidgetCatalog.All
@@ -104,6 +112,14 @@ public class WidgetCatalogTests
             ["portfolio.type-split"]          = WidgetWorkspaceFilter.Office,
             ["portfolio.upcoming-gates"]      = WidgetWorkspaceFilter.Office,
             ["office.actions-by-department"]  = WidgetWorkspaceFilter.Office,
+            // WO-2026-12 W-3: the project widgets read the same office's portfolio.
+            ["project.header"]                = WidgetWorkspaceFilter.Office,
+            ["project.stats"]                 = WidgetWorkspaceFilter.Office,
+            ["project.milestones"]            = WidgetWorkspaceFilter.Office,
+            ["project.progress-history"]      = WidgetWorkspaceFilter.Office,
+            ["project.decisions"]             = WidgetWorkspaceFilter.Office,
+            ["project.risks-issues"]          = WidgetWorkspaceFilter.Office,
+            ["project.latest-status"]         = WidgetWorkspaceFilter.Office,
         };
         foreach (var w in WidgetCatalog.All)
         {
@@ -130,7 +146,9 @@ public class WidgetCatalogTests
         WidgetCatalog.All.SelectMany(w => w.Settings).Select(s => s.Name).Distinct().Should().BeSubsetOf(
             ["topN", "weeks", "periodDays",
              // WO-2026-12 W-1 (Appendix A): the first catalogue widgets with switch / choice / multiple-choice settings.
-             "tiles", "columns", "showOther", "includeAmber", "groupBy", "daysAhead", "allMilestones", "showAgeing"]);
+             "tiles", "columns", "showOther", "includeAmber", "groupBy", "daysAhead", "allMilestones", "showAgeing",
+             // WO-2026-12 W-3 (Appendix A "Project").
+             "buttons", "keyOnly", "showPhase", "onlyMine", "kinds", "lines"]);
         // WO-2026-11 D-5: the staff measures' period; W-1: the office actions' on-time closure uses the same measures.
         WidgetCatalog.All.Where(w => w.Settings.Any(s => s.Name == "periodDays")).Select(w => w.Key).Should()
             .Equal("staff.on-time-ranking", "staff.scorecard", "office.actions-by-department");
@@ -153,6 +171,17 @@ public class WidgetCatalogTests
         WidgetCatalog.Find("portfolio.upcoming-gates")!.Settings.Should().ContainSingle(s => s.Name == "daysAhead" && s.Default == 30 && s.Min == 7 && s.Max == 90);
         WidgetCatalog.Find("portfolio.attention")!.Settings.Should().ContainSingle(s => s.Name == "includeAmber" && s.DefaultBoolean);
         WidgetCatalog.Find("portfolio.type-split")!.Settings.Should().ContainSingle(s => s.Name == "groupBy" && s.DefaultChoice == "type");
+        // WO-2026-12 W-3: Appendix A's defaults and ranges.
+        WidgetCatalog.Find("project.header")!.Settings.Single().DefaultChoices.Should().Equal("open", "request", "assign");
+        WidgetCatalog.Find("project.stats")!.Settings.Single().DefaultChoices.Should()
+            .Equal("doneVsPlan", "completion", "lastUpdate", "forecast", "milestones", "actions", "risks");
+        WidgetCatalog.Find("project.milestones")!.Settings.Should().OnlyContain(s => s.Type == WidgetSettingType.Boolean && !s.DefaultBoolean);
+        WidgetCatalog.Find("project.progress-history")!.Settings.Should().ContainSingle(s => s.Name == "weeks" && s.Default == 8 && s.Min == 4 && s.Max == 26);
+        WidgetCatalog.Find("project.decisions")!.Settings.Should().Contain(s => s.Name == "onlyMine" && !s.DefaultBoolean)
+            .And.Contain(s => s.Name == "topN" && s.Default == 5);
+        WidgetCatalog.Find("project.risks-issues")!.Settings.Should().Contain(s => s.Name == "topN" && s.Default == 3)
+            .And.Contain(s => s.Name == "kinds" && s.DefaultChoices.SequenceEqual(new[] { "Risk", "Issue" }));
+        WidgetCatalog.Find("project.latest-status")!.Settings.Should().ContainSingle(s => s.Name == "lines" && s.Default == 4 && s.Min == 1 && s.Max == 20);
         WidgetCatalog.All.Should().OnlyContain(w => w.DefaultColSpan >= 1 && w.DefaultColSpan <= 3);
         WidgetCatalog.Find("actions.created-vs-completed")!.Settings.Should().ContainSingle(s => s.Name == "weeks" && s.Default == 8);
     }

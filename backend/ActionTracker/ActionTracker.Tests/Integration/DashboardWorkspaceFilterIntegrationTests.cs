@@ -148,9 +148,10 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
                 WidgetWorkspaceFilter.Follows => "follows", WidgetWorkspaceFilter.Partly => "partly",
                 WidgetWorkspaceFilter.Office => "office", _ => "none",
             }, d.Key);
-        said.Count(x => x.Value != "follows").Should().Be(11,
-            "strategy.stats and objectives-ranked partly; kpi-health, kpis-weakest, plans not; the six W-1 widgets take it as the office");
-        said.Where(x => x.Value == "office").Select(x => x.Key).Should().BeEquivalentTo(PortfolioFigureChecks.Keys);
+        said.Count(x => x.Value != "follows").Should().Be(18,
+            "strategy.stats and objectives-ranked partly; kpi-health, kpis-weakest, plans not; the six W-1 and seven W-3 widgets take it as the office");
+        said.Where(x => x.Value == "office").Select(x => x.Key).Should().BeEquivalentTo(
+            PortfolioFigureChecks.Keys.Concat(ProjectFigureChecks.Keys));
     }
 
     // ── Figure = list, with a workspace chosen ───────────────────────────────
@@ -412,7 +413,20 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
         ["portfolio.type-split"]         = (t, c) => t.PortfolioAsync(c, "portfolio.type-split"),
         ["portfolio.upcoming-gates"]     = (t, c) => t.PortfolioAsync(c, "portfolio.upcoming-gates"),
         ["office.actions-by-department"] = (t, c) => t.PortfolioAsync(c, "office.actions-by-department"),
+
+        // WO-2026-12 W-3: the same office; no project in the context here, so project.decisions lists the office's pending
+        // decisions and the others ask for a project (ProjectFigureChecks; with a project: ProjectDrilldownWidgetsIntegrationTests).
+        ["project.header"]           = (t, c) => t.ProjectAsync(c, "project.header"),
+        ["project.stats"]            = (t, c) => t.ProjectAsync(c, "project.stats"),
+        ["project.milestones"]       = (t, c) => t.ProjectAsync(c, "project.milestones"),
+        ["project.progress-history"] = (t, c) => t.ProjectAsync(c, "project.progress-history"),
+        ["project.decisions"]        = (t, c) => t.ProjectAsync(c, "project.decisions"),
+        ["project.risks-issues"]     = (t, c) => t.ProjectAsync(c, "project.risks-issues"),
+        ["project.latest-status"]    = (t, c) => t.ProjectAsync(c, "project.latest-status"),
     };
+
+    private Task<int> ProjectAsync(Ctx c, string key) =>
+        ProjectFigureChecks.CheckAsync(key, DataOf(c.Batch, key), (k, query) => ItemsAsync(c, k, query));
 
     private Task<int> PortfolioAsync(Ctx c, string key) =>
         PortfolioFigureChecks.CheckAsync(key, DataOf(c.Batch, key), (k, query) => ItemsAsync(c, k, query));
@@ -484,7 +498,8 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
             Options(JsonNode.Parse(asHidden)!["data"]!).Should().NotContain(hidden);
             Int(DataOf(JsonNode.Parse(asHidden)!["data"]!, "actions.stats"), "total").Should().Be(0);
 
-            foreach (var key in new[] { "actions.stats", "projects.stats", "strategy.projects", "staff.scorecard" }.Concat(PortfolioFigureChecks.Keys))
+            foreach (var key in new[] { "actions.stats", "projects.stats", "strategy.projects", "staff.scorecard" }
+                         .Concat(PortfolioFigureChecks.Keys).Concat(ProjectFigureChecks.Keys))
             {
                 var widget = widgetIds[key];
                 (await BodyAsync($"/api/dashboards/{board}/widgets/{widget}/data?workspaceId={hidden}", w.Admin))

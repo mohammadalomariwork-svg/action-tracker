@@ -30,7 +30,7 @@ namespace ActionTracker.Application.Features.Dashboards.Widgets;
 /// shrink. Null narrowing = today's figures exactly.
 /// </para>
 /// </summary>
-public interface IWidgetSources
+public partial interface IWidgetSources
 {
     DashboardNarrowing? Narrowing { get; }
 
@@ -109,7 +109,7 @@ public sealed class WidgetSourceFactory : IWidgetSourceFactory
             _portfolio, portfolio, _snapshots);
 }
 
-internal sealed class WidgetSources : IWidgetSources
+internal sealed partial class WidgetSources : IWidgetSources
 {
     private readonly IAppDbContext _db;
     private readonly IDashboardAnalyticsService _analytics;
@@ -281,16 +281,34 @@ internal sealed class WidgetSources : IWidgetSources
     /// <summary>Active risks (<see cref="RiskRules.IsActive"/>) of the projects in scope, highest score first.</summary>
     public Task<List<DashboardRiskRowDto>> ActiveRisksAsync(CancellationToken ct) => Once("risks", async () =>
     {
-        var projects = (await ScopedProjectsAsync(ct)).ToDictionary(p => p.Id);
-        if (projects.Count == 0) return new List<DashboardRiskRowDto>();
+        var projects = (await ScopedProjectsAsync(ct)).ToDictionary(p => p.Id, p => new RiskProject(p.Code, p.Name, p.WorkspaceTitle));
+        return (await RankedActiveRisksAsync(projects, onlyProject: null, ct)).Select(r => r.Row).ToList();
+    });
+
+    private sealed record RiskProject(string Code, string Name, string WorkspaceTitle);
+
+    private sealed record RankedRisk(DashboardRiskRowDto Row, RiskKind Kind, string? Mitigation);
+
+    /// <summary>
+    /// The <c>risks.top-open</c> source: the active risks of <paramref name="projects"/>, highest score first, then due
+    /// day, code and id. WO-2026-12 W-3's <c>project.risks-issues</c> reads it for one project (<paramref name="onlyProject"/>)
+    /// with the kind and mitigation — one ranking for both.
+    /// </summary>
+    private async Task<List<RankedRisk>> RankedActiveRisksAsync(
+        IReadOnlyDictionary<Guid, RiskProject> projects, Guid? onlyProject, CancellationToken ct)
+    {
+        if (projects.Count == 0) return new List<RankedRisk>();
+
+        var query = _db.ProjectRisks.AsNoTracking()   // query filter: live, the project's visibility
+            .Where(RiskRules.ActivePredicate());
+        if (onlyProject is { } id) query = query.Where(r => r.ProjectId == id);
 
         // Filtered to the projects in memory rather than with a long IN list (as the analytics do).
-        var risks = (await _db.ProjectRisks.AsNoTracking()   // query filter: live, the project's visibility
-                .Where(RiskRules.ActivePredicate())
+        var risks = (await query
                 .Select(r => new
                 {
                     r.Id, r.RiskCode, r.Title, r.ProjectId, r.RiskRating, r.RiskScore, r.Status, r.DueDate,
-                    r.RiskOwnerDisplayName,
+                    r.RiskOwnerDisplayName, r.Kind, r.MitigationPlan,
                 })
                 .ToListAsync(ct))
             .Where(r => projects.ContainsKey(r.ProjectId))
@@ -301,21 +319,21 @@ internal sealed class WidgetSources : IWidgetSources
             .Select(r =>
             {
                 var p = projects[r.ProjectId];
-                return new DashboardRiskRowDto
+                return new RankedRisk(new DashboardRiskRowDto
                 {
                     Id = r.Id, Code = r.RiskCode, Title = r.Title, ProjectId = r.ProjectId,
                     ProjectCode = p.Code, ProjectName = p.Name, WorkspaceTitle = p.WorkspaceTitle,
                     Rating = (int)r.RiskRating, RatingLabel = r.RiskRating.GetDescription(), Score = r.RiskScore,
                     Status = (int)r.Status, StatusLabel = r.Status.GetDescription(), DueDate = r.DueDate,
                     IsOverdue = RiskRules.IsOverdue(r.Status, r.DueDate, today), OwnerName = r.RiskOwnerDisplayName,
-                };
+                }, r.Kind, r.MitigationPlan);
             })
-            .OrderByDescending(r => r.Score)
-            .ThenBy(r => r.DueDate ?? DateTime.MaxValue)
-            .ThenBy(r => r.Code, StringComparer.Ordinal)
-            .ThenBy(r => r.Id)
+            .OrderByDescending(r => r.Row.Score)
+            .ThenBy(r => r.Row.DueDate ?? DateTime.MaxValue)
+            .ThenBy(r => r.Row.Code, StringComparer.Ordinal)
+            .ThenBy(r => r.Row.Id)
             .ToList();
-    });
+    }
 
     /// <summary>
     /// Action items in scope by tag — every item, with open / completed / overdue counts
