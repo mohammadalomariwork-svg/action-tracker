@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { DashboardViewWidget, WidgetKey } from '../../../models/dashboard-widget.model';
-import { DrilldownRequest } from '../shared/drilldown.model';
+import { WidgetDrill } from '../shared/drilldown.model';
 import { WIDGET_REGISTRY } from '../widgets/widget-registry';
 import { WIDGET_DATA } from '../widgets/testing/widget-test-data';
 import { WidgetHostComponent } from './widget-host.component';
@@ -44,7 +44,7 @@ describe('WidgetHostComponent', () => {
     const f = host('actions.by-workspace', { settings: { topN: 3 } });
     expect(f.nativeElement.querySelectorAll('.rb-row').length).toBe(3);
 
-    const got: DrilldownRequest[] = [];
+    const got: WidgetDrill[] = [];
     f.componentInstance.drill.subscribe(r => got.push(r));
     f.nativeElement.querySelector('.rb-row').click();
     expect(got[0]).toEqual(jasmine.objectContaining({ kind: 'actions', widget: { dashboardId: 'D1', widgetId: 'W9' } }));

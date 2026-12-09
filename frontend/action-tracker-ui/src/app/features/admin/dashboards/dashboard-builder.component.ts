@@ -19,8 +19,9 @@ import { BuilderLookups } from './builder-lookups';
 import { BuilderPreviewComponent } from './builder-preview.component';
 import {
   DashboardDraft, DraftTarget, DraftWidget, MAX_DESCRIPTION, MAX_NAME, VERSION_CONFLICT, changedParts, descriptionProblem, draftFrom,
-  draftProblem, isDirty, nameProblem, saveBody, withDashboardLinks, withOfficeWorkspace,
+  draftProblem, isDirty, nameProblem, saveBody, withContext, withDashboardLinks, withOfficeWorkspace,
 } from './dashboard-draft';
+import { DashboardDrillTargets, DashboardFilterBar, DashboardPaperSizeName, DashboardParameterName } from '../../../models/dashboard-widget.model';
 import { LayoutEditorComponent } from './layout-editor.component';
 import { TargetPickerComponent } from './target-picker.component';
 import { LeaveGuarded } from './unsaved-changes.guard';
@@ -36,6 +37,32 @@ export const LOCKED = {
 } as const;
 
 type Pending = 'leave' | 'discard';
+
+/** One choice of a drill-target select (WO-2026-12 F-8). */
+export interface DrillTargetOption {
+  id: string;
+  label: string;
+}
+
+/** The four drill targets, as the builder names them, with what "none" means for each. */
+export const DRILL_TARGETS: readonly { key: keyof DashboardDrillTargets; label: string; none: string; hint: string }[] = [
+  { key: 'department', label: 'A department opens', none: 'This dashboard, filtered to it',
+    hint: 'Where a click on a department leads. Viewers who do not have the dashboard chosen get this one, filtered.' },
+  { key: 'project', label: 'A project opens', none: "The project's page",
+    hint: "Where a click on a project leads. Viewers who do not have the dashboard chosen get the project's page." },
+  { key: 'tracker', label: 'Open tracker', none: 'No button',
+    hint: 'The "Open tracker" button, for viewers who have the dashboard chosen.' },
+  { key: 'roadmap', label: 'Open roadmap', none: 'No button',
+    hint: 'The "Open roadmap" button, for viewers who have the dashboard chosen.' },
+];
+
+/** The filter-bar switches, in the bar's order. */
+export const FILTER_SWITCHES: readonly { key: keyof DashboardFilterBar; label: string }[] = [
+  { key: 'departments', label: 'Department tabs' },
+  { key: 'projectType', label: 'Type' },
+  { key: 'rag', label: 'RAG' },
+  { key: 'period', label: 'Period' },
+];
 
 /**
  * Dashboards Management → the builder (`/admin/dashboards/:id`, WO-2026-11 D-4). Everything — details, audience,
@@ -166,6 +193,38 @@ export class DashboardBuilderComponent implements LeaveGuarded {
 
   readonly catalogByKey = computed(() => new Map((this.lookups.catalog() ?? []).map(i => [i.key as string, i])));
 
+  // ── Context settings (WO-2026-12 F-8) ───────────────────
+  readonly drillTargets = DRILL_TARGETS;
+  readonly filterSwitches = FILTER_SWITCHES;
+
+  /**
+   * What a drill target can be: every live dashboard (this one named so), and a stored target that is deleted or
+   * gone — kept by the server until another is chosen, so it stays chosen here.
+   */
+  readonly targetOptions = computed<DrillTargetOption[]>(() => {
+    const list = this.lookups.dashboards() ?? [];
+    const self = this.detail()?.id.toLowerCase();
+    return list.filter(d => !d.isDeleted)
+      .map(d => ({ id: d.id.toLowerCase(), label: d.id.toLowerCase() === self ? `${d.name} (this dashboard)` : d.isActive ? d.name : `${d.name} (switched off)` }))
+      .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+  });
+
+  /** A stored target that is not a live dashboard any more, by key: what to call it. */
+  readonly deadTargets = computed<Partial<Record<keyof DashboardDrillTargets, DrillTargetOption>>>(() => {
+    const list = this.lookups.dashboards();
+    const draft = this.draft();
+    if (!list || !draft) return {};
+    const live = new Set(this.targetOptions().map(o => o.id));
+    const dead: Partial<Record<keyof DashboardDrillTargets, DrillTargetOption>> = {};
+    for (const { key } of DRILL_TARGETS) {
+      const id = draft.context.drillTargets[key];
+      if (!id || live.has(id)) continue;
+      const deleted = list.find(d => d.id.toLowerCase() === id);
+      dead[key] = { id, label: deleted ? `${deleted.name} (deleted)` : 'A dashboard that no longer exists' };
+    }
+    return dead;
+  });
+
   readonly settingsWidget = computed(() => {
     const uid = this.settingsOf();
     const draft = this.draft();
@@ -218,6 +277,30 @@ export class DashboardBuilderComponent implements LeaveGuarded {
     this.notice.set(narrowed.length
       ? `${narrowed.length} widget${narrowed.length === 1 ? '' : 's'} lost a narrowing to a workspace the dashboard is no longer limited to.`
       : null);
+  }
+
+  /** WO-2026-12 F-8: a filter-bar switch. */
+  setFilterSwitch(key: keyof DashboardFilterBar, on: boolean): void {
+    const draft = this.draft();
+    if (draft) this.draft.set(withContext(draft, { filterBar: { [key]: on } }));
+  }
+
+  /** WO-2026-12 F-8: the parameter the dashboard must be opened with. */
+  setRequires(requires: DashboardParameterName): void {
+    const draft = this.draft();
+    if (draft) this.draft.set(withContext(draft, { requires }));
+  }
+
+  /** WO-2026-12 F-8: a drill target ('' = none). */
+  setDrillTarget(key: keyof DashboardDrillTargets, id: string): void {
+    const draft = this.draft();
+    if (draft) this.draft.set(withContext(draft, { drillTargets: { [key]: id || null } }));
+  }
+
+  /** WO-2026-12 F-8: the paper it prints on. */
+  setPaper(paperSize: DashboardPaperSizeName): void {
+    const draft = this.draft();
+    if (draft) this.draft.set(withContext(draft, { paperSize }));
   }
 
   /** WO-2026-12 F-6: pin the dashboard to an office workspace ('' = none). */

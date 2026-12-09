@@ -62,6 +62,15 @@
       <span class="bp-banner__look">Look only: clicking a figure does nothing here; lists open on the dashboard itself.</span>
     </div>
   </div>
+  @if (filterBar(); as bar) {
+    <p class="bp-filters" id="bp-filters"><i class="bi bi-funnel" aria-hidden="true"></i>
+      <span>Filter bar as it opens — </span>
+      @for (c of bar; track c; let last = $last) { <span>{{ c }}{{ last ? '' : ' · ' }}</span> }
+    </p>
+  }
+  @if (requiresNote(); as n) {
+    <p class="bp-filters" id="bp-requires"><i class="bi bi-signpost" aria-hidden="true"></i> {{ n }}</p>
+  }
   @if (lookOnly()) {
     <p class="bp-look" role="status">This is a preview — lists behind figures open on the dashboard itself, not here.</p>
   }

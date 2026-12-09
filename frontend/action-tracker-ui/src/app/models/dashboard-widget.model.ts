@@ -137,6 +137,109 @@ export interface DashboardView {
   sortOrder: number;
   assignedVia: 'user' | 'group' | 'role' | 'everyone';
   widgets: DashboardViewWidget[];
+  /** WO-2026-12 F-8: the context settings; missing when every one is at its default (DashboardContextSettingsDto). */
+  context?: DashboardContextSettings | null;
+}
+
+// ── Dashboard context (WO-2026-12 F-8) ───────────────────────────────────────
+
+/** DashboardParameter as the API writes it. */
+export type DashboardParameterName = 'none' | 'department' | 'project';
+/** DashboardPaperSize as the API writes it. */
+export type DashboardPaperSizeName = 'a4Landscape' | 'a3Landscape';
+
+/** Which filter-bar controls a dashboard shows. */
+export interface DashboardFilterBar {
+  departments: boolean;
+  projectType: boolean;
+  rag: boolean;
+  period: boolean;
+}
+
+/**
+ * The dashboards a dashboard drills to, by id; missing = none (a department click filters the dashboard, a project
+ * click opens the project page). On the viewer's routes only dashboards the viewer has are named.
+ */
+export interface DashboardDrillTargets {
+  department?: string | null;
+  project?: string | null;
+  tracker?: string | null;
+  roadmap?: string | null;
+}
+
+/** A dashboard's context settings (DashboardContextSettingsDto). */
+export interface DashboardContextSettings {
+  filterBar: DashboardFilterBar;
+  /** Opened without it, the dashboard shows a picker instead of figures. */
+  requires: DashboardParameterName;
+  drillTargets: DashboardDrillTargets;
+  paperSize: DashboardPaperSizeName;
+}
+
+/** PortfolioStates (a plain string on the API, not an enum). */
+export type PortfolioOfficeState = 'Ready' | 'ChooseWorkspace' | 'NoWorkspace' | 'WorkspaceUnavailable';
+
+/** The office workspace the context is for (PortfolioOfficeDto). */
+export interface DashboardOffice {
+  workspaceId: string;
+  title: string;
+  /** Pinned by the dashboard: viewers get no choice. */
+  isPinned: boolean;
+  orgUnitId?: string | null;
+  orgUnitName?: string | null;
+  hasOrgUnit: boolean;
+}
+
+/** One department tab after "All departments": a child unit of the office's root, or "Other" (named after the office workspace). */
+export interface DashboardDepartmentTab {
+  /** The value of `?dept=` / `departmentId`: the unit's id, or `other`. */
+  key: string;
+  name: string;
+  isOther: boolean;
+}
+
+/** One project of the project picker (PortfolioProjectOption). */
+export interface DashboardProjectOption {
+  id: string;
+  code: string;
+  name: string;
+  departmentId?: string | null;
+  departmentName?: string | null;
+  /** Red / Amber / Green; missing = none (not under way). */
+  rag?: string | null;
+}
+
+/**
+ * The context of a data answer (DashboardDataContextDto) — only for a dashboard that shows a filter-bar control or
+ * requires a parameter. A department or project that is unknown, hidden or filtered out is answered alike:
+ * `…Unavailable`, no id, no name.
+ */
+export interface DashboardDataContext {
+  /** "Data as of". */
+  computedAt: string;
+  /** As the address carries it (`thisQuarter` when none was asked for), and its days (yyyy-MM-dd, inclusive). */
+  period: string;
+  periodFrom: string;
+  periodTo: string;
+  officeState: PortfolioOfficeState;
+  officeMessage?: string | null;
+  office?: DashboardOffice | null;
+  departments: DashboardDepartmentTab[];
+  departmentId?: string | null;
+  departmentName?: string | null;
+  departmentUnavailable?: boolean | null;
+  projectId?: string | null;
+  projectCode?: string | null;
+  projectName?: string | null;
+  projectUnavailable?: boolean | null;
+  /** Strategic / Operational; missing = all. */
+  projectType?: string | null;
+  /** Red / Amber / Green; missing = all. */
+  rag?: string | null;
+  /** The required parameter the request lacks (or names unavailable): no widget was computed. */
+  missing?: Exclude<DashboardParameterName, 'none'> | null;
+  /** The project picker — only on a dashboard that requires a project. */
+  projects?: DashboardProjectOption[] | null;
 }
 
 // ── Responses of the widget data routes ──────────────────────────────────────
@@ -166,12 +269,28 @@ export interface DashboardData {
   widgets: WidgetData[];
   /** The workspaces the dashboard covers for the caller, whatever workspace was chosen. */
   workspaces: DashboardWorkspaceOption[];
+  /** WO-2026-12 F-8: only for a dashboard that uses the context. */
+  context?: DashboardDataContext | null;
 }
 
-/** What a dashboard is shown for: the strategy widgets' year and the workspace it is narrowed to. */
-export interface DashboardDataOptions {
+/**
+ * The context values a portfolio widget is narrowed by (WO-2026-12 F-8); every other widget ignores them. The item
+ * routes take them too, without the project (there `projectId` stays the list's own filter).
+ */
+export interface DashboardContextValues {
+  /** A department tab's key: a unit id or `other`. */
+  departmentId?: string;
+  projectType?: string;
+  rag?: string;
+  /** thisMonth / thisQuarter / thisYear / yyyy-MM-dd..yyyy-MM-dd; missing = this quarter. */
+  period?: string;
+}
+
+/** What a dashboard is shown for: the strategy widgets' year, the workspace it is narrowed to and (F-8) its context. */
+export interface DashboardDataOptions extends DashboardContextValues {
   year?: number;
   workspaceId?: string;
+  projectId?: string;
 }
 
 // ── Data of each widget (WidgetDataDtos.cs) ─────────────────────────────────

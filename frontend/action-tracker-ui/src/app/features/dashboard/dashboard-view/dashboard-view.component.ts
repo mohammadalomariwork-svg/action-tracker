@@ -12,7 +12,7 @@ import { showErrorHere } from '../../../core/http/server-reason';
 import { AuthUser } from '../../../core/models/auth.models';
 import { AuthService } from '../../../core/services/auth.service';
 import {
-  DashboardData, DashboardDataOptions, DashboardView, DashboardViewWidget, WidgetState,
+  DashboardContextValues, DashboardData, DashboardDataOptions, DashboardView, DashboardViewWidget, WidgetState,
 } from '../../../models/dashboard-widget.model';
 import { DashboardWidgetService } from '../../../services/dashboard-widget.service';
 import { BreadcrumbComponent, BreadcrumbItem } from '../../../shared/components/breadcrumb/breadcrumb.component';
@@ -23,8 +23,17 @@ import { NewActionLauncher } from '../new-action/new-action-launcher';
 import { DashTabsComponent } from '../shared/dash-tabs.component';
 import { dashboardIcon } from '../shared/dashboard-icon';
 import { DrilldownPanelComponent } from '../shared/drilldown-panel.component';
-import { DrilldownRequest } from '../shared/drilldown.model';
+import { DrilldownRequest, WidgetDrill } from '../shared/drilldown.model';
+import { dayWords, periodLabel } from '../../../shared/utils/dashboard-context.util';
+import {
+  AddressChange, DashboardAddress, addressParams, dashboardBreadcrumb, rawParams, readAddress, sameParams, usesContext,
+  withDepartment, withFilter, withProject, withWorkspace,
+} from './dashboard-address';
 import { DashboardBodyComponent } from './dashboard-body.component';
+import { DashboardFilterBarComponent } from './dashboard-filter-bar.component';
+import { DashboardNavigator } from './dashboard-navigator';
+import { DashboardPickerComponent, pickerKind } from './dashboard-picker.component';
+import { DashboardPrint } from './dashboard-print';
 
 const LOADING: WidgetState<unknown> = { data: null, loading: true, failed: false };
 
@@ -42,9 +51,16 @@ function greeting(): string {
  * `/projects`, `/strategy` lead to the matching standard dashboard.
  *
  * Two requests when a dashboard opens — the user's dashboards with their widgets, then
- * the data of every widget in one — and one when the tab, the year or the workspace
- * changes. What is shown and what can be read is the server's decision: a widget missing
- * from the response is not drawn, and a chosen workspace can only narrow the figures.
+ * the data of every widget in one — and one when the tab, the year, the workspace or (F-8)
+ * a context value changes. What is shown and what can be read is the server's decision: a
+ * widget missing from the response is not drawn, and a chosen workspace or context value can
+ * only narrow the figures.
+ *
+ * WO-2026-12 F-8: what the dashboard is shown for lives in its address (`?ws=&year=&dept=&project=&type=&rag=&period=`
+ * and the client's own `root`), so reloading or sharing it restores the view — for another user with their own
+ * figures. A value that is not one is left out of the address (and said); department, project and drills add a
+ * history entry, the other filters replace it. The filter bar, the pickers, the breadcrumb, the drills between
+ * dashboards and Print follow the dashboard's context settings.
  */
 @Component({
   selector: 'app-dashboard-view',
@@ -52,9 +68,9 @@ function greeting(): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DatePipe, FormsModule, NgTemplateOutlet, RouterLink, BreadcrumbComponent, PageHeaderComponent, DashTabsComponent, DrilldownPanelComponent,
-    NewActionButtonComponent, NewActionDrawerComponent, DashboardBodyComponent,
+    NewActionButtonComponent, NewActionDrawerComponent, DashboardBodyComponent, DashboardFilterBarComponent, DashboardPickerComponent,
   ],
-  providers: [NewActionLauncher],
+  providers: [NewActionLauncher, DashboardNavigator, DashboardPrint],
   templateUrl: './dashboard-view.component.html',
   styleUrl: './dashboard-view.component.scss',
 })
@@ -64,9 +80,13 @@ export class DashboardViewComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector   = inject(Injector);
   private readonly host       = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly route      = inject(ActivatedRoute);
+  readonly navigator          = inject(DashboardNavigator);
+  private readonly printer    = inject(DashboardPrint);
 
   // ── Which dashboard ───────────────────────────────────
-  private readonly address = toSignal(inject(ActivatedRoute).paramMap, { requireSync: true });
+  private readonly address = toSignal(this.route.paramMap, { requireSync: true });
+  private readonly query   = toSignal(this.route.queryParamMap, { requireSync: true });
 
   /** Every dashboard assigned to the user; null until loaded. */
   private readonly mine = signal<readonly DashboardView[] | null>(null);
@@ -96,9 +116,7 @@ export class DashboardViewComponent {
   readonly icon       = dashboardIcon;
   readonly breadcrumb = computed<BreadcrumbItem[]>(() => {
     const dashboard = this.dashboard();
-    return dashboard && !this.isOverview()
-      ? [{ label: 'Dashboard', route: '/dashboard' }, { label: dashboard.name }]
-      : [{ label: 'Dashboard' }];
+    return dashboard ? dashboardBreadcrumb(dashboard, this.tabs(), this.values(), this.context()) : [{ label: 'Dashboard' }];
   });
 
   // ── Greeting (the standard Overview's header) ─────────
@@ -107,19 +125,43 @@ export class DashboardViewComponent {
   readonly today     = new Date();
   readonly firstName = computed(() => this.user()?.displayName?.split(' ')[0] || 'there');
 
-  // ── Controls ──────────────────────────────────────────
+  // ── The address (WO-2026-12 F-8) ──────────────────────
   private readonly thisYear = this.today.getFullYear();
   readonly years     = [this.thisYear - 2, this.thisYear - 1, this.thisYear, this.thisYear + 1];
-  readonly year      = signal(this.thisYear);
   readonly takesYear = computed(() => !!this.dashboard()?.widgets.some(w => w.takesYear));
-  /** '' = all the workspaces the dashboard covers for the user. Starts over on another dashboard. */
-  readonly workspaceId = linkedSignal({ source: () => this.dashboard()?.id, computation: () => '' });
+
+  /** The address as the page uses it: each value as the API takes it, and why any other was left out. */
+  private readonly read = computed(() => {
+    const dashboard = this.dashboard();
+    return dashboard ? readAddress(this.query(), dashboard, this.tabs(), this.years) : null;
+  });
+  readonly values = computed<DashboardAddress>(() => this.read()?.values ?? {});
+
+  /** Values the page left out of the address, each with why; shown until the next change. */
+  readonly addressNotes = linkedSignal<string | undefined, readonly string[]>({ source: () => this.dashboard()?.id, computation: () => [] });
+
+  readonly year = computed(() => this.values().year ? Number(this.values().year) : this.thisYear);
+  /** '' = all the workspaces the dashboard covers for the user. Starts over on another dashboard (its address has none). */
+  readonly workspaceId = computed(() => this.values().ws ?? '');
   readonly workspaces  = computed(() => this.data()?.workspaces ?? []);
 
-  private readonly options = computed<DashboardDataOptions>(() => ({
-    year: this.takesYear() ? this.year() : undefined,
-    workspaceId: this.workspaceId() || undefined,
-  }));
+  readonly settings     = computed(() => this.dashboard()?.context ?? null);
+  readonly usesContext  = computed(() => usesContext(this.settings()));
+
+  private readonly options = computed<DashboardDataOptions>(() => {
+    const v = this.values();
+    return {
+      year: this.takesYear() ? this.year() : undefined,
+      workspaceId: v.ws,
+      departmentId: v.dept, projectId: v.project, projectType: v.type, rag: v.rag, period: v.period,
+    };
+  });
+
+  /** The context values the drawer's lists take (a portfolio widget's list is narrowed as its figure is). */
+  readonly itemContext = computed<DashboardContextValues>(() => {
+    const v = this.values();
+    return { departmentId: v.dept, projectType: v.type, rag: v.rag, period: v.period };
+  });
 
   // ── Data ──────────────────────────────────────────────
   private readonly data = linkedSignal<string | undefined, DashboardData | null>({ source: () => this.dashboard()?.id, computation: () => null });
@@ -156,6 +198,41 @@ export class DashboardViewComponent {
   readonly notes = computed<ReadonlyMap<string, string | null | undefined>>(() =>
     new Map((this.data()?.widgets ?? []).map(w => [w.widgetId, w.note])));
 
+  // ── Context (WO-2026-12 F-8) ──────────────────────────
+  /** The context of the last answer, for a dashboard that uses it. */
+  readonly context = computed(() => this.usesContext() ? this.data()?.context ?? null : null);
+  /** A picker in place of the figures: the dashboard requires a department or project it was not given. */
+  readonly pickerInPlace = computed(() => !this.loading() && !!this.context()?.missing);
+  /** A workspace to choose above the figures: the office is not settled, nothing required is missing. */
+  readonly pickerAbove = computed(() => !this.loading() && !this.context()?.missing && pickerKind(this.context()) === 'office');
+  readonly refreshing = signal(false);
+  /** When the figures on screen were loaded ("Data as of" in print for a dashboard without the context). */
+  private readonly loadedAt = signal<Date | null>(null);
+  readonly asOf = computed(() => this.context()?.computedAt ?? this.loadedAt()?.toISOString() ?? null);
+
+  /** The print header's facts: what the figures are for. */
+  readonly printFacts = computed(() => {
+    const facts: { label: string; value: string }[] = [];
+    const ws = this.workspaceId();
+    const context = this.context();
+    const office = context?.office;
+    if (office?.isPinned) facts.push({ label: 'Workspace', value: office.title });
+    else if (this.workspaces().length > 1 || ws) facts.push({ label: 'Workspace', value: this.workspaces().find(w => w.id === ws)?.title ?? 'All workspaces' });
+    if (this.takesYear()) facts.push({ label: 'Year', value: String(this.year()) });
+    if (context) {
+      if (context.departmentName) facts.push({ label: 'Department', value: context.departmentName });
+      else if (this.settings()?.filterBar.departments) facts.push({ label: 'Department', value: 'All departments' });
+      if (context.projectName) facts.push({ label: 'Project', value: [context.projectCode, context.projectName].filter(Boolean).join(' · ') });
+      if (context.projectType || this.settings()?.filterBar.projectType) facts.push({ label: 'Type', value: context.projectType ?? 'All types' });
+      if (context.rag || this.settings()?.filterBar.rag) facts.push({ label: 'RAG', value: context.rag ?? 'All' });
+      // A named period with its days; a range of days is its days already.
+      const days = `${dayWords(context.periodFrom)} – ${dayWords(context.periodTo)}`;
+      const label = periodLabel(context.period);
+      facts.push({ label: 'Period', value: label === days ? days : `${label} (${days})` });
+    }
+    return facts;
+  });
+
   /** A tab was just chosen (the effect below returns the focus to it). */
   tabPicked = false;
 
@@ -164,14 +241,30 @@ export class DashboardViewComponent {
 
   constructor() {
     this.loadMine();
+    this.navigator.attach({ dashboard: this.dashboard, tabs: this.tabs, values: this.values });
 
     // The old addresses become the dashboard's own.
     effect(() => {
       const dashboard = this.dashboard();
       if (dashboard && this.address().has('systemKey')) {
-        this.router.navigate(['/dashboard', dashboard.id], { replaceUrl: true });
+        const params = addressParams(this.values());
+        untracked(() => this.router.navigate(['/dashboard', dashboard.id], { queryParams: params, replaceUrl: true }));
       }
     });
+
+    // A value the page does not use is left out of the address (with why, when it is not a value at all).
+    effect(() => {
+      const read = this.read();
+      if (!read || this.address().has('systemKey')) return;
+      const clean = addressParams(read.values);
+      if (sameParams(clean, rawParams(this.query()))) return;
+      untracked(() => {
+        if (read.problems.length) this.addressNotes.set(read.problems);
+        this.router.navigate([], { relativeTo: this.route, queryParams: clean, replaceUrl: true });
+      });
+    });
+
+    effect(() => this.printer.setPaper(this.settings()?.paperSize ?? 'a4Landscape'));
 
     effect(() => {
       const wanted = this.wanted();
@@ -200,13 +293,14 @@ export class DashboardViewComponent {
     });
   }
 
-  /** `keep`: the figures on screen stay until the new ones arrive (an action item was created). */
+  /** `keep`: the figures on screen stay until the new ones arrive (an action item was created, Refresh). */
   load(keep = false): void {
     const dashboard = this.dashboard();
     if (!dashboard) return;
     keep &&= !this.loading() && this.failed() === null;   // nothing on screen to keep
     this.request?.unsubscribe();
     this.retrying.set(new Set());
+    this.refreshing.set(keep);
     if (!keep) {
       this.failed.set(null);
       this.loading.set(true);
@@ -216,16 +310,42 @@ export class DashboardViewComponent {
         this.data.set(data);
         this.failed.set(null);
         this.loading.set(false);
+        this.refreshing.set(false);
+        this.loadedAt.set(new Date());
         // The dashboard changed since the list was loaded: take its new layout.
         if (data.widgets.map(w => w.widgetId).join() !== dashboard.widgets.map(w => w.id).join()) this.loadMine();
+        // A workspace in the address that the dashboard does not offer (unknown or hidden alike) is left out.
+        const ws = this.values().ws;
+        if (ws && !data.workspaces.some(w => w.id.toLowerCase() === ws)) {
+          this.addressNotes.set([...this.addressNotes(), 'The workspace in the address is not one this dashboard offers you, so it was left out.']);
+          this.write(withWorkspace(this.values(), null), false);
+        }
       },
       error: (err: HttpErrorResponse) => {
+        this.refreshing.set(false);
         if (keep) return;   // the toast says it; the figures stay
         this.failed.set(showErrorHere(err) ?? '');
         this.loading.set(false);
         if (err.status === 404) this.loadMine();   // not assigned any more
       },
     });
+  }
+
+  // ── Writing the address (WO-2026-12 F-8) ──────────────
+  /** The same dashboard for other values; `clearNotes` = a choice of the user's (the notes about the address go). */
+  write(change: AddressChange, clearNotes = true): void {
+    if (clearNotes) this.addressNotes.set([]);
+    this.router.navigate([], { relativeTo: this.route, queryParams: addressParams(change.values), replaceUrl: !change.push });
+  }
+
+  setWorkspace(id: string): void { this.write(withWorkspace(this.values(), id || null)); }
+  setYear(year: number): void { this.write(withFilter(this.values(), 'year', year === this.thisYear ? null : String(year))); }
+  setDepartment(key: string | null): void { this.write(withDepartment(this.values(), key)); }
+  setProject(id: string | null): void { this.write(withProject(this.values(), id)); }
+  setFilter(key: 'type' | 'rag' | 'period', value: string | null): void { this.write(withFilter(this.values(), key, value)); }
+
+  print(): void {
+    this.printer.print();
   }
 
   /** One widget's "Try again". */
@@ -247,8 +367,12 @@ export class DashboardViewComponent {
   }
 
   // ── Drill-down ────────────────────────────────────────
-  /** A list is narrowed to the chosen workspace, like the figure it explains. */
-  openDrill(request: DrilldownRequest): void {
+  /** A list is narrowed to the chosen workspace, like the figure it explains; a dashboard drill goes through the navigator. */
+  openDrill(request: WidgetDrill): void {
+    if (request.kind === 'dashboard') {
+      this.navigator.open(request);
+      return;
+    }
     const workspaceId = this.workspaceId();
     this.drill.set(request.kind === 'actions' && workspaceId
       ? { ...request, filter: { workspaceId, ...request.filter } }

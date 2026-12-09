@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of } from 'rxjs';
 
 import { showErrorHere } from '../../../core/http/server-reason';
-import { UserGroupSummary } from '../../../models/dashboard-admin.model';
+import { DashboardSummary, UserGroupSummary } from '../../../models/dashboard-admin.model';
 import { PersonOption } from '../../../models/project-people.model';
 import { DashboardAdminService, UserGroupService } from '../../../services/dashboard-admin.service';
 import { WidgetCatalogItem } from '../../../models/dashboard-admin.model';
@@ -17,6 +17,7 @@ export const LOOKUP_NOTES = {
   users: 'Choosing users needs the UserManagement.View permission.',
   groups: 'The groups could not be loaded.',
   workspaces: 'The workspaces could not be loaded.',
+  dashboards: 'The dashboards could not be loaded.',
 } as const;
 
 /**
@@ -24,8 +25,10 @@ export const LOOKUP_NOTES = {
  * `GET /api/roles` (Roles.View — the ids the assignments need), users by search from `GET /api/users`
  * (UserManagement.View; active ones only, as the server accepts), groups from `GET /api/admin/user-groups`
  * (DashboardManagement.View) and workspaces from `GET /api/workspaces` (any signed-in user: exactly the
- * workspaces the server lets this administrator link — archived ones left out). A list whose permission is
- * missing is never requested; its picker is read-only with the reason.
+ * workspaces the server lets this administrator link — archived ones left out) and, for the drill targets (WO-2026-12
+ * F-8), every dashboard from `GET /api/admin/dashboards?includeDeleted=true` (DashboardManagement.View, the builder's
+ * own permission; deleted ones only name a stored target). A list whose permission is missing is never requested; its
+ * picker is read-only with the reason.
  */
 @Injectable()
 export class BuilderLookups {
@@ -34,7 +37,7 @@ export class BuilderLookups {
   private readonly userApi = inject(UserManagementService);
   private readonly groupApi = inject(UserGroupService);
   private readonly workspaceApi = inject(WorkspaceService);
-  private readonly dashboards = inject(DashboardAdminService);
+  private readonly dashboardApi = inject(DashboardAdminService);
 
   readonly canListRoles = this.permissions.hasPermission('Roles', 'View');
   readonly canSearchUsers = this.permissions.hasPermission('UserManagement', 'View');
@@ -46,6 +49,8 @@ export class BuilderLookups {
   readonly workspaces = signal<PersonOption[] | null>(null);
   readonly catalog    = signal<WidgetCatalogItem[] | null>(null);
   readonly catalogFailed = signal<string | null>(null);
+  /** Every dashboard, deleted ones included; null = could not be loaded (or not yet). */
+  readonly dashboards = signal<DashboardSummary[] | null>(null);
 
   load(): void {
     if (this.canListRoles) {
@@ -57,7 +62,9 @@ export class BuilderLookups {
       this.workspaces.set(res?.data
         ? res.data.filter(w => w.isActive).map(w => ({ userId: w.id, fullName: w.title, orgUnitName: w.organizationUnit || null })).sort(byName)
         : null));
-    this.dashboards.catalog().subscribe({
+    this.dashboardApi.list(true).pipe(catchError(err => { showErrorHere(err); return of(null); })).subscribe(list =>
+      this.dashboards.set(list));
+    this.dashboardApi.catalog().subscribe({
       next: list => this.catalog.set(list),
       error: err => this.catalogFailed.set(showErrorHere(err) ?? 'The widget catalogue could not be loaded.'),
     });

@@ -2,8 +2,9 @@ import { dashboardRows } from '../../dashboard/shared/dashboard-rows.util';
 import {
   DashboardDraft, changedParts, cleanText, descriptionProblem, draftFrom, draftProblem, isDirty, layoutRows, moved,
   nameProblem, newWidget, officeFields, previewBody, rowWidths, saveBody, titleProblem, withDashboardLinks,
-  withOfficeWorkspace,
+  withOfficeWorkspace, DEFAULT_CONTEXT, contextFrom, withContext,
 } from './dashboard-draft';
+import { f8 } from '../../../shared/testing/f8-fixtures';
 import { d4 } from './testing/dashboard-admin-fixtures';
 import { f6 } from '../../../shared/testing/f6-fixtures';
 
@@ -161,5 +162,60 @@ describe('dashboard-draft — office workspace (WO-2026-12 F-6)', () => {
     const original = draftFrom(f6().dashboardHiddenPin);
     const replaced = withOfficeWorkspace(original, 'f6000000-0000-4000-8000-000000000002', 'Digital <Services>');
     expect(changedParts(original, replaced).edit).toBeTrue();
+  });
+});
+
+// WO-2026-12 F-8: the context settings — read from the detail, sent with every save (the stored values are no change),
+// and a change of them needs Edit.
+describe('dashboard-draft — context settings (WO-2026-12 F-8)', () => {
+  const D2 = 'f8000000-0000-4000-8000-0000000000d2';
+  const D5 = 'f8000000-0000-4000-8000-0000000000d5';
+  const none = { department: null, project: null, tracker: null, roadmap: null };
+
+  it('reads the settings: every field present, ids in lower case; an older detail without them = the defaults', () => {
+    const draft = draftFrom(f8().detailContext);
+    expect(draft.context.filterBar).toEqual({ departments: true, projectType: true, rag: true, period: true });
+    expect(draft.context.paperSize).toBe('a3Landscape');
+    expect(draft.context.drillTargets.roadmap).toBe(D5);
+    expect(draftFrom(f8().detailDefault).context).toEqual({ ...DEFAULT_CONTEXT, drillTargets: none });
+    const older = d4().detail as unknown as Record<string, unknown>;
+    delete older['context'];
+    expect(draftFrom(older as never).context).toEqual({ ...DEFAULT_CONTEXT, drillTargets: none });
+    expect(contextFrom({ ...DEFAULT_CONTEXT, drillTargets: { tracker: D2.toUpperCase() } }).drillTargets.tracker).toBe(D2);
+  });
+
+  it('every save sends the settings — unchanged, exactly the stored ones (no Edit needed, accepted on a system dashboard)', () => {
+    const draft = draftFrom(f8().detailContext);
+    expect(saveBody(draft, 'v1').context).toEqual(contextFrom(f8().detailContext.context));
+    const system = draftFrom(f8().detailSystem);
+    expect(saveBody(system, 'v1').context).toEqual({ ...DEFAULT_CONTEXT, drillTargets: none });
+    expect(changedParts(system, { ...system, assignments: [] })).toEqual({ edit: false, assign: true });
+  });
+
+  describe('a change needs Edit', () => {
+    const cases: [string, (d: DashboardDraft) => DashboardDraft][] = [
+      ['a filter-bar switch', d => withContext(d, { filterBar: { rag: false } })],
+      ['the required parameter', d => withContext(d, { requires: 'department' })],
+      ['the paper', d => withContext(d, { paperSize: 'a4Landscape' })],
+      ['a drill target', d => withContext(d, { drillTargets: { department: null } })],
+      ['a deleted target replaced', d => withContext(d, { drillTargets: { roadmap: D2 } })],
+    ];
+    for (const [what, change] of cases) {
+      it(what, () => {
+        const original = draftFrom(f8().detailContext);
+        const next = change(original);
+        expect(changedParts(original, next)).toEqual({ edit: true, assign: false });
+        expect(saveBody(next, 'v1').context).toEqual(next.context);
+      });
+    }
+
+    it('the same target in capitals is no change; a part changed keeps the rest', () => {
+      const original = draftFrom(f8().detailContext);
+      expect(isDirty(original, withContext(original, { drillTargets: { roadmap: D5.toUpperCase() } }))).toBeFalse();
+      const next = withContext(original, { filterBar: { period: false } });
+      expect(next.context.filterBar).toEqual({ departments: true, projectType: true, rag: true, period: false });
+      expect(next.context.drillTargets).toEqual(original.context.drillTargets);
+      expect(next.context.paperSize).toBe('a3Landscape');
+    });
   });
 });

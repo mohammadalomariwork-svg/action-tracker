@@ -1,0 +1,135 @@
+# KUmmand Center — Backlog of Work Packages
+
+**Every open package of WO-2026-12, 13, 14 and 15 in one list: order, hours, dependencies, and what can run at the same time**
+
+| Field | Value |
+|---|---|
+| Prepared | 9 December 2026 |
+| Code baseline | commit `5b5d2ba` plus WO-2026-12 F-8 step 1 (built, awaiting the owner's commit; migration `Add_DashboardContextSettings` not yet applied) |
+| Work orders | `WO-2026-12-Executive-Dashboard-Widgets.md` · `WO-2026-13-Outlook-Add-in.md` · `WO-2026-14-MoM-to-Actions.md` · `WO-2026-15-Committee-Inbox-Strategy-Dashboard-Enhancements.md` |
+| Hours | Estimates, not measurements: working hours for one package run by Claude Code in the usual cycle (plan, owner answers, build with tests, report, owner check, commit, migration), from the pace of WO-2026-11 and WO-2026-12. WO-2026-12 and 13 give sizes only; here S = 4–6, M = 8–10, L = 12. Waiting for an owner decision or for another system is not included |
+
+**Update this file when a package is committed** (status column) and when a package is added.
+
+---
+
+## 1. Summary
+
+| Work order | Open packages | Hours |
+|---|---|---|
+| WO-2026-12 — Executive dashboards (F-8 step 2, W-1 … W-6) | 7 | 74 |
+| WO-2026-12 — W-7 Roadmap scenario mode (optional) | 1 | 12 |
+| WO-2026-13 — Outlook add-in (O-1 … O-6) | 6 | 56 |
+| WO-2026-14 — Meeting minutes to actions (MM-1 … MM-6) | 6 | 54 |
+| WO-2026-15 — Committee inbox, strategy links, dashboard and reporting enhancements | 9 | 78 |
+| **Total** | **29** | **274** (262 without W-7) |
+
+| How it is run | Elapsed working hours (without W-7) |
+|---|---|
+| One session, one package after another | about 262 |
+| Two sessions at the same time (Lane A ‖ Lanes B then C) | about 152 |
+| Three sessions at the same time (Lanes A ‖ B ‖ C) | about 110 |
+
+The owner checks, commits and migrates every package, so the owner's time is the real limit: two sessions at once is the practical maximum unless someone else reviews a lane.
+
+---
+
+## 2. Lanes — what can run at the same time
+
+A lane is a chain of packages that change the same files. **Packages in different lanes can run at the same time** (under the rules of Section 4, and except for the pairs in Section 5). Packages in the same lane run one after another, in the order shown.
+
+| Lane | What it changes | Packages, in order | Hours |
+|---|---|---|---|
+| **A — Dashboards** | `DashboardRules.cs`, the dashboard services and providers, `features/dashboard`, the builder | F-8 step 2 → DB-1 → PC-1 → DB-2 → W-1 → W-2 → W-3 → W-4 → W-5 → W-6 → DB-3 → (W-7) | 110 (+12) |
+| **B — Workspaces, actions and projects** | Workspace Settings, project forms and page, My Actions, the action pages, new controllers and tables of their own | ST-1 → CM-1 → CM-2 → ST-2 → RV-1 → MM-1 → MM-2 → MM-3 → MM-4 → MM-5 → MM-6 | 96 |
+| **C — Outlook add-in** | Its own controller, its own task-pane routes, the manifest | O-1 → O-2 → O-3 → O-4 → O-5 → O-6 | 56 |
+
+Why this order:
+
+- **F-8 step 2 first** in Lane A — it is the package in flight in the other session, and DB-1, DB-3 and every W package build on it.
+- **PC-1 before W-1** — the portfolio widgets show completion; building them on its final meaning avoids redoing their figures and fixtures.
+- **ST-1 first** in Lane B — DB-2 (Lane A) and RV-1 need its table, so it must be committed before Lane A reaches DB-2 (it is: ST-1 ends at about hour 10, DB-2 starts at about hour 26).
+- **ST-2 after CM-2** — ST-2 and PC-1 both change the project page; this order keeps them apart in time.
+- **DB-3 at the end of Lane A** — it changes the dashboard page every W package is tested on. It can be moved earlier into a second worktree beside W-2 … W-5 (it touches the page body, not the widgets) if drag and drop is wanted sooner.
+- Lane C can be swapped with the MM chain of Lane B if the Outlook add-in is wanted before the minutes import; neither depends on the other.
+
+---
+
+## 3. The backlog
+
+Status at 9 December 2026. "Runs alongside" names the lanes whose packages may be in progress at the same time.
+
+| # | ID | Package | WO | Lane | Hours | Migration | Depends on | Runs alongside | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| – | F-8 step 1 | Dashboard context — backend | 12 | A | – | `Add_DashboardContextSettings` (pending) | – | – | Built — awaiting commit and migration |
+| 1 | F-8 step 2 | Dashboard context — frontend: filter bar, parameters, breadcrumb, drill targets, print, builder settings | 12 | A | 10 | No | F-8 step 1 committed and migrated | B, C | **Next in the other session** |
+| 2 | DB-1 | Workspace filter on every dashboard | 15 | A | 6 | No | F-8 step 2 | B, C | Queued |
+| 3 | PC-1 | Project completion by working days | 15 | A | 10 | No | – (before W-1) | B, C — not ST-2, not MM-4 | Queued |
+| 4 | DB-2 | Strategy widgets follow the dashboard's workspaces | 15 | A | 8 | No | ST-1, DB-1 | B, C | Queued |
+| 5 | W-1 | Portfolio overview widgets (6) | 12 | A | 12 | None expected | F-6, F-8, PC-1 (trend: F-7) | B, C | Queued |
+| 6 | W-2 | Department view widgets (3) | 12 | A | 8 | None expected | W-1 | B, C | Queued |
+| 7 | W-3 | Project drill-down widgets (7) | 12 | A | 12 | None expected | F-7, F-8 | B, C | Queued |
+| 8 | W-4 | Office action tracker widgets (5) | 12 | A | 12 | None expected | F-5, F-8 | B, C | Queued |
+| 9 | W-5 | Roadmap widgets (3) | 12 | A | 12 | None expected | F-4, F-8 | B, C | Queued |
+| 10 | W-6 | Five system dashboards; office dashboard set | 12 | A | 8 | Seeder rows | W-1 to W-5 | B, C | Queued |
+| 11 | DB-3 | Drag and drop: each user's widget order; draggable lists | 15 | A | 12 | `Add_DashboardUserLayouts` | F-8 step 2 | B, C | Queued |
+| 12 | W-7 | Roadmap scenario mode (optional) | 12 | A | 12 | To be decided in its plan | W-5 | B, C | Optional |
+| 13 | ST-1 | Several strategic plans per workspace; archived rule — backend | 15 | B | 10 | `Add_WorkspaceStrategicPlans` | – | A, C | Queued — can start now |
+| 14 | CM-1 | Committee inbox — backend | 15 | B | 10 | Decided in its plan | Q1 of WO-2026-15 (the table's columns) | A — not O-1 | Queued |
+| 15 | CM-2 | Committee inbox in My Actions | 15 | B | 8 | No | CM-1 | A, C | Queued |
+| 16 | ST-2 | Several strategic plans per workspace — frontend | 15 | B | 8 | No | ST-1 | A (not PC-1), C | Queued |
+| 17 | RV-1 | Reporting views for the chatbot | 15 | B | 6 | Views only | ST-1 | A, C | Queued |
+| 18 | MM-1 | ConverterAPI connection: settings, encrypted key, client | 14 | B | 6 | `Add_DocumentAiConfig` | – | A, C | Queued |
+| 19 | MM-2 | Meeting record and the import pipeline | 14 | B | 12 | `Add_ProjectMeetings` | MM-1; the sample file in the reference folder | A, C | Queued |
+| 20 | MM-3 | Review and convert API | 14 | B | 8 | No | MM-2 | A, C | Queued |
+| 21 | MM-4 | Frontend: settings page; Meetings section and upload | 14 | B | 8 | No | MM-1, MM-2 | A (not PC-1), C | Queued |
+| 22 | MM-5 | Frontend: review and convert; "from meeting" on the action item | 14 | B | 12 | No | MM-3, MM-4 | A, C — not O-5 | Queued |
+| 23 | MM-6 | Hardening, test record with real minutes, deployment notes | 14 | B | 8 | No | MM-5; Q1 and Q16 of WO-2026-14 | A, C | Queued |
+| 24 | O-1 | Outlook: permission, e-mail link, context and targets | 13 | C | 8 | Yes | – (F-5 built) | A — not CM-1 | Queued |
+| 25 | O-2 | Outlook: convert an e-mail into an action item or a project | 13 | C | 8 | No | O-1 | A, B | Queued |
+| 26 | O-3 | Outlook: task-pane shell, manifest, sign-in | 13 | C | 12 | No | O-1 | A, B | Queued |
+| 27 | O-4 | Outlook: pane home and reading the e-mail | 13 | C | 8 | No | O-3 | A, B | Queued |
+| 28 | O-5 | Outlook: convert forms | 13 | C | 12 | No | O-2, O-4 | A, B — not MM-5, not CM-2 | Queued |
+| 29 | O-6 | Outlook: hardening, test record, deployment pack | 13 | C | 8 | No | O-5 | A, B | Queued |
+
+---
+
+## 4. Rules for running two sessions at the same time
+
+Until now every package ran in one working folder, one at a time. Two at once only works under these rules — give them to each session with its package.
+
+1. **Start from a commit.** A second session cannot start while the first has uncommitted work that it would also need. Today that means: commit F-8 step 1 first.
+2. **One folder per session.** Each lane works in its own git worktree on its own branch (for example `lane-a`, `lane-b`), created from the latest commit of the main branch. A session never edits another lane's folder.
+3. **One migration in flight.** EF Core keeps one model snapshot, so two uncommitted migrations collide. A package with a migration (see the Migration column) asks the owner before creating it; the other lanes hold their migrations until it is merged and applied. Order of application = order of merge.
+4. **Merge before the report.** Before its final report a session rebases on the main branch, re-runs the builds and tests, and resolves the shared files — `CLAUDE.md`, `status.md`, `BACKEND_OVERVIEW.md`, `FRONTEND_OVERVIEW.md`, `AppDbContextModelSnapshot.cs`, the permission seeders, `app.routes.ts`. Its documentation entries are added, never rewritten over another lane's.
+5. **Separate ports.** The API runs on 7135 / 5134 and the web app on 4200 for one lane; the second lane uses its own ports and says which. Neither stops the other's processes.
+6. **One database.** Both lanes work on `ActionsCenter` (WO-2026-12 AM-7). Test records carry the lane in their name ("TEST A — …", "TEST B — …") and each session cleans up only its own. A lane never starts its API against the database while another lane's migration is pending for code it does not have — the package texts say what fails.
+7. **Stay in the lane.** If a package finds it must change a file that belongs to another lane (Section 2), it stops and asks.
+
+---
+
+## 5. Pairs that must not run at the same time, although they are in different lanes
+
+| Pair | Why | What to do |
+|---|---|---|
+| CM-1 ↔ O-1 | Both need the list of places where a user may create an action item ("targets") | Whichever starts first builds it as a shared service; the other reuses it. In the order above CM-1 is first |
+| PC-1 ↔ ST-2, PC-1 ↔ MM-4 | All three change the project page | The lane order keeps them apart; if the order changes, keep it so |
+| MM-5 ↔ O-5, CM-2 ↔ O-5 | Each adds a line about the item's origin to the action item page | Finish one before starting the other; the second follows the first one's pattern |
+| Any two packages with a migration | One model snapshot | Rule 3 of Section 4 |
+| Any Lane A package ↔ F-8 step 2 | The same dashboard page and services | Lane A is strictly one at a time until F-8 step 2 is committed |
+
+---
+
+## 6. What must come from the owner or from outside, and by when
+
+| Needed | For | Before |
+|---|---|---|
+| Commit F-8 step 1 and apply `Add_DashboardContextSettings` | Everything in Lane A; any second session | Now |
+| The definition of `CMT_ActionsInbox` — or confirmation that Claude Code may read it read-only — and which column names the person | CM-1 | CM-1's plan |
+| Agreement with the committees system's owner on the notes formats (converted, dismissed) | CM-1, CM-2 | CM-2 goes live |
+| Decision on whose order drag and drop changes (WO-2026-15 Q8) | DB-3 | DB-3's plan |
+| Decision on showing completion and "Actions done" together (Q15) | PC-1 | PC-1's plan |
+| Decision on private workspaces in the chatbot views (Q17); the DBA to create the read-only login | RV-1 | RV-1's plan; go-live |
+| The sample file copied into `Docs/WO-2026-14-MoM-to-Actions/reference/` | MM-2 | MM-2 |
+| The production address of the ConverterAPI; three sample minutes | MM-6 | MM-6 |
+| Outlook: the items of WO-2026-13 Section 3 and AM-1 (redirect URIs on the app registration) | O-3 | O-3's sideload test |

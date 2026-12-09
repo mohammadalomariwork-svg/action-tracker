@@ -114,6 +114,32 @@ export class BuilderPreviewComponent implements AfterViewInit {
   });
 
   readonly hidden = computed(() => (this.result()?.widgets ?? []).filter(w => !w.shown));
+
+  /**
+   * WO-2026-12 F-8: the draft's filter bar, drawn as it opens ("All") — the preview shows every department and project
+   * the administrator sees; viewers narrow it on the dashboard itself. Null = no control switched on.
+   */
+  readonly filterBar = computed(() => {
+    const context = this.draft().context;
+    const bar = context.filterBar;
+    const controls = [
+      bar.departments ? (context.requires === 'department' ? 'Department: chosen by the viewer' : 'Department: All departments') : null,
+      bar.projectType ? 'Type: All types' : null,
+      bar.rag ? 'RAG: All' : null,
+      bar.period ? 'Period: This quarter' : null,
+    ].filter((c): c is string => c !== null);
+    return controls.length ? controls : null;
+  });
+
+  /** What a viewer opens the dashboard with, when it requires something. */
+  readonly requiresNote = computed(() => {
+    const requires = this.draft().context.requires;
+    return requires === 'department'
+      ? 'Viewers open this dashboard for one department: without one they get a list of departments to choose from. The preview counts every department you see.'
+      : requires === 'project'
+        ? 'Viewers open this dashboard for one project: without one they get a list of projects to choose from. The preview counts every project you see.'
+        : null;
+  });
   readonly takesYear = computed(() => this.widgets().some(w => w.takesYear));
 
   constructor() {

@@ -91,6 +91,28 @@ export interface SubItemsDrill extends DrillBase {
 
 export type DrilldownRequest = ActionDrill | RowDrill | MilestonesDrill | KpiDrill | SubItemsDrill;
 
+/** What a dashboard drill opens (WO-2026-12 F-8). */
+export type DashboardDrillTarget = 'department' | 'project' | 'tracker' | 'roadmap';
+
+/**
+ * WO-2026-12 F-8: a figure that opens a dashboard instead of the drawer — handled by the page
+ * (`DashboardNavigator`), never by the drawer. A department opens the dashboard's department target with it, else
+ * filters this dashboard; a project opens the project target with it, else the project page; tracker and roadmap open
+ * their target (a widget offers them only when `DashboardNavigator.canOpen` says so). Each carries the workspace, the
+ * period, the department and the project.
+ */
+export interface DashboardDrill {
+  kind: 'dashboard';
+  target: DashboardDrillTarget;
+  /** A department tab's key (a unit id or `other`). */
+  departmentId?: string;
+  projectId?: string;
+  widget?: WidgetRef;
+}
+
+/** What a widget asks for when a figure is selected: the drawer, or another dashboard. */
+export type WidgetDrill = DrilldownRequest | DashboardDrill;
+
 /** The levels that ask the server through the widget's scoped routes. */
 export function needsWidget(request: DrilldownRequest): boolean {
   return request.kind === 'milestones' || request.kind === 'kpi' || (request.kind === 'actions' && !!request.measure);

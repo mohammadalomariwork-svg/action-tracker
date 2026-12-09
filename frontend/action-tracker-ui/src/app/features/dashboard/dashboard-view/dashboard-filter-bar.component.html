@@ -1,0 +1,82 @@
+<section class="fb" aria-label="Filters">
+  @if (bar().departments && buttons().length > 0) {
+    <div class="fb-depts" role="group" aria-label="Department">
+      @for (b of buttons(); track b.key ?? '*'; let i = $index) {
+        <button type="button" class="fb-dept" [class.fb-dept--on]="b.key === chosenKey()" [attr.aria-pressed]="b.key === chosenKey()"
+                [attr.tabindex]="i === stopIndex() ? 0 : -1" (click)="chooseDepartment(b.key)" (keydown)="onDepartmentKey($event, i)">
+          {{ b.name }}
+        </button>
+      }
+    </div>
+  }
+
+  <div class="fb-row">
+    @if (bar().projectType) {
+      <label class="fb-pick">
+        <span>Type</span>
+        <select id="fb-type" class="form-select form-select-sm" (change)="projectType.emit($any($event.target).value || null)">
+          <option value="" [selected]="!values().type">All types</option>
+          @for (t of types; track t.value) {
+            <option [value]="t.value" [selected]="values().type === t.value">{{ t.label }}</option>
+          }
+        </select>
+      </label>
+    }
+    @if (bar().rag) {
+      <label class="fb-pick">
+        <span>RAG</span>
+        <select id="fb-rag" class="form-select form-select-sm" (change)="rag.emit($any($event.target).value || null)">
+          <option value="" [selected]="!values().rag">All</option>
+          @for (r of rags; track r) {
+            <option [value]="r" [selected]="values().rag === r">{{ r }}</option>
+          }
+        </select>
+      </label>
+    }
+    @if (bar().period) {
+      <label class="fb-pick">
+        <span>Period</span>
+        <select id="fb-period" class="form-select form-select-sm" (change)="choosePeriod($any($event.target).value)"
+                aria-describedby="fb-period-days">
+          @for (p of namedPeriods; track p) {
+            <option [value]="p" [selected]="periodChoice() === p">{{ periodLabel[p] }}</option>
+          }
+          <option value="custom" [selected]="periodChoice() === 'custom'">Range of days…</option>
+        </select>
+      </label>
+      @if (periodChoice() === 'custom') {
+        <form class="fb-range" (submit)="$event.preventDefault(); applyRange()" aria-label="Range of days">
+          <label class="fb-pick">
+            <span>From</span>
+            <input id="fb-from" type="date" class="form-control form-control-sm" [value]="rangeFrom()"
+                   (input)="rangeFrom.set($any($event.target).value)" [attr.aria-invalid]="rangeError() ? 'true' : null"
+                   aria-describedby="fb-range-error" />
+          </label>
+          <label class="fb-pick">
+            <span>To</span>
+            <input id="fb-to" type="date" class="form-control form-control-sm" [value]="rangeTo()"
+                   (input)="rangeTo.set($any($event.target).value)" [attr.aria-invalid]="rangeError() ? 'true' : null"
+                   aria-describedby="fb-range-error" />
+          </label>
+          <button type="submit" class="btn btn-sm btn-outline-primary">Apply</button>
+          <p class="fb-error" id="fb-range-error" role="alert">@if (rangeError(); as e) { {{ e }} }</p>
+        </form>
+      }
+      @if (periodDays()) { <span class="fb-days" id="fb-period-days">{{ periodDays() }}</span> }
+    }
+
+    <span class="fb-asof">
+      @if (context(); as c) {
+        Data as of <time [attr.datetime]="c.computedAt">{{ c.computedAt | date:'d MMM y, HH:mm' }}</time>
+      }
+    </span>
+    <button type="button" id="fb-refresh" class="btn btn-sm btn-outline-secondary" (click)="refresh.emit()" [disabled]="refreshing()">
+      @if (refreshing()) {
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+      } @else {
+        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+      }
+      Refresh
+    </button>
+  </div>
+</section>

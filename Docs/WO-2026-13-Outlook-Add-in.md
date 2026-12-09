@@ -247,7 +247,13 @@ Outlook on mobile; compose-mode commands; event-based activation; reading the ma
 
 **Decided — the database (owner, 7 December 2026; replaces Section 6.3's production rule, the matching stop condition and the open point below):** `ActionsCenter` is not in real production use yet and is the working database. Sideload and manual testing use it directly; migrations are applied to it per package with the before / after comparison, additive only. Automated tests keep their own databases. Test records are named "TEST — …", listed in the report and soft-deleted afterwards. The database holds about 1,690 real user accounts: a test conversion must not assign, add or notify anyone but the owner and the developers. To be revisited when the application goes into real use. O-6's test record is therefore run against this database.
 
-*Superseded by the decision above:* the database behind localhost. The development API is connected to production `ActionsCenter` (close-out, owner action 8). Sideload testing creates real action items and projects, and Section 6.3 forbids that in production. Before O-3's first sideload test one of these is needed, and Claude Code stops to ask which:
+*Superseded by the decision above:* the database behind localhost.
+
+### AM-2 — Fast-track rules (owner, 9 December 2026)
+
+Every package of this work order is run under `Docs/Fast-Track-to-18-Dec.md`. It replaces Section 1's plan-and-wait cycle (O-3 keeps a one-page plan), the per-package live run except where it names one, and the rule-removal checks for wording and styling. Where it differs from Sections 1, 6 and 7 of this file, it wins. Scope and acceptance points are unchanged.
+
+Baseline changes since this file was written: `ActionItem.Source` exists (WO-2026-12 F-5), so O-1 builds no source column; adding an action item to a project is allowed on Draft, Active and On Hold projects; KUmmand Center's Hangfire has its own schema (`HangFireKUmmand`). The development API is connected to production `ActionsCenter` (close-out, owner action 8). Sideload testing creates real action items and projects, and Section 6.3 forbids that in production. Before O-3's first sideload test one of these is needed, and Claude Code stops to ask which:
 
 1. a non-production database for development (preferred; also closes owner action 8), or
 2. the owner's explicit permission to test in production inside **one named private test workspace**, with every record created there listed in the test record and soft-deleted afterwards.

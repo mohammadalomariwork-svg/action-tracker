@@ -123,7 +123,7 @@ describe('Dashboard widgets (WO-2026-11 D-2)', () => {
     it('an action list carries the widget, so the drawer uses its scoped route', () => {
       const f = create('actions.stats', loaded('actions.stats'), { widgetRef: ref });
       const got: DrilldownRequest[] = [];
-      f.componentInstance.drill.subscribe(r => got.push(r));
+      f.componentInstance.drill.subscribe(r => got.push(r as DrilldownRequest));
       (f.nativeElement.querySelector('app-dash-stat button') as HTMLButtonElement).click();
       expect(got[0]).toEqual(jasmine.objectContaining({ kind: 'actions', filter: {}, widget: ref }));
     });
@@ -131,7 +131,7 @@ describe('Dashboard widgets (WO-2026-11 D-2)', () => {
     it('without a ref an action list has none', () => {
       const f = create('actions.stats', loaded('actions.stats'));
       const got: DrilldownRequest[] = [];
-      f.componentInstance.drill.subscribe(r => got.push(r));
+      f.componentInstance.drill.subscribe(r => got.push(r as DrilldownRequest));
       (f.nativeElement.querySelector('app-dash-stat button') as HTMLButtonElement).click();
       expect('widget' in got[0]).toBeFalse();
     });
@@ -139,7 +139,7 @@ describe('Dashboard widgets (WO-2026-11 D-2)', () => {
     it('rows built from the widget\'s own data carry it too (WO-2026-11 D-5): their deeper levels use its routes', () => {
       const f = create('projects.stats', loaded('projects.stats'), { widgetRef: ref });
       const got: DrilldownRequest[] = [];
-      f.componentInstance.drill.subscribe(r => got.push(r));
+      f.componentInstance.drill.subscribe(r => got.push(r as DrilldownRequest));
       (f.nativeElement.querySelector('app-dash-stat button') as HTMLButtonElement).click();
       expect(got[0].kind).toBe('rows');
       expect(got[0].widget).toEqual(ref);
@@ -182,7 +182,7 @@ describe('Dashboard widgets (WO-2026-11 D-2)', () => {
     function drills(key: WidgetKey, click: (el: HTMLElement) => void): DrilldownRequest[] {
       const f = create(key, loaded(key));
       const got: DrilldownRequest[] = [];
-      f.componentInstance.drill.subscribe(r => got.push(r));
+      f.componentInstance.drill.subscribe(r => got.push(r as DrilldownRequest));
       click(f.nativeElement);
       return got;
     }

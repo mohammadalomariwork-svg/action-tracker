@@ -6,7 +6,7 @@ import {
   DashboardDefinitionWidget, DashboardDetail, DashboardDraftBody, DashboardPreviewRequest, DashboardTargetInput,
   DashboardTargetTypeName, DashboardTargetView, SaveDashboardDefinition, WidgetCatalogItem, WidgetCategoryName,
 } from '../../../models/dashboard-admin.model';
-import { WidgetSettingValues } from '../../../models/dashboard-widget.model';
+import { DashboardContextSettings, WidgetSettingValues } from '../../../models/dashboard-widget.model';
 import { DashboardRow, dashboardRows } from '../../dashboard/shared/dashboard-rows.util';
 
 /** How the server's 409 for a stale version begins (DashboardVersion.Conflict). */
@@ -71,6 +71,47 @@ export interface DashboardDraft {
   assignments: DraftTarget[];
   widgets: DraftWidget[];
   office: OfficePin;
+  /** WO-2026-12 F-8: the context settings (filter bar, required parameter, drill targets, paper). */
+  context: DashboardContextSettings;
+}
+
+/** The settings of a dashboard that has none (DashboardContextSettingsDto's defaults). */
+export const DEFAULT_CONTEXT: DashboardContextSettings = {
+  filterBar: { departments: false, projectType: false, rag: false, period: false },
+  requires: 'none',
+  drillTargets: {},
+  paperSize: 'a4Landscape',
+};
+
+/** A copy of `settings` with every field present and the target ids in lower case (null = none). */
+export function contextFrom(settings: DashboardContextSettings | null | undefined): DashboardContextSettings {
+  const s = settings ?? DEFAULT_CONTEXT;
+  const id = (value: string | null | undefined) => value ? value.toLowerCase() : null;
+  return {
+    filterBar: { ...DEFAULT_CONTEXT.filterBar, ...s.filterBar },
+    requires: s.requires ?? 'none',
+    drillTargets: {
+      department: id(s.drillTargets?.department), project: id(s.drillTargets?.project),
+      tracker: id(s.drillTargets?.tracker), roadmap: id(s.drillTargets?.roadmap),
+    },
+    paperSize: s.paperSize ?? 'a4Landscape',
+  };
+}
+
+/** The draft with other context settings (a part of them). */
+export function withContext(draft: DashboardDraft, change: Partial<Omit<DashboardContextSettings, 'filterBar' | 'drillTargets'>> & {
+  filterBar?: Partial<DashboardContextSettings['filterBar']>;
+  drillTargets?: Partial<DashboardContextSettings['drillTargets']>;
+}): DashboardDraft {
+  const c = draft.context;
+  return {
+    ...draft,
+    context: contextFrom({
+      ...c, ...change,
+      filterBar: { ...c.filterBar, ...change.filterBar },
+      drillTargets: { ...c.drillTargets, ...change.drillTargets },
+    }),
+  };
 }
 
 const target = (t: DashboardTargetView): DraftTarget => ({
@@ -89,6 +130,7 @@ export function draftFrom(d: DashboardDetail): DashboardDraft {
     hiddenWorkspaceCount: d.hiddenWorkspaceCount,
     assignments: d.assignments.map(target),
     office: { id: d.officeWorkspaceId ?? null, title: d.officeWorkspaceTitle ?? null, hidden: !!d.officeWorkspaceHidden },
+    context: contextFrom(d.context),
     widgets: [...d.widgets].sort((a, b) => a.sortOrder - b.sortOrder).map(w => ({
       uid: w.id, id: w.id, widgetKey: w.widgetKey, title: w.title ?? '', colSpan: w.colSpan,
       settings: { ...(w.settings ?? {}) }, isVisible: w.isVisible,
@@ -183,6 +225,8 @@ function body(draft: DashboardDraft): DashboardDraftBody {
       isVisible: w.isVisible, workspaceIds: [...w.workspaceIds], audience: w.audience.map(targetInput),
     })),
     ...officeFields(draft.office),
+    // Always sent: the stored values are no change on the server (no Edit needed, accepted on a system dashboard).
+    context: contextFrom(draft.context),
   };
 }
 
@@ -209,6 +253,7 @@ function parts(draft: DashboardDraft) {
     active: draft.isActive,
     links: JSON.stringify(sorted(draft.workspaceIds)),
     office: JSON.stringify([draft.office.hidden, (draft.office.id ?? '').toLowerCase()]),
+    context: JSON.stringify(contextFrom(draft.context)),
     assignments: JSON.stringify(targetKeys(draft.assignments)),
     layout: JSON.stringify(draft.widgets.map(w => [
       w.id ?? w.uid, w.widgetKey, cleanText(w.title), w.colSpan, settingsKey(w.settings), w.isVisible, sorted(w.workspaceIds),
@@ -219,8 +264,9 @@ function parts(draft: DashboardDraft) {
 
 /**
  * Which permissions the changes from `original` to `draft` need — the server's split: details, the active flag,
- * links, the office workspace (F-6) and the layout need Edit; assignments and widget audiences need Assign. A removed widget takes its audience
- * with it (Edit only); a new widget with an audience needs Assign too.
+ * links, the office workspace (F-6), the context settings (F-8) and the layout need Edit; assignments and widget
+ * audiences need Assign. A removed widget takes its audience with it (Edit only); a new widget with an audience needs
+ * Assign too.
  */
 export function changedParts(original: DashboardDraft, draft: DashboardDraft): { edit: boolean; assign: boolean } {
   const a = parts(original);
@@ -232,7 +278,8 @@ export function changedParts(original: DashboardDraft, draft: DashboardDraft): {
     return was === undefined ? w.audience.length > 0 : was !== now;
   });
   return {
-    edit: a.details !== b.details || a.active !== b.active || a.links !== b.links || a.office !== b.office || a.layout !== b.layout,
+    edit: a.details !== b.details || a.active !== b.active || a.links !== b.links || a.office !== b.office
+      || a.context !== b.context || a.layout !== b.layout,
     assign: a.assignments !== b.assignments || audience,
   };
 }

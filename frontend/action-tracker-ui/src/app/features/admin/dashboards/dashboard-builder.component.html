@@ -176,6 +176,68 @@
         }
       </section>
 
+      <!-- ── Filter bar, drill-down and print (WO-2026-12 F-8) ── -->
+      <section class="db-card" aria-labelledby="db-context-title">
+        <h2 class="db-card__title" id="db-context-title">Filter bar, drill-down and print</h2>
+        <p class="db-lead">What viewers can narrow the figures by, what the dashboard must be opened with, where its departments and projects lead, and the paper it prints on. The filters narrow only the executive portfolio widgets; every other widget ignores them.</p>
+        @if (shapeNote(); as n) { <p class="db-locked"><i class="bi bi-lock" aria-hidden="true"></i> {{ n }}</p> }
+        <div class="db-context">
+          <fieldset class="db-field db-context__bar">
+            <legend class="form-label">Filter bar</legend>
+            @for (f of filterSwitches; track f.key) {
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" [id]="'db-fb-' + f.key" [checked]="d.context.filterBar[f.key]"
+                       [disabled]="!canShape()" (change)="setFilterSwitch(f.key, $any($event.target).checked)" />
+                <label class="form-check-label" [for]="'db-fb-' + f.key">{{ f.label }}</label>
+              </div>
+            }
+            <p class="db-hint">Each control switched on is shown above the figures. With a control on or a required parameter, "Data as of" and Refresh are shown too.</p>
+          </fieldset>
+          <div class="db-field">
+            <label class="form-label" for="db-requires">Opened with</label>
+            <select id="db-requires" class="form-select form-select-sm" [disabled]="!canShape()"
+                    (change)="setRequires($any($event.target).value)" aria-describedby="db-requires-hint">
+              <option value="none" [selected]="d.context.requires === 'none'">Nothing — all departments</option>
+              <option value="department" [selected]="d.context.requires === 'department'">A department</option>
+              <option value="project" [selected]="d.context.requires === 'project'">A project</option>
+            </select>
+            <p class="db-hint" id="db-requires-hint">Opened without it, viewers get a list to choose from instead of figures.</p>
+          </div>
+          <div class="db-field">
+            <label class="form-label" for="db-paper">Prints on</label>
+            <select id="db-paper" class="form-select form-select-sm" [disabled]="!canShape()" (change)="setPaper($any($event.target).value)">
+              <option value="a4Landscape" [selected]="d.context.paperSize === 'a4Landscape'">A4 landscape</option>
+              <option value="a3Landscape" [selected]="d.context.paperSize === 'a3Landscape'">A3 landscape</option>
+            </select>
+            <p class="db-hint">Printed in light colours, whatever the viewer's theme.</p>
+          </div>
+          @for (t of drillTargets; track t.key) {
+            <div class="db-field">
+              <label class="form-label" [for]="'db-drill-' + t.key">{{ t.label }}</label>
+              <select [id]="'db-drill-' + t.key" class="form-select form-select-sm" [disabled]="!canShape() || lookups.dashboards() === null"
+                      (change)="setDrillTarget(t.key, $any($event.target).value)" [attr.aria-describedby]="'db-drill-' + t.key + '-hint'">
+                <option value="" [selected]="!d.context.drillTargets[t.key]">{{ t.none }}</option>
+                @if (deadTargets()[t.key]; as dead) {
+                  <option [value]="dead.id" selected>{{ dead.label }}</option>
+                }
+                @for (o of targetOptions(); track o.id) {
+                  <option [value]="o.id" [selected]="o.id === d.context.drillTargets[t.key]">{{ o.label }}</option>
+                }
+              </select>
+              <p class="db-hint" [id]="'db-drill-' + t.key + '-hint'">
+                @if (lookups.dashboards() === null && canShape()) {
+                  The dashboards could not be loaded.
+                } @else if (deadTargets()[t.key]) {
+                  That dashboard is gone: viewers get the fall-back until you choose another.
+                } @else {
+                  {{ t.hint }}
+                }
+              </p>
+            </div>
+          }
+        </div>
+      </section>
+
       <!-- ── Layout ──────────────────────────────────────────── -->
       <section class="db-card" aria-labelledby="db-layout-title">
         <h2 class="db-card__title" id="db-layout-title">Layout</h2>

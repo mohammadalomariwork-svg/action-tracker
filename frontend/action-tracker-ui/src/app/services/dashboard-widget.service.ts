@@ -7,8 +7,8 @@ import { ApiResponse, PagedResult } from '../core/models/api-response.model';
 import { ActionItem, ActionItemFilter } from '../core/models/action-item.model';
 import { actionItemFilterParams } from '../core/services/action-item.service';
 import {
-  ActionItemStatusCount, DashboardData, DashboardDataOptions, DashboardView, DrillKpiMeasures, DrillProjectMilestones,
-  StaffMeasure, WidgetData, WidgetRef,
+  ActionItemStatusCount, DashboardContextValues, DashboardData, DashboardDataOptions, DashboardView, DrillKpiMeasures,
+  DrillProjectMilestones, StaffMeasure, WidgetData, WidgetRef,
 } from '../models/dashboard-widget.model';
 
 /**
@@ -43,20 +43,24 @@ export class DashboardWidgetService {
   /**
    * The action items behind a widget's figure: the filter of GET /api/action-items
    * (`mine` = the caller's own, as /my-actions) under the widget's scope; the filter's
-   * `workspaceId` narrows it as `options.workspaceId` narrows the data.
+   * `workspaceId` narrows it as `options.workspaceId` narrows the data. WO-2026-12 F-8: `context` = the dashboard's
+   * department, type, RAG and period — a portfolio widget's list is narrowed as its figure is; every other widget
+   * ignores them.
    */
-  getItems(ref: WidgetRef, filter: ActionItemFilter, mine: boolean, measure?: StaffMeasure): Observable<ApiResponse<PagedResult<ActionItem>>> {
+  getItems(ref: WidgetRef, filter: ActionItemFilter, mine: boolean, measure?: StaffMeasure, context: DashboardContextValues = {})
+    : Observable<ApiResponse<PagedResult<ActionItem>>> {
     return this.http.get<ApiResponse<PagedResult<ActionItem>>>(
-      `${this.apiUrl}/${ref.dashboardId}/widgets/${ref.widgetId}/items`, { params: itemParams(filter, mine, measure) });
+      `${this.apiUrl}/${ref.dashboardId}/widgets/${ref.widgetId}/items`, { params: itemParams(filter, mine, measure, context) });
   }
 
   /**
    * WO-2026-11 D-5: the rows of {@link getItems} for the same filter counted per status, in status
    * order (statuses with none left out) — the group headers of a "by status" list.
    */
-  getStatusCounts(ref: WidgetRef, filter: ActionItemFilter, mine: boolean, measure?: StaffMeasure): Observable<ActionItemStatusCount[]> {
+  getStatusCounts(ref: WidgetRef, filter: ActionItemFilter, mine: boolean, measure?: StaffMeasure, context: DashboardContextValues = {})
+    : Observable<ActionItemStatusCount[]> {
     return this.http.get<ApiResponse<ActionItemStatusCount[]>>(
-      `${this.apiUrl}/${ref.dashboardId}/widgets/${ref.widgetId}/items/status-counts`, { params: itemParams(filter, mine, measure) })
+      `${this.apiUrl}/${ref.dashboardId}/widgets/${ref.widgetId}/items/status-counts`, { params: itemParams(filter, mine, measure, context) })
       .pipe(map(r => r.data ?? []));
   }
 
@@ -76,16 +80,26 @@ export class DashboardWidgetService {
   }
 }
 
-function itemParams(filter: ActionItemFilter, mine: boolean, measure?: StaffMeasure): HttpParams {
+function itemParams(filter: ActionItemFilter, mine: boolean, measure: StaffMeasure | undefined, context: DashboardContextValues): HttpParams {
   let params = actionItemFilterParams(filter);
   if (mine) params = params.set('mine', true);
   if (measure) params = params.set('measure', measure);
-  return params;
+  return contextParams(params, context);
 }
 
-function dataParams({ year, workspaceId }: DashboardDataOptions): HttpParams {
+function dataParams({ year, workspaceId, projectId, ...context }: DashboardDataOptions): HttpParams {
   let params = new HttpParams();
   if (year != null) params = params.set('year', year);
   if (workspaceId) params = params.set('workspaceId', workspaceId);
+  if (projectId) params = params.set('projectId', projectId);
+  return contextParams(params, context);
+}
+
+/** WO-2026-12 F-8: the context values that are set, under the API's names. */
+function contextParams(params: HttpParams, { departmentId, projectType, rag, period }: DashboardContextValues): HttpParams {
+  if (departmentId) params = params.set('departmentId', departmentId);
+  if (projectType) params = params.set('projectType', projectType);
+  if (rag) params = params.set('rag', rag);
+  if (period) params = params.set('period', period);
   return params;
 }

@@ -89,6 +89,7 @@ describe('DashboardViewComponent (WO-2026-11 D-3)', () => {
     expect(el().querySelectorAll('.ds__skel, .chart-skel, .sk-row').length).withContext('each widget shows it is loading').toBeGreaterThan(3);
     await answer(OVERVIEW);
     expect(TestBed.inject(Router).url).toBe('/dashboard');
+    expect(text('.breadcrumb-item')).toEqual(['Home', 'Dashboard']);
     expect(text('h1')[0]).toMatch(/^Good (morning|afternoon|evening), Sara! /);
     expect(tabs()).toEqual(['Overview*', 'Action Items', 'Deans']);
     expect(text('.dp__title')).toEqual(['My Actions', 'Team Activity', 'Recent Items']);
@@ -227,10 +228,33 @@ describe('DashboardViewComponent (WO-2026-11 D-3)', () => {
       await answer(CUSTOM);
       expect(el().querySelector('select')).withContext('no widget takes a year').toBeNull();
     });
+
+    it('WO-2026-12 F-8: lives in the address — another year is written there, the current one is not', async () => {
+      const year = new Date().getFullYear();
+      await open(`/dashboard/${STRATEGY.id}?year=${year - 1}`, [STRATEGY]);
+      await answer(STRATEGY, {}, `?year=${year - 1}`);
+      expect(el().querySelector<HTMLSelectElement>('select[aria-label^="Year"]')!.selectedOptions[0].textContent!.trim()).toBe(String(year - 1));
+      await choose('Year', String(year));
+      await answer(STRATEGY, {}, `?year=${year}`);
+      expect(TestBed.inject(Router).url).toBe(`/dashboard/${STRATEGY.id}`);
+      await choose('Year', String(year + 1));
+      await answer(STRATEGY, {}, `?year=${year + 1}`);
+      expect(TestBed.inject(Router).url).toBe(`/dashboard/${STRATEGY.id}?year=${year + 1}`);
+    });
+
+    it('WO-2026-12 F-8: a year the dashboard does not offer is left out, and said', async () => {
+      const year = new Date().getFullYear();
+      await open(`/dashboard/${STRATEGY.id}?year=1999`, [STRATEGY]);
+      await answer(STRATEGY, {}, `?year=${year}`);
+      expect(TestBed.inject(Router).url).toBe(`/dashboard/${STRATEGY.id}`);
+      expect(text('.dash-note')).toEqual(['"1999" is not a year this dashboard offers.']);
+    });
   });
 
   describe('the workspace', () => {
-    const workspaces: DashboardWorkspaceOption[] = [{ id: 'A', title: 'Library' }, { id: 'B', title: 'Finance' }];
+    const WA = 'd3000000-0000-4000-8000-0000000000a1';
+    const WB = 'd3000000-0000-4000-8000-0000000000b1';
+    const workspaces: DashboardWorkspaceOption[] = [{ id: WA, title: 'Library' }, { id: WB, title: 'Finance' }];
 
     it('is offered only when the dashboard covers more than one', async () => {
       await open('/dashboard', [CUSTOM]);
@@ -242,13 +266,13 @@ describe('DashboardViewComponent (WO-2026-11 D-3)', () => {
       await open('/dashboard', [CUSTOM, ACTIONS]);
       await answer(CUSTOM, { workspaces });
       await choose('Workspace', 'Finance');
-      await answer(CUSTOM, { workspaces }, '?workspaceId=B');
-      expect(el().querySelector<HTMLSelectElement>('select')!.value).toBe('B');
+      await answer(CUSTOM, { workspaces }, `?workspaceId=${WB}`);
+      expect(el().querySelector<HTMLSelectElement>('select')!.value).toBe(WB);
 
       el().querySelector<HTMLElement>('.rb-row')!.click();
       await render();
       const list = one(/\/widgets\/w-actions\.by-tag\/items\?/);
-      expect(list.request.params.get('workspaceId')).toBe('B');
+      expect(list.request.params.get('workspaceId')).toBe(WB);
       list.flush({ success: true, data: { items: [], totalCount: 0 } });
 
       (el().querySelectorAll('app-dash-tabs a')[1] as HTMLElement).click();
@@ -262,7 +286,7 @@ describe('DashboardViewComponent (WO-2026-11 D-3)', () => {
       await open('/dashboard', [ACTIONS]);
       await answer(ACTIONS, { workspaces });
       await choose('Workspace', 'Finance');
-      await answer(ACTIONS, { workspaces }, '?workspaceId=B');
+      await answer(ACTIONS, { workspaces }, `?workspaceId=${WB}`);
       el().querySelector<HTMLElement>('.rb-row')!.click();
       await render();
       const list = one(/\/items\?/);

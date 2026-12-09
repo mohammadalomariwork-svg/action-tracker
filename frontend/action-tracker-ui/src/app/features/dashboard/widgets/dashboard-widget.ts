@@ -5,13 +5,13 @@ import { ThemeService } from '../../../services/theme.service';
 import {
   WidgetKey, WidgetRef, WidgetSettingValues, WidgetState,
 } from '../../../models/dashboard-widget.model';
-import { DrilldownRequest } from '../shared/drilldown.model';
+import { WidgetDrill } from '../shared/drilldown.model';
 import { settingValue } from './widget-catalog';
 import { isWidgetEmpty } from './widget-empty';
 
 /**
  * Base of every dashboard widget (WO-2026-11 D-2). A widget draws one catalogue key
- * from a {@link WidgetState} and its settings, and emits a DrilldownRequest when a
+ * from a {@link WidgetState} and its settings, and emits a drill (WidgetDrill: the drawer, or since F-8 another dashboard) when a
  * figure, segment or row is selected; the page hosts the drill-down drawer.
  *
  * - The data never comes from the widget itself: DashboardViewComponent loads a whole
@@ -34,7 +34,7 @@ export abstract class DashboardWidget<T> {
   /** The stored widget this one is. */
   readonly widgetRef = input<WidgetRef | null>(null);
 
-  readonly drill = output<DrilldownRequest>();
+  readonly drill = output<WidgetDrill>();
   /** "Try again" after a failure — the host reloads the data. */
   readonly retry = output<void>();
 
@@ -67,7 +67,7 @@ export abstract class DashboardWidget<T> {
    * Opens a drill-down. A stored widget's levels go through its scoped routes: its action lists
    * and (WO-2026-11 D-5) the deeper levels its rows open.
    */
-  protected open(request: DrilldownRequest): void {
+  protected open(request: WidgetDrill): void {
     const ref = this.widgetRef();
     this.drill.emit(ref ? { ...request, widget: ref } : request);
   }

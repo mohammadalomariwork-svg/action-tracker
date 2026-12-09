@@ -1,0 +1,1079 @@
+{
+  "viewPortfolio": {
+    "widgets": [
+      {
+        "id": "f8000000-0000-4000-8000-0d1000000001",
+        "widgetKey": "actions.stats",
+        "category": "tasks",
+        "title": "Action item stats",
+        "takesYear": false,
+        "colSpan": 3,
+        "sortOrder": 1,
+        "settings": {}
+      },
+      {
+        "id": "f8000000-0000-4000-8000-0d1000000002",
+        "widgetKey": "actions.by-priority",
+        "category": "tasks",
+        "title": "By priority",
+        "takesYear": false,
+        "colSpan": 1,
+        "sortOrder": 2,
+        "settings": {}
+      }
+    ],
+    "context": {
+      "filterBar": {
+        "departments": true,
+        "projectType": true,
+        "rag": true,
+        "period": true
+      },
+      "requires": "none",
+      "drillTargets": {
+        "department": "f8000000-0000-4000-8000-0000000000d2",
+        "project": "f8000000-0000-4000-8000-0000000000d3",
+        "tracker": "f8000000-0000-4000-8000-0000000000d4"
+      },
+      "paperSize": "a3Landscape"
+    },
+    "id": "f8000000-0000-4000-8000-0000000000d1",
+    "name": "Office portfolio",
+    "description": "About Office portfolio",
+    "isSystem": false,
+    "sortOrder": 6,
+    "assignedVia": "role"
+  },
+  "viewDepartment": {
+    "widgets": [
+      {
+        "id": "f8000000-0000-4000-8000-0d2000000001",
+        "widgetKey": "actions.stats",
+        "category": "tasks",
+        "title": "Action item stats",
+        "takesYear": false,
+        "colSpan": 3,
+        "sortOrder": 1,
+        "settings": {}
+      },
+      {
+        "id": "f8000000-0000-4000-8000-0d2000000002",
+        "widgetKey": "actions.by-priority",
+        "category": "tasks",
+        "title": "By priority",
+        "takesYear": false,
+        "colSpan": 1,
+        "sortOrder": 2,
+        "settings": {}
+      }
+    ],
+    "context": {
+      "filterBar": {
+        "departments": true,
+        "projectType": false,
+        "rag": false,
+        "period": true
+      },
+      "requires": "department",
+      "drillTargets": {
+        "project": "f8000000-0000-4000-8000-0000000000d3",
+        "tracker": "f8000000-0000-4000-8000-0000000000d4"
+      },
+      "paperSize": "a4Landscape"
+    },
+    "id": "f8000000-0000-4000-8000-0000000000d2",
+    "name": "Department view",
+    "description": "About Department view",
+    "isSystem": false,
+    "sortOrder": 7,
+    "assignedVia": "role"
+  },
+  "viewProject": {
+    "widgets": [
+      {
+        "id": "f8000000-0000-4000-8000-0d3000000001",
+        "widgetKey": "actions.stats",
+        "category": "tasks",
+        "title": "Action item stats",
+        "takesYear": false,
+        "colSpan": 3,
+        "sortOrder": 1,
+        "settings": {}
+      },
+      {
+        "id": "f8000000-0000-4000-8000-0d3000000002",
+        "widgetKey": "actions.by-priority",
+        "category": "tasks",
+        "title": "By priority",
+        "takesYear": false,
+        "colSpan": 1,
+        "sortOrder": 2,
+        "settings": {}
+      }
+    ],
+    "context": {
+      "filterBar": {
+        "departments": false,
+        "projectType": false,
+        "rag": true,
+        "period": false
+      },
+      "requires": "project",
+      "drillTargets": {
+        "tracker": "f8000000-0000-4000-8000-0000000000d4"
+      },
+      "paperSize": "a4Landscape"
+    },
+    "id": "f8000000-0000-4000-8000-0000000000d3",
+    "name": "Project view",
+    "description": "About Project view",
+    "isSystem": false,
+    "sortOrder": 8,
+    "assignedVia": "role"
+  },
+  "viewTracker": {
+    "widgets": [
+      {
+        "id": "f8000000-0000-4000-8000-0d4000000001",
+        "widgetKey": "actions.stats",
+        "category": "tasks",
+        "title": "Action item stats",
+        "takesYear": false,
+        "colSpan": 3,
+        "sortOrder": 1,
+        "settings": {}
+      },
+      {
+        "id": "f8000000-0000-4000-8000-0d4000000002",
+        "widgetKey": "actions.by-priority",
+        "category": "tasks",
+        "title": "By priority",
+        "takesYear": false,
+        "colSpan": 1,
+        "sortOrder": 2,
+        "settings": {}
+      }
+    ],
+    "context": {
+      "filterBar": {
+        "departments": false,
+        "projectType": false,
+        "rag": false,
+        "period": true
+      },
+      "requires": "none",
+      "drillTargets": {},
+      "paperSize": "a4Landscape"
+    },
+    "id": "f8000000-0000-4000-8000-0000000000d4",
+    "name": "Office action tracker",
+    "description": "About Office action tracker",
+    "isSystem": false,
+    "sortOrder": 9,
+    "assignedVia": "role"
+  },
+  "viewPlain": {
+    "widgets": [
+      {
+        "id": "f8000000-0000-4000-8000-0d0000000001",
+        "widgetKey": "actions.stats",
+        "category": "tasks",
+        "title": "Action item stats",
+        "takesYear": false,
+        "colSpan": 3,
+        "sortOrder": 1,
+        "settings": {}
+      },
+      {
+        "id": "f8000000-0000-4000-8000-0d0000000002",
+        "widgetKey": "actions.by-priority",
+        "category": "tasks",
+        "title": "By priority",
+        "takesYear": false,
+        "colSpan": 1,
+        "sortOrder": 2,
+        "settings": {}
+      }
+    ],
+    "id": "f8000000-0000-4000-8000-0000000000d0",
+    "name": "Action Items",
+    "description": "Everything on your plate",
+    "isSystem": true,
+    "systemKey": "actions",
+    "sortOrder": 2,
+    "assignedVia": "everyone"
+  },
+  "contextReady": {
+    "computedAt": "2026-12-09T07:45:00.250Z",
+    "period": "thisQuarter",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31",
+    "officeState": "Ready",
+    "office": {
+      "workspaceId": "f8000000-0000-4000-8000-000000000001",
+      "title": "Office of the \u003CPresident\u003E",
+      "isPinned": false,
+      "orgUnitId": "f8000000-0000-4000-8000-0000000000a0",
+      "orgUnitName": "Office of the President",
+      "hasOrgUnit": true
+    },
+    "departments": [
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a1",
+        "name": "Academic \u003CAffairs\u003E",
+        "isOther": false
+      },
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a2",
+        "name": "Finance",
+        "isOther": false
+      },
+      {
+        "key": "other",
+        "name": "Office of the \u003CPresident\u003E",
+        "isOther": true
+      }
+    ]
+  },
+  "contextPinned": {
+    "computedAt": "2026-12-09T07:45:00.250Z",
+    "period": "thisQuarter",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31",
+    "officeState": "Ready",
+    "office": {
+      "workspaceId": "f8000000-0000-4000-8000-000000000001",
+      "title": "Office of the \u003CPresident\u003E",
+      "isPinned": true,
+      "orgUnitId": "f8000000-0000-4000-8000-0000000000a0",
+      "orgUnitName": "Office of the President",
+      "hasOrgUnit": true
+    },
+    "departments": [
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a1",
+        "name": "Academic \u003CAffairs\u003E",
+        "isOther": false
+      },
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a2",
+        "name": "Finance",
+        "isOther": false
+      },
+      {
+        "key": "other",
+        "name": "Office of the \u003CPresident\u003E",
+        "isOther": true
+      }
+    ]
+  },
+  "contextDepartment": {
+    "computedAt": "2026-12-09T07:45:00.250Z",
+    "period": "thisQuarter",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31",
+    "officeState": "Ready",
+    "office": {
+      "workspaceId": "f8000000-0000-4000-8000-000000000001",
+      "title": "Office of the \u003CPresident\u003E",
+      "isPinned": false,
+      "orgUnitId": "f8000000-0000-4000-8000-0000000000a0",
+      "orgUnitName": "Office of the President",
+      "hasOrgUnit": true
+    },
+    "departments": [
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a1",
+        "name": "Academic \u003CAffairs\u003E",
+        "isOther": false
+      },
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a2",
+        "name": "Finance",
+        "isOther": false
+      },
+      {
+        "key": "other",
+        "name": "Office of the \u003CPresident\u003E",
+        "isOther": true
+      }
+    ],
+    "departmentId": "f8000000-0000-4000-8000-0000000000a1",
+    "departmentName": "Academic \u003CAffairs\u003E"
+  },
+  "contextOther": {
+    "computedAt": "2026-12-09T07:45:00.250Z",
+    "period": "thisQuarter",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31",
+    "officeState": "Ready",
+    "office": {
+      "workspaceId": "f8000000-0000-4000-8000-000000000001",
+      "title": "Office of the \u003CPresident\u003E",
+      "isPinned": false,
+      "orgUnitId": "f8000000-0000-4000-8000-0000000000a0",
+      "orgUnitName": "Office of the President",
+      "hasOrgUnit": true
+    },
+    "departments": [
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a1",
+        "name": "Academic \u003CAffairs\u003E",
+        "isOther": false
+      },
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a2",
+        "name": "Finance",
+        "isOther": false
+      },
+      {
+        "key": "other",
+        "name": "Office of the \u003CPresident\u003E",
+        "isOther": true
+      }
+    ],
+    "departmentId": "other",
+    "departmentName": "Office of the \u003CPresident\u003E"
+  },
+  "contextDepartmentUnavailable": {
+    "computedAt": "2026-12-09T07:45:00.250Z",
+    "period": "thisQuarter",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31",
+    "officeState": "Ready",
+    "office": {
+      "workspaceId": "f8000000-0000-4000-8000-000000000001",
+      "title": "Office of the \u003CPresident\u003E",
+      "isPinned": false,
+      "orgUnitId": "f8000000-0000-4000-8000-0000000000a0",
+      "orgUnitName": "Office of the President",
+      "hasOrgUnit": true
+    },
+    "departments": [
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a1",
+        "name": "Academic \u003CAffairs\u003E",
+        "isOther": false
+      },
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a2",
+        "name": "Finance",
+        "isOther": false
+      },
+      {
+        "key": "other",
+        "name": "Office of the \u003CPresident\u003E",
+        "isOther": true
+      }
+    ],
+    "departmentUnavailable": true
+  },
+  "contextProject": {
+    "computedAt": "2026-12-09T07:45:00.250Z",
+    "period": "thisQuarter",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31",
+    "officeState": "Ready",
+    "office": {
+      "workspaceId": "f8000000-0000-4000-8000-000000000001",
+      "title": "Office of the \u003CPresident\u003E",
+      "isPinned": false,
+      "orgUnitId": "f8000000-0000-4000-8000-0000000000a0",
+      "orgUnitName": "Office of the President",
+      "hasOrgUnit": true
+    },
+    "departments": [
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a1",
+        "name": "Academic \u003CAffairs\u003E",
+        "isOther": false
+      },
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a2",
+        "name": "Finance",
+        "isOther": false
+      },
+      {
+        "key": "other",
+        "name": "Office of the \u003CPresident\u003E",
+        "isOther": true
+      }
+    ],
+    "departmentId": "f8000000-0000-4000-8000-0000000000a1",
+    "departmentName": "Academic \u003CAffairs\u003E",
+    "projectId": "f8000000-0000-4000-8000-0000000000b1",
+    "projectCode": "PRJ-2026-071",
+    "projectName": "Student \u003Cportal\u003E renewal"
+  },
+  "contextProjectUnavailable": {
+    "computedAt": "2026-12-09T07:45:00.250Z",
+    "period": "thisQuarter",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31",
+    "officeState": "Ready",
+    "office": {
+      "workspaceId": "f8000000-0000-4000-8000-000000000001",
+      "title": "Office of the \u003CPresident\u003E",
+      "isPinned": false,
+      "orgUnitId": "f8000000-0000-4000-8000-0000000000a0",
+      "orgUnitName": "Office of the President",
+      "hasOrgUnit": true
+    },
+    "departments": [
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a1",
+        "name": "Academic \u003CAffairs\u003E",
+        "isOther": false
+      },
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a2",
+        "name": "Finance",
+        "isOther": false
+      },
+      {
+        "key": "other",
+        "name": "Office of the \u003CPresident\u003E",
+        "isOther": true
+      }
+    ],
+    "projectUnavailable": true
+  },
+  "contextMissingDepartment": {
+    "computedAt": "2026-12-09T07:45:00.250Z",
+    "period": "thisQuarter",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31",
+    "officeState": "Ready",
+    "office": {
+      "workspaceId": "f8000000-0000-4000-8000-000000000001",
+      "title": "Office of the \u003CPresident\u003E",
+      "isPinned": false,
+      "orgUnitId": "f8000000-0000-4000-8000-0000000000a0",
+      "orgUnitName": "Office of the President",
+      "hasOrgUnit": true
+    },
+    "departments": [
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a1",
+        "name": "Academic \u003CAffairs\u003E",
+        "isOther": false
+      },
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a2",
+        "name": "Finance",
+        "isOther": false
+      },
+      {
+        "key": "other",
+        "name": "Office of the \u003CPresident\u003E",
+        "isOther": true
+      }
+    ],
+    "missing": "department"
+  },
+  "contextMissingDepartmentUnavailable": {
+    "computedAt": "2026-12-09T07:45:00.250Z",
+    "period": "thisQuarter",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31",
+    "officeState": "Ready",
+    "office": {
+      "workspaceId": "f8000000-0000-4000-8000-000000000001",
+      "title": "Office of the \u003CPresident\u003E",
+      "isPinned": false,
+      "orgUnitId": "f8000000-0000-4000-8000-0000000000a0",
+      "orgUnitName": "Office of the President",
+      "hasOrgUnit": true
+    },
+    "departments": [
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a1",
+        "name": "Academic \u003CAffairs\u003E",
+        "isOther": false
+      },
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a2",
+        "name": "Finance",
+        "isOther": false
+      },
+      {
+        "key": "other",
+        "name": "Office of the \u003CPresident\u003E",
+        "isOther": true
+      }
+    ],
+    "departmentUnavailable": true,
+    "missing": "department"
+  },
+  "contextMissingProject": {
+    "computedAt": "2026-12-09T07:45:00.250Z",
+    "period": "thisQuarter",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31",
+    "officeState": "Ready",
+    "office": {
+      "workspaceId": "f8000000-0000-4000-8000-000000000001",
+      "title": "Office of the \u003CPresident\u003E",
+      "isPinned": false,
+      "orgUnitId": "f8000000-0000-4000-8000-0000000000a0",
+      "orgUnitName": "Office of the President",
+      "hasOrgUnit": true
+    },
+    "departments": [
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a1",
+        "name": "Academic \u003CAffairs\u003E",
+        "isOther": false
+      },
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a2",
+        "name": "Finance",
+        "isOther": false
+      },
+      {
+        "key": "other",
+        "name": "Office of the \u003CPresident\u003E",
+        "isOther": true
+      }
+    ],
+    "missing": "project",
+    "projects": [
+      {
+        "id": "f8000000-0000-4000-8000-0000000000b1",
+        "code": "PRJ-2026-071",
+        "name": "Student \u003Cportal\u003E renewal",
+        "departmentId": "f8000000-0000-4000-8000-0000000000a1",
+        "departmentName": "Academic \u003CAffairs\u003E",
+        "rag": "Amber"
+      },
+      {
+        "id": "f8000000-0000-4000-8000-0000000000b2",
+        "code": "PRJ-2026-072",
+        "name": "Budget planning",
+        "departmentId": "f8000000-0000-4000-8000-0000000000a2",
+        "departmentName": "Finance",
+        "rag": "Green"
+      },
+      {
+        "id": "f8000000-0000-4000-8000-0000000000b3",
+        "code": "PRJ-2026-073",
+        "name": "Campus signage"
+      }
+    ]
+  },
+  "contextMissingProjectNone": {
+    "computedAt": "2026-12-09T07:45:00.250Z",
+    "period": "thisQuarter",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31",
+    "officeState": "Ready",
+    "office": {
+      "workspaceId": "f8000000-0000-4000-8000-000000000001",
+      "title": "Office of the \u003CPresident\u003E",
+      "isPinned": false,
+      "orgUnitId": "f8000000-0000-4000-8000-0000000000a0",
+      "orgUnitName": "Office of the President",
+      "hasOrgUnit": true
+    },
+    "departments": [
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a1",
+        "name": "Academic \u003CAffairs\u003E",
+        "isOther": false
+      },
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a2",
+        "name": "Finance",
+        "isOther": false
+      },
+      {
+        "key": "other",
+        "name": "Office of the \u003CPresident\u003E",
+        "isOther": true
+      }
+    ],
+    "rag": "Red",
+    "missing": "project",
+    "projects": []
+  },
+  "contextFiltered": {
+    "computedAt": "2026-12-09T07:45:00.250Z",
+    "period": "2026-01-01..2026-06-30",
+    "periodFrom": "2026-01-01",
+    "periodTo": "2026-06-30",
+    "officeState": "Ready",
+    "office": {
+      "workspaceId": "f8000000-0000-4000-8000-000000000001",
+      "title": "Office of the \u003CPresident\u003E",
+      "isPinned": false,
+      "orgUnitId": "f8000000-0000-4000-8000-0000000000a0",
+      "orgUnitName": "Office of the President",
+      "hasOrgUnit": true
+    },
+    "departments": [
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a1",
+        "name": "Academic \u003CAffairs\u003E",
+        "isOther": false
+      },
+      {
+        "key": "f8000000-0000-4000-8000-0000000000a2",
+        "name": "Finance",
+        "isOther": false
+      },
+      {
+        "key": "other",
+        "name": "Office of the \u003CPresident\u003E",
+        "isOther": true
+      }
+    ],
+    "projectType": "Strategic",
+    "rag": "Amber"
+  },
+  "contextChooseWorkspace": {
+    "computedAt": "2026-12-09T07:45:00.250Z",
+    "period": "thisQuarter",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31",
+    "officeState": "ChooseWorkspace",
+    "officeMessage": "Choose a workspace to see its figures.",
+    "departments": []
+  },
+  "contextChooseWorkspaceMissing": {
+    "computedAt": "2026-12-09T07:45:00.250Z",
+    "period": "thisQuarter",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31",
+    "officeState": "ChooseWorkspace",
+    "officeMessage": "Choose a workspace to see its figures.",
+    "departments": [],
+    "missing": "department"
+  },
+  "contextWorkspaceUnavailable": {
+    "computedAt": "2026-12-09T07:45:00.250Z",
+    "period": "thisQuarter",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31",
+    "officeState": "WorkspaceUnavailable",
+    "officeMessage": "This workspace is not available to you.",
+    "departments": []
+  },
+  "contextNoWorkspace": {
+    "computedAt": "2026-12-09T07:45:00.250Z",
+    "period": "thisQuarter",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31",
+    "officeState": "NoWorkspace",
+    "officeMessage": "There is no workspace to show figures for.",
+    "departments": []
+  },
+  "contextNoOrgUnit": {
+    "computedAt": "2026-12-09T07:45:00.250Z",
+    "period": "thisQuarter",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31",
+    "officeState": "Ready",
+    "officeMessage": "This workspace has no org unit yet.",
+    "office": {
+      "workspaceId": "f8000000-0000-4000-8000-000000000002",
+      "title": "Digital Services",
+      "isPinned": false,
+      "hasOrgUnit": false
+    },
+    "departments": []
+  },
+  "workspaces": [
+    {
+      "id": "f8000000-0000-4000-8000-000000000001",
+      "title": "Office of the \u003CPresident\u003E"
+    },
+    {
+      "id": "f8000000-0000-4000-8000-000000000002",
+      "title": "Digital Services"
+    }
+  ],
+  "dataPortfolio": {
+    "dashboardId": "f8000000-0000-4000-8000-0000000000d1",
+    "year": 2026,
+    "widgets": [
+      {
+        "widgetId": "f8000000-0000-4000-8000-0d1000000001",
+        "widgetKey": "actions.stats",
+        "settings": {},
+        "data": {
+          "total": 4,
+          "open": 2,
+          "completed": 2,
+          "overdue": 1,
+          "escalated": 0,
+          "completionRate": 50,
+          "onTimeRate": 100
+        },
+        "failed": false
+      },
+      {
+        "widgetId": "f8000000-0000-4000-8000-0d1000000002",
+        "widgetKey": "actions.by-priority",
+        "settings": {},
+        "data": {
+          "total": 4,
+          "open": 2,
+          "completed": 2,
+          "overdue": 1,
+          "escalated": 0,
+          "completionRate": 50,
+          "onTimeRate": 100
+        },
+        "failed": false
+      }
+    ],
+    "workspaces": [
+      {
+        "id": "f8000000-0000-4000-8000-000000000001",
+        "title": "Office of the \u003CPresident\u003E"
+      },
+      {
+        "id": "f8000000-0000-4000-8000-000000000002",
+        "title": "Digital Services"
+      }
+    ],
+    "context": {
+      "computedAt": "2026-12-09T07:45:00.250Z",
+      "period": "thisQuarter",
+      "periodFrom": "2026-10-01",
+      "periodTo": "2026-12-31",
+      "officeState": "Ready",
+      "office": {
+        "workspaceId": "f8000000-0000-4000-8000-000000000001",
+        "title": "Office of the \u003CPresident\u003E",
+        "isPinned": false,
+        "orgUnitId": "f8000000-0000-4000-8000-0000000000a0",
+        "orgUnitName": "Office of the President",
+        "hasOrgUnit": true
+      },
+      "departments": [
+        {
+          "key": "f8000000-0000-4000-8000-0000000000a1",
+          "name": "Academic \u003CAffairs\u003E",
+          "isOther": false
+        },
+        {
+          "key": "f8000000-0000-4000-8000-0000000000a2",
+          "name": "Finance",
+          "isOther": false
+        },
+        {
+          "key": "other",
+          "name": "Office of the \u003CPresident\u003E",
+          "isOther": true
+        }
+      ]
+    }
+  },
+  "dataMissing": {
+    "dashboardId": "f8000000-0000-4000-8000-0000000000d2",
+    "year": 2026,
+    "widgets": [
+      {
+        "widgetId": "f8000000-0000-4000-8000-0d2000000001",
+        "widgetKey": "actions.stats",
+        "settings": {},
+        "note": "Choose a department.",
+        "failed": false
+      },
+      {
+        "widgetId": "f8000000-0000-4000-8000-0d2000000002",
+        "widgetKey": "actions.by-priority",
+        "settings": {},
+        "note": "Choose a department.",
+        "failed": false
+      }
+    ],
+    "workspaces": [
+      {
+        "id": "f8000000-0000-4000-8000-000000000001",
+        "title": "Office of the \u003CPresident\u003E"
+      },
+      {
+        "id": "f8000000-0000-4000-8000-000000000002",
+        "title": "Digital Services"
+      }
+    ],
+    "context": {
+      "computedAt": "2026-12-09T07:45:00.250Z",
+      "period": "thisQuarter",
+      "periodFrom": "2026-10-01",
+      "periodTo": "2026-12-31",
+      "officeState": "Ready",
+      "office": {
+        "workspaceId": "f8000000-0000-4000-8000-000000000001",
+        "title": "Office of the \u003CPresident\u003E",
+        "isPinned": false,
+        "orgUnitId": "f8000000-0000-4000-8000-0000000000a0",
+        "orgUnitName": "Office of the President",
+        "hasOrgUnit": true
+      },
+      "departments": [
+        {
+          "key": "f8000000-0000-4000-8000-0000000000a1",
+          "name": "Academic \u003CAffairs\u003E",
+          "isOther": false
+        },
+        {
+          "key": "f8000000-0000-4000-8000-0000000000a2",
+          "name": "Finance",
+          "isOther": false
+        },
+        {
+          "key": "other",
+          "name": "Office of the \u003CPresident\u003E",
+          "isOther": true
+        }
+      ],
+      "missing": "department"
+    }
+  },
+  "adminList": [
+    {
+      "id": "f8000000-0000-4000-8000-0000000000d0",
+      "name": "Action Items",
+      "isSystem": true,
+      "systemKey": "actions",
+      "isActive": true,
+      "isDeleted": false,
+      "sortOrder": 6,
+      "widgetCount": 2,
+      "roleCount": 1,
+      "userCount": 0,
+      "groupCount": 0,
+      "isForEveryone": false,
+      "workspaceCount": 0,
+      "hiddenWorkspaceCount": 0,
+      "createdAt": "2026-12-06T07:45:00.250Z",
+      "updatedAt": "2026-12-08T07:45:00.250Z"
+    },
+    {
+      "id": "f8000000-0000-4000-8000-0000000000d1",
+      "name": "Office portfolio",
+      "isSystem": false,
+      "isActive": true,
+      "isDeleted": false,
+      "sortOrder": 6,
+      "widgetCount": 2,
+      "roleCount": 1,
+      "userCount": 0,
+      "groupCount": 0,
+      "isForEveryone": false,
+      "workspaceCount": 0,
+      "hiddenWorkspaceCount": 0,
+      "createdAt": "2026-12-06T07:45:00.250Z",
+      "updatedAt": "2026-12-08T07:45:00.250Z"
+    },
+    {
+      "id": "f8000000-0000-4000-8000-0000000000d2",
+      "name": "Department view",
+      "isSystem": false,
+      "isActive": true,
+      "isDeleted": false,
+      "sortOrder": 6,
+      "widgetCount": 2,
+      "roleCount": 1,
+      "userCount": 0,
+      "groupCount": 0,
+      "isForEveryone": false,
+      "workspaceCount": 0,
+      "hiddenWorkspaceCount": 0,
+      "createdAt": "2026-12-06T07:45:00.250Z",
+      "updatedAt": "2026-12-08T07:45:00.250Z"
+    },
+    {
+      "id": "f8000000-0000-4000-8000-0000000000d3",
+      "name": "Project view",
+      "isSystem": false,
+      "isActive": true,
+      "isDeleted": false,
+      "sortOrder": 6,
+      "widgetCount": 2,
+      "roleCount": 1,
+      "userCount": 0,
+      "groupCount": 0,
+      "isForEveryone": false,
+      "workspaceCount": 0,
+      "hiddenWorkspaceCount": 0,
+      "createdAt": "2026-12-06T07:45:00.250Z",
+      "updatedAt": "2026-12-08T07:45:00.250Z"
+    },
+    {
+      "id": "f8000000-0000-4000-8000-0000000000d4",
+      "name": "Office action tracker",
+      "isSystem": false,
+      "isActive": true,
+      "isDeleted": false,
+      "sortOrder": 6,
+      "widgetCount": 2,
+      "roleCount": 1,
+      "userCount": 0,
+      "groupCount": 0,
+      "isForEveryone": false,
+      "workspaceCount": 0,
+      "hiddenWorkspaceCount": 0,
+      "createdAt": "2026-12-06T07:45:00.250Z",
+      "updatedAt": "2026-12-08T07:45:00.250Z"
+    },
+    {
+      "id": "f8000000-0000-4000-8000-0000000000d5",
+      "name": "Old roadmap",
+      "isSystem": false,
+      "isActive": true,
+      "isDeleted": true,
+      "sortOrder": 6,
+      "widgetCount": 2,
+      "roleCount": 1,
+      "userCount": 0,
+      "groupCount": 0,
+      "isForEveryone": false,
+      "workspaceCount": 0,
+      "hiddenWorkspaceCount": 0,
+      "createdAt": "2026-12-06T07:45:00.250Z",
+      "updatedAt": "2026-12-08T07:45:00.250Z"
+    },
+    {
+      "id": "f8000000-0000-4000-8000-0000000000d6",
+      "name": "Draft roadmap",
+      "isSystem": false,
+      "isActive": false,
+      "isDeleted": false,
+      "sortOrder": 6,
+      "widgetCount": 2,
+      "roleCount": 1,
+      "userCount": 0,
+      "groupCount": 0,
+      "isForEveryone": false,
+      "workspaceCount": 0,
+      "hiddenWorkspaceCount": 0,
+      "createdAt": "2026-12-06T07:45:00.250Z",
+      "updatedAt": "2026-12-08T07:45:00.250Z"
+    }
+  ],
+  "detailContext": {
+    "version": "639323991002500000",
+    "createdByUserId": "u-admin",
+    "updatedByUserId": "u-admin",
+    "assignments": [],
+    "workspaces": [],
+    "widgets": [],
+    "officeWorkspaceHidden": false,
+    "context": {
+      "filterBar": {
+        "departments": true,
+        "projectType": true,
+        "rag": true,
+        "period": true
+      },
+      "requires": "none",
+      "drillTargets": {
+        "department": "f8000000-0000-4000-8000-0000000000d2",
+        "project": "f8000000-0000-4000-8000-0000000000d3",
+        "tracker": "f8000000-0000-4000-8000-0000000000d4",
+        "roadmap": "f8000000-0000-4000-8000-0000000000d5"
+      },
+      "paperSize": "a3Landscape"
+    },
+    "id": "f8000000-0000-4000-8000-0000000000d1",
+    "name": "Office portfolio",
+    "description": "For the office",
+    "isSystem": false,
+    "isActive": true,
+    "isDeleted": false,
+    "sortOrder": 6,
+    "widgetCount": 0,
+    "roleCount": 0,
+    "userCount": 0,
+    "groupCount": 0,
+    "isForEveryone": false,
+    "workspaceCount": 0,
+    "hiddenWorkspaceCount": 0,
+    "createdAt": "2026-12-04T07:45:00.250Z",
+    "updatedAt": "2026-12-09T07:45:00.250Z"
+  },
+  "detailDefault": {
+    "version": "639323991002500000",
+    "createdByUserId": "u-admin",
+    "updatedByUserId": "u-admin",
+    "assignments": [],
+    "workspaces": [],
+    "widgets": [],
+    "officeWorkspaceHidden": false,
+    "context": {
+      "filterBar": {
+        "departments": false,
+        "projectType": false,
+        "rag": false,
+        "period": false
+      },
+      "requires": "none",
+      "drillTargets": {},
+      "paperSize": "a4Landscape"
+    },
+    "id": "f8000000-0000-4000-8000-0000000000d1",
+    "name": "Office portfolio",
+    "description": "For the office",
+    "isSystem": false,
+    "isActive": true,
+    "isDeleted": false,
+    "sortOrder": 6,
+    "widgetCount": 0,
+    "roleCount": 0,
+    "userCount": 0,
+    "groupCount": 0,
+    "isForEveryone": false,
+    "workspaceCount": 0,
+    "hiddenWorkspaceCount": 0,
+    "createdAt": "2026-12-04T07:45:00.250Z",
+    "updatedAt": "2026-12-09T07:45:00.250Z"
+  },
+  "detailSystem": {
+    "version": "639323991002500000",
+    "createdByUserId": "u-admin",
+    "updatedByUserId": "u-admin",
+    "assignments": [
+      {
+        "targetType": "everyone",
+        "targetId": "*",
+        "name": "Everyone",
+        "isAvailable": true
+      }
+    ],
+    "workspaces": [],
+    "widgets": [],
+    "officeWorkspaceHidden": false,
+    "context": {
+      "filterBar": {
+        "departments": false,
+        "projectType": false,
+        "rag": false,
+        "period": false
+      },
+      "requires": "none",
+      "drillTargets": {},
+      "paperSize": "a4Landscape"
+    },
+    "id": "f8000000-0000-4000-8000-0000000000d0",
+    "name": "Action Items",
+    "description": "Everything on your plate",
+    "isSystem": true,
+    "systemKey": "actions",
+    "isActive": true,
+    "isDeleted": false,
+    "sortOrder": 2,
+    "widgetCount": 0,
+    "roleCount": 0,
+    "userCount": 0,
+    "groupCount": 0,
+    "isForEveryone": true,
+    "workspaceCount": 0,
+    "hiddenWorkspaceCount": 0,
+    "createdAt": "2026-12-04T07:45:00.250Z",
+    "updatedAt": "2026-12-09T07:45:00.250Z"
+  }
+}

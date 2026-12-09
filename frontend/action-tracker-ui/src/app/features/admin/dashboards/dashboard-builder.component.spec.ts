@@ -5,6 +5,7 @@ import { DashboardBuilderComponent, LOCKED } from './dashboard-builder.component
 import { VERSION_CONFLICT } from './dashboard-draft';
 import { ALL_DM, ConfirmDialogStub, FakeApi, LOOKUPS, fakeDashboardsApi } from './testing/fake-dashboards-api';
 import { DashboardDetail } from '../../../models/dashboard-admin.model';
+import { f8 } from '../../../shared/testing/f8-fixtures';
 
 describe('DashboardBuilderComponent (WO-2026-11 D-4)', () => {
   let api: FakeApi;
@@ -361,5 +362,135 @@ describe('DashboardBuilderComponent — office workspace (WO-2026-12 F-6)', () =
     render([...ALL_DM, ...LOOKUPS], undefined, undefined, a => a.answers.set('GET /workspaces', () => ({ status: 500 })));
     expect(select().disabled).toBeTrue();
     expect($('#db-office-hint')!.textContent!.trim()).toBe('The workspaces could not be loaded.');
+  });
+});
+
+// WO-2026-12 F-8: the "Filter bar, drill-down and print" card — switches, the required parameter, the paper and the
+// four drill targets (live dashboards; a stored target that is gone stays chosen, named, until another is chosen).
+describe('DashboardBuilderComponent — context settings (WO-2026-12 F-8)', () => {
+  let api: FakeApi;
+  let fixture: ComponentFixture<DashboardBuilderComponent>;
+  let host: HTMLElement;
+  const D2 = 'f8000000-0000-4000-8000-0000000000d2';
+  const D4 = 'f8000000-0000-4000-8000-0000000000d4';
+  const D5 = 'f8000000-0000-4000-8000-0000000000d5';
+  const D6 = 'f8000000-0000-4000-8000-0000000000d6';
+  const SELF = 'd4d4d4d4-1111-4222-8333-444444444444';
+
+  function render(granted: readonly string[], params?: Record<string, string>, before?: (a: FakeApi) => void): void {
+    api = fakeDashboardsApi(granted, params);
+    const fx = f8();
+    api.fixtures.detail.context = fx.detailContext.context;
+    const self = api.fixtures.summaries.find(s => s.id === SELF)!;
+    api.answers.set('GET /admin/dashboards', () => ({ data: [...fx.adminList.filter(d => d.id !== fx.detailContext.id), self] }));
+    before?.(api);
+    TestBed.configureTestingModule({ imports: [DashboardBuilderComponent], providers: api.providers });
+    TestBed.overrideComponent(DashboardBuilderComponent, { remove: { imports: [ConfirmDialogComponent] }, add: { imports: [ConfirmDialogStub] } });
+    fixture = TestBed.createComponent(DashboardBuilderComponent);
+    host = fixture.nativeElement;
+    fixture.detectChanges();
+    fixture.detectChanges();
+  }
+
+  const $ = <T extends HTMLElement = HTMLElement>(s: string) => host.querySelector<T>(s);
+  const options = (sel: string) => [...$<HTMLSelectElement>(sel)!.options].map(o => o.textContent!.trim());
+  const chosen = (sel: string) => $<HTMLSelectElement>(sel)!.selectedOptions[0].textContent!.trim();
+  const hint = (key: string) => $(`#db-drill-${key}-hint`)!.textContent!.replace(/\s+/g, ' ').trim();
+  const lastSave = () => api.requests.filter(r => r.method === 'PUT').at(-1)!.body as Record<string, unknown>;
+  const change = (sel: string, value: string) => {
+    const box = $<HTMLSelectElement>(sel)!;
+    box.value = value;
+    box.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  };
+  const save = () => {
+    api.answers.set('PUT /definition', () => ({ data: { ...api.fixtures.detail, version: '999' } }));
+    $<HTMLButtonElement>('#db-save')!.click();
+    fixture.detectChanges();
+  };
+
+  it('shows the stored settings: switches, opened with, paper, targets', () => {
+    render([...ALL_DM, ...LOOKUPS]);
+    const list = api.requests.filter(r => r.method === 'GET' && r.url.split('?')[0].endsWith('/admin/dashboards'));
+    expect(list.map(r => r.params.get('includeDeleted') ?? r.url.split('?')[1] ?? ''))
+      .withContext('the list with the deleted dashboards: they name a stored target').toEqual([jasmine.stringMatching(/true/) as unknown as string]);
+    expect($('#db-context-title')!.textContent!.trim()).toBe('Filter bar, drill-down and print');
+    expect(['departments', 'projectType', 'rag', 'period'].map(k => $<HTMLInputElement>(`#db-fb-${k}`)!.checked)).toEqual([true, true, true, true]);
+    expect(chosen('#db-requires')).toBe('Nothing — all departments');
+    expect(chosen('#db-paper')).toBe('A3 landscape');
+    expect(chosen('#db-drill-department')).toBe('Department view');
+    expect(chosen('#db-drill-tracker')).toBe('Office action tracker');
+    expect(options('#db-drill-department')).toEqual([
+      'This dashboard, filtered to it', 'Action Items', 'Department view', 'Draft roadmap (switched off)', 'Office action tracker',
+      'Project view', 'Unit performance (this dashboard)',
+    ]);
+    expect(options('#db-drill-project')[0]).toBe("The project's page");
+    expect(options('#db-drill-tracker')[0]).toBe('No button');
+  });
+
+  it('a stored target that is deleted stays chosen under its name, with what viewers get meanwhile', () => {
+    render([...ALL_DM, ...LOOKUPS]);
+    expect(chosen('#db-drill-roadmap')).toBe('Old roadmap (deleted)');
+    expect(options('#db-drill-department')).withContext('never offered for a new choice').not.toContain('Old roadmap (deleted)');
+    expect(hint('roadmap')).toBe('That dashboard is gone: viewers get the fall-back until you choose another.');
+
+    TestBed.resetTestingModule();
+    render([...ALL_DM, ...LOOKUPS], undefined, a => a.fixtures.detail.context!.drillTargets = { roadmap: 'f8000000-0000-4000-8000-00000000ffff' });
+    expect(chosen('#db-drill-roadmap')).toBe('A dashboard that no longer exists');
+  });
+
+  it('changes are a draft until Save; one request carries them with the stored target that is gone', () => {
+    render([...ALL_DM, ...LOOKUPS]);
+    $<HTMLInputElement>('#db-fb-rag')!.click();
+    change('#db-requires', 'department');
+    change('#db-paper', 'a4Landscape');
+    change('#db-drill-tracker', D6);
+    change('#db-drill-department', '');
+    expect(host.textContent).toContain('Unsaved changes');
+    save();
+    expect(lastSave()['context']).toEqual({
+      filterBar: { departments: true, projectType: true, rag: false, period: true },
+      requires: 'department',
+      drillTargets: { department: null, project: 'f8000000-0000-4000-8000-0000000000d3', tracker: D6, roadmap: D5 },
+      paperSize: 'a4Landscape',
+    });
+  });
+
+  it('a save that does not touch the card sends the stored settings again (the server reads them as no change)', () => {
+    render([...ALL_DM, ...LOOKUPS]);
+    const name = $<HTMLInputElement>('#db-name')!;
+    name.value = 'Renamed';
+    name.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    save();
+    expect(lastSave()['context']).toEqual({
+      filterBar: { departments: true, projectType: true, rag: true, period: true }, requires: 'none',
+      drillTargets: { department: D2, project: 'f8000000-0000-4000-8000-0000000000d3', tracker: D4, roadmap: D5 }, paperSize: 'a3Landscape',
+    });
+  });
+
+  it('needs Edit, and a system dashboard has none to change — disabled, with the reason', () => {
+    render(['DashboardManagement.View', 'DashboardManagement.Assign', ...LOOKUPS]);
+    const controls = () => [...host.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.db-context input, .db-context select')];
+    expect(controls().length).toBe(10);
+    expect(controls().every(c => c.disabled)).toBeTrue();
+    expect($('#db-context-title')!.parentElement!.querySelector('.db-locked')!.textContent!.trim()).toBe(LOCKED.edit);
+
+    TestBed.resetTestingModule();
+    render([...ALL_DM, ...LOOKUPS], { id: '5a5a5a5a-1111-4222-8333-444444444444' });
+    expect(controls().every(c => c.disabled)).toBeTrue();
+    expect($('#db-context-title')!.parentElement!.querySelector('.db-locked')!.textContent!.trim()).toBe(LOCKED.system);
+  });
+
+  it('says so when the dashboards could not be loaded, and keeps the stored targets', () => {
+    render([...ALL_DM, ...LOOKUPS], undefined, a => a.answers.set('GET /admin/dashboards', () => ({ status: 500 })));
+    expect($<HTMLSelectElement>('#db-drill-department')!.disabled).toBeTrue();
+    expect($<HTMLInputElement>('#db-fb-rag')!.disabled).withContext('the rest of the card still works').toBeFalse();
+    expect(hint('department')).toBe('The dashboards could not be loaded.');
+    $<HTMLInputElement>('#db-fb-rag')!.click();
+    fixture.detectChanges();
+    save();
+    expect((lastSave()['context'] as { drillTargets: unknown }).drillTargets)
+      .toEqual({ department: D2, project: 'f8000000-0000-4000-8000-0000000000d3', tracker: D4, roadmap: D5 });
   });
 });

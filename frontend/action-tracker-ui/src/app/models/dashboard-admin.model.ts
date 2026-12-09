@@ -2,7 +2,7 @@
 // /api/dashboards/widget-catalog. Enums arrive as camelCase strings and the API leaves null properties out,
 // so every value that can be null is optional here.
 
-import { DashboardWorkspaceOption, WidgetKey, WidgetSettingField, WidgetSettingValues } from './dashboard-widget.model';
+import { DashboardContextSettings, DashboardWorkspaceOption, WidgetKey, WidgetSettingField, WidgetSettingValues } from './dashboard-widget.model';
 
 /** `DashboardTargetType` as the API sends it. */
 export type DashboardTargetTypeName = 'role' | 'user' | 'group' | 'everyone';
@@ -84,6 +84,8 @@ export interface DashboardDetail extends DashboardSummary {
   officeWorkspaceTitle?: string | null;
   /** Pinned to a workspace the caller cannot see: it stays on save and is never named. */
   officeWorkspaceHidden: boolean;
+  /** WO-2026-12 F-8: the context settings as stored (drill targets by id, whatever their state now). */
+  context: DashboardContextSettings;
 }
 
 /** A target as the API takes it; `everyone` has no id. */
@@ -119,6 +121,11 @@ export interface DashboardDraftBody {
    */
   officeWorkspaceId?: string;
   clearOfficeWorkspace?: boolean;
+  /**
+   * WO-2026-12 F-8: the context settings, all of them; missing = keep what is stored. The values that are stored are
+   * no change (no Edit needed, accepted on a system dashboard); a changed drill target must be a live dashboard.
+   */
+  context?: DashboardContextSettings;
 }
 
 /** `PUT /api/admin/dashboards/{id}/definition` — all of it or nothing. */

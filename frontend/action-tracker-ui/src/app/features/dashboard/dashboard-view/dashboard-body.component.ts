@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { DashboardViewWidget, WidgetState } from '../../../models/dashboard-widget.model';
 import { dashboardRows } from '../shared/dashboard-rows.util';
-import { DrilldownRequest } from '../shared/drilldown.model';
+import { WidgetDrill } from '../shared/drilldown.model';
 import { EMPTY_GROUPS, EmptyGroupMessage, emptyGroups } from '../widgets/widget-empty';
 import { WidgetHostComponent } from './widget-host.component';
 
@@ -64,7 +64,7 @@ export class DashboardBodyComponent {
   /** Why a widget has no data (WidgetData.note), by id. */
   readonly notes       = input<ReadonlyMap<string, string | null | undefined>>(new Map());
 
-  readonly drill = output<DrilldownRequest>();
+  readonly drill = output<WidgetDrill>();
   readonly retry = output<DashboardViewWidget>();
 
   readonly rows = computed(() => {

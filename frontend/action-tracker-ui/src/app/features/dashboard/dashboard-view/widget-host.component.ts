@@ -4,7 +4,7 @@ import {
 
 import { DashboardViewWidget, WidgetRef, WidgetState } from '../../../models/dashboard-widget.model';
 import { DashPanelComponent, PANEL_TITLE } from '../shared/dash-panel.component';
-import { DrilldownRequest } from '../shared/drilldown.model';
+import { WidgetDrill } from '../shared/drilldown.model';
 import { widgetRegistration } from '../widgets/widget-registry';
 
 /**
@@ -40,7 +40,7 @@ export class WidgetHostComponent implements OnInit {
   /** Why the widget has no data (WidgetData.note). */
   readonly note        = input<string | null>(null);
 
-  readonly drill = output<DrilldownRequest>();
+  readonly drill = output<WidgetDrill>();
   readonly retry = output<void>();
 
   readonly registration = computed(() => widgetRegistration(this.widget().widgetKey));
@@ -57,7 +57,7 @@ export class WidgetHostComponent implements OnInit {
         inputBinding('state', this.state),
         inputBinding('settings', () => this.widget().settings),
         inputBinding('widgetRef', this.ref),
-        outputBinding<DrilldownRequest>('drill', request => this.drill.emit(request)),
+        outputBinding<WidgetDrill>('drill', request => this.drill.emit(request)),
         outputBinding<void>('retry', () => this.retry.emit()),
       ],
     });

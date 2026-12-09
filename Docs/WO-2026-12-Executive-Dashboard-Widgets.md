@@ -460,6 +460,10 @@ Built in F-6 step 1 (migration `Add_WorkspaceHealthThresholds_DashboardOfficeWor
 - **Separate fix, outside the packages:** risks are soft-deleted and restored with their project, and the risk routes answer 404 for a deleted or hidden project (own commit, between F-6 step 1 and step 2).
 - **Data set-up the dashboards need (owner, no code):** assign the VP role; fill the office staff lists; set owning org units on projects; set org-unit heads; Digital Services has no child org units, so it has no departments until some are added.
 
+### AM-10 — Fast-track rules from F-8 step 2 onward (owner, 9 December 2026)
+
+Every package still open is run under `Docs/Fast-Track-to-18-Dec.md`. It replaces Section 1's plan-and-wait cycle, the per-step reports, the live run and browser comparison in every package, and the "every API stopped" rule before a migration; it keeps the migration trial and comparison, the hidden-project test, "a list equals its figure", the access guards and DTO-generated fixtures. Where it differs from Sections 1, 6 and 7 of this file, it wins. Scope and acceptance points are unchanged. W-6's "office dashboard set" stays removed (AM-5), whatever another list says.
+
 ### Effect on the packages
 
 | Package | Change |

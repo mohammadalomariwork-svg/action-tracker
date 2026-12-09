@@ -7,6 +7,7 @@ import { DashboardBodyComponent } from '../../dashboard/dashboard-view/dashboard
 import { BuilderLookups } from './builder-lookups';
 import { BuilderPreviewComponent } from './builder-preview.component';
 import { draftFrom } from './dashboard-draft';
+import { DashboardContextSettings } from '../../../models/dashboard-widget.model';
 import { ALL_DM, FakeApi, LOOKUPS, fakeDashboardsApi } from './testing/fake-dashboards-api';
 
 describe('BuilderPreviewComponent (WO-2026-11 D-4)', () => {
@@ -58,7 +59,7 @@ describe('BuilderPreviewComponent (WO-2026-11 D-4)', () => {
     expect(text()).toContain('Lacks its permission (ManagementDashboard.View)');
     // Nothing else is ever asked for: no data route of a dashboard, no request about the person previewed.
     const other = api.requests.filter(r => !r.url.includes('/admin/dashboards/preview')
-      && !/\/(roles|workspaces|admin\/user-groups|dashboards\/widget-catalog)$/.test(r.url.split('?')[0]));
+      && !/\/(roles|workspaces|admin\/user-groups|admin\/dashboards|dashboards\/widget-catalog)$/.test(r.url.split('?')[0]));
     expect(other.map(r => r.method + ' ' + r.url)).toEqual([]);
     flush();
   }));
@@ -102,6 +103,45 @@ describe('BuilderPreviewComponent (WO-2026-11 D-4)', () => {
     expect(radios.find(r => r.value === 'role')!.disabled).toBeTrue();
     expect(radios.find(r => r.value === 'user')!.disabled).toBeTrue();
     expect(text()).toContain('Choosing roles needs the Roles.View permission.');
+    flush();
+  }));
+});
+
+// WO-2026-12 F-8: the preview draws the draft's filter bar as it opens ("All"), and says what a required parameter means.
+describe('BuilderPreviewComponent — filter bar (WO-2026-12 F-8)', () => {
+  function make(context?: Partial<DashboardContextSettings>): HTMLElement {
+    const api = fakeDashboardsApi([...ALL_DM, ...LOOKUPS]);
+    TestBed.configureTestingModule({ imports: [BuilderPreviewComponent], providers: [...api.providers, BuilderLookups] });
+    const fixture = TestBed.createComponent(BuilderPreviewComponent);
+    const draft = draftFrom(api.fixtures.detail);
+    fixture.componentRef.setInput('draft', context ? { ...draft, context: { ...draft.context, ...context } } : draft);
+    fixture.componentRef.setInput('dashboardId', api.fixtures.detail.id);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+  const line = (host: HTMLElement, sel: string) => host.querySelector(sel)?.textContent!.replace(/\s+/g, ' ').trim() ?? null;
+
+  it('no control switched on, nothing required: no line', fakeAsync(() => {
+    const host = make();
+    expect(host.querySelector('#bp-filters')).toBeNull();
+    expect(host.querySelector('#bp-requires')).toBeNull();
+    flush();
+  }));
+
+  it('every control: each as it opens', fakeAsync(() => {
+    const host = make({ filterBar: { departments: true, projectType: true, rag: true, period: true } });
+    expect(line(host, '#bp-filters')).toBe('Filter bar as it opens — Department: All departments · Type: All types · RAG: All · Period: This quarter');
+    flush();
+  }));
+
+  it('a required department or project: what viewers get, and that the preview counts everything the administrator sees', fakeAsync(() => {
+    let host = make({ filterBar: { departments: true, projectType: false, rag: false, period: true }, requires: 'department' });
+    expect(line(host, '#bp-filters')).toBe('Filter bar as it opens — Department: chosen by the viewer · Period: This quarter');
+    expect(line(host, '#bp-requires')).toBe('Viewers open this dashboard for one department: without one they get a list of departments to choose from. The preview counts every department you see.');
+    TestBed.resetTestingModule();
+    host = make({ requires: 'project' });
+    expect(host.querySelector('#bp-filters')).toBeNull();
+    expect(line(host, '#bp-requires')).toContain('for one project');
     flush();
   }));
 });

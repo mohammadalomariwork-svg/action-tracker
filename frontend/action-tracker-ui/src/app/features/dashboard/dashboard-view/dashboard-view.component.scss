@@ -93,3 +93,56 @@
 }
 
 @keyframes dash-skel { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+// ── Notes about the address and the context (WO-2026-12 F-8) ──
+.dash-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-md);
+  background: var(--sf);
+  font-size: 13px;
+  color: var(--t2);
+
+  .btn-link { font-size: 13px; }
+}
+
+// ── Print (WO-2026-12 F-8, Q11) ────────────────────────────
+// The page's own rules; the paper, the app's header and footer and the kept-whole blocks are DashboardPrint's.
+.dash-print-head {
+  display: none;
+}
+
+@media print {
+  .dash {
+    padding: 0;
+    gap: 0.6rem;
+  }
+
+  app-breadcrumb,
+  app-page-header,
+  .home-top,
+  app-dashboard-filter-bar,
+  .dash-note {
+    display: none !important;
+  }
+
+  .dash-print-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid #c8cfdc;
+    font-size: 11px;
+    color: #1f2a41;
+  }
+
+  .dash-print-head__name {
+    flex-basis: 100%;
+    font-size: 15px;
+  }
+}

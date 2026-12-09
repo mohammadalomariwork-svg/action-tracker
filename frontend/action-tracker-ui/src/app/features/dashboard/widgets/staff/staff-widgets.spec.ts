@@ -32,7 +32,7 @@ describe('Staff-performance widgets (WO-2026-11 D-5)', () => {
     f.componentRef.setInput('settings', settings);
     f.componentRef.setInput('widgetRef', widget);
     const drills: DrilldownRequest[] = [];
-    f.componentInstance.drill.subscribe(d => drills.push(d));
+    f.componentInstance.drill.subscribe(d => drills.push(d as DrilldownRequest));
     f.detectChanges();
     return { f, el: f.nativeElement, drills };
   }

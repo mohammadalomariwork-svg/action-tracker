@@ -10,7 +10,7 @@ import { DashboardWidgetService } from '../../../services/dashboard-widget.servi
 import { ActionItemSubItemService } from '../../../services/action-item-sub-item.service';
 import { ActionItem, ActionItemFilter, ActionStatus } from '../../../core/models/action-item.model';
 import { ActionItemSubItem } from '../../../models/action-item-sub-item.model';
-import { ActionItemStatusCount, DrillKpiMeasures } from '../../../models/dashboard-widget.model';
+import { ActionItemStatusCount, DashboardContextValues, DrillKpiMeasures } from '../../../models/dashboard-widget.model';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
 import { PriorityBadgeComponent } from '../../../shared/components/priority-badge/priority-badge.component';
 import { actionDueNote, actionDueTone } from '../../../shared/utils/action-due.util';
@@ -74,6 +74,11 @@ export class DrilldownPanelComponent {
   readonly workspaceId = input<string | undefined>(undefined);
   /** The year the strategy figures measure: a KPI's targets and actuals are of that year. */
   readonly year        = input<number | undefined>(undefined);
+  /**
+   * WO-2026-12 F-8: the dashboard's department, type, RAG and period — a widget's list goes through its route with
+   * them, so a portfolio widget's list is narrowed as its figure is (every other widget's route ignores them).
+   */
+  readonly context     = input<DashboardContextValues>({});
   readonly closed      = output<void>();
 
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
@@ -198,7 +203,7 @@ export class DrilldownPanelComponent {
     level.loading.set(true);
     level.failed.set(false);
     // A stored dashboard's widget lists through its scoped route (WO-2026-11 D-2).
-    const call = req.widget ? this.widgetSvc.getItems(req.widget, filter, req.scope === 'mine', req.measure)
+    const call = req.widget ? this.widgetSvc.getItems(req.widget, filter, req.scope === 'mine', req.measure, this.context())
       : req.scope === 'mine' ? this.actionSvc.getMyActions(filter) : this.actionSvc.getAll(filter);
 
     call.subscribe({
@@ -224,7 +229,7 @@ export class DrilldownPanelComponent {
     const req = level.request;
     if (req.kind !== 'actions' || !req.widget) return;
     const token = level.token;
-    this.widgetSvc.getStatusCounts(req.widget, this.filterOf(level, 1), req.scope === 'mine', req.measure).subscribe({
+    this.widgetSvc.getStatusCounts(req.widget, this.filterOf(level, 1), req.scope === 'mine', req.measure, this.context()).subscribe({
       next: groups => { if (token === level.token) level.groups.set(groups); },
       error: () => {
         if (token !== level.token) return;

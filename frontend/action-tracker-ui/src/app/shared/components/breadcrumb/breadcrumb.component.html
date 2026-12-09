@@ -1,7 +1,7 @@
 <nav aria-label="breadcrumb">
   <ol class="breadcrumb">
     <li class="breadcrumb-item"><a routerLink="/dashboard">Home</a></li>
-    @for (item of items; track item.label; let last = $last) {
+    @for (item of items; track $index; let last = $last) {
       <li class="breadcrumb-item" [class.active]="last" [attr.aria-current]="last ? 'page' : null">
         @if (!last && item.route) {
           <a [routerLink]="item.route" [queryParams]="item.queryParams">{{ item.label }}</a>

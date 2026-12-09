@@ -222,3 +222,35 @@
   .bi { font-size: 2rem; color: var(--accent); }
   p { margin: 0; }
 }
+
+// ── Filter bar, drill-down and print (WO-2026-12 F-8) ───────
+.db-context {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem 1.25rem;
+
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form-select {
+    border-color: var(--inp-bd);
+  }
+
+  .form-label { margin-bottom: 0.2rem; font-size: 13px; color: var(--t1); }
+  .form-check-label { color: var(--t1); }
+}
+
+.db-context__bar {
+  grid-row: span 2;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    float: none;
+    width: auto;
+    margin-bottom: 0.35rem;
+    font-size: inherit;
+  }
+}

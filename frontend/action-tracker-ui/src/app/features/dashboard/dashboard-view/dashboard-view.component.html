@@ -4,7 +4,7 @@
     @if (workspaces().length > 1) {
       <label class="dash-pick">
         <span>Workspace</span>
-        <select class="form-select form-select-sm" [ngModel]="workspaceId()" (ngModelChange)="workspaceId.set($event)"
+        <select class="form-select form-select-sm" [ngModel]="workspaceId()" (ngModelChange)="setWorkspace($event)"
                 aria-label="Workspace to show this dashboard for">
           <option value="">All workspaces</option>
           @for (w of workspaces(); track w.id) {
@@ -16,7 +16,7 @@
     @if (takesYear()) {
       <label class="dash-pick">
         <span>Year</span>
-        <select class="form-select form-select-sm" [ngModel]="year()" (ngModelChange)="year.set($event)"
+        <select class="form-select form-select-sm" [ngModel]="year()" (ngModelChange)="setYear($event)"
                 aria-label="Year to measure KPI achievement for">
           @for (y of years; track y) {
             <option [ngValue]="y">{{ y }}</option>
@@ -24,6 +24,23 @@
         </select>
       </label>
     }
+    <!-- WO-2026-12 F-8: the dashboard's tracker and roadmap, when it names one this user has -->
+    @if (navigator.tracker(); as t) {
+      <button type="button" id="dash-open-tracker" class="btn btn-sm btn-outline-primary" [attr.aria-label]="'Open tracker: ' + t.name"
+              (click)="navigator.open({ kind: 'dashboard', target: 'tracker' })">
+        <i class="bi bi-list-check" aria-hidden="true"></i> Open tracker
+      </button>
+    }
+    @if (navigator.roadmap(); as r) {
+      <button type="button" id="dash-open-roadmap" class="btn btn-sm btn-outline-primary" [attr.aria-label]="'Open roadmap: ' + r.name"
+              (click)="navigator.open({ kind: 'dashboard', target: 'roadmap' })">
+        <i class="bi bi-calendar-range" aria-hidden="true"></i> Open roadmap
+      </button>
+    }
+    <button type="button" id="dash-print" class="btn btn-sm btn-outline-secondary" (click)="print()"
+            aria-keyshortcuts="Control+P Meta+P">
+      <i class="bi bi-printer" aria-hidden="true"></i> Print
+    </button>
   }
   <app-new-action-button />
   @if (tabs().length > 0) {
@@ -32,6 +49,17 @@
 </ng-template>
 
 <div class="dash" [class.dash--home]="isOverview()">
+
+  <!-- ── Printed only: what the figures are for (WO-2026-12 F-8) ── -->
+  @if (page() === 'dashboard') {
+    <div class="dash-print-head">
+      <strong class="dash-print-head__name">{{ dashboard()!.name }}</strong>
+      @for (f of printFacts(); track f.label) {
+        <span>{{ f.label }}: {{ f.value }}</span>
+      }
+      @if (asOf(); as at) { <span>Data as of {{ at | date:'d MMM y, HH:mm' }}</span> }
+    </div>
+  }
 
   <!-- ── Header: the greeting on the Overview, the name elsewhere ── -->
   @if (isOverview()) {
@@ -89,13 +117,44 @@
       </div>
     }
     @case ('dashboard') {
+      @if (usesContext()) {
+        <app-dashboard-filter-bar [settings]="settings()!" [context]="context()" [values]="values()" [refreshing]="refreshing()"
+                                  (department)="setDepartment($event)" (projectType)="setFilter('type', $event)" (rag)="setFilter('rag', $event)"
+                                  (period)="setFilter('period', $event)" (refresh)="load(true)" />
+      }
+      @for (n of addressNotes(); track $index) {
+        <p class="dash-note" role="status"><i class="bi bi-info-circle" aria-hidden="true"></i> {{ n }}</p>
+      }
+      @if (context(); as c) {
+        @if (c.officeState === 'Ready' && c.officeMessage) {
+          <p class="dash-note" role="status"><i class="bi bi-info-circle" aria-hidden="true"></i> {{ c.officeMessage }}</p>
+        }
+        @if (c.departmentUnavailable && !c.missing) {
+          <p class="dash-note" role="status" id="dash-dept-unavailable">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> The department in the address is not available, so nothing is counted for it.
+            <button type="button" class="btn btn-link btn-sm p-0" (click)="setDepartment(null)">Show all departments</button>
+          </p>
+        }
+        @if (c.projectUnavailable && !c.missing) {
+          <p class="dash-note" role="status" id="dash-project-unavailable">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> The project in the address is not available, so nothing is counted for it.
+            <button type="button" class="btn btn-link btn-sm p-0" (click)="setProject(null)">Show all projects</button>
+          </p>
+        }
+      }
       @if (failure(); as f) {
         <div class="dash-state dash-state--bad" role="alert">
           <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
           <p>This dashboard could not be loaded.{{ f.reason ? ' ' + f.reason : '' }}</p>
           <button type="button" class="btn btn-sm btn-outline-primary" (click)="load()">Try again</button>
         </div>
+      } @else if (pickerInPlace()) {
+        <app-dashboard-picker [context]="context()!" [workspaces]="workspaces()"
+                              (workspace)="setWorkspace($event)" (department)="setDepartment($event)" (project)="setProject($event)" />
       } @else {
+        @if (pickerAbove()) {
+          <app-dashboard-picker [context]="context()!" [workspaces]="workspaces()" [inline]="true" (workspace)="setWorkspace($event)" />
+        }
         <app-dashboard-body [widgets]="dashboard()!.widgets" [dashboardId]="dashboard()!.id" [states]="states()" [notes]="notes()"
                             (drill)="openDrill($event)" (retry)="retry($event)" />
       }
@@ -106,4 +165,4 @@
 <app-new-action-drawer (created)="load(true)" />
 <!-- WO-2026-11 D-5: deeper levels are narrowed to the chosen workspace and measure the same year as the figures -->
 <app-drilldown-panel [request]="drill()" [workspaceId]="workspaceId() || undefined" [year]="takesYear() ? year() : undefined"
-                     (closed)="drill.set(null)" />
+                     [context]="itemContext()" (closed)="drill.set(null)" />
