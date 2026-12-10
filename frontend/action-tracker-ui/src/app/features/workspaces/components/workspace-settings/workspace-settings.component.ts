@@ -19,11 +19,12 @@ import {
 import {
   Workspace, WorkspaceAdmin, WorkspaceMember,
   WorkspaceProjectManager, WorkspaceStrategicProjectApprover,
-  UserDropdownItem, OrgUnitDropdownItem, StrategicPlanDropdownItem,
+  UserDropdownItem, OrgUnitDropdownItem,
 } from '../../models/workspace.model';
 import { ProjectClassificationsSectionComponent } from './project-classifications-section/project-classifications-section.component';
 import { HealthThresholdsSectionComponent } from './health-thresholds-section/health-thresholds-section.component';
 import { OfficeStaffSectionComponent } from './office-staff-section/office-staff-section.component';
+import { LinkedStrategiesSectionComponent } from './linked-strategies-section/linked-strategies-section.component';
 import { showErrorHere } from '../../../../core/http/server-reason';
 
 type AddResult<T> = { failed?: boolean; data?: T; user: UserDropdownItem; reason?: string | null };
@@ -32,7 +33,8 @@ type AddResult<T> = { failed?: boolean; data?: T; user: UserDropdownItem; reason
   selector: 'app-workspace-settings',
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, BreadcrumbComponent, HasPermissionDirective,
-            ProjectClassificationsSectionComponent, HealthThresholdsSectionComponent, OfficeStaffSectionComponent],
+            ProjectClassificationsSectionComponent, HealthThresholdsSectionComponent, OfficeStaffSectionComponent,
+            LinkedStrategiesSectionComponent],
   templateUrl: './workspace-settings.component.html',
   styleUrl: './workspace-settings.component.scss',
 })
@@ -65,11 +67,6 @@ export class WorkspaceSettingsComponent implements OnInit {
   readonly summarizeWorkingDays = summarizeWorkingDays;
   readonly summarizeHours       = summarizeHours;
   readonly formatDateRange      = formatDateRange;
-
-  // ── Linked strategic plan ───────────────────────────────────
-  strategicPlanOptions: StrategicPlanDropdownItem[] = [];
-  selectedStrategicPlanId = '';
-  isSavingStrategy = false;
 
   // ── Admins ──────────────────────────────────────────────────
   availableAdmins: UserDropdownItem[] = [];
@@ -133,14 +130,12 @@ export class WorkspaceSettingsComponent implements OnInit {
       .subscribe({
         next: (res) => {
           this.workspace = res.data ?? null;
-          this.selectedStrategicPlanId = this.workspace?.strategicPlanId ?? '';
           // WO-2026-11 P-2b: the server's flag — this workspace's admins and the Admin role.
           this.canManage = this.workspace?.canManageSettings === true;
           this.isLoading = false;
           this.loadWorkspaceCalendar();
           if (this.canManage) {
             this.loadActiveUsers();
-            this.loadStrategicPlans();
             this.loadOrgUnitsForBulk();
             this.loadCalendarOptions();
           }
@@ -225,15 +220,6 @@ export class WorkspaceSettingsComponent implements OnInit {
           this.errorMessage = showErrorHere(err) ?? apiErrorMessage(err, 'Failed to update the working calendar.');
           this.isSavingCalendar = false;
         },
-      });
-  }
-
-  private loadStrategicPlans(): void {
-    this.workspaceService.getStrategicPlansForDropdown()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (res) => this.strategicPlanOptions = res.data ?? [],
-        error: () => {},
       });
   }
 
@@ -370,7 +356,6 @@ export class WorkspaceSettingsComponent implements OnInit {
       title: this.workspace.title,
       organizationUnit: this.workspace.organizationUnit,
       orgUnitId: this.workspace.orgUnitId,
-      strategicPlanId: this.workspace.strategicPlanId,
       admins: updatedAdmins,
       isActive: this.workspace.isActive,
       isPrivate: this.workspace.isPrivate,
@@ -512,7 +497,6 @@ export class WorkspaceSettingsComponent implements OnInit {
       title: this.workspace.title,
       organizationUnit: this.workspace.organizationUnit,
       orgUnitId: this.workspace.orgUnitId,
-      strategicPlanId: this.workspace.strategicPlanId,
       admins: updated,
       isActive: this.workspace.isActive,
       isPrivate: this.workspace.isPrivate,
@@ -627,32 +611,6 @@ export class WorkspaceSettingsComponent implements OnInit {
         error: (err) => {
           this.errorMessage = showErrorHere(err) ?? 'Failed to reorder approvers.';
           this.isReorderingApprovers = false;
-        },
-      });
-  }
-
-  // ── Strategy linking ────────────────────────────────────────
-  onSaveStrategy(): void {
-    if (!this.workspace) return;
-    this.isSavingStrategy = true;
-    this.errorMessage = null;
-    this.successMessage = null;
-
-    const planId = this.selectedStrategicPlanId || null;
-    this.workspaceService.setStrategy(this.workspaceId, { strategicPlanId: planId })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (res) => {
-          if (res.data) {
-            this.workspace = this.mergeWorkspace(res.data);
-            this.selectedStrategicPlanId = res.data.strategicPlanId ?? '';
-          }
-          this.successMessage = planId ? 'Strategy linked.' : 'Strategy cleared.';
-          this.isSavingStrategy = false;
-        },
-        error: (err) => {
-          this.errorMessage = showErrorHere(err) ?? 'Failed to update strategy.';
-          this.isSavingStrategy = false;
         },
       });
   }

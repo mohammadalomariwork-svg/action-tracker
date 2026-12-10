@@ -16,7 +16,6 @@ import { AuthService } from '../../../../core/services/auth.service';
 import {
   ProjectResponse, ProjectUpdate, ProjectStats,
   ProjectType, ProjectStatus, ProjectPriority,
-  StrategicObjectiveOption,
 } from '../../models/project.models';
 import { ProjectApprovalRequest } from '../../models/project-approval.models';
 import {
@@ -44,6 +43,9 @@ import { internalClassificationPatch } from '../../../../shared/utils/project-cl
 import {
   CurrentOwnerOrgUnit, OwnerOrgUnitSelectComponent,
 } from '../../../../shared/components/owner-org-unit-select/owner-org-unit-select.component';
+import {
+  CurrentStrategicObjective, StrategicObjectiveSelectComponent, currentObjectiveOf,
+} from '../../../../shared/components/strategic-objective-select/strategic-objective-select.component';
 import { ownerOrgUnitPatch } from '../../../../shared/utils/owner-org-unit.util';
 import { showErrorHere } from '../../../../core/http/server-reason';
 import {
@@ -103,7 +105,7 @@ import {
     CommentsSectionComponent, DocumentsSectionComponent, EmailOriginComponent,
     MilestoneSectionComponent, RiskRegisterSectionComponent, BreadcrumbComponent, HasPermissionDirective,
     WorkingDayHintComponent, WorkingDaysComponent, ProjectClassificationSelectComponent, OwnerOrgUnitSelectComponent,
-    ProjectPeoplePanelComponent, ProjectPeopleFieldsComponent, ProjectDateConflictsComponent,
+    StrategicObjectiveSelectComponent, ProjectPeoplePanelComponent, ProjectPeopleFieldsComponent, ProjectDateConflictsComponent,
     ScheduleReasonComponent, BaselineVarianceComponent, ProjectScheduleChangesComponent,
     ProjectGanttComponent, ProjectStatusUpdatesComponent, ProjectDecisionsComponent, ProjectDependenciesComponent,
   ],
@@ -176,8 +178,6 @@ export class ProjectDetailComponent implements OnInit {
   saving          = false;
   saveEditError: string | null = null;
   allUsers: AssignableUser[] = [];
-  strategicObjectives: StrategicObjectiveOption[] = [];
-  strategicObjectivesLoaded = false;
   editForm: EditFormData = this.emptyEditForm();
 
   // ── People block of the edit drawer (WO-2026-11 P-2) ──
@@ -525,11 +525,15 @@ export class ProjectDetailComponent implements OnInit {
   /** The edited project's owning org unit, for the dropdown (WO-2026-12 F-6); set when the drawer opens. */
   currentOwnerOrgUnit: CurrentOwnerOrgUnit | null = null;
 
+  /** WO-2026-15 ST-2: the edited project's objective, for the shared objective field; set when the drawer opens. */
+  currentObjective: CurrentStrategicObjective | null = null;
+
   openEditForm(): void {
     const prj = this.project;
     if (!prj) return;
 
     this.currentOwnerOrgUnit = prj.ownerOrgUnitId ? { id: prj.ownerOrgUnitId, name: prj.ownerOrgUnitName } : null;
+    this.currentObjective = currentObjectiveOf(prj);
     this.editForm = {
       name: prj.name,
       description: prj.description ?? '',
@@ -554,13 +558,6 @@ export class ProjectDetailComponent implements OnInit {
     this.editScheduleReason = '';
     this.saveEditError = null;
     this.loadEditPeople(prj);
-
-    if (prj.projectType === ProjectType.Strategic) {
-      this.loadStrategicObjectives();
-    } else {
-      this.strategicObjectives = [];
-      this.strategicObjectivesLoaded = false;
-    }
 
     this.showEditForm = true;
   }
@@ -612,38 +609,7 @@ export class ProjectDetailComponent implements OnInit {
   }
 
   onProjectTypeChange(): void {
-    if (this.editForm.projectType === ProjectType.Strategic) {
-      this.loadStrategicObjectives();
-    } else {
-      this.editForm.strategicObjectiveId = null;
-      this.strategicObjectives = [];
-      this.strategicObjectivesLoaded = false;
-    }
-  }
-
-  private loadStrategicObjectives(): void {
-    if (!this.project) return;
-    // A project-only caller cannot read the workspace's plan (404): the
-    // project's own objective is kept as it is (WO-2026-11 P-2).
-    if (!this.project.canOpenWorkspace) {
-      this.strategicObjectives = this.project.strategicObjectiveId
-        ? [{ id: this.project.strategicObjectiveId, statement: this.project.strategicObjectiveStatement ?? 'Current objective', objectiveCode: '' }]
-        : [];
-      this.strategicObjectivesLoaded = true;
-      return;
-    }
-    this.projectService.getStrategicObjectivesForWorkspace(this.project.workspaceId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (res) => {
-          this.strategicObjectives = res.data ?? [];
-          this.strategicObjectivesLoaded = true;
-        },
-        error: () => {
-          this.strategicObjectives = [];
-          this.strategicObjectivesLoaded = true;
-        },
-      });
+    if (this.editForm.projectType !== ProjectType.Strategic) this.editForm.strategicObjectiveId = null;
   }
 
   get isProjectStrategic(): boolean {

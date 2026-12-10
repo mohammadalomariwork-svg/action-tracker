@@ -53,37 +53,9 @@
       </div>
     }
 
-    <!-- ── Linked Strategic Plan ─────────────────────────────────────────── -->
-    <section class="ws-section">
-      <div class="ws-section__header">
-        <h5><i class="bi bi-flag-fill text-primary me-2"></i>Linked Strategic Plan</h5>
-        <p class="text-muted small mb-0">
-          When a plan is linked, strategic projects in this workspace can only reference objectives from that plan.
-        </p>
-      </div>
-      <div class="ws-inline-form">
-        <select
-          class="form-select form-select-sm"
-          [(ngModel)]="selectedStrategicPlanId"
-          [disabled]="!canManage || isSavingStrategy">
-          <option [ngValue]="''">-- No strategy --</option>
-          @for (plan of strategicPlanOptions; track plan.id) {
-            <option [ngValue]="plan.id">
-              {{ plan.name }} ({{ plan.orgUnitName }} · {{ plan.startYear }}-{{ plan.endYear }})
-            </option>
-          }
-        </select>
-        <button
-          class="btn btn-primary btn-sm"
-          (click)="onSaveStrategy()"
-          [disabled]="!canManage || isSavingStrategy || selectedStrategicPlanId === (workspace.strategicPlanId ?? '')">
-          @if (isSavingStrategy) {
-            <span class="spinner-border spinner-border-sm me-1"></span>
-          }
-          <i class="bi bi-save me-1"></i>Save
-        </button>
-      </div>
-    </section>
+    <!-- ── Linked strategies (WO-2026-15 ST-2) ─────────────────────────── -->
+    <app-linked-strategies-section [workspaceId]="workspace.id" [canManage]="canManage"
+                                   [initial]="workspace.strategicPlans" />
 
     <!-- ── Working Calendar (WO-2026-11 C-3) ────────────────────────────── -->
     <section class="ws-section" aria-labelledby="wsCalendarHeading">

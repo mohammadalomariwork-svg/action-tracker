@@ -1,0 +1,99 @@
+<section class="ls" aria-labelledby="lsHeading">
+  <div class="ls__header">
+    <h5 id="lsHeading" tabindex="-1">
+      <i class="bi bi-flag-fill text-primary me-2" aria-hidden="true"></i>Linked strategies
+      <span class="badge bg-secondary ms-2">{{ items().length }}</span>
+    </h5>
+    <p class="ls__intro">
+      Strategic projects of this workspace choose their objective from the linked strategies that are not archived.
+      An archived strategy keeps its link and the projects that use it, but its objectives are not offered again and it
+      cannot be newly linked. A strategy cannot be removed while a project of this workspace uses its objectives.
+    </p>
+  </div>
+
+  <div class="visually-hidden" aria-live="polite">{{ announcement() }}</div>
+
+  @if (actionError()) {
+    <div class="ls__alert" role="alert" id="lsError">
+      <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+      <span>{{ actionError() }}</span>
+      <button type="button" class="btn-close ms-auto" aria-label="Dismiss" (click)="actionError.set(null)"></button>
+    </div>
+  }
+
+  @if (canManage()) {
+    <form *appHasPermission="'Workspaces'; action: 'Edit'" class="ls__add" (submit)="add($event)" novalidate>
+      <label for="lsPlan" class="visually-hidden">Strategy to link</label>
+      <select id="lsPlan" class="form-select form-select-sm"
+              [disabled]="busy() || planOptions() === null || candidates().length === 0"
+              [attr.aria-describedby]="optionsError() ? 'lsOptionsError' : null"
+              (change)="selected.set($any($event.target).value); actionError.set(null)">
+        <option value="" [selected]="!selected()">
+          @if (planOptions() === null) {
+            Loading strategies…
+          } @else if (candidates().length === 0) {
+            No other strategy can be linked
+          } @else {
+            Choose a strategy to link…
+          }
+        </option>
+        @for (p of candidates(); track p.id) {
+          <option [value]="p.id" [selected]="p.id === selected()">
+            {{ p.name }} — {{ p.orgUnitName || 'No org unit' }}, {{ planPeriod(p) }} ({{ planStatusLabel(p.status) }})
+          </option>
+        }
+      </select>
+      <button type="submit" class="btn btn-primary btn-sm" id="lsAdd" [disabled]="busy() || !selected()">
+        @if (busy()) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> }
+        <i class="bi bi-link-45deg me-1" aria-hidden="true"></i>Link
+      </button>
+    </form>
+    @if (optionsError()) {
+      <p class="ls__options-error" id="lsOptionsError">{{ optionsError() }}</p>
+    }
+  }
+
+  @if (items().length === 0) {
+    <div class="ls__empty" id="lsEmpty">
+      No strategy is linked. Strategic projects of this workspace have no objectives to choose from until one is.
+    </div>
+  } @else {
+    @if (activeCount() === 0) {
+      <p class="ls__note" id="lsAllArchived">
+        Every linked strategy is archived: strategic projects of this workspace have no objectives to choose from.
+      </p>
+    }
+    <ul class="ls__list">
+      @for (s of items(); track s.strategicPlanId) {
+        <li class="ls__item" [class.ls__item--archived]="s.isArchived">
+          <div class="ls__body">
+            <div class="ls__title">
+              <span class="ls__name">{{ s.name }}</span>
+              @if (s.isArchived) {
+                <span class="badge bg-secondary">Archived</span>
+              } @else {
+                <span class="badge bg-success">Active</span>
+              }
+            </div>
+            <span class="ls__detail">{{ linkDetail(s) }}</span>
+            <span class="ls__detail">{{ projectsUsingText(s.projectCount) }}</span>
+          </div>
+          @if (canManage()) {
+            <button *appHasPermission="'Workspaces'; action: 'Edit'" type="button" class="btn btn-outline-danger btn-sm"
+                    [id]="'lsRemove-' + s.strategicPlanId" [disabled]="busy()" (click)="askRemove(s)"
+                    [attr.aria-label]="'Remove ' + s.name + ' from this workspace'" title="Remove from this workspace">
+              <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+          }
+        </li>
+      }
+    </ul>
+  }
+
+  <app-confirm-dialog #removeDialog
+    title="Remove strategy"
+    [message]="removeMessage()"
+    confirmLabel="Remove"
+    [danger]="true"
+    (confirmed)="onRemoveConfirmed($event)" />
+</section>

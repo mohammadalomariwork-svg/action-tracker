@@ -21,7 +21,6 @@ import { WorkingDaysComponent } from '../../../../shared/components/working-days
 import { nonWorkingDatesMessage, workingDayValidator } from '../../../../shared/validators/working-day.validator';
 import {
   ProjectResponse, ProjectUpdate, ProjectStatus, ProjectPriority, ProjectType,
-  StrategicObjectiveOption,
 } from '../../models/project.models';
 import { MilestoneResponse } from '../../models/milestone.models';
 import { ActionItem, ActionItemFilter, ActionStatus } from '../../../../core/models/action-item.model';
@@ -36,6 +35,9 @@ import { internalClassificationPatch } from '../../../../shared/utils/project-cl
 import {
   CurrentOwnerOrgUnit, OwnerOrgUnitSelectComponent,
 } from '../../../../shared/components/owner-org-unit-select/owner-org-unit-select.component';
+import {
+  CurrentStrategicObjective, StrategicObjectiveSelectComponent, currentObjectiveOf,
+} from '../../../../shared/components/strategic-objective-select/strategic-objective-select.component';
 import { ownerOrgUnitCreate, ownerOrgUnitPatch } from '../../../../shared/utils/owner-org-unit.util';
 import { showErrorHere } from '../../../../core/http/server-reason';
 import {
@@ -88,7 +90,8 @@ import { plannedDatesChanged, reasonRequiredForProjectEnd, scheduleReasonProblem
   imports: [
     ScheduleReasonComponent,CommonModule, FormsModule, ReactiveFormsModule, RouterLink, HasPermissionDirective,
             BreadcrumbComponent, PageHeaderComponent, WorkingDayHintComponent, WorkingDaysComponent,
-            ProjectClassificationSelectComponent, ProjectPeopleFieldsComponent, OwnerOrgUnitSelectComponent],
+            ProjectClassificationSelectComponent, ProjectPeopleFieldsComponent, OwnerOrgUnitSelectComponent,
+            StrategicObjectiveSelectComponent],
   templateUrl: './my-projects.component.html',
   styleUrl: './my-projects.component.scss',
 })
@@ -145,7 +148,6 @@ export class MyProjectsComponent implements OnInit {
   drawerError:  string | null = null;
   createForm!:  FormGroup;
   workspaces:   WorkspaceList[] = [];
-  strategicObjectives: StrategicObjectiveOption[] = [];
   /** People of the new project (WO-2026-11 P-2). */
   createPeople: ProjectPeopleValue = emptyPeopleValue();
   createPmOptions: PersonOption[] | null = null;
@@ -190,7 +192,8 @@ export class MyProjectsComponent implements OnInit {
   /** False when the caller reaches the edited project only through a project role (D4). */
   editCanOpenWorkspace = true;
   editLeadPmName = '';
-  editStrategicObjectives: StrategicObjectiveOption[] = [];
+  /** WO-2026-15 ST-2: the edited project's objective, for the shared objective field. */
+  editCurrentObjective: CurrentStrategicObjective | null = null;
   /** Internal classification of the edited project (WO-2026-11 P-1). */
   editCurrentClassification: CurrentProjectClassification | null = null;
   private editOriginalClassificationId: string | null = null;
@@ -477,21 +480,17 @@ export class MyProjectsComponent implements OnInit {
           error: err => { showErrorHere(err); this.createPmOptions = []; this.createLeadPmChoices = []; this.cdr.markForCheck(); },
         });
       }
-      if (wsId && this.createForm.get('projectType')?.value === ProjectType.Strategic) {
-        this.loadStrategicObjectives(wsId);
-      }
+      // WO-2026-15 ST-2: objectives belong to the workspace's strategies — a new workspace starts without one.
+      this.createForm.get('strategicObjectiveId')!.setValue(null, { emitEvent: false });
     });
 
     this.createForm.get('projectType')!.valueChanges.subscribe((type: ProjectType) => {
       const soCtrl = this.createForm.get('strategicObjectiveId')!;
       if (type === ProjectType.Strategic) {
         soCtrl.setValidators([Validators.required]);
-        const wsId = this.createForm.get('workspaceId')?.value;
-        if (wsId) this.loadStrategicObjectives(wsId);
       } else {
         soCtrl.clearValidators();
         soCtrl.setValue(null);
-        this.strategicObjectives = [];
       }
       soCtrl.updateValueAndValidity();
     });
@@ -548,13 +547,6 @@ export class MyProjectsComponent implements OnInit {
   formIsInvalid(field: string): boolean {
     const ctrl = this.createForm.get(field);
     return !!(ctrl?.touched && ctrl.invalid);
-  }
-
-  private loadStrategicObjectives(workspaceId: string): void {
-    this.projectSvc.getStrategicObjectivesForWorkspace(workspaceId).subscribe({
-      next: res => this.strategicObjectives = res.data ?? [],
-      error: () => this.strategicObjectives = [],
-    });
   }
 
   onDrawerSubmit(): void {
@@ -640,6 +632,7 @@ export class MyProjectsComponent implements OnInit {
     this.editOriginalClassificationId = null;
     this.editCurrentOwnerOrgUnit = null;
     this.editOriginalOwnerOrgUnitId = null;
+    this.editCurrentObjective = null;
     this.editViaProject.set(null);
     this.editTriedSave = false;
     this.editPeople = emptyPeopleValue();
@@ -680,6 +673,7 @@ export class MyProjectsComponent implements OnInit {
             : null;
           this.editOriginalOwnerOrgUnitId = p.ownerOrgUnitId ?? null;
           this.editCurrentOwnerOrgUnit = p.ownerOrgUnitId ? { id: p.ownerOrgUnitId, name: p.ownerOrgUnitName } : null;
+          this.editCurrentObjective = currentObjectiveOf(p);
           this.editOriginalDates = {
             start: p.plannedStartDate ? String(p.plannedStartDate).substring(0, 10) : null,
             end:   p.plannedEndDate ? String(p.plannedEndDate).substring(0, 10) : null,
@@ -725,13 +719,6 @@ export class MyProjectsComponent implements OnInit {
           // workspace's lists (404): those fields keep the project's values.
           if (this.editCanOpenWorkspace) this.editForm.get('projectManagerUserId')!.enable();
           else this.editForm.get('projectManagerUserId')!.disable();
-
-          if (p.projectType === ProjectType.Strategic) {
-            if (this.editCanOpenWorkspace) this.loadEditStrategicObjectives(p.workspaceId);
-            else this.editStrategicObjectives = p.strategicObjectiveId
-              ? [{ id: p.strategicObjectiveId, statement: p.strategicObjectiveStatement ?? 'Current objective', objectiveCode: '' }]
-              : [];
-          }
 
           if (this.editCanOpenWorkspace) {
             this.workspaceSvc.getProjectManagers(p.workspaceId).subscribe({
@@ -800,13 +787,6 @@ export class MyProjectsComponent implements OnInit {
     return !!(ctrl?.touched && ctrl.invalid);
   }
 
-  private loadEditStrategicObjectives(workspaceId: string): void {
-    this.projectSvc.getStrategicObjectivesForWorkspace(workspaceId).subscribe({
-      next: res => { this.editStrategicObjectives = res.data ?? []; this.cdr.markForCheck(); },
-      error: () => { this.editStrategicObjectives = []; this.cdr.markForCheck(); },
-    });
-  }
-
   onEditSubmit(): void {
     this.editForm.markAllAsTouched();
     this.editTriedSave = true;
@@ -839,6 +819,9 @@ export class MyProjectsComponent implements OnInit {
         this.editDrawerError = 'At least one sponsor is required.';
       return;
     }
+    // WO-2026-15 ST-2: a strategic project needs its objective, as on the other three project edit screens
+    // (the objective field says so).
+    if (this.editIsStrategic && !v.strategicObjectiveId) return;
     // WO-2026-11 P-4b (D3): the reason field shows the message.
     if (this.editDatesRecorded() && scheduleReasonProblem(this.editScheduleReason, this.editReasonRequired())) return;
 

@@ -168,6 +168,21 @@
             }
           </dd>
         </div>
+        <!-- WO-2026-15 ST-2: a strategic project's objective, with its strategy and the archived mark -->
+        @if (project.projectType === ProjectType.Strategic && project.strategicObjectiveStatement) {
+          <div class="pd-facts__item pd-facts__item--full">
+            <dt>Strategic objective</dt>
+            <dd id="pd-fact-objective">
+              <span>{{ project.strategicObjectiveStatement }}</span>
+              @if (project.strategicObjectivePlanName) {
+                <span class="pd-facts__sub">Strategy: {{ project.strategicObjectivePlanName }}</span>
+                @if (project.strategicObjectivePlanArchived) {
+                  <span class="badge bg-secondary">Archived strategy</span>
+                }
+              }
+            </dd>
+          </div>
+        }
       </dl>
       <!-- WO-2026-13 O-6 (AM-3): the e-mail this project was created from through the Outlook add-in, if any -->
       <app-email-origin entityType="Project" [entityId]="project.id" />
@@ -470,6 +485,15 @@
               <div class="wd-detail-item--full wd-detail-item--stacked">
                 <span class="wd-detail-label">Strategic Objective</span>
                 <span class="wd-detail-value text-pre-wrap">{{ project.strategicObjectiveStatement }}</span>
+                <!-- WO-2026-15 ST-2: the objective's strategy, with the archived mark -->
+                @if (project.strategicObjectivePlanName) {
+                  <span id="pd-detail-strategy" class="pd-strategy">
+                    Strategy: {{ project.strategicObjectivePlanName }}
+                    @if (project.strategicObjectivePlanArchived) {
+                      <span class="badge bg-secondary">Archived strategy</span>
+                    }
+                  </span>
+                }
               </div>
             }
 
@@ -801,27 +825,16 @@
 
       <!-- Strategic Objective (shown when Strategic) -->
       @if (isProjectStrategic) {
+        <!-- WO-2026-15 ST-2: the shared field of the four project edit screens -->
         <div class="mb-3">
-          @if (strategicObjectives.length > 0) {
-            <label class="form-label">Strategic Objective <span class="text-danger">*</span></label>
-            <select class="form-select" [(ngModel)]="editForm.strategicObjectiveId">
-              <option [ngValue]="null">-- Select --</option>
-              @for (so of strategicObjectives; track so.id) {
-                <option [ngValue]="so.id">{{ so.objectiveCode ? so.objectiveCode + ' — ' : '' }}{{ so.statement }}</option>
-              }
-            </select>
-            @if (!editForm.strategicObjectiveId) {
-              <small class="text-danger">Required for strategic projects.</small>
-            }
-          } @else if (strategicObjectivesLoaded) {
-            <div class="alert alert-info py-2 mb-0">
-              <i class="bi bi-info-circle-fill me-1"></i>No strategic objectives found for this workspace's org unit.
-            </div>
-          } @else {
-            <div class="text-muted small">
-              <span class="spinner-border spinner-border-sm me-1"></span>Loading objectives...
-            </div>
-          }
+          <app-strategic-objective-select
+            inputId="editPrjObjective"
+            name="editPrjObjective"
+            [(ngModel)]="editForm.strategicObjectiveId"
+            [workspaceId]="project?.workspaceId"
+            [current]="currentObjective"
+            [locked]="!project?.canOpenWorkspace"
+            [showErrors]="editTriedSave" />
         </div>
       }
 

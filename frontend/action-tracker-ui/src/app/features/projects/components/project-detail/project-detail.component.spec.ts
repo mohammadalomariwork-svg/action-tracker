@@ -4,6 +4,7 @@ import { By } from '@angular/platform-browser';
 import { CommonModule } from '@angular/common';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 
 import { ProjectDetailComponent } from './project-detail.component';
@@ -32,6 +33,9 @@ import F3 from '../project-decisions/testing/api-fixtures-f3.json';
 import { pc1 } from '../../../../shared/testing/pc1-fixtures';
 import { PROJECT_ACTUAL_END_HINT, PROJECT_ACTUAL_END_LOCKED_HINT } from '../../../../shared/utils/project-actual-dates.util';
 import { todayInTimeZone } from '../../../../shared/utils/actual-dates.util';
+// WO-2026-15 ST-2: project responses and objective options generated from the DTOs (apishape St2Fixtures).
+import { st2 } from '../../../../shared/testing/st2-fixtures';
+import { StrategicObjectiveSelectComponent } from '../../../../shared/components/strategic-objective-select/strategic-objective-select.component';
 
 /** The register itself is covered by its own spec; here only what the page hands it. */
 @Component({ selector: 'app-risk-register-section', standalone: true, template: '' })
@@ -1105,5 +1109,185 @@ describe('ProjectDetailComponent — Completion and Actions done (WO-2026-15 PC-
     const gantt = host.querySelector('app-project-gantt') as (HTMLElement & { completionRate?: number }) | null;
     expect(gantt).not.toBeNull();
     expect(gantt!.completionRate).toBe(100);
+  });
+});
+
+// WO-2026-15 ST-2: the project page shows the objective with its strategy and the archived mark (header and Details),
+// and its edit drawer hosts the shared objective field — the project's workspace, its current objective, locked for a
+// project-role-only caller, "Required" once Save was tried — and sends an unchanged archived objective back as it is.
+describe('ProjectDetailComponent — strategic objective and its strategy (WO-2026-15 ST-2)', () => {
+  let fixture: ComponentFixture<ProjectDetailComponent>;
+  let cmp: ProjectDetailComponent;
+  let host: HTMLElement;
+  let update: jasmine.Spy;
+  let objectives: jasmine.Spy;
+
+  const people = {
+    projectId: 'P1', leadProjectManager: null, projectManagers: [], viewers: [], teamMembers: [],
+    sponsors: [{ userId: 's1', fullName: 'Sara Sponsor', email: 's1@example.test' }],
+    canManage: true, canAddProjectManagers: true, myRoles: ['leadProjectManager'],
+  };
+
+  async function render(prj: unknown): Promise<void> {
+    localStorage.removeItem(PROJECT_VIEW_STORAGE_KEY);
+    const router = jasmine.createSpyObj<Router>('Router', ['navigate']);
+    router.navigate.and.returnValue(Promise.resolve(true));
+    update = jasmine.createSpy('update').and.returnValue(of({ success: true, data: prj }));
+    objectives = jasmine.createSpy('getStrategicObjectivesForWorkspace')
+      .and.returnValue(of({ success: true, data: st2().objectiveOptions }));
+    await TestBed.configureTestingModule({
+      imports: [ProjectDetailComponent],
+      providers: [
+        { provide: ActivatedRoute, useValue: {
+          snapshot: { paramMap: convertToParamMap({ id: 'P1' }) },
+          queryParamMap: new BehaviorSubject(convertToParamMap({ view: 'details' })),
+        } },
+        { provide: Router, useValue: router },
+        { provide: ProjectService, useValue: {
+          getById: () => of({ success: true, data: prj }),
+          getStats: () => of({ success: true, data: { milestoneCount: 0, actionItemCount: 0, completionRate: 0, onTimeRate: 0, escalatedCount: 0 } }),
+          getStrategicObjectivesForWorkspace: objectives,
+          update,
+        } },
+        { provide: ActionItemService, useValue: {
+          getAll: () => of({ success: true, data: { items: [], totalCount: 0, pageNumber: 1, pageSize: 100, totalPages: 0 } }),
+        } },
+        { provide: WorkspaceService, useValue: {
+          getAssignableUsers: () => of({ success: true, data: [] }),
+          getProjectManagers: () => of({ success: true, data: [] }),
+        } },
+        { provide: ProjectWorkflowService, useValue: {
+          getApprovalRequestsForProject: () => of({ success: true, data: [] }),
+          canReviewProject: () => of({ success: true, data: { canReview: false } }),
+        } },
+        { provide: AuthService, useValue: { currentUser$: of(null) } },
+        { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error']) },
+        { provide: ProjectPeopleService, useValue: { get: () => of({ success: true, data: people }) } },
+        { provide: ProjectRiskService, useValue: { getRiskStats: () => of({ success: true, data: riskStats(0) }) } },
+        { provide: ProjectDecisionService, useValue: decisionStatsSvc() },
+        { provide: WorkspaceCalendarService, useValue: { get: () => of(null), getViaProject: () => of(null) } },
+        { provide: PermissionStateService, useValue: { permissions$: new BehaviorSubject<unknown[]>([]), hasPermission: () => true } },
+      ],
+    })
+      .overrideComponent(ProjectDetailComponent, {
+        set: {
+          imports: [CommonModule, FormsModule, HasPermissionDirective, StubRiskRegisterSectionComponent,
+            StubProjectStatusUpdatesComponent, StubProjectDecisionsComponent, StubProjectPeoplePanelComponent,
+            StubCommentsSectionComponent, StubDocumentsSectionComponent, StubClassificationSelectComponent,
+            StubOwnerOrgUnitSelectComponent, StrategicObjectiveSelectComponent],
+          schemas: [NO_ERRORS_SCHEMA],
+        },
+      })
+      .compileComponents();
+    fixture = TestBed.createComponent(ProjectDetailComponent);
+    cmp = fixture.componentInstance;
+    fixture.detectChanges();
+    host = fixture.nativeElement;
+  }
+
+  afterEach(() => localStorage.removeItem(PROJECT_VIEW_STORAGE_KEY));
+
+  const text = (n: Element | null) => (n?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  /** The objective fact — its parts joined by a space (they sit apart by the flex gap, not by text). */
+  const objectiveFact = () => [...host.querySelector('#pd-fact-objective')!.children].map(c => text(c)).join(' ');
+  const field = () => fixture.debugElement.query(By.directive(StrategicObjectiveSelectComponent))
+    ?.componentInstance as StrategicObjectiveSelectComponent | undefined;
+  const select = () => host.querySelector<HTMLSelectElement>('#editPrjObjective')!;
+
+  async function openEdit(): Promise<void> {
+    cmp.openEditForm();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it("shows the objective's strategy with the archived mark in the header and the Details view", async () => {
+    await render(st2().projectArchivedObjective);
+    expect(objectiveFact()).toBe('Grow external research income Strategy: Research Plan 2023–2025 Archived strategy');
+    expect(text(host.querySelector('#pd-detail-strategy'))).toBe('Strategy: Research Plan 2023–2025 Archived strategy');
+  });
+
+  it('names an active strategy without the archived mark, and shows no objective for an operational project', async () => {
+    await render(st2().projectActiveObjective);
+    expect(objectiveFact()).toBe('Move every service online Strategy: Digital Strategy 2026–2028');
+    expect(host.querySelector('#pd-fact-objective .badge')).toBeNull();
+    expect(text(host.querySelector('#pd-detail-strategy'))).toBe('Strategy: Digital Strategy 2026–2028');
+
+    TestBed.resetTestingModule();
+    await render(st2().projectOperational);
+    expect(host.querySelector('#pd-fact-objective')).toBeNull();
+    expect(host.querySelector('#pd-detail-strategy')).toBeNull();
+  });
+
+  it("hosts the shared field with the project's workspace and current objective, and keeps an archived one selected", async () => {
+    const p = st2().projectArchivedObjective;
+    await render(p);
+    await openEdit();
+    const f = field()!;
+    expect(f).withContext('the shared objective field').toBeTruthy();
+    expect(f.workspaceId()).toBe(p.workspaceId);
+    expect(f.current()).toEqual(jasmine.objectContaining({
+      id: p.strategicObjectiveId!, planName: 'Research Plan 2023–2025', planArchived: true }));
+    expect(f.locked()).toBeFalse();
+    expect(f.showErrors()).toBeFalse();
+    expect(objectives).toHaveBeenCalledOnceWith(p.workspaceId);
+    expect(select().value).toBe(p.strategicObjectiveId!);
+    expect(text(select().selectedOptions[0])).toBe('Grow external research income (archived strategy)');
+  });
+
+  it('sends an unchanged archived objective back as it is (the server keeps it)', async () => {
+    const p = st2().projectArchivedObjective;
+    await render(p);
+    await openEdit();
+    cmp.saveEdit();
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update.calls.mostRecent().args[1].strategicObjectiveId).toBe(p.strategicObjectiveId);
+  });
+
+  it('sends the objective chosen in the field; once changed, the archived one is no longer offered', async () => {
+    await render(st2().projectArchivedObjective);
+    await openEdit();
+    const d2 = st2().objectiveOptions[1].id;
+    select().value = d2;
+    select().dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(cmp.editForm.strategicObjectiveId).toBe(d2);
+    fixture.detectChanges();
+    expect([...select().options].map(o => o.value)).not.toContain(st2().projectArchivedObjective.strategicObjectiveId!);
+    cmp.saveEdit();
+    expect(update.calls.mostRecent().args[1].strategicObjectiveId).toBe(d2);
+  });
+
+  it('locks the field for a caller who reaches the project only through a project role — no list is read', async () => {
+    await render(st2().projectViaRole);
+    await openEdit();
+    expect(field()!.locked()).toBeTrue();
+    expect(objectives).not.toHaveBeenCalled();
+    expect(select().disabled).toBeTrue();
+    expect(text(select().selectedOptions[0])).toBe('Grow external research income (archived strategy)');
+  });
+
+  it('says "Required" once Save was tried without an objective, and sends nothing', async () => {
+    await render(st2().projectActiveObjective);
+    await openEdit();
+    select().value = '';
+    select().dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    cmp.saveEdit();
+    fixture.detectChanges();
+    expect(update).not.toHaveBeenCalled();
+    expect(field()!.showErrors()).toBeTrue();
+    expect(text(host.querySelector('#editPrjObjective-error'))).toBe('Required for strategic projects.');
+  });
+
+  it("shows the server's refusal of an archived strategy's objective in the drawer", async () => {
+    await render(st2().projectActiveObjective);
+    await openEdit();
+    const body = st2().refusals.objectiveArchived;
+    update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400, error: body })));
+    cmp.saveEdit();
+    expect(cmp.saveEditError).toBe('This objective belongs to an archived strategy.');
   });
 });

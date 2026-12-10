@@ -108,15 +108,26 @@
           </span>
         </div>
 
+        <!-- WO-2026-15 ST-2: every strategy linked to the workspace, with the archived mark -->
         <div class="wd-detail-item">
-          <span class="wd-detail-label">Strategic Plan</span>
-          <span class="wd-detail-value">
-            @if (workspace.strategicPlanName) {
-              <i class="bi bi-flag me-1 text-primary"></i>{{ workspace.strategicPlanName }}
+          <span class="wd-detail-label">{{ linkedStrategies.length === 1 ? 'Strategy' : 'Strategies' }}</span>
+          <div class="wd-detail-value">
+            @if (linkedStrategies.length > 0) {
+              <ul id="wd-strategies" class="wd-strategies">
+                @for (plan of linkedStrategies; track plan.strategicPlanId) {
+                  <li>
+                    <i class="bi bi-flag text-primary" aria-hidden="true"></i>
+                    <span>{{ plan.name }}</span>
+                    @if (plan.isArchived) {
+                      <span class="badge bg-secondary">Archived</span>
+                    }
+                  </li>
+                }
+              </ul>
             } @else {
               <span class="text-muted">— None —</span>
             }
-          </span>
+          </div>
         </div>
 
         <div class="wd-detail-item">
@@ -1122,27 +1133,15 @@
 
       <!-- Strategic Objective (shown right after type when Strategic) -->
       @if (isProjectStrategic) {
+        <!-- WO-2026-15 ST-2: the shared field of the four project edit screens -->
         <div class="mb-3">
-          @if (strategicObjectives.length > 0) {
-            <label class="form-label">Strategic Objective <span class="text-danger">*</span></label>
-            <select class="form-select" [(ngModel)]="projectForm.strategicObjectiveId">
-              <option [ngValue]="null">-- Select --</option>
-              @for (so of strategicObjectives; track so.id) {
-                <option [ngValue]="so.id">{{ so.objectiveCode }} — {{ so.statement }}</option>
-              }
-            </select>
-            @if (!projectForm.strategicObjectiveId) {
-              <small class="text-danger">Required for strategic projects.</small>
-            }
-          } @else if (strategicObjectivesLoaded) {
-            <div class="alert alert-info py-2 mb-0">
-              <i class="bi bi-info-circle-fill me-1"></i>No strategic objectives found for this workspace's org unit.
-            </div>
-          } @else {
-            <div class="text-muted small">
-              <span class="spinner-border spinner-border-sm me-1"></span>Loading objectives...
-            </div>
-          }
+          <app-strategic-objective-select
+            inputId="prjObjective"
+            name="prjObjective"
+            [(ngModel)]="projectForm.strategicObjectiveId"
+            [workspaceId]="workspaceId"
+            [current]="editingProjectObjective"
+            [showErrors]="projectTriedSave" />
         </div>
       }
 

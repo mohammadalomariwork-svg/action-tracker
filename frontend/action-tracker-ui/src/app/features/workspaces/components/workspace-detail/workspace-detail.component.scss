@@ -92,6 +92,24 @@
   color: var(--t1);
 }
 
+// WO-2026-15 ST-2: the linked strategies, one per line
+.wd-strategies {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    overflow-wrap: anywhere;
+  }
+}
+
 // ── Content row (Projects & Action Items side by side) ──────────────────────
 .wd-content-row {
   .wa-table-wrapper {

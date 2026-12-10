@@ -18,7 +18,7 @@ import { ActionItemService } from '../../../../core/services/action-item.service
 import { ProjectService } from '../../../projects/services/project.service';
 import { MilestoneService } from '../../../projects/services/milestone.service';
 import {
-  Workspace, WorkspaceStats, WorkspaceMember, WorkspaceProjectManager,
+  Workspace, WorkspaceStats, WorkspaceMember, WorkspaceProjectManager, WorkspaceStrategicPlan,
 } from '../../models/workspace.model';
 import {
   ActionItem, ActionItemCreate, ActionItemFilter,
@@ -27,7 +27,7 @@ import {
 import { MilestoneResponse } from '../../../projects/models/milestone.models';
 import {
   ProjectResponse, ProjectStatus, ProjectPriority, ProjectFilter,
-  ProjectType, StrategicObjectiveOption,
+  ProjectType,
 } from '../../../projects/models/project.models';
 import { PagedResult } from '../../../../core/models/api-response.model';
 import { ActualDatesFieldsComponent } from '../../../../shared/components/actual-dates-fields/actual-dates-fields.component';
@@ -61,6 +61,9 @@ import { internalClassificationPatch } from '../../../../shared/utils/project-cl
 import {
   CurrentOwnerOrgUnit, OwnerOrgUnitSelectComponent,
 } from '../../../../shared/components/owner-org-unit-select/owner-org-unit-select.component';
+import {
+  CurrentStrategicObjective, StrategicObjectiveSelectComponent, currentObjectiveOf,
+} from '../../../../shared/components/strategic-objective-select/strategic-objective-select.component';
 import { ownerOrgUnitCreate, ownerOrgUnitPatch } from '../../../../shared/utils/owner-org-unit.util';
 import { ProjectPeopleFieldsComponent } from '../../../../shared/components/project-people-fields/project-people-fields.component';
 import { ProjectPeopleService } from '../../../../services/project-people.service';
@@ -78,7 +81,7 @@ import { plannedDatesChanged, reasonRequiredForProjectEnd, scheduleReasonProblem
     SubItemCountComponent, TagChipsComponent, TagFilterComponent,
     CommonModule, RouterLink, FormsModule, ReactiveFormsModule, BreadcrumbComponent, HasPermissionDirective,
     WorkingDayHintComponent, WorkingDaysComponent, ActualDatesFieldsComponent, ProjectClassificationSelectComponent, ProjectPeopleFieldsComponent, OwnerOrgUnitSelectComponent,
-    ScheduleReasonComponent, ActionSourceFieldsComponent,
+    ScheduleReasonComponent, ActionSourceFieldsComponent, StrategicObjectiveSelectComponent,
   ],
   templateUrl: './workspace-detail.component.html',
   styleUrl: './workspace-detail.component.scss',
@@ -236,8 +239,8 @@ export class WorkspaceDetailComponent implements OnInit {
   projectSaving = false;
   projectFormError: string | null = null;
   projectForm: ProjectFormData = this.emptyProjectForm();
-  strategicObjectives: StrategicObjectiveOption[] = [];
-  strategicObjectivesLoaded = false;
+  /** WO-2026-15 ST-2: the edited project's objective, for the shared objective field (null on create). */
+  editingProjectObjective: CurrentStrategicObjective | null = null;
   // ── People of the project in the drawer (WO-2026-11 P-2) ──
   projectPeople: ProjectPeopleValue = emptyPeopleValue();
   private originalProjectPeople: ProjectPeopleValue | null = null;
@@ -842,6 +845,7 @@ export class WorkspaceDetailComponent implements OnInit {
     this.editingProjectClassification = null;
     this.editingProjectOriginalClassificationId = null;
     this.editingProjectOwnerOrgUnit = null;
+    this.editingProjectObjective = null;
     this.editingProjectOriginalOwnerOrgUnitId = null;
     this.originalProjectDates = { start: null, end: null };
     this.originalProjectActual = { start: '', end: '' };
@@ -849,8 +853,6 @@ export class WorkspaceDetailComponent implements OnInit {
     this.originalProjectPeople = null;
     this.projectPeopleLoading = false;
     this.projectTriedSave = false;
-    this.strategicObjectives = [];
-    this.strategicObjectivesLoaded = false;
     this.showProjectForm = true;
   }
 
@@ -892,15 +894,9 @@ export class WorkspaceDetailComponent implements OnInit {
       : null;
     this.editingProjectOriginalOwnerOrgUnitId = prj.ownerOrgUnitId ?? null;
     this.editingProjectOwnerOrgUnit = prj.ownerOrgUnitId ? { id: prj.ownerOrgUnitId, name: prj.ownerOrgUnitName } : null;
+    this.editingProjectObjective = currentObjectiveOf(prj);
     this.projectTriedSave = false;
     this.loadProjectPeople(prj);
-
-    if (prj.projectType === ProjectType.Strategic) {
-      this.loadStrategicObjectives();
-    } else {
-      this.strategicObjectives = [];
-      this.strategicObjectivesLoaded = false;
-    }
 
     this.showProjectForm = true;
   }
@@ -931,28 +927,12 @@ export class WorkspaceDetailComponent implements OnInit {
   }
 
   onProjectTypeChange(): void {
-    if (this.projectForm.projectType === ProjectType.Strategic) {
-      this.loadStrategicObjectives();
-    } else {
-      this.projectForm.strategicObjectiveId = null;
-      this.strategicObjectives = [];
-      this.strategicObjectivesLoaded = false;
-    }
+    if (this.projectForm.projectType !== ProjectType.Strategic) this.projectForm.strategicObjectiveId = null;
   }
 
-  private loadStrategicObjectives(): void {
-    this.projectService.getStrategicObjectivesForWorkspace(this.workspaceId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (res) => {
-          this.strategicObjectives = res.data ?? [];
-          this.strategicObjectivesLoaded = true;
-        },
-        error: () => {
-          this.strategicObjectives = [];
-          this.strategicObjectivesLoaded = true;
-        },
-      });
+  /** WO-2026-15 ST-2: the strategies linked to the workspace, for the read-only summary (in link order). */
+  get linkedStrategies(): WorkspaceStrategicPlan[] {
+    return this.workspace?.strategicPlans ?? [];
   }
 
   get isProjectStrategic(): boolean {

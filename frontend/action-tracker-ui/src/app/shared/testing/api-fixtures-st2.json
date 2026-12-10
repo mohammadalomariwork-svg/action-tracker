@@ -1,0 +1,626 @@
+{
+  "workspaceId": "5a200000-0000-4000-8000-000000000001",
+  "workspaceManaged": {
+    "id": "5a200000-0000-4000-8000-000000000001",
+    "title": "Digital Services",
+    "organizationUnit": "Digital Services",
+    "orgUnitId": "5a200000-0000-4000-8000-0000000000c1",
+    "strategicPlanId": "5a200000-0000-4000-8000-0000000000b1",
+    "strategicPlanName": "Digital Strategy 2026–2028",
+    "strategicPlans": [
+      {
+        "strategicPlanId": "5a200000-0000-4000-8000-0000000000b1",
+        "name": "Digital Strategy 2026–2028",
+        "orgUnitId": "5a200000-0000-4000-8000-0000000000c1",
+        "orgUnitName": "Digital Services",
+        "startYear": 2026,
+        "endYear": 2028,
+        "status": "Approved",
+        "isArchived": false,
+        "linkedAt": "2026-11-01T06:00:00.000Z",
+        "projectCount": 2
+      },
+      {
+        "strategicPlanId": "5a200000-0000-4000-8000-0000000000b2",
+        "name": "Research Plan 2023–2025",
+        "orgUnitId": "5a200000-0000-4000-8000-0000000000c2",
+        "orgUnitName": "Research Office",
+        "startYear": 2023,
+        "endYear": 2025,
+        "status": "Archived",
+        "isArchived": true,
+        "linkedAt": "2026-11-05T07:00:00.000Z",
+        "projectCount": 1
+      },
+      {
+        "strategicPlanId": "5a200000-0000-4000-8000-0000000000b3",
+        "name": "Student Experience 2027–2029",
+        "orgUnitId": "5a200000-0000-4000-8000-0000000000c3",
+        "orgUnitName": "Student Affairs",
+        "startYear": 2027,
+        "endYear": 2029,
+        "status": "Draft",
+        "isArchived": false,
+        "linkedAt": "2026-12-10T08:00:00.000Z",
+        "projectCount": 0
+      }
+    ],
+    "admins": [
+      {
+        "userId": "u-admin",
+        "userName": "Aisha Admin",
+        "email": "aisha.admin@example.org",
+        "orgUnitName": "Digital Services"
+      }
+    ],
+    "members": [
+      {
+        "userId": "u-member",
+        "userName": "Mona Member",
+        "email": "mona.member@example.org",
+        "orgUnitName": "Digital Services",
+        "addedAt": "2026-10-01T00:00:00.000Z"
+      }
+    ],
+    "projectManagers": [],
+    "strategicProjectApprovers": [],
+    "isActive": true,
+    "isPrivate": false,
+    "createdAt": "2026-09-01T00:00:00.000Z",
+    "updatedAt": "2026-12-10T08:00:00.000Z",
+    "canManageSettings": true,
+    "canCreateProjects": true,
+    "canCreateActionItems": true
+  },
+  "workspaceReadOnly": {
+    "id": "5a200000-0000-4000-8000-000000000001",
+    "title": "Digital Services",
+    "organizationUnit": "Digital Services",
+    "orgUnitId": "5a200000-0000-4000-8000-0000000000c1",
+    "strategicPlanId": "5a200000-0000-4000-8000-0000000000b1",
+    "strategicPlanName": "Digital Strategy 2026–2028",
+    "strategicPlans": [
+      {
+        "strategicPlanId": "5a200000-0000-4000-8000-0000000000b1",
+        "name": "Digital Strategy 2026–2028",
+        "orgUnitId": "5a200000-0000-4000-8000-0000000000c1",
+        "orgUnitName": "Digital Services",
+        "startYear": 2026,
+        "endYear": 2028,
+        "status": "Approved",
+        "isArchived": false,
+        "linkedAt": "2026-11-01T06:00:00.000Z",
+        "projectCount": 2
+      },
+      {
+        "strategicPlanId": "5a200000-0000-4000-8000-0000000000b2",
+        "name": "Research Plan 2023–2025",
+        "orgUnitId": "5a200000-0000-4000-8000-0000000000c2",
+        "orgUnitName": "Research Office",
+        "startYear": 2023,
+        "endYear": 2025,
+        "status": "Archived",
+        "isArchived": true,
+        "linkedAt": "2026-11-05T07:00:00.000Z",
+        "projectCount": 1
+      },
+      {
+        "strategicPlanId": "5a200000-0000-4000-8000-0000000000b3",
+        "name": "Student Experience 2027–2029",
+        "orgUnitId": "5a200000-0000-4000-8000-0000000000c3",
+        "orgUnitName": "Student Affairs",
+        "startYear": 2027,
+        "endYear": 2029,
+        "status": "Draft",
+        "isArchived": false,
+        "linkedAt": "2026-12-10T08:00:00.000Z",
+        "projectCount": 0
+      }
+    ],
+    "admins": [
+      {
+        "userId": "u-admin",
+        "userName": "Aisha Admin",
+        "email": "aisha.admin@example.org",
+        "orgUnitName": "Digital Services"
+      }
+    ],
+    "members": [
+      {
+        "userId": "u-member",
+        "userName": "Mona Member",
+        "email": "mona.member@example.org",
+        "orgUnitName": "Digital Services",
+        "addedAt": "2026-10-01T00:00:00.000Z"
+      }
+    ],
+    "projectManagers": [],
+    "strategicProjectApprovers": [],
+    "isActive": true,
+    "isPrivate": false,
+    "createdAt": "2026-09-01T00:00:00.000Z",
+    "updatedAt": "2026-12-10T08:00:00.000Z",
+    "canManageSettings": false,
+    "canCreateProjects": false,
+    "canCreateActionItems": false
+  },
+  "workspaceNoStrategies": {
+    "id": "5a200000-0000-4000-8000-000000000001",
+    "title": "Digital Services",
+    "organizationUnit": "Digital Services",
+    "orgUnitId": "5a200000-0000-4000-8000-0000000000c1",
+    "strategicPlans": [],
+    "admins": [
+      {
+        "userId": "u-admin",
+        "userName": "Aisha Admin",
+        "email": "aisha.admin@example.org",
+        "orgUnitName": "Digital Services"
+      }
+    ],
+    "members": [
+      {
+        "userId": "u-member",
+        "userName": "Mona Member",
+        "email": "mona.member@example.org",
+        "orgUnitName": "Digital Services",
+        "addedAt": "2026-10-01T00:00:00.000Z"
+      }
+    ],
+    "projectManagers": [],
+    "strategicProjectApprovers": [],
+    "isActive": true,
+    "isPrivate": false,
+    "createdAt": "2026-09-01T00:00:00.000Z",
+    "updatedAt": "2026-12-10T08:00:00.000Z",
+    "canManageSettings": true,
+    "canCreateProjects": true,
+    "canCreateActionItems": true
+  },
+  "workspaceArchivedOnly": {
+    "id": "5a200000-0000-4000-8000-000000000001",
+    "title": "Digital Services",
+    "organizationUnit": "Digital Services",
+    "orgUnitId": "5a200000-0000-4000-8000-0000000000c1",
+    "strategicPlans": [
+      {
+        "strategicPlanId": "5a200000-0000-4000-8000-0000000000b2",
+        "name": "Research Plan 2023–2025",
+        "orgUnitId": "5a200000-0000-4000-8000-0000000000c2",
+        "orgUnitName": "Research Office",
+        "startYear": 2023,
+        "endYear": 2025,
+        "status": "Archived",
+        "isArchived": true,
+        "linkedAt": "2026-11-05T07:00:00.000Z",
+        "projectCount": 1
+      }
+    ],
+    "admins": [
+      {
+        "userId": "u-admin",
+        "userName": "Aisha Admin",
+        "email": "aisha.admin@example.org",
+        "orgUnitName": "Digital Services"
+      }
+    ],
+    "members": [
+      {
+        "userId": "u-member",
+        "userName": "Mona Member",
+        "email": "mona.member@example.org",
+        "orgUnitName": "Digital Services",
+        "addedAt": "2026-10-01T00:00:00.000Z"
+      }
+    ],
+    "projectManagers": [],
+    "strategicProjectApprovers": [],
+    "isActive": true,
+    "isPrivate": false,
+    "createdAt": "2026-09-01T00:00:00.000Z",
+    "updatedAt": "2026-12-10T08:00:00.000Z",
+    "canManageSettings": true,
+    "canCreateProjects": true,
+    "canCreateActionItems": true
+  },
+  "strategies": [
+    {
+      "strategicPlanId": "5a200000-0000-4000-8000-0000000000b1",
+      "name": "Digital Strategy 2026–2028",
+      "orgUnitId": "5a200000-0000-4000-8000-0000000000c1",
+      "orgUnitName": "Digital Services",
+      "startYear": 2026,
+      "endYear": 2028,
+      "status": "Approved",
+      "isArchived": false,
+      "linkedAt": "2026-11-01T06:00:00.000Z",
+      "projectCount": 2
+    },
+    {
+      "strategicPlanId": "5a200000-0000-4000-8000-0000000000b2",
+      "name": "Research Plan 2023–2025",
+      "orgUnitId": "5a200000-0000-4000-8000-0000000000c2",
+      "orgUnitName": "Research Office",
+      "startYear": 2023,
+      "endYear": 2025,
+      "status": "Archived",
+      "isArchived": true,
+      "linkedAt": "2026-11-05T07:00:00.000Z",
+      "projectCount": 1
+    },
+    {
+      "strategicPlanId": "5a200000-0000-4000-8000-0000000000b3",
+      "name": "Student Experience 2027–2029",
+      "orgUnitId": "5a200000-0000-4000-8000-0000000000c3",
+      "orgUnitName": "Student Affairs",
+      "startYear": 2027,
+      "endYear": 2029,
+      "status": "Draft",
+      "isArchived": false,
+      "linkedAt": "2026-12-10T08:00:00.000Z",
+      "projectCount": 0
+    }
+  ],
+  "strategiesAfterAdd": [
+    {
+      "strategicPlanId": "5a200000-0000-4000-8000-0000000000b1",
+      "name": "Digital Strategy 2026–2028",
+      "orgUnitId": "5a200000-0000-4000-8000-0000000000c1",
+      "orgUnitName": "Digital Services",
+      "startYear": 2026,
+      "endYear": 2028,
+      "status": "Approved",
+      "isArchived": false,
+      "linkedAt": "2026-11-01T06:00:00.000Z",
+      "projectCount": 2
+    },
+    {
+      "strategicPlanId": "5a200000-0000-4000-8000-0000000000b2",
+      "name": "Research Plan 2023–2025",
+      "orgUnitId": "5a200000-0000-4000-8000-0000000000c2",
+      "orgUnitName": "Research Office",
+      "startYear": 2023,
+      "endYear": 2025,
+      "status": "Archived",
+      "isArchived": true,
+      "linkedAt": "2026-11-05T07:00:00.000Z",
+      "projectCount": 1
+    },
+    {
+      "strategicPlanId": "5a200000-0000-4000-8000-0000000000b3",
+      "name": "Student Experience 2027–2029",
+      "orgUnitId": "5a200000-0000-4000-8000-0000000000c3",
+      "orgUnitName": "Student Affairs",
+      "startYear": 2027,
+      "endYear": 2029,
+      "status": "Draft",
+      "isArchived": false,
+      "linkedAt": "2026-12-10T08:00:00.000Z",
+      "projectCount": 0
+    },
+    {
+      "strategicPlanId": "5a200000-0000-4000-8000-0000000000b4",
+      "name": "Campus Operations 2026–2028",
+      "orgUnitId": "5a200000-0000-4000-8000-0000000000c4",
+      "orgUnitName": "Campus Services",
+      "startYear": 2026,
+      "endYear": 2028,
+      "status": "Approved",
+      "isArchived": false,
+      "linkedAt": "2026-12-10T09:00:00.000Z",
+      "projectCount": 0
+    }
+  ],
+  "strategiesAfterRemove": [
+    {
+      "strategicPlanId": "5a200000-0000-4000-8000-0000000000b1",
+      "name": "Digital Strategy 2026–2028",
+      "orgUnitId": "5a200000-0000-4000-8000-0000000000c1",
+      "orgUnitName": "Digital Services",
+      "startYear": 2026,
+      "endYear": 2028,
+      "status": "Approved",
+      "isArchived": false,
+      "linkedAt": "2026-11-01T06:00:00.000Z",
+      "projectCount": 2
+    },
+    {
+      "strategicPlanId": "5a200000-0000-4000-8000-0000000000b2",
+      "name": "Research Plan 2023–2025",
+      "orgUnitId": "5a200000-0000-4000-8000-0000000000c2",
+      "orgUnitName": "Research Office",
+      "startYear": 2023,
+      "endYear": 2025,
+      "status": "Archived",
+      "isArchived": true,
+      "linkedAt": "2026-11-05T07:00:00.000Z",
+      "projectCount": 1
+    }
+  ],
+  "planOptions": [
+    {
+      "id": "5a200000-0000-4000-8000-0000000000b3",
+      "name": "Student Experience 2027–2029",
+      "orgUnitId": "5a200000-0000-4000-8000-0000000000c3",
+      "orgUnitName": "Student Affairs",
+      "startYear": 2027,
+      "endYear": 2029,
+      "status": "Draft"
+    },
+    {
+      "id": "5a200000-0000-4000-8000-0000000000b4",
+      "name": "Campus Operations 2026–2028",
+      "orgUnitId": "5a200000-0000-4000-8000-0000000000c4",
+      "orgUnitName": "Campus Services",
+      "startYear": 2026,
+      "endYear": 2028,
+      "status": "Approved"
+    },
+    {
+      "id": "5a200000-0000-4000-8000-0000000000b1",
+      "name": "Digital Strategy 2026–2028",
+      "orgUnitId": "5a200000-0000-4000-8000-0000000000c1",
+      "orgUnitName": "Digital Services",
+      "startYear": 2026,
+      "endYear": 2028,
+      "status": "Approved"
+    },
+    {
+      "id": "5a200000-0000-4000-8000-0000000000b6",
+      "name": "Health Sciences 2026–2030",
+      "orgUnitId": "5a200000-0000-4000-8000-0000000000c2",
+      "orgUnitName": "Research Office",
+      "startYear": 2026,
+      "endYear": 2030,
+      "status": "PendingApproval"
+    },
+    {
+      "id": "5a200000-0000-4000-8000-0000000000b2",
+      "name": "Research Plan 2023–2025",
+      "orgUnitId": "5a200000-0000-4000-8000-0000000000c2",
+      "orgUnitName": "Research Office",
+      "startYear": 2023,
+      "endYear": 2025,
+      "status": "Archived"
+    },
+    {
+      "id": "5a200000-0000-4000-8000-0000000000b5",
+      "name": "Finance Plan 2022–2024",
+      "orgUnitId": "5a200000-0000-4000-8000-0000000000c4",
+      "orgUnitName": "Campus Services",
+      "startYear": 2022,
+      "endYear": 2024,
+      "status": "Archived"
+    }
+  ],
+  "objectiveOptions": [
+    {
+      "id": "5a200000-0000-4000-8000-0000000000d1",
+      "objectiveCode": "SO-001",
+      "statement": "Move every service online",
+      "strategicPlanId": "5a200000-0000-4000-8000-0000000000b1",
+      "strategicPlanName": "Digital Strategy 2026–2028"
+    },
+    {
+      "id": "5a200000-0000-4000-8000-0000000000d2",
+      "objectiveCode": "SO-002",
+      "statement": "Retire the legacy data centre",
+      "strategicPlanId": "5a200000-0000-4000-8000-0000000000b1",
+      "strategicPlanName": "Digital Strategy 2026–2028"
+    },
+    {
+      "id": "5a200000-0000-4000-8000-0000000000d3",
+      "objectiveCode": "SO-001",
+      "statement": "One front door for student services",
+      "strategicPlanId": "5a200000-0000-4000-8000-0000000000b3",
+      "strategicPlanName": "Student Experience 2027–2029"
+    }
+  ],
+  "projectActiveObjective": {
+    "id": "5a200000-0000-4000-8000-0000000000a1",
+    "projectCode": "PRJ-2026-061",
+    "name": "Online services portal",
+    "workspaceId": "5a200000-0000-4000-8000-000000000001",
+    "workspaceTitle": "Digital Services",
+    "projectType": "strategic",
+    "status": "active",
+    "priority": "medium",
+    "strategicObjectiveId": "5a200000-0000-4000-8000-0000000000d1",
+    "strategicObjectiveStatement": "Move every service online",
+    "strategicObjectivePlanId": "5a200000-0000-4000-8000-0000000000b1",
+    "strategicObjectivePlanName": "Digital Strategy 2026–2028",
+    "strategicObjectivePlanArchived": false,
+    "projectManagerUserId": "u-lead",
+    "projectManagerName": "Layla Lead",
+    "sponsors": [],
+    "plannedStartDate": "2026-11-02T00:00:00.000Z",
+    "plannedEndDate": "2027-03-31T00:00:00.000Z",
+    "actualStartDate": "2026-11-02T00:00:00.000Z",
+    "currency": "AED",
+    "isBaselined": false,
+    "isDeleted": false,
+    "hasBaseline": false,
+    "actionItemCount": 0,
+    "timeCompletion": 0,
+    "myRoles": [
+      "leadProjectManager"
+    ],
+    "canManage": true,
+    "canOpenWorkspace": true,
+    "canManageItems": true,
+    "plannedDatesFrozen": false,
+    "canSubmit": true,
+    "allowedStatuses": [
+      "active",
+      "onHold",
+      "completed",
+      "cancelled"
+    ],
+    "isStale": false,
+    "canRequestStatusUpdate": false,
+    "createdAt": "2026-10-20T00:00:00.000Z",
+    "projectTypeLabel": "Strategic",
+    "statusLabel": "Active",
+    "priorityLabel": "Medium"
+  },
+  "projectArchivedObjective": {
+    "id": "5a200000-0000-4000-8000-0000000000a2",
+    "projectCode": "PRJ-2026-062",
+    "name": "Research grants office",
+    "workspaceId": "5a200000-0000-4000-8000-000000000001",
+    "workspaceTitle": "Digital Services",
+    "projectType": "strategic",
+    "status": "active",
+    "priority": "medium",
+    "strategicObjectiveId": "5a200000-0000-4000-8000-0000000000d4",
+    "strategicObjectiveStatement": "Grow external research income",
+    "strategicObjectivePlanId": "5a200000-0000-4000-8000-0000000000b2",
+    "strategicObjectivePlanName": "Research Plan 2023–2025",
+    "strategicObjectivePlanArchived": true,
+    "projectManagerUserId": "u-lead",
+    "projectManagerName": "Layla Lead",
+    "sponsors": [],
+    "plannedStartDate": "2026-11-02T00:00:00.000Z",
+    "plannedEndDate": "2027-03-31T00:00:00.000Z",
+    "actualStartDate": "2026-11-02T00:00:00.000Z",
+    "currency": "AED",
+    "isBaselined": false,
+    "isDeleted": false,
+    "hasBaseline": false,
+    "actionItemCount": 0,
+    "timeCompletion": 0,
+    "myRoles": [
+      "leadProjectManager"
+    ],
+    "canManage": true,
+    "canOpenWorkspace": true,
+    "canManageItems": true,
+    "plannedDatesFrozen": false,
+    "canSubmit": true,
+    "allowedStatuses": [
+      "active",
+      "onHold",
+      "completed",
+      "cancelled"
+    ],
+    "isStale": false,
+    "canRequestStatusUpdate": false,
+    "createdAt": "2026-10-20T00:00:00.000Z",
+    "projectTypeLabel": "Strategic",
+    "statusLabel": "Active",
+    "priorityLabel": "Medium"
+  },
+  "projectViaRole": {
+    "id": "5a200000-0000-4000-8000-0000000000a3",
+    "projectCode": "PRJ-2026-063",
+    "name": "Lab equipment refresh",
+    "workspaceId": "5a200000-0000-4000-8000-000000000001",
+    "workspaceTitle": "Digital Services",
+    "projectType": "strategic",
+    "status": "active",
+    "priority": "medium",
+    "strategicObjectiveId": "5a200000-0000-4000-8000-0000000000d4",
+    "strategicObjectiveStatement": "Grow external research income",
+    "strategicObjectivePlanId": "5a200000-0000-4000-8000-0000000000b2",
+    "strategicObjectivePlanName": "Research Plan 2023–2025",
+    "strategicObjectivePlanArchived": true,
+    "projectManagerUserId": "u-lead",
+    "projectManagerName": "Layla Lead",
+    "sponsors": [],
+    "plannedStartDate": "2026-11-02T00:00:00.000Z",
+    "plannedEndDate": "2027-03-31T00:00:00.000Z",
+    "actualStartDate": "2026-11-02T00:00:00.000Z",
+    "currency": "AED",
+    "isBaselined": false,
+    "isDeleted": false,
+    "hasBaseline": false,
+    "actionItemCount": 0,
+    "timeCompletion": 0,
+    "myRoles": [
+      "projectManager"
+    ],
+    "canManage": true,
+    "canOpenWorkspace": false,
+    "canManageItems": true,
+    "plannedDatesFrozen": false,
+    "canSubmit": true,
+    "allowedStatuses": [
+      "active",
+      "onHold",
+      "completed",
+      "cancelled"
+    ],
+    "isStale": false,
+    "canRequestStatusUpdate": false,
+    "createdAt": "2026-10-20T00:00:00.000Z",
+    "projectTypeLabel": "Strategic",
+    "statusLabel": "Active",
+    "priorityLabel": "Medium"
+  },
+  "projectOperational": {
+    "id": "5a200000-0000-4000-8000-0000000000a4",
+    "projectCode": "PRJ-2026-064",
+    "name": "Printer fleet",
+    "workspaceId": "5a200000-0000-4000-8000-000000000001",
+    "workspaceTitle": "Digital Services",
+    "projectType": "operational",
+    "status": "active",
+    "priority": "medium",
+    "projectManagerUserId": "u-lead",
+    "projectManagerName": "Layla Lead",
+    "sponsors": [],
+    "plannedStartDate": "2026-11-02T00:00:00.000Z",
+    "plannedEndDate": "2027-03-31T00:00:00.000Z",
+    "actualStartDate": "2026-11-02T00:00:00.000Z",
+    "currency": "AED",
+    "isBaselined": false,
+    "isDeleted": false,
+    "hasBaseline": false,
+    "actionItemCount": 0,
+    "timeCompletion": 0,
+    "myRoles": [
+      "leadProjectManager"
+    ],
+    "canManage": true,
+    "canOpenWorkspace": true,
+    "canManageItems": true,
+    "plannedDatesFrozen": false,
+    "canSubmit": true,
+    "allowedStatuses": [
+      "active",
+      "onHold",
+      "completed",
+      "cancelled"
+    ],
+    "isStale": false,
+    "canRequestStatusUpdate": false,
+    "createdAt": "2026-10-20T00:00:00.000Z",
+    "projectTypeLabel": "Operational",
+    "statusLabel": "Active",
+    "priorityLabel": "Medium"
+  },
+  "refusals": {
+    "removeInUse": {
+      "success": false,
+      "message": "\"Digital Strategy 2026–2028\" cannot be removed from this workspace: 2 projects use its objectives."
+    },
+    "addArchived": {
+      "success": false,
+      "message": "\"Finance Plan 2022–2024\" is an archived strategy and cannot be newly linked to a workspace."
+    },
+    "unknownPlan": {
+      "success": false,
+      "message": "Strategic plan '5a200000-0000-4000-8000-0000000000b4' not found."
+    },
+    "concurrent": {
+      "success": false,
+      "message": "The workspace's strategies were changed at the same time. Reload and try again."
+    },
+    "objectiveArchived": {
+      "title": "Bad Request",
+      "status": 400,
+      "detail": "Bad Request",
+      "message": "This objective belongs to an archived strategy."
+    }
+  }
+}

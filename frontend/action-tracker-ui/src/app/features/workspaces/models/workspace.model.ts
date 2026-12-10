@@ -65,10 +65,12 @@ export interface Workspace {
   organizationUnit: string;
   /** ID of the organisational unit (for access scoping). */
   orgUnitId?: string;
-  /** Optional strategic plan linked to this workspace. */
-  strategicPlanId?: string;
-  /** Display name of the linked strategic plan. */
-  strategicPlanName?: string;
+  /**
+   * WO-2026-15 ST-1 / ST-2: every strategic plan linked to this workspace (active and archived), in link order.
+   * The API's deprecated single `strategicPlanId` / `strategicPlanName` are left out of this model on purpose:
+   * nothing reads them since ST-2.
+   */
+  strategicPlans: WorkspaceStrategicPlan[];
   /** All admin users assigned to this workspace. */
   admins: WorkspaceAdmin[];
   /** Regular members assigned to this workspace. */
@@ -160,8 +162,6 @@ export interface CreateWorkspace {
   organizationUnit: string;
   /** ID of the organisational unit (for access scoping). */
   orgUnitId?: string;
-  /** Optional strategic plan to link at creation. */
-  strategicPlanId?: string;
   /** One or more admin users to assign (at least one required). */
   admins: WorkspaceAdmin[];
   /** Restrict visibility to the workspace's admins and members. */
@@ -180,8 +180,6 @@ export interface UpdateWorkspace {
   organizationUnit: string;
   /** ID of the organisational unit (for access scoping). */
   orgUnitId?: string;
-  /** Optional strategic plan to link to the workspace. */
-  strategicPlanId?: string;
   /** Replacement admin user list (replaces the entire existing list). */
   admins: WorkspaceAdmin[];
   /** Set to `false` to deactivate the workspace. */
@@ -200,7 +198,8 @@ export interface StrategicPlanDropdownItem {
   orgUnitName: string;
   startYear: number;
   endYear: number;
-  status: string;
+  /** The C# name, as on `WorkspaceStrategicPlan.status`. */
+  status: StrategicPlanStatusName;
 }
 
 /** Payload for POST /api/workspaces/{id}/members. */
@@ -233,9 +232,31 @@ export interface ReorderWorkspaceStrategicProjectApprovers {
   userIds: string[];
 }
 
-/** Payload for PUT /api/workspaces/{id}/strategy. */
-export interface SetWorkspaceStrategy {
-  strategicPlanId: string | null;
+/** A strategic plan's status as the workspace routes send it — the C# name (`StrategicPlanStatus.ToString()`). */
+export type StrategicPlanStatusName = 'Draft' | 'PendingApproval' | 'Approved' | 'Archived';
+
+/**
+ * WO-2026-15 ST-1: one strategic plan linked to a workspace — the items of `GET /api/workspaces/{id}/strategies`,
+ * of `PUT …/strategies`' answer and of `Workspace.strategicPlans`.
+ */
+export interface WorkspaceStrategicPlan {
+  strategicPlanId: string;
+  name: string;
+  orgUnitId: string;
+  orgUnitName: string;
+  startYear: number;
+  endYear: number;
+  status: StrategicPlanStatusName;
+  /** Status Archived (Q14): its objectives are not offered to projects, and a new link to it is refused. */
+  isArchived: boolean;
+  linkedAt: string;
+  /** Live projects of this workspace whose strategic objective belongs to this plan. */
+  projectCount: number;
+}
+
+/** Payload for PUT /api/workspaces/{id}/strategies — the full list; the workspace's shown links become exactly it. */
+export interface SetWorkspaceStrategies {
+  strategicPlanIds: string[];
 }
 
 /**

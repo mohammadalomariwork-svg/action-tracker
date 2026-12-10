@@ -23,7 +23,6 @@ import {
   ProjectStatus,
   ProjectPriority,
   ProjectResponse,
-  StrategicObjectiveOption,
 } from '../../models/project.models';
 import { ActionItem, ActionItemFilter, ActionStatus } from '../../../../core/models/action-item.model';
 import { ActionItemService } from '../../../../core/services/action-item.service';
@@ -43,6 +42,9 @@ import {
   CurrentOwnerOrgUnit, OwnerOrgUnitSelectComponent,
 } from '../../../../shared/components/owner-org-unit-select/owner-org-unit-select.component';
 import { ownerOrgUnitCreate, ownerOrgUnitPatch } from '../../../../shared/utils/owner-org-unit.util';
+import {
+  CurrentStrategicObjective, StrategicObjectiveSelectComponent, currentObjectiveOf,
+} from '../../../../shared/components/strategic-objective-select/strategic-objective-select.component';
 import { showErrorHere } from '../../../../core/http/server-reason';
 import { editableStatusOptions, ProjectStatusOption, statusEditHint } from '../../../../shared/utils/project-edit-options.util';
 import { ProjectPeopleFieldsComponent } from '../../../../shared/components/project-people-fields/project-people-fields.component';
@@ -71,7 +73,7 @@ import { dayOf, plannedDatesChanged, reasonRequiredForProjectEnd, scheduleReason
     ScheduleReasonComponent,
     CommonModule, ReactiveFormsModule, FormsModule, RouterLink, BreadcrumbComponent, PageHeaderComponent,
     WorkingDayHintComponent, WorkingDaysComponent, ProjectClassificationSelectComponent,
-    ProjectPeopleFieldsComponent, OwnerOrgUnitSelectComponent,
+    ProjectPeopleFieldsComponent, OwnerOrgUnitSelectComponent, StrategicObjectiveSelectComponent,
   ],
   templateUrl: './project-form.component.html',
   styleUrl: './project-form.component.scss',
@@ -118,8 +120,6 @@ export class ProjectFormComponent implements OnInit {
   needsWorkspaceSelector = false;
   workspaces: WorkspaceList[] = [];
 
-  strategicObjectives: StrategicObjectiveOption[] = [];
-
   /** PM dropdown is restricted to the workspace's Project Managers list. */
   workspacePms: WorkspaceProjectManager[] = [];
   workspacePmsLoaded = false;
@@ -144,7 +144,8 @@ export class ProjectFormComponent implements OnInit {
   /** WO-2026-11 P-2b (fix 1): the statuses a plain edit may set (the response's `allowedStatuses`). */
   statusOptions: ProjectStatusOption[] = [];
   statusHint: string | null = null;
-  private currentObjective: StrategicObjectiveOption | null = null;
+  /** WO-2026-15 ST-2: the edited project's objective, for the shared objective field (null on create). */
+  currentObjective: CurrentStrategicObjective | null = null;
 
   isLoading = false;
   errorMessage: string | null = null;
@@ -473,10 +474,7 @@ export class ProjectFormComponent implements OnInit {
           // user and stay; additional PMs come from the workspace's PM list.
           this.people = { ...this.people, additionalManagers: [] };
           this.loadWorkspacePms(wsId);
-          if (this.isStrategic) {
-            this.form.patchValue({ strategicObjectiveId: null });
-            this.loadStrategicObjectives();
-          }
+          if (this.isStrategic) this.form.patchValue({ strategicObjectiveId: null });
         });
     }
   }
@@ -497,11 +495,9 @@ export class ProjectFormComponent implements OnInit {
         const soCtrl = this.form.get('strategicObjectiveId')!;
         if (type === ProjectType.Strategic) {
           soCtrl.setValidators([Validators.required]);
-          this.loadStrategicObjectives();
         } else {
           soCtrl.clearValidators();
           soCtrl.setValue(null);
-          this.strategicObjectives = [];
         }
         soCtrl.updateValueAndValidity();
       });
@@ -526,24 +522,6 @@ export class ProjectFormComponent implements OnInit {
           this.workspacePms = [];
           this.workspacePmsLoaded = true;
         },
-      });
-  }
-
-  private loadStrategicObjectives(): void {
-    // Project-only callers keep the project's objective (the plan is the workspace's).
-    if (!this.canOpenWorkspace) {
-      this.strategicObjectives = this.currentObjective ? [this.currentObjective] : [];
-      return;
-    }
-    const wsId = this.needsWorkspaceSelector
-      ? this.form?.get('selectedWorkspaceId')?.value
-      : this.workspaceId;
-    if (!wsId) return;
-    this.projectSvc.getStrategicObjectivesForWorkspace(wsId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (res) => this.strategicObjectives = (res.data ?? []) as StrategicObjectiveOption[],
-        error: () => this.strategicObjectives = [],
       });
   }
 
@@ -598,9 +576,7 @@ export class ProjectFormComponent implements OnInit {
           this.cannotEdit = p.canManage === false;
           if (this.cannotEdit)
             this.errorMessage = 'You can see this project, but only its project managers, the workspace’s admins, Admins and the PMO Head can edit it.';
-          this.currentObjective = p.strategicObjectiveId
-            ? { id: p.strategicObjectiveId, statement: p.strategicObjectiveStatement ?? 'Current objective', objectiveCode: '' }
-            : null;
+          this.currentObjective = currentObjectiveOf(p);
           this.loadPeople(p.id, p.sponsors.map(s => ({ userId: s.userId, fullName: s.fullName, email: s.email })));
           this.originalClassificationId = p.internalClassificationId ?? null;
           this.currentClassification = p.internalClassificationId
@@ -645,10 +621,6 @@ export class ProjectFormComponent implements OnInit {
           // Disable status when PendingApproval (workflow-controlled)
           if (p.status === ProjectStatus.PendingApproval) {
             this.form.get('status')?.disable();
-          }
-
-          if (p.projectType === ProjectType.Strategic) {
-            this.loadStrategicObjectives();
           }
 
           this.isLoading = false;

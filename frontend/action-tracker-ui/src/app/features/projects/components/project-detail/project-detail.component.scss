@@ -100,9 +100,24 @@
 
 .pd-facts__none { color: var(--t2); }
 
+// WO-2026-15 ST-2: the strategic objective takes a row of its own, after the dates, at every width.
+.pd-facts .pd-facts__item--full { grid-column: 1 / -1; }
+.pd-facts__sub { color: var(--t2); }
+
+// The Details view's objective: its strategy on a line of its own.
+.pd-strategy {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--t2);
+}
+
 @media print {
   .pd-facts { border-top-color: #ccc; }
-  .pd-facts dt, .pd-facts dd, .pd-facts__none { color: #222 !important; }
+  .pd-facts dt, .pd-facts dd, .pd-facts__none, .pd-facts__sub { color: #222 !important; }
 }
 
 // ── Header card (legacy) ────────────────────────────────────────────────────

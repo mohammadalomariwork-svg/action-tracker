@@ -469,20 +469,14 @@
           <app-owner-org-unit-select inputId="mpOwnerOrgUnit" formControlName="ownerOrgUnitId" />
         </div>
 
-        <!-- Strategic Objective (conditional) -->
-        @if (isStrategic && strategicObjectives.length > 0) {
+        <!-- Strategic Objective (Strategic only) — WO-2026-15 ST-2: the shared field of the four project edit screens -->
+        @if (isStrategic) {
           <div class="mb-3">
-            <label class="form-label">Strategic Objective <span class="text-danger">*</span></label>
-            <select class="form-select" formControlName="strategicObjectiveId"
-                    [class.is-invalid]="formIsInvalid('strategicObjectiveId')">
-              <option [ngValue]="null">-- Select --</option>
-              @for (so of strategicObjectives; track so.id) {
-                <option [ngValue]="so.id">{{ so.objectiveCode }} — {{ so.statement }}</option>
-              }
-            </select>
-            @if (formHasError('strategicObjectiveId', 'required')) {
-              <div class="invalid-feedback">Required for strategic projects.</div>
-            }
+            <app-strategic-objective-select
+              inputId="mpObjective"
+              formControlName="strategicObjectiveId"
+              [workspaceId]="createForm.get('workspaceId')?.value"
+              [showErrors]="createTriedSave || formIsInvalid('strategicObjectiveId')" />
           </div>
         }
 
@@ -660,20 +654,16 @@
               [current]="editCurrentOwnerOrgUnit" />
           </div>
 
-          <!-- Strategic Objective (conditional) -->
-          @if (editIsStrategic && editStrategicObjectives.length > 0) {
+          <!-- Strategic Objective (Strategic only) — WO-2026-15 ST-2: the shared field of the four project edit screens -->
+          @if (editIsStrategic) {
             <div class="mb-3">
-              <label class="form-label">Strategic Objective <span class="text-danger">*</span></label>
-              <select class="form-select" formControlName="strategicObjectiveId"
-                      [class.is-invalid]="editFormIsInvalid('strategicObjectiveId')">
-                <option [ngValue]="null">-- Select --</option>
-                @for (so of editStrategicObjectives; track so.id) {
-                  <option [ngValue]="so.id">{{ so.objectiveCode ? so.objectiveCode + ' — ' : '' }}{{ so.statement }}</option>
-                }
-              </select>
-              @if (editFormHasError('strategicObjectiveId', 'required')) {
-                <div class="invalid-feedback">Required for strategic projects.</div>
-              }
+              <app-strategic-objective-select
+                inputId="editObjective"
+                formControlName="strategicObjectiveId"
+                [workspaceId]="editWorkspaceId()"
+                [current]="editCurrentObjective"
+                [locked]="!editCanOpenWorkspace"
+                [showErrors]="editTriedSave" />
             </div>
           }
 

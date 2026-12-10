@@ -21,8 +21,9 @@ import {
   AddWorkspaceStrategicProjectApprover,
   AddMembersFromOrgUnitResult,
   ReorderWorkspaceStrategicProjectApprovers,
-  SetWorkspaceStrategy,
+  SetWorkspaceStrategies,
   StrategicPlanDropdownItem,
+  WorkspaceStrategicPlan,
 } from '../models/workspace.model';
 
 /**
@@ -173,8 +174,18 @@ export class WorkspaceService {
     return this.http.get<ApiResponse<StrategicPlanDropdownItem[]>>(`${this.apiUrl}/strategic-plans`);
   }
 
-  setStrategy(workspaceId: string, payload: SetWorkspaceStrategy): Observable<ApiResponse<Workspace>> {
-    return this.http.put<ApiResponse<Workspace>>(`${this.apiUrl}/${workspaceId}/strategy`, payload);
+  /** WO-2026-15 ST-1: the plans linked to the workspace, in link order (`Workspaces.View`). */
+  getStrategies(workspaceId: string): Observable<ApiResponse<WorkspaceStrategicPlan[]>> {
+    return this.http.get<ApiResponse<WorkspaceStrategicPlan[]>>(`${this.apiUrl}/${workspaceId}/strategies`);
+  }
+
+  /**
+   * WO-2026-15 ST-1: the workspace's shown links become exactly this list (`Workspaces.Edit` + the workspace's
+   * admins or an Admin). 404 for an unknown or deleted plan; 409 for a new link to an archived plan or for
+   * removing a plan whose objectives a live project of the workspace uses. Answers the new list.
+   */
+  setStrategies(workspaceId: string, payload: SetWorkspaceStrategies): Observable<ApiResponse<WorkspaceStrategicPlan[]>> {
+    return this.http.put<ApiResponse<WorkspaceStrategicPlan[]>>(`${this.apiUrl}/${workspaceId}/strategies`, payload);
   }
 
   // ── Project Managers ───────────────────────────────────

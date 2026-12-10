@@ -121,29 +121,16 @@
         @if (isStrategic) {
           <div class="pf-section">
             <h6 class="pf-section-title"><i class="bi bi-bullseye me-1"></i>Strategic Objective</h6>
-            @if (strategicObjectives.length > 0) {
-              <div class="mb-3">
-                <label for="pfSO" class="form-label">Strategic Objective <span class="text-danger">*</span></label>
-                <select id="pfSO" class="form-select" formControlName="strategicObjectiveId"
-                        [class.is-invalid]="isInvalid('strategicObjectiveId')">
-                  <option [ngValue]="null">-- Select --</option>
-                  @for (so of strategicObjectives; track so.id) {
-                    <option [ngValue]="so.id">{{ so.objectiveCode ? so.objectiveCode + ' — ' : '' }}{{ so.statement }}</option>
-                  }
-                </select>
-                @if (hasError('strategicObjectiveId', 'required')) {
-                  <div class="invalid-feedback">Required for strategic projects.</div>
-                }
-              </div>
-            } @else {
-              <div class="alert alert-info py-2">
-                <i class="bi bi-info-circle-fill me-1"></i>
-                No strategic objectives available. Either this workspace isn't linked to a strategic plan, or the linked plan has no objectives.
-                @if (workspaceId) {
-                  <a [routerLink]="['/workspaces', workspaceId, 'settings']">Configure on workspace settings</a>.
-                }
-              </div>
-            }
+            <!-- WO-2026-15 ST-2: the shared field of the four project edit screens -->
+            <div class="mb-3">
+              <app-strategic-objective-select
+                inputId="pfSO"
+                formControlName="strategicObjectiveId"
+                [workspaceId]="needsWorkspaceSelector ? form.get('selectedWorkspaceId')?.value : workspaceId"
+                [current]="currentObjective"
+                [locked]="!canOpenWorkspace"
+                [showErrors]="triedSave || isInvalid('strategicObjectiveId')" />
+            </div>
           </div>
         }
 

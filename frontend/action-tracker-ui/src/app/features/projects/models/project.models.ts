@@ -45,6 +45,11 @@ export interface ProjectResponse {
   priority: ProjectPriority;
   strategicObjectiveId?: string;
   strategicObjectiveStatement?: string;
+  /** WO-2026-15 ST-1: the strategy (plan) of the objective — left out when there is none or it is not shown. */
+  strategicObjectivePlanId?: string | null;
+  strategicObjectivePlanName?: string | null;
+  /** The objective's strategy is archived: kept while unchanged, never newly chosen. Left out when there is no plan. */
+  strategicObjectivePlanArchived?: boolean | null;
   projectManagerUserId: string;
   projectManagerName: string;
   sponsors: SponsorInfo[];
@@ -287,10 +292,17 @@ export interface ProjectFilter {
   strategicObjectiveIds?: string[];
 }
 
+/**
+ * `GET /projects/strategic-objectives-for-workspace/:id` — the objectives of the workspace's linked strategies that are
+ * not archived, grouped by strategy in link order (WO-2026-15 ST-1).
+ */
 export interface StrategicObjectiveOption {
   id: string;
   statement: string;
   objectiveCode: string;
+  /** WO-2026-15 ST-1: the objective's strategy, so a form can group the objectives of several strategies. */
+  strategicPlanId: string;
+  strategicPlanName: string;
 }
 
 export interface OrgUnitOption {
