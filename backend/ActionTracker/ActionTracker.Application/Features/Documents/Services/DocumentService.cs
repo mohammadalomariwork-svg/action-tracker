@@ -41,6 +41,10 @@ namespace ActionTracker.Application.Features.Documents.Services;
 /// submitted. A decision's files: added and removed by whoever manages the project while the
 /// decision is pending and the project open — the decision's own <c>canManage</c> —, locked (409)
 /// once decided or withdrawn and while the project is closed. At most 10 files per record.</item>
+/// <item><b>ProjectMeeting</b> (WO-2026-14 MM-2) — the minutes file of a meeting, through the
+/// meeting's query filter (removed, the project's); <c>Projects.View</c> to read. It is stored only by
+/// the meeting upload: upload and delete here are refused (400,
+/// <see cref="DocumentEntityTypes.MeetingFileClosedMessage"/>), nobody may delete it, one per meeting.</item>
 /// <item><b>KpiTarget / KpiActual</b> — the record must exist (draft targets included) and be in
 /// the caller's strategic read scope (only a Strategy Editor is limited to an
 /// org-unit subtree), else 404 on read; writes keep the org-unit check (403).
@@ -74,6 +78,8 @@ public class DocumentService : IDocumentService
             // 2026-12-08
             [DocumentEntityTypes.ProjectStatusUpdate] = 10,
             [DocumentEntityTypes.ProjectDecision]     = 10,
+            // WO-2026-14 MM-2: the one minutes file, stored by the meeting upload only.
+            [DocumentEntityTypes.ProjectMeeting]      = 1,
         };
 
     /// <summary>How the cap message names the new types (the KPI messages keep the type name, as before).</summary>
@@ -123,7 +129,9 @@ public class DocumentService : IDocumentService
     /// the project itself since 2026-12-08 (<see cref="DocumentEntityTypes.ProjectFilesClosedMessage"/>).
     /// </summary>
     public static bool AcceptsNewFiles(string entityType) =>
-        DocumentEntityTypes.Normalize(entityType) is { } type && type != DocumentEntityTypes.Project;
+        DocumentEntityTypes.Normalize(entityType) is { } type
+        && type != DocumentEntityTypes.Project
+        && type != DocumentEntityTypes.ProjectMeeting;   // WO-2026-14 MM-2: written by the meeting upload only
 
     public DocumentService(
         IAppDbContext            dbContext,
@@ -347,6 +355,7 @@ public class DocumentService : IDocumentService
 
             DocumentEntityTypes.ProjectStatusUpdate => await LoadStatusUpdateParentAsync(id, ct),
             DocumentEntityTypes.ProjectDecision     => await LoadDecisionParentAsync(id, ct),
+            DocumentEntityTypes.ProjectMeeting      => await LoadMeetingParentAsync(id, ct),
 
             _ => null,
         };
@@ -399,6 +408,18 @@ public class DocumentService : IDocumentService
         {
             ProjectAccess = access, DecisionStatus = row.Status,
         };
+    }
+
+    /// <summary>WO-2026-14 MM-2: through the meeting query filter — deleted meetings and the project's own visibility.</summary>
+    private async Task<Parent?> LoadMeetingParentAsync(Guid id, CancellationToken ct)
+    {
+        var projectId = await _dbContext.ProjectMeetings
+            .Where(m => m.Id == id)
+            .Select(m => (Guid?)m.ProjectId)
+            .FirstOrDefaultAsync(ct);
+        if (projectId is null) return null;
+        var access = await _access.GetAsync(projectId.Value);
+        return access is null ? null : new Parent(DocumentEntityTypes.ProjectMeeting, id) { ProjectAccess = access };
     }
 
     /// <summary>Through the action-item query filter (deleted, private workspace).</summary>
@@ -544,7 +565,9 @@ public class DocumentService : IDocumentService
     private static void RefuseProjectFileWrite(Parent parent)
     {
         if (!AcceptsNewFiles(parent.Type))
-            throw new ArgumentException(DocumentEntityTypes.ProjectFilesClosedMessage);
+            throw new ArgumentException(parent.Type == DocumentEntityTypes.ProjectMeeting
+                ? DocumentEntityTypes.MeetingFileClosedMessage      // WO-2026-14 MM-2
+                : DocumentEntityTypes.ProjectFilesClosedMessage);
     }
 
     /// <summary>The 409 rules (WO-2026-11 A-4, D1 and Q11).</summary>
@@ -620,8 +643,8 @@ public class DocumentService : IDocumentService
 
         return parent.Type switch
         {
-            // 2026-12-08: read-only.
-            DocumentEntityTypes.Project => false,
+            // 2026-12-08: read-only. WO-2026-14 MM-2: a meeting's minutes file too.
+            DocumentEntityTypes.Project or DocumentEntityTypes.ProjectMeeting => false,
             // 2026-12-08: the author of a draft who still manages the project (the update's own canEdit).
             DocumentEntityTypes.ProjectStatusUpdate =>
                 parent.ProjectAccess is { CanManage: true }

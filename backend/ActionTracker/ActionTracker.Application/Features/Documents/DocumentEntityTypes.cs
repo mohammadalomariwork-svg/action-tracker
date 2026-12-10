@@ -19,11 +19,13 @@ public static class DocumentEntityTypes
     public const string ProjectStatusUpdate = "ProjectStatusUpdate";
     /// <summary>A project decision (2026-12-08; WO-2026-12 F-3).</summary>
     public const string ProjectDecision   = "ProjectDecision";
+    /// <summary>The minutes file of a project meeting (WO-2026-14 MM-2) — written only by the meeting upload.</summary>
+    public const string ProjectMeeting    = "ProjectMeeting";
 
     public static readonly IReadOnlyList<string> All = new[]
     {
         ActionItem, ActionItemSubItem, ActionItemUpdate, Project, Milestone, ProjectRisk, KpiTarget, KpiActual,
-        ProjectStatusUpdate, ProjectDecision,
+        ProjectStatusUpdate, ProjectDecision, ProjectMeeting,
     };
 
     /// <summary>The canonical spelling of a supported type (case-insensitive), or null.</summary>
@@ -39,7 +41,7 @@ public static class DocumentEntityTypes
     /// the status-update and decision routes themselves (2026-12-08).
     /// </summary>
     public static bool IsProjectRecordType(string entityType) =>
-        entityType is ProjectStatusUpdate or ProjectDecision;
+        entityType is ProjectStatusUpdate or ProjectDecision or ProjectMeeting;
 
     public static bool IsKpiType(string entityType) => entityType is KpiTarget or KpiActual;
 
@@ -51,4 +53,12 @@ public static class DocumentEntityTypes
     public const string ProjectFilesClosedMessage =
         "Files can no longer be added to or removed from a project itself. " +
         "Earlier project files stay readable; attach new files to a status update or a decision of the project.";
+
+    /// <summary>
+    /// WO-2026-14 MM-2: a meeting's minutes file is the file that was read — it is stored by the
+    /// meeting upload and cannot be added, replaced or removed here (400).
+    /// </summary>
+    public const string MeetingFileClosedMessage =
+        "The minutes file of a meeting is kept as it was read and cannot be added, replaced or removed here. " +
+        "To read another file, import it as a new meeting.";
 }

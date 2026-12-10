@@ -1,0 +1,4 @@
+# WO-2026-14 MM-2: the ExtractData sample and the prompt parts embedded from it are kept byte for byte (CRLF);
+# a test compares the embedded parts with the sample.
+Docs/WO-2026-14-MoM-to-Actions/reference/*.txt -text
+backend/ActionTracker/ActionTracker.Application/Features/ProjectMeetings/Prompts/** -text

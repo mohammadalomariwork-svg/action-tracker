@@ -21,7 +21,9 @@ namespace ActionTracker.API.Controllers;
 /// evaluated here and passed on rather than declared with <c>[Authorize(Policy = …)]</c>.
 /// 409 when the record is locked (Done / Cancelled action item, its sub-items, a submitted
 /// action or status update, a decided or withdrawn decision, a decision of a closed project).
-/// Files on the project itself are read-only since 2026-12-08 (upload and delete 400).
+/// Files on the project itself are read-only since 2026-12-08 (upload and delete 400). A meeting's
+/// minutes file (<c>ProjectMeeting</c>, WO-2026-14 MM-2) is read here with <c>Projects.View</c> by whoever
+/// sees the meeting; it is written only by the meeting upload (upload and delete here 400).
 /// </summary>
 [ApiController]
 [Route("api/documents")]

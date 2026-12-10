@@ -13,6 +13,12 @@
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.4.0" />
   </ItemGroup>
 
+  <!-- WO-2026-14 MM-2: the three parts of the ExtractData sample, byte for byte (.gitattributes: -text). -->
+  <ItemGroup>
+    <EmbeddedResource Include="Features\ProjectMeetings\Prompts\committee-sample-2026-12\*.*"
+                      LogicalName="ProjectMeetings.Prompts.committee-sample-2026-12.%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net9.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

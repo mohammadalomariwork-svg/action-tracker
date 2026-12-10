@@ -1,0 +1,1 @@
+Extract all relevant information from this committee document into the JSON structure of the schema. Include every attendee, every discussion item and every action item. Fill every field: use null, "", 0, false or [] when the document does not have the value. Return only the JSON object without any explanatory text.

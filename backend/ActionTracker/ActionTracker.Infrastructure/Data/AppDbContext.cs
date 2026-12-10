@@ -174,6 +174,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
     public DbSet<ProjectDecision>            ProjectDecisions            => Set<ProjectDecision>();              // WO-2026-12 F-3
     public DbSet<ProjectDependency>          ProjectDependencies         => Set<ProjectDependency>();            // WO-2026-12 F-4
     public DbSet<ProjectSnapshot>            ProjectSnapshots            => Set<ProjectSnapshot>();              // WO-2026-12 F-7
+    public DbSet<ProjectMeeting>             ProjectMeetings             => Set<ProjectMeeting>();               // WO-2026-14 MM-2
+    public DbSet<ProjectMeetingAction>       ProjectMeetingActions       => Set<ProjectMeetingAction>();         // WO-2026-14 MM-2
     public DbSet<EmailLink>                  EmailLinks                  => Set<EmailLink>();                    // WO-2026-13 O-1 (no query filter)
 
     // ── Email feature sets ───────────────────────────────────────────────────
@@ -420,6 +422,22 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
                 || s.Project.Workspace.Admins.Any(a => a.AdminUserId == CurrentUserId)
                 || s.Project.Workspace.Members.Any(wm => wm.UserId == CurrentUserId)
                 || ProjectRoleProjectIds.Contains(s.ProjectId)));
+        // Project meetings (WO-2026-14 MM-2) follow their project like the decisions: hidden when
+        // removed, with a deleted project and for anyone who cannot see the project. Their proposed
+        // actions follow the meeting. Project → Workspace only. CurrentUserId == null (the
+        // extraction job) sees every live meeting.
+        modelBuilder.Entity<ProjectMeeting>().HasQueryFilter(m => !m.IsDeleted
+            && !m.Project.IsDeleted
+            && (CurrentUserId == null || !m.Project.Workspace.IsPrivate
+                || m.Project.Workspace.Admins.Any(a => a.AdminUserId == CurrentUserId)
+                || m.Project.Workspace.Members.Any(wm => wm.UserId == CurrentUserId)
+                || ProjectRoleProjectIds.Contains(m.ProjectId)));
+        modelBuilder.Entity<ProjectMeetingAction>().HasQueryFilter(a => !a.Meeting.IsDeleted
+            && !a.Meeting.Project.IsDeleted
+            && (CurrentUserId == null || !a.Meeting.Project.Workspace.IsPrivate
+                || a.Meeting.Project.Workspace.Admins.Any(x => x.AdminUserId == CurrentUserId)
+                || a.Meeting.Project.Workspace.Members.Any(wm => wm.UserId == CurrentUserId)
+                || ProjectRoleProjectIds.Contains(a.Meeting.ProjectId)));
         // Planning periods (F-4) hang off no workspace: soft delete only.
         modelBuilder.Entity<PlanningPeriod>().HasQueryFilter(p => !p.IsDeleted);
         modelBuilder.Entity<ProjectApprovalRequest>().HasQueryFilter(r => !r.IsDeleted);

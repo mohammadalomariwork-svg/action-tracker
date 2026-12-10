@@ -54,6 +54,10 @@ public interface IAppDbContext
     DbSet<ProjectDecision>            ProjectDecisions            { get; }   // WO-2026-12 F-3
     DbSet<ProjectDependency>          ProjectDependencies         { get; }   // WO-2026-12 F-4
     DbSet<ProjectSnapshot>            ProjectSnapshots            { get; }   // WO-2026-12 F-7
+    /// <summary>WO-2026-14 MM-2: meetings read from uploaded minutes; follow their project (query filter).</summary>
+    DbSet<ProjectMeeting>             ProjectMeetings             { get; }
+    /// <summary>WO-2026-14 MM-2: the actions proposed from a meeting's minutes; follow their meeting.</summary>
+    DbSet<ProjectMeetingAction>       ProjectMeetingActions       { get; }
     /// <summary>
     /// WO-2026-13 O-1: records created from an e-mail. No query filter — read a row only after
     /// loading its record through the record's own filters (<c>OutlookAddinService.GetLinksAsync</c>).

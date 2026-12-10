@@ -1,6 +1,6 @@
 # KU Action Tracker - Backend Overview
 
-> Last updated: 2026-12-10 (WO-2026-15 DB-3 — each user's own widget order: `PUT` / `DELETE /api/dashboards/{id}/my-layout`, entity / table `DashboardUserLayouts` (`DashboardUserLayout`), `DashboardUserLayoutRules`, `DashboardMyLayoutDto` (+ validator), `ownOrder` on `DashboardViewDto`, `IDashboardViewerService.SaveMyLayoutAsync` / `ResetMyLayoutAsync`; migration `Add_DashboardUserLayouts` applied to ActionsCenter 2026-12-10 15:36 UTC (19:36 UTC+4). WO-2026-14 MM-1 — the ConverterAPI connection: `DocumentAiConfigController` (`GET` / `PUT /api/document-ai-config`, `POST …/test`) and `DocumentAiStatusController` (`GET /api/document-ai/status`), entity / table `DocumentAiConfigs`, area DocumentAi (24), `IDocumentAiConfigService`, `IDocumentExtractionClient` / `ConverterApiClient`, `ConfiguredKeySecretProtector` and the config keys `SecretProtection:*`, a new section "Deployment notes — AI document parsing" (production needs `SecretProtection:Key` before this code is deployed); migration `Add_DocumentAiConfig` applied to ActionsCenter 2026-12-10 12:10 UTC (16:10 UTC+4). WO-2026-15 CM-1 — the committee inbox, backend: `CommitteeInboxController` (`/api/committee-inbox` list, count, places, convert, dismiss; `/api/action-items/{id}/committee-origin`), entity `CommitteeInboxRow` over the committees system's `dbo.CMT_ActionsInbox` (excluded from migrations; `ICommitteeInboxWriter` the only writes, `ICommitteeInboxSchemaState`), `ICreateTargetsService`'s opt-in `CreateTargetAssignee`; no migration. WO-2026-15 ST-2 (frontend) — `PUT /api/workspaces/{id}/strategy` and the workspace's `strategicPlanId` / `strategicPlanName` have no caller in the web app any more; to be dropped as a housekeeping item (status.md section 21), nothing removed. WO-2026-15 DB-2 — strategy widgets follow the dashboard's workspaces: a strategy widget's plans = the viewer's strategic scope ∩ the plans linked (ST-1) to the widget's workspaces when it is limited to some (replaces WO-2026-11 D-2's decision 3a), `noLinkedStrategy` on the strategy data, every strategy key `Follows`, `workspaceId` on the KPI drill level, `WorkspaceStrategyLinks.PlanIdsLinkedToAsync`; no migration. WO-2026-15 ST-1 — several strategic plans per workspace: entity / table `WorkspaceStrategicPlans` (`WorkspaceStrategicPlan`), `GET` / `PUT /api/workspaces/{id}/strategies`, rules `WorkspaceStrategyRules` (new link refused for an Archived plan, removal refused while a project uses its objectives, a set or changed objective must be of a linked plan that is not archived), `PUT …/strategy` and `strategicPlanId` kept for the current screens, `Workspaces.StrategicPlanId` no longer read or written; migration `Add_WorkspaceStrategicPlans` applied to ActionsCenter 2026-12-10 08:23 UTC (12:23 UTC+4). Earlier entries: git history)
+> Last updated: 2026-12-10 (WO-2026-14 MM-2 — the meeting record and the import pipeline, backend: `ProjectMeetings` / `ProjectMeetingActions`, `/api/projects/{id}/meetings` (list, one, import 202, retry, remove), the extraction job on the Hangfire server (`IMeetingExtractionQueue`, `MeetingExtractionJob`), the sample's three parts embedded byte for byte (`committee-sample-2026-12`), document type `ProjectMeeting` (read-only through `/api/documents`); migration `Add_ProjectMeetings` applied to ActionsCenter 2026-12-10 17:58 UTC (21:58 UTC+4); the feature stays switched off. WO-2026-15 DB-3 — each user's own widget order: `PUT` / `DELETE /api/dashboards/{id}/my-layout`, entity / table `DashboardUserLayouts` (`DashboardUserLayout`), `DashboardUserLayoutRules`, `DashboardMyLayoutDto` (+ validator), `ownOrder` on `DashboardViewDto`, `IDashboardViewerService.SaveMyLayoutAsync` / `ResetMyLayoutAsync`; migration `Add_DashboardUserLayouts` applied to ActionsCenter 2026-12-10 15:36 UTC (19:36 UTC+4). WO-2026-14 MM-1 — the ConverterAPI connection: `DocumentAiConfigController` (`GET` / `PUT /api/document-ai-config`, `POST …/test`) and `DocumentAiStatusController` (`GET /api/document-ai/status`), entity / table `DocumentAiConfigs`, area DocumentAi (24), `IDocumentAiConfigService`, `IDocumentExtractionClient` / `ConverterApiClient`, `ConfiguredKeySecretProtector` and the config keys `SecretProtection:*`, a new section "Deployment notes — AI document parsing" (production needs `SecretProtection:Key` before this code is deployed); migration `Add_DocumentAiConfig` applied to ActionsCenter 2026-12-10 12:10 UTC (16:10 UTC+4). WO-2026-15 CM-1 — the committee inbox, backend: `CommitteeInboxController` (`/api/committee-inbox` list, count, places, convert, dismiss; `/api/action-items/{id}/committee-origin`), entity `CommitteeInboxRow` over the committees system's `dbo.CMT_ActionsInbox` (excluded from migrations; `ICommitteeInboxWriter` the only writes, `ICommitteeInboxSchemaState`), `ICreateTargetsService`'s opt-in `CreateTargetAssignee`; no migration. WO-2026-15 ST-2 (frontend) — `PUT /api/workspaces/{id}/strategy` and the workspace's `strategicPlanId` / `strategicPlanName` have no caller in the web app any more; to be dropped as a housekeeping item (status.md section 21), nothing removed. WO-2026-15 DB-2 — strategy widgets follow the dashboard's workspaces: a strategy widget's plans = the viewer's strategic scope ∩ the plans linked (ST-1) to the widget's workspaces when it is limited to some (replaces WO-2026-11 D-2's decision 3a), `noLinkedStrategy` on the strategy data, every strategy key `Follows`, `workspaceId` on the KPI drill level, `WorkspaceStrategyLinks.PlanIdsLinkedToAsync`; no migration. WO-2026-15 ST-1 — several strategic plans per workspace: entity / table `WorkspaceStrategicPlans` (`WorkspaceStrategicPlan`), `GET` / `PUT /api/workspaces/{id}/strategies`, rules `WorkspaceStrategyRules` (new link refused for an Archived plan, removal refused while a project uses its objectives, a set or changed objective must be of a linked plan that is not archived), `PUT …/strategy` and `strategicPlanId` kept for the current screens, `Workspaces.StrategicPlanId` no longer read or written; migration `Add_WorkspaceStrategicPlans` applied to ActionsCenter 2026-12-10 08:23 UTC (12:23 UTC+4). Earlier entries: git history)
 
 ## Tech Stack
 
@@ -1028,6 +1028,17 @@ no row exists.
 
 Service `IDocumentAiConfigService` / `DocumentAiConfigService` (`Features/DocumentAi`), rules `DocumentAiRules`, validator `UpdateDocumentAiConfigValidator`, client `IDocumentExtractionClient` / `ConverterApiClient` (Infrastructure `DocumentAi`; contracts `ConverterContracts.cs`), protector `ConfiguredKeySecretProtector` (Infrastructure `Security`), registration `AddDocumentAiServices()` (`DocumentAiServiceCollectionExtensions`). **The key leaves the service only in the `X-API-Key` header**: never in a response, an exception, a log line or an address; the HttpClient factory's loggers are removed for the named client (`RemoveAllLoggers`). Saves and tests are logged with the user id only. Tests: `ConfiguredKeySecretProtectorTests`, `DocumentAiRulesTests`, `ConverterApiClientTests`, `DocumentAiConfigServiceTests`, `DocumentAiPermissionSeedTests`, `DocumentAiConfigIntegrationTests` (with hosts without a protection key and with a short one).
 
+### ProjectMeetingsController (`/api/projects/{projectId}/meetings`) — WO-2026-14 MM-2
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/` | The project's live meetings, newest meeting date first (else upload day): title, number, date, status, `failureMessage` (Failed only), uploader, pages, the proposed / created / skipped counts, the minutes file (`documentId`, `fileName`), `canRetry`, `canDelete`; with `canImport` and `closedReason` (`Projects.View`) |
+| GET | `/{meetingId}` | One meeting: the fields read, attendees, agenda, discussion items with the decision words, statistics counted from the stored lists, the service's warning and the cap notes, `promptVersion`, the proposed actions (extracted values + the values to review, `state`) (`Projects.View`) |
+| POST | `/` | `multipart/form-data`: `file` (PDF or Word .docx, 10 MB), optional `title`, `confirmDuplicate`. **202** with the record (Processing); the minutes are read in the background (`Projects.Edit`). 503 feature off · 404 project not seen · 403 no manage right (`message`) · 409 project closed (the reason), an import already running on the project, or the same file already a live meeting of the project (`data` = `meetingId`, `uploadedByName`, `uploadedAt`) · 429 the caller's imports of the last hour (`Retry-After`) · 400 the file |
+| POST | `/{meetingId}/retry` | Reads the stored file again: a Failed import, its uploader only (403 otherwise), the upload's checks and limits (the meeting itself not counted twice). **202** (`Projects.Edit`) |
+| DELETE | `/{meetingId}` | Soft delete (`DeletedAt`, `DeletedByUserId`); whoever manages the project, any status. 204 (`Projects.Edit`) |
+
+Service `IProjectMeetingService` / `ProjectMeetingService` (`Features/ProjectMeetings`), rules `ProjectMeetingRules`, answer reader `MinutesReader`, prompts `MeetingExtractionPrompts` (embedded `Prompts/committee-sample-2026-12/*`, logical names `ProjectMeetings.Prompts.committee-sample-2026-12.<file>`), job `IMeetingExtractionJob` / `MeetingExtractionJob`, queue `IMeetingExtractionQueue` (Infrastructure `HangfireMeetingExtractionQueue` + `MeetingExtractionHangfireJob` — 3 automatic retries, then deleted; Testing environment `RecordingMeetingExtractionQueue`), lock `IProjectMeetingImportLock` (Infrastructure `ProjectMeetingImportLock`: `sp_getapplock` on the user, then the project, in the save's transaction; nothing on InMemory), exceptions `ProjectMeetingExceptions.cs`, registration `AddProjectMeetingServices()` (`ProjectMeetingServiceCollectionExtensions`). **The job** works only outside a request (`IBackgroundContext`) on the meeting's current attempt, saves `FileSentAt` before StartExtractData (a re-run after it → Failed "interrupted"), polls `GetJob` every 10 s, falls back to one direct ExtractData when StartExtractData answers 503, ends Failed on any failure kind, an expired / unknown job, "the server restarted" or the longest wait, and notifies only the uploader (in-app, `MeetingMinutesReady` / `MeetingMinutesFailed`, link `/projects/{id}?view=meetings&meeting={meetingId}`). It creates no action item and assigns nobody. A meeting still Processing `ProjectMeetingRules.StaleAfter` (135 minutes) after its attempt started is marked Failed when the meetings are next read. Logs: ids, kinds, counts, durations — never a title, file name or text. Tests: `ProjectMeetingRulesTests`, `MinutesReaderTests`, `MeetingExtractionPromptsTests`, `MeetingExtractionJobTests`, `ProjectMeetingQueryFilterTests`, `ProjectMeetingsIntegrationTests` (fake ConverterAPI client, log sink).
+
 ### DataSyncController (`/api/data-sync`)
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -1386,6 +1397,7 @@ KPI write scope) → 409 (locked) → 400 (file rules, cap).
 | `Milestone`, `ProjectRisk` | their query filters (as `/api/comments`) | none (as before) | — | upload: the manage right on the project; delete (WO-2026-11 P-2b fix 3, B6): the uploader or whoever manages the project (through a project role only the uploader must be a manager); 403 `FileDeleteOnly`; `canDelete` on each file follows it |
 | `ProjectStatusUpdate` (2026-12-08) | the status-update query filter — someone else's draft is not found, Admin included; the project's visibility | `Projects.View` read, `Projects.Edit` write | update submitted (everyone, Admin included; `StatusUpdateSubmittedFilesMessage`) | upload and delete: the draft's author while they manage the project (`EnsureCanManageAsync`, as the update's own routes — 403 otherwise); `canDelete` = the update's `canEdit` |
 | `ProjectDecision` (2026-12-08) | the decision query filter (not deleted, the project's visibility) | `Projects.View` read, `Projects.Edit` write | decided / withdrawn (everyone, Admin included); the project Pending Approval / Completed / Cancelled (`DecisionFilesClosedMessage(status)`, the decisions' open-project rule) | upload and delete: whoever manages the project (`EnsureCanManageAsync`) while the decision is pending and the project open — exactly the decision's `canManage` (`ProjectDecisionRules.RightsOf`); the decision owner or a sponsor who does not manage reads only |
+| `ProjectMeeting` (WO-2026-14 MM-2) | the meeting query filter (not removed, the project's visibility) | `Projects.View` read | — | **written only by the meeting upload:** upload and delete answer 400 with `DocumentEntityTypes.MeetingFileClosedMessage` for every caller; `canDelete` is always false; one per meeting |
 | `KpiTarget`, `KpiActual` | record exists (draft targets included) and its org unit is in `IStrategicScopeService.GetVisibleOrgUnitIdsAsync` (only a Strategy Editor is limited) | none | — | `EnsureCanWriteAsync` org-unit check on upload / delete (403, unchanged) |
 
 The two `ActionItems.*` policies and, since 2026-12-08, `Projects.View` / `Projects.Edit` are evaluated in the controller (one
@@ -1567,7 +1579,7 @@ CR-001-F. The actual itself is the workflow record — no separate request entit
 
 ---
 
-## Database Entities (47 Entities)
+## Database Entities (49 Entities)
 
 ### Core Entities
 
@@ -2333,6 +2345,42 @@ Period-aware measured value. Acts as its own workflow record (Status / Submitted
 | ImportsPerUserPerHour | int | 1–100, default 10 (check constraint) — for MM-2 |
 | CreatedAt / CreatedBy / UpdatedAt / UpdatedBy | audit | Standard audit columns |
 
+#### ProjectMeeting (`ProjectMeetings`) — WO-2026-14 MM-2
+| Field | Type | Description |
+|-------|------|-------------|
+| Id | Guid (PK) | |
+| ProjectId | Guid (FK Restrict) | Required in this version (Q17 leaves room for a standalone use later) |
+| Title | string(255) | The upload's title, else the minutes' `document_title`, else the file name |
+| UploadTitle | string(255)? | The title given at upload (wins over the minutes' title) |
+| MeetingNumber / MeetingTime / Duration | string(50)? | As read |
+| MeetingDate / NextMeetingDate | date? | `meeting_date`, else `document_date` / `next_meeting_date` (`yyyy-MM-dd` only) |
+| Location | string(255)? | As read |
+| Summary | string(4000)? | `document_summary` |
+| IsConfidentialInDocument | bool | The minutes say they are confidential (shown, not enforced) |
+| Status | int | `ProjectMeetingStatus`; concurrency token; index (ProjectId, Status) |
+| FailureKind / FailureMessage | string(40)? / string(500)? | A `ConverterFailureKind` or the import's own kind; the application's sentence |
+| FileSha256 | char(64) | The file's hash (duplicate check); index (ProjectId, FileSha256) |
+| AttemptCount / AttemptStartedAt / FileSentAt | int (default 1) / datetime / datetime? | The current attempt; `FileSentAt` saved before the file is sent; index (UploadedByUserId, AttemptStartedAt) for the hourly limit |
+| ConverterJobId / PagesDone / PagesTotal | string(100)? / int? / int? | The service's job |
+| Warning | string(2000)? | The service's warning and the cap notes |
+| Model / InputTokens / OutputTokens / Cost / DurationMs | string(200)? / bigint? / bigint? / decimal(18,6)? / bigint? | Usage |
+| PromptVersion | string(50) | `committee-sample-2026-12` |
+| ExtractionJson | nvarchar(max)? | The checked answer (`CheckedMinutes`), never the raw one; no document text (Q15) |
+| UploadedByUserId | string (FK Restrict) | |
+| CreatedAt / ReadyAt / CompletedAt | datetime / datetime? / datetime? | `CompletedAt` is MM-3's |
+| IsDeleted / DeletedAt / DeletedByUserId | bool / datetime? / string? | Soft delete; `IsDeleted` a concurrency token |
+
+#### ProjectMeetingAction (`ProjectMeetingActions`) — WO-2026-14 MM-2
+| Field | Type | Description |
+|-------|------|-------------|
+| Id / MeetingId / SortOrder | Guid / Guid (FK Restrict) / int | Index (MeetingId, SortOrder) |
+| ExtractedNumber / ExtractedDescription / ExtractedOwner / ExtractedDueDate / ExtractedStatus / ExtractedPriority / ExtractedNotes / RelatedDiscussionItem | as read, never changed | Status 1–4 (else 1); priority High / Medium / Low (else none); texts plain, cut at their column |
+| Title / Description | string(255) / string(5000)? (nvarchar(max) in the table — EF maps a length over 4,000 so) | Title = the description cut at a word boundary; description = the text, the notes, "From the minutes of …" |
+| AssigneeIdsJson | string(4000), default `[]` | Empty in MM-2 (nobody is assigned from the minutes) |
+| PlannedStart / PlannedEnd / Priority / MilestoneId | date? / date? / int / Guid? | `PlannedEnd` = the due date read; priority mapped, else Medium |
+| State | int | `ProjectMeetingActionState`; concurrency token |
+| CreatedActionItemId / CreatedItemAt / LastError | Guid? / datetime? / string(500)? | MM-3's |
+
 #### DataSyncJob (`DataSyncJobs`)
 | Field | Type | Description |
 |-------|------|-------------|
@@ -2584,6 +2632,8 @@ Read-only views for an external chatbot, created by the migration `Add_ChatbotVi
 | RiskKind | Risk (0), Issue (1) — WO-2026-12 F-1 (int column `ProjectRisks.Kind`; the API writes the name) |
 | ProjectStatusUpdateStatus | Draft (0), Submitted (1) — WO-2026-12 F-2; one-way (int column `ProjectStatusUpdates.Status`; the API writes the camelCase name) |
 | ProjectDecisionStatus | Pending (0), Decided (1), Withdrawn (2) — WO-2026-12 F-3; both end states read-only for every role (int column `ProjectDecisions.Status`, a concurrency token; the API writes the camelCase name) |
+| ProjectMeetingStatus | Processing (0), ReadyForReview (1), Completed (2), Failed (3) — WO-2026-14 MM-2 (int column `ProjectMeetings.Status`, a concurrency token; the API writes the camelCase name) |
+| ProjectMeetingActionState | Proposed (0), Skipped (1), Created (2) — WO-2026-14 MM-2 (int column `ProjectMeetingActions.State`, a concurrency token) |
 | WorkflowRequestType | DateChangeRequest, StatusChangeRequest |
 | WorkflowRequestStatus | Pending, Approved, Rejected |
 | ProjectApprovalStatus | Pending, Approved, Rejected |
@@ -2666,6 +2716,10 @@ Read-only views for an external chatbot, created by the migration `Add_ChatbotVi
 | `ISecretProtector` keyed `SecretPurposes.DocumentAiApiKey` → `ConfiguredKeySecretProtector` | WO-2026-14 MM-1 (owner decision 1, option B). AES-256-GCM with the server's `SecretProtection:Key`; a sub-key per purpose (HKDF-SHA256); values `v<version>:` + Base64 of nonce, tag and cipher text, the version and the purpose bound in as associated data; older keys read from `SecretProtection:PreviousKeys:<version>`. `UnavailableReason` (a new default member of `ISecretProtector`, null for the Data Protection one) says why it cannot protect — the key missing, not 256 bits, a bad version. It never logs a key |
 | `IDocumentAiConfigService` | WO-2026-14 MM-1. The settings row: `GetAsync` (defaults, `problems`), `UpdateAsync` (missing keeps; the key protected, never answered), `TestAsync`, `IsActiveAsync`, `EnsureAvailableAsync` — the only way MM-2 gets the connection (503 while off or unusable) |
 | `IDocumentExtractionClient` → `ConverterApiClient` | WO-2026-14 MM-1. The ConverterAPI's six calls over the named HttpClient `ConverterApi`; the key only in the `X-API-Key` header; each failure a `ConverterFailureKind` with the application's sentence; reads retried once on a connection failure, a file never sent twice |
+| `IProjectMeetingService` | WO-2026-14 MM-2. The meetings of a project: list, one, upload (202; checks in the work order's order), retry (the uploader of a Failed import), soft delete; marks a meeting Failed that is still Processing 135 minutes after its attempt started |
+| `IMeetingExtractionQueue` → `HangfireMeetingExtractionQueue` (Testing: `RecordingMeetingExtractionQueue`) | WO-2026-14 MM-2. Enqueues / schedules `MeetingExtractionHangfireJob.Run(meetingId, attempt)` on the Data Sync Hangfire server (queue "default") — nothing of a document in the arguments |
+| `IMeetingExtractionJob` → `MeetingExtractionJob` | WO-2026-14 MM-2. One step of an import: start (file sent once), poll, read the answer (`MinutesReader`), propose the actions, notify the uploader. Outside a request only; never creates an action item or assigns anyone |
+| `IProjectMeetingImportLock` → `ProjectMeetingImportLock` | WO-2026-14 MM-2. `sp_getapplock` on the user and the project inside the upload's / retry's transaction, so the one-running and hourly checks cannot be passed twice at once |
 | `IDataSyncService` | Admin Data Sync operations: list jobs (with Hangfire next-run + running flag), update schedule (validates cron/time zone, re-registers), trigger immediate run (409 if already running), probe, run history, and `EnsureJobsRegisteredAsync()` at startup. |
 | `IDataSyncJobHandler` | One per sync job (`JobKey`, defaults incl. `DefaultTimeZoneId` / `DefaultEnabled` (F-7), `ExecuteAsync`, `ProbeAsync`). Implementations: `EmployeeInfoSyncJobHandler` (`employee-info-sync`), `PortfolioSnapshotJobHandler` (`portfolio-snapshot`, WO-2026-12 F-7 — see DataSyncController). |
 | `IDataSyncJobRunner` | Invoked by Hangfire via `DataSyncHangfireJob`; writes the `DataSyncJobRuns` row, resolves the handler, records outcome and updates the job's last-run summary. |
@@ -2853,3 +2907,7 @@ $b = [byte[]]::new(32); $r = [Security.Cryptography.RandomNumberGenerator]::Crea
 2. On every server at the same time: `SecretProtection:PreviousKeys:1` = the current key, `SecretProtection:Key` = the new key, `SecretProtection:KeyVersion` = `2`; restart.
 3. Enter the ConverterAPI key again in the settings — it is saved as `v2:…`.
 4. Remove `PreviousKeys:1` from every server and the old key from the vault.
+
+### The import of minutes (MM-2)
+
+Nothing new to set on the server: the extraction runs on the Hangfire server the Data Sync jobs use (schema `HangFireKUmmand`, queue "default", two workers), and the upload route accepts requests up to 11 MB (`ProjectMeetingsController.RequestLimitBytes`; IIS's default `maxAllowedContentLength` of 30 MB is above it). A step that waits for the service holds one of the two workers for at most the HTTP client's timeout. While the feature is switched off, uploads and retries answer 503 and reading the meetings works.

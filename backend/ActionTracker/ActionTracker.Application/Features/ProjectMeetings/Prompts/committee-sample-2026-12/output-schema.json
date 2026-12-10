@@ -1,0 +1,467 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "document_title",
+    "document_type",
+    "document_type_id",
+    "document_date",
+    "version",
+    "is_confidential",
+    "notes",
+    "document_description",
+    "document_summary",
+    "charter_data",
+    "document_specific_data",
+    "document_keywords",
+    "committee_meetings"
+  ],
+  "properties": {
+    "document_title": {
+      "type": "string",
+      "description": "Exactly as written in the document"
+    },
+    "document_type": {
+      "type": "string",
+      "description": "Charter, Minutes, or the type the document names"
+    },
+    "document_type_id": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2
+      ],
+      "description": "1 = Charter, 2 = Minutes, 0 = any other type"
+    },
+    "document_date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "YYYY-MM-DD, or null"
+    },
+    "version": {
+      "type": "string",
+      "description": "Default 1.0"
+    },
+    "is_confidential": {
+      "type": "boolean"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "document_description": {
+      "type": "string",
+      "description": "2-3 sentences about the document purpose"
+    },
+    "document_summary": {
+      "type": "string",
+      "description": "A detailed paragraph about the content and its significance"
+    },
+    "charter_data": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Only for a charter (document_type_id 1), else null",
+      "additionalProperties": false,
+      "required": [
+        "committee_code",
+        "committee_name",
+        "charter_description",
+        "charter_purpose",
+        "committee_type",
+        "secretary_email",
+        "reporting_line",
+        "established_date",
+        "meeting_frequency",
+        "charter_notes"
+      ],
+      "properties": {
+        "committee_code": {
+          "type": "string"
+        },
+        "committee_name": {
+          "type": "string"
+        },
+        "charter_description": {
+          "type": "string"
+        },
+        "charter_purpose": {
+          "type": "string"
+        },
+        "committee_type": {
+          "type": "string"
+        },
+        "secretary_email": {
+          "type": "string"
+        },
+        "reporting_line": {
+          "type": "string"
+        },
+        "established_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "YYYY-MM-DD, or null"
+        },
+        "meeting_frequency": {
+          "type": "string"
+        },
+        "charter_notes": {
+          "type": "string",
+          "description": "Governance structure, member lists, procedures, authority"
+        }
+      }
+    },
+    "document_specific_data": {
+      "type": "object",
+      "description": "Only for other document types: their data, one field per item. Empty object otherwise"
+    },
+    "document_keywords": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "value"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "committee_meetings": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Only for minutes (document_type_id 2), else null",
+      "additionalProperties": false,
+      "required": [
+        "meeting_number",
+        "meeting_date",
+        "meeting_time",
+        "meeting_location",
+        "committee_meeting_agenda_items",
+        "committee_meeting_attendees",
+        "committee_meeting_discussion_items",
+        "committee_meeting_action_items",
+        "total_present",
+        "total_apologies",
+        "total_agenda_items",
+        "total_discussion_items",
+        "total_action_items",
+        "agenda_completion_rate",
+        "unplanned_items_count",
+        "meeting_duration",
+        "next_meeting"
+      ],
+      "properties": {
+        "meeting_number": {
+          "type": "string",
+          "description": "For example 1-2025"
+        },
+        "meeting_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "YYYY-MM-DD, or null"
+        },
+        "meeting_time": {
+          "type": "string",
+          "description": "For example 02:00 - 03:00 PM"
+        },
+        "meeting_location": {
+          "type": "string"
+        },
+        "committee_meeting_agenda_items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "item_number",
+              "title",
+              "presenter",
+              "time_allocated",
+              "item_type",
+              "description",
+              "attachments",
+              "sequence_order",
+              "was_discussed"
+            ],
+            "properties": {
+              "item_number": {
+                "type": "string",
+                "description": "The original agenda number (1, 2, 3)"
+              },
+              "title": {
+                "type": "string"
+              },
+              "presenter": {
+                "type": "string"
+              },
+              "time_allocated": {
+                "type": "string"
+              },
+              "item_type": {
+                "type": "string",
+                "description": "Regular, Standing, Special or AOB"
+              },
+              "description": {
+                "type": "string"
+              },
+              "attachments": {
+                "type": "string"
+              },
+              "sequence_order": {
+                "type": "integer",
+                "description": "Numeric order for sorting"
+              },
+              "was_discussed": {
+                "type": "boolean",
+                "description": "True if the item is found in the minutes section"
+              }
+            }
+          }
+        },
+        "committee_meeting_attendees": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "employee_num",
+              "name",
+              "title",
+              "department",
+              "role",
+              "voting_status",
+              "is_guest",
+              "is_present"
+            ],
+            "properties": {
+              "employee_num": {
+                "type": "string",
+                "description": "As written in the document, else empty"
+              },
+              "name": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "department": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string"
+              },
+              "voting_status": {
+                "type": "string",
+                "description": "V or NV; default V for members"
+              },
+              "is_guest": {
+                "type": "boolean"
+              },
+              "is_present": {
+                "type": "boolean",
+                "description": "False for apologies or absent"
+              }
+            }
+          }
+        },
+        "committee_meeting_discussion_items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "agenda_item_number",
+              "is_from_agenda",
+              "item_number",
+              "title",
+              "category",
+              "presenter",
+              "description",
+              "discussion_summary",
+              "decision",
+              "decision_details",
+              "additional_info",
+              "attachments_mentioned",
+              "related_items",
+              "parent_item",
+              "item_type"
+            ],
+            "properties": {
+              "agenda_item_number": {
+                "type": "string",
+                "description": "The number of the agenda item it belongs to"
+              },
+              "is_from_agenda": {
+                "type": "boolean"
+              },
+              "item_number": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "category": {
+                "type": "string"
+              },
+              "presenter": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "discussion_summary": {
+                "type": "string"
+              },
+              "decision": {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "description": "1 = Approved, 2 = Pending, 3 = Returned, 4 = Rejected, 5 = NA (default)"
+              },
+              "decision_details": {
+                "type": "string",
+                "description": "The original decision text from the document"
+              },
+              "additional_info": {
+                "type": "string"
+              },
+              "attachments_mentioned": {
+                "type": "string"
+              },
+              "related_items": {
+                "type": "string"
+              },
+              "parent_item": {
+                "type": "string",
+                "description": "For nested items (1.a, 1.b): the number of the parent item"
+              },
+              "item_type": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "committee_meeting_action_items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action_number",
+              "action_description",
+              "owner",
+              "planned_closure_date",
+              "status",
+              "priority",
+              "related_discussion_item",
+              "notes",
+              "created_date"
+            ],
+            "properties": {
+              "action_number": {
+                "type": "string"
+              },
+              "action_description": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string",
+                "description": "Responsible person or department"
+              },
+              "planned_closure_date": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "YYYY-MM-DD, or null"
+              },
+              "status": {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "description": "1 = Open, 2 = In Progress, 3 = Completed, 4 = Overdue; 1 when the document states no status"
+              },
+              "priority": {
+                "type": "string",
+                "description": "High, Medium, Low, or empty"
+              },
+              "related_discussion_item": {
+                "type": "string",
+                "description": "The item_number of the discussion item"
+              },
+              "notes": {
+                "type": "string"
+              },
+              "created_date": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "YYYY-MM-DD; the meeting date by default"
+              }
+            }
+          }
+        },
+        "total_present": {
+          "type": "integer"
+        },
+        "total_apologies": {
+          "type": "integer"
+        },
+        "total_agenda_items": {
+          "type": "integer"
+        },
+        "total_discussion_items": {
+          "type": "integer"
+        },
+        "total_action_items": {
+          "type": "integer"
+        },
+        "agenda_completion_rate": {
+          "type": "integer",
+          "description": "Percentage of agenda items discussed, 0 to 100"
+        },
+        "unplanned_items_count": {
+          "type": "integer",
+          "description": "Discussion items not on the agenda"
+        },
+        "meeting_duration": {
+          "type": "string"
+        },
+        "next_meeting": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "YYYY-MM-DD, or null"
+        }
+      }
+    }
+  }
+}

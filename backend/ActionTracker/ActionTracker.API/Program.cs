@@ -283,6 +283,7 @@ try
     builder.Services.AddEmailServices(builder.Configuration);
     builder.Services.AddDataSyncServices(builder.Configuration, builder.Environment);
     builder.Services.AddDocumentAiServices();   // WO-2026-14 MM-1
+    builder.Services.AddProjectMeetingServices(builder.Environment);   // WO-2026-14 MM-2
     builder.Services.AddSignalR();
     builder.Services.AddSwaggerWithJwt();
 

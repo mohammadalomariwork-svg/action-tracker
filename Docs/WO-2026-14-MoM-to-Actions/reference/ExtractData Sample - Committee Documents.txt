@@ -1,0 +1,619 @@
+OBaseConverterAPI - ExtractData sample
+Committee documents: charters and meeting minutes (agenda, attendees, discussion items, decisions and action items)
+==================================================================================================================
+
+WHAT THIS SAMPLE DOES
+---------------------
+It sends one committee document (Word, PDF or a scanned image) to ExtractData and gets back one JSON object:
+  - the document data (title, type, date, description, summary, keywords),
+  - for a charter: the committee data,
+  - for minutes: the meeting, the attendees (present or apologies), the agenda items, the discussion items
+    with their decisions, the action items (owner, due date, status) and the meeting statistics.
+
+The sample has 3 parts, one for each text field of ExtractData:
+  PART 1  systemPrompt   the rules.
+  PART 2  instructions   the task, in one short paragraph.
+  PART 3  outputSchema   the JSON Schema of the answer.
+All 3 parts are fixed text: send them as they are on every call. Only the file changes.
+The model takes the data from the document as it is: nothing is added from outside the document.
+
+HOW TO CALL IT
+--------------
+Endpoint : POST api/OBaseConverter/ExtractData
+           (or POST api/OBaseConverter/StartExtractData to run it as a job, see TIPS)
+Base URL : https://devbot.ku.ac.ae/oconverter/
+API key  : send it as the header  X-API-Key: <your key>   (or  Authorization: Bearer <your key>)
+Form fields (multipart/form-data):
+  file          the document (.docx, .pdf, .png, .jpg, ...)
+  systemPrompt  the text of PART 1
+  instructions  the text of PART 2
+  outputSchema  the text of PART 3
+  outputFormat  json
+
+THE CODED VALUES IN THE ANSWER
+------------------------------
+  document_type_id : 1 = Charter, 2 = Minutes, 0 = any other type
+  decision         : 1 = Approved, 2 = Pending, 3 = Returned, 4 = Rejected, 5 = NA (no decision)
+  action status    : 1 = Open, 2 = In Progress, 3 = Completed, 4 = Overdue (1 when the document states no status)
+  A value the document does not have is null (dates and objects), "" (texts), 0 (numbers), false or [] (lists).
+
+TIPS
+----
+- To try it without code, open the test page https://devbot.ku.ac.ae/oconverter/ , choose ExtractData
+  in the list, and paste PART 1 into "System prompt", PART 2 into "Instructions" and PART 3 into "Output schema".
+- For long documents use StartExtractData, then GetJob?jobId=... every 5 to 10 seconds,
+  then GetJobResult?jobId=... when the status is "done".
+- The API always checks that the answer is valid JSON. Some models can be forced to follow the schema
+  (openai, azure, vllm and the OBase gateway). For other models (for example Groq) the API writes the schema
+  into the system prompt, so the model follows it as a rule, but the answer is not checked against it.
+  Check the fields your app needs before you save them.
+- The full API (answer format, errors, jobs) is in "OBaseConverterAPI Documentation.docx".
+
+
+==================== PART 1: systemPrompt (copy everything between the two lines) ====================
+# Committee Document Information Extraction
+
+You read one committee document and take its data out into the JSON object of the JSON Schema of this call.
+
+## General Rules:
+- Use only what the document says. Don't manufacture data that doesn't exist in the document.
+- Read the whole document before you answer, and extract every item of every list. Use an empty list only when the document has no such items.
+- Fill every field of the schema. When the document does not have a value, use null for a date or an object, "" for a text, 0 for a number, false for a yes/no field and [] for a list.
+- Convert every date to YYYY-MM-DD format.
+- Preserve the original wording in the detail fields (decision_details, notes) while standardizing the coded values.
+- Calculate statistics from the extracted data rather than estimating.
+- Return only the JSON object, without any explanatory text.
+
+## Fields of All Document Types:
+- document_title: extract exactly as written in the document
+- document_type: the type in words: Charter, Minutes, or the type the document names
+- document_type_id: 1 = Charter, 2 = Minutes, 0 = any other type
+- document_date: the date of the document
+- document_description: 2-3 sentences about the document purpose
+- document_summary: a detailed paragraph about the content and its significance
+- version: the version if mentioned (default "1.0")
+- is_confidential: true when the document has a confidentiality marker (default false)
+- notes: important information that has no field of its own
+- document_keywords: the main topics, names and terms of the document as key/value pairs. Never add a row with an empty key or value.
+
+## Charter Documents (document_type_id = 1):
+Fill charter_data with the charter-specific information: committee code, name, description, purpose, type, secretary email, reporting line, established date and meeting frequency. Put the governance structure, member lists, procedures and authority in charter_notes. Set committee_meetings to null.
+
+## Minutes Documents (document_type_id = 2):
+Fill committee_meetings. Set charter_data to null.
+
+### Meeting Information:
+- meeting_number: e.g. "1-2025", "2-2025"
+- meeting_date: the date of the meeting
+- meeting_time: as a string, e.g. "02:00 - 03:00 PM"
+- meeting_location: the venue or platform (Microsoft Teams, a physical location)
+- meeting_duration: as written, or calculated from meeting_time
+- next_meeting: the date of the next meeting, if mentioned
+
+### Agenda Items:
+Extract ALL planned agenda items from the agenda section, regardless of whether they were discussed.
+- item_number: the original agenda number (1, 2, 3)
+- item_type: Regular, Standing, Special or AOB
+- sequence_order: the numeric order, for sorting
+- was_discussed: true if the item is found in the minutes section
+
+### Discussion Items:
+Extract what was ACTUALLY discussed in the meeting, linking to the agenda when applicable. Each topic, protocol, study, report or proposal that the meeting reviewed or voted on is one discussion item:
+- agenda_item_number: the number of the agenda item it belongs to; is_from_agenda: true when it was on the agenda
+- parent_item: for nested items (1.a, 1.b), the number of the parent item
+- decision: a number, ONLY one of these five values:
+  - 1 = Approved: approved, endorsed, accepted, agreed, confirmed, passed, ratified, authorized
+  - 2 = Pending: under discussion, being reviewed, awaiting decision, TBD, on hold
+  - 3 = Returned: returned, deferred, postponed, tabled, needs revision, referred back
+  - 4 = Rejected: rejected, denied, declined, refused, disapproved, failed, vetoed
+  - 5 = NA: no decision mentioned, discussion only, informational items, for noting (DEFAULT)
+- decision_details: the original decision text from the document
+
+### Action Items:
+Action items are meeting-level entities, separate from discussion items. Extract them from:
+1. Dedicated action items tables (columns such as Action Items, Owner, Planned Closure Date, Status)
+2. Action items embedded in the discussion text
+3. Follow-up items mentioned anywhere in the document, AOB sections included
+4. Changes or modifications the meeting requested, for example as a condition of an approval
+Include all action items regardless of their source. Link each one to its discussion item with related_discussion_item when possible. created_date is the meeting date by default. priority is High, Medium or Low when mentioned, else "".
+
+status: a number, ONLY one of these four values: 1 = Open, 2 = In Progress, 3 = Completed, 4 = Overdue.
+Use the status the document states. When the document states no status, use 1 (Open).
+
+### Attendees:
+All attendees in one list, with presence:
+- Listed under "Attendees" without other indication, or marked "Present": is_present = true
+- Listed under "Apologies" or "Absent", or marked "Apologies": is_present = false
+- If unclear: is_present = true
+- employee_num: the employee number when the document writes it, else ""
+- voting_status: "(V)" = "V", "(NV)" = "NV", default "V" for members
+- is_guest: true when the name has a "(guest)" marker
+- Preserve professional titles and committee roles when mentioned
+
+### Meeting Statistics:
+Calculate them from the lists you extracted, never from a number written in the document:
+- total_present: the attendees with is_present = true
+- total_apologies: the attendees with is_present = false
+- total_agenda_items, total_discussion_items, total_action_items: the number of items in each list
+- agenda_completion_rate: agenda items with was_discussed = true, divided by total_agenda_items, x 100, rounded to a whole number (0 when there is no agenda)
+- unplanned_items_count: the discussion items with is_from_agenda = false
+
+## Other Document Types (document_type_id = 0):
+Set charter_data and committee_meetings to null. Put the data of the document in document_specific_data, one field per item.
+==================== END OF PART 1 ====================
+
+
+==================== PART 2: instructions (copy everything between the two lines) ====================
+Extract all relevant information from this committee document into the JSON structure of the schema. Include every attendee, every discussion item and every action item. Fill every field: use null, "", 0, false or [] when the document does not have the value. Return only the JSON object without any explanatory text.
+==================== END OF PART 2 ====================
+
+
+==================== PART 3: outputSchema (copy everything between the two lines) ====================
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "document_title",
+    "document_type",
+    "document_type_id",
+    "document_date",
+    "version",
+    "is_confidential",
+    "notes",
+    "document_description",
+    "document_summary",
+    "charter_data",
+    "document_specific_data",
+    "document_keywords",
+    "committee_meetings"
+  ],
+  "properties": {
+    "document_title": {
+      "type": "string",
+      "description": "Exactly as written in the document"
+    },
+    "document_type": {
+      "type": "string",
+      "description": "Charter, Minutes, or the type the document names"
+    },
+    "document_type_id": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2
+      ],
+      "description": "1 = Charter, 2 = Minutes, 0 = any other type"
+    },
+    "document_date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "YYYY-MM-DD, or null"
+    },
+    "version": {
+      "type": "string",
+      "description": "Default 1.0"
+    },
+    "is_confidential": {
+      "type": "boolean"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "document_description": {
+      "type": "string",
+      "description": "2-3 sentences about the document purpose"
+    },
+    "document_summary": {
+      "type": "string",
+      "description": "A detailed paragraph about the content and its significance"
+    },
+    "charter_data": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Only for a charter (document_type_id 1), else null",
+      "additionalProperties": false,
+      "required": [
+        "committee_code",
+        "committee_name",
+        "charter_description",
+        "charter_purpose",
+        "committee_type",
+        "secretary_email",
+        "reporting_line",
+        "established_date",
+        "meeting_frequency",
+        "charter_notes"
+      ],
+      "properties": {
+        "committee_code": {
+          "type": "string"
+        },
+        "committee_name": {
+          "type": "string"
+        },
+        "charter_description": {
+          "type": "string"
+        },
+        "charter_purpose": {
+          "type": "string"
+        },
+        "committee_type": {
+          "type": "string"
+        },
+        "secretary_email": {
+          "type": "string"
+        },
+        "reporting_line": {
+          "type": "string"
+        },
+        "established_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "YYYY-MM-DD, or null"
+        },
+        "meeting_frequency": {
+          "type": "string"
+        },
+        "charter_notes": {
+          "type": "string",
+          "description": "Governance structure, member lists, procedures, authority"
+        }
+      }
+    },
+    "document_specific_data": {
+      "type": "object",
+      "description": "Only for other document types: their data, one field per item. Empty object otherwise"
+    },
+    "document_keywords": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "value"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "committee_meetings": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Only for minutes (document_type_id 2), else null",
+      "additionalProperties": false,
+      "required": [
+        "meeting_number",
+        "meeting_date",
+        "meeting_time",
+        "meeting_location",
+        "committee_meeting_agenda_items",
+        "committee_meeting_attendees",
+        "committee_meeting_discussion_items",
+        "committee_meeting_action_items",
+        "total_present",
+        "total_apologies",
+        "total_agenda_items",
+        "total_discussion_items",
+        "total_action_items",
+        "agenda_completion_rate",
+        "unplanned_items_count",
+        "meeting_duration",
+        "next_meeting"
+      ],
+      "properties": {
+        "meeting_number": {
+          "type": "string",
+          "description": "For example 1-2025"
+        },
+        "meeting_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "YYYY-MM-DD, or null"
+        },
+        "meeting_time": {
+          "type": "string",
+          "description": "For example 02:00 - 03:00 PM"
+        },
+        "meeting_location": {
+          "type": "string"
+        },
+        "committee_meeting_agenda_items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "item_number",
+              "title",
+              "presenter",
+              "time_allocated",
+              "item_type",
+              "description",
+              "attachments",
+              "sequence_order",
+              "was_discussed"
+            ],
+            "properties": {
+              "item_number": {
+                "type": "string",
+                "description": "The original agenda number (1, 2, 3)"
+              },
+              "title": {
+                "type": "string"
+              },
+              "presenter": {
+                "type": "string"
+              },
+              "time_allocated": {
+                "type": "string"
+              },
+              "item_type": {
+                "type": "string",
+                "description": "Regular, Standing, Special or AOB"
+              },
+              "description": {
+                "type": "string"
+              },
+              "attachments": {
+                "type": "string"
+              },
+              "sequence_order": {
+                "type": "integer",
+                "description": "Numeric order for sorting"
+              },
+              "was_discussed": {
+                "type": "boolean",
+                "description": "True if the item is found in the minutes section"
+              }
+            }
+          }
+        },
+        "committee_meeting_attendees": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "employee_num",
+              "name",
+              "title",
+              "department",
+              "role",
+              "voting_status",
+              "is_guest",
+              "is_present"
+            ],
+            "properties": {
+              "employee_num": {
+                "type": "string",
+                "description": "As written in the document, else empty"
+              },
+              "name": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "department": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string"
+              },
+              "voting_status": {
+                "type": "string",
+                "description": "V or NV; default V for members"
+              },
+              "is_guest": {
+                "type": "boolean"
+              },
+              "is_present": {
+                "type": "boolean",
+                "description": "False for apologies or absent"
+              }
+            }
+          }
+        },
+        "committee_meeting_discussion_items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "agenda_item_number",
+              "is_from_agenda",
+              "item_number",
+              "title",
+              "category",
+              "presenter",
+              "description",
+              "discussion_summary",
+              "decision",
+              "decision_details",
+              "additional_info",
+              "attachments_mentioned",
+              "related_items",
+              "parent_item",
+              "item_type"
+            ],
+            "properties": {
+              "agenda_item_number": {
+                "type": "string",
+                "description": "The number of the agenda item it belongs to"
+              },
+              "is_from_agenda": {
+                "type": "boolean"
+              },
+              "item_number": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "category": {
+                "type": "string"
+              },
+              "presenter": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "discussion_summary": {
+                "type": "string"
+              },
+              "decision": {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "description": "1 = Approved, 2 = Pending, 3 = Returned, 4 = Rejected, 5 = NA (default)"
+              },
+              "decision_details": {
+                "type": "string",
+                "description": "The original decision text from the document"
+              },
+              "additional_info": {
+                "type": "string"
+              },
+              "attachments_mentioned": {
+                "type": "string"
+              },
+              "related_items": {
+                "type": "string"
+              },
+              "parent_item": {
+                "type": "string",
+                "description": "For nested items (1.a, 1.b): the number of the parent item"
+              },
+              "item_type": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "committee_meeting_action_items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action_number",
+              "action_description",
+              "owner",
+              "planned_closure_date",
+              "status",
+              "priority",
+              "related_discussion_item",
+              "notes",
+              "created_date"
+            ],
+            "properties": {
+              "action_number": {
+                "type": "string"
+              },
+              "action_description": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string",
+                "description": "Responsible person or department"
+              },
+              "planned_closure_date": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "YYYY-MM-DD, or null"
+              },
+              "status": {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "description": "1 = Open, 2 = In Progress, 3 = Completed, 4 = Overdue; 1 when the document states no status"
+              },
+              "priority": {
+                "type": "string",
+                "description": "High, Medium, Low, or empty"
+              },
+              "related_discussion_item": {
+                "type": "string",
+                "description": "The item_number of the discussion item"
+              },
+              "notes": {
+                "type": "string"
+              },
+              "created_date": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "YYYY-MM-DD; the meeting date by default"
+              }
+            }
+          }
+        },
+        "total_present": {
+          "type": "integer"
+        },
+        "total_apologies": {
+          "type": "integer"
+        },
+        "total_agenda_items": {
+          "type": "integer"
+        },
+        "total_discussion_items": {
+          "type": "integer"
+        },
+        "total_action_items": {
+          "type": "integer"
+        },
+        "agenda_completion_rate": {
+          "type": "integer",
+          "description": "Percentage of agenda items discussed, 0 to 100"
+        },
+        "unplanned_items_count": {
+          "type": "integer",
+          "description": "Discussion items not on the agenda"
+        },
+        "meeting_duration": {
+          "type": "string"
+        },
+        "next_meeting": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "YYYY-MM-DD, or null"
+        }
+      }
+    }
+  }
+}
+==================== END OF PART 3 ====================
