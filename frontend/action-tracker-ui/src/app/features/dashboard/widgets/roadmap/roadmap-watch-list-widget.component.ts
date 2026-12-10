@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
 import { WidgetKey } from '../../../../models/dashboard-widget.model';
 import { RoadmapFinding, RoadmapWatchListData } from '../../../../models/roadmap-widget.model';
@@ -9,6 +9,8 @@ import { WidgetStatusComponent } from '../widget-status.component';
 import { portfolioMilestonesDrill } from '../drill-rows';
 import { PortfolioMessageComponent, isReady, plural, readyNote } from '../portfolio/portfolio-parts';
 import { FindingPart, RULE_LABEL, findingParts, findingText, monthName } from './roadmap-parts';
+import { RoadmapScenarioBannerComponent } from './roadmap-scenario-banner.component';
+import { RoadmapScenarioStore } from './roadmap-scenario.store';
 
 interface Row {
   finding: RoadmapFinding;
@@ -22,14 +24,20 @@ interface Row {
  * The server returns structured findings — rule, severity, days, figures and the records named — and this widget composes
  * each sentence from its rule's template (`findingParts`). High severity (a conflict, a gate in a freeze) first, each marked
  * by the word as well as the colour; the projects named open the project target, the milestones their list.
+ *
+ * WO-2026-12 W-7: while the roadmap's scenario is on, the findings are the scenario's (the page passes its answer), under
+ * the banner "Scenario — not saved. Live plans are unchanged."
  */
 @Component({
   selector: 'app-roadmap-watch-list-widget',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DashPanelComponent, WidgetStatusComponent, PortfolioMessageComponent],
+  imports: [DashPanelComponent, WidgetStatusComponent, PortfolioMessageComponent, RoadmapScenarioBannerComponent],
   template: `
     <app-dash-panel title="Roadmap watch-list" [subtitle]="subtitle()" icon="bi bi-binoculars">
+      @if (scenarioOn()) {
+        <app-roadmap-scenario-banner />
+      }
       @if (loading() || failed()) {
         <app-widget-status [loading]="loading()" [failed]="failed()" failedText="The watch-list could not be loaded."
                            (retry)="retry.emit()" />
@@ -74,6 +82,10 @@ interface Row {
 })
 export class RoadmapWatchListWidgetComponent extends DashboardWidget<RoadmapWatchListData> {
   readonly key: WidgetKey = 'roadmap.watch-list';
+
+  /** WO-2026-12 W-7: the roadmap's scenario is on — this widget shows its answer, under the banner (never in the builder's preview). */
+  private readonly scenario = inject(RoadmapScenarioStore, { optional: true });
+  readonly scenarioOn = computed(() => !!this.scenario?.active());
   readonly plural = plural;
 
   readonly ready = computed(() => isReady(this.data()));

@@ -1,0 +1,56 @@
+// WO-2026-12 W-7: the scenario banner — a dashed accent frame on a light accent tint, so a scenario never reads as the plan.
+// Theme tokens only (both themes, print in the light theme).
+
+:host { display: block; margin-bottom: 10px; }
+
+.rm-scn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 12px;
+  padding: 8px 12px;
+  border: 1px dashed var(--accent);
+  border-radius: var(--r-sm);
+  background: rgba(var(--ar), 0.08);
+  color: var(--t1);
+
+  &--bad { border-color: var(--err); }
+}
+
+.rm-scn__icon {
+  flex: none;
+  margin-top: 1px;
+  font-size: 16px;
+  color: var(--accent-on-tint);
+}
+
+.rm-scn__text {
+  flex: 1 1 260px;
+  min-width: 0;
+
+  p { margin: 0; }
+}
+
+.rm-scn__lead { font-size: 13px; }
+
+.rm-scn__facts,
+.rm-scn__status {
+  font-size: 12px;
+  color: var(--t2);
+}
+
+.rm-scn__status:empty { display: none; }
+
+.rm-scn--bad .rm-scn__status { color: var(--err-on-tint); font-weight: 600; }
+
+.rm-scn__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+@media print {
+  .rm-scn { break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rm-scn__tools, .rm-scn__status { display: none !important; }
+}

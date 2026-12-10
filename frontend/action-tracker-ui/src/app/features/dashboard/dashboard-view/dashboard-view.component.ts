@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, linkedSignal, signal, untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
@@ -19,6 +20,7 @@ import {
 import { DashboardWidgetService } from '../../../services/dashboard-widget.service';
 import { BreadcrumbComponent, BreadcrumbItem } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { NewActionButtonComponent } from '../new-action/new-action-button.component';
 import { NewActionDrawerComponent } from '../new-action/new-action-drawer.component';
 import { NewActionLauncher } from '../new-action/new-action-launcher';
@@ -38,8 +40,12 @@ import { DashboardNavigator } from './dashboard-navigator';
 import { DashboardPickerComponent, pickerKind } from './dashboard-picker.component';
 import { DashboardPrint } from './dashboard-print';
 import { DashboardWorkspaceMemory } from './dashboard-workspace-memory';
+import { RoadmapScenarioStore, ScenarioAsk } from '../widgets/roadmap/roadmap-scenario.store';
+import { plural } from '../widgets/portfolio/portfolio-parts';
 
 const LOADING: WidgetState<unknown> = { data: null, loading: true, failed: false };
+const FAILED: WidgetState<unknown> = { data: null, loading: false, failed: true };
+const GUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -77,6 +83,11 @@ function greeting(): string {
  * (PUT …/my-layout), Cancel puts the order back, "Reset to the standard order" removes the user's own (DELETE). The
  * order is the server's answer, as everything else on the page; a new order loads no data again (the data are by
  * widget, not by place). Leaving the dashboard while arranging saves nothing. Not in the builder's preview or in print.
+ *
+ * WO-2026-12 W-7: the page holds the roadmap's scenario (`RoadmapScenarioStore`, provided here only — the builder's preview
+ * has none): while it is on, the roadmap widgets show its answer instead of the live figures; a filter, the workspace or
+ * Refresh works the moves out again on the new view; leaving the dashboard with moves asks first (`canLeave`, the route's
+ * `dashboardLeaveGuard`, and the browser's own warning on reload or close). Nothing of it is saved. Arranging keeps it.
  */
 @Component({
   selector: 'app-dashboard-view',
@@ -85,11 +96,12 @@ function greeting(): string {
   imports: [
     DatePipe, FormsModule, NgTemplateOutlet, RouterLink, BreadcrumbComponent, PageHeaderComponent, DashTabsComponent, DrilldownPanelComponent,
     NewActionButtonComponent, NewActionDrawerComponent, DashboardBodyComponent, DashboardFilterBarComponent, DashboardPickerComponent,
-    HasPermissionDirective,
+    HasPermissionDirective, ConfirmDialogComponent,
   ],
-  providers: [NewActionLauncher, DashboardNavigator, DashboardPrint],
+  providers: [NewActionLauncher, DashboardNavigator, DashboardPrint, RoadmapScenarioStore],
   templateUrl: './dashboard-view.component.html',
   styleUrl: './dashboard-view.component.scss',
+  host: { '(window:beforeunload)': 'warnBeforeUnload($event)' },
 })
 export class DashboardViewComponent {
   private readonly api        = inject(DashboardWidgetService);
@@ -102,6 +114,7 @@ export class DashboardViewComponent {
   private readonly printer    = inject(DashboardPrint);
   private readonly memory     = inject(DashboardWorkspaceMemory);
   private readonly toast      = inject(ToastService);
+  readonly scenario           = inject(RoadmapScenarioStore);
 
   // ── Which dashboard ───────────────────────────────────
   private readonly address = toSignal(this.route.paramMap, { requireSync: true });
@@ -205,12 +218,44 @@ export class DashboardViewComponent {
 
   readonly states = computed<ReadonlyMap<string, WidgetState<unknown>>>(() => {
     const loaded = new Map((this.data()?.widgets ?? []).map(w => [w.widgetId, w]));
+    const scenario = this.scenarioStates();
     return new Map((this.dashboard()?.widgets ?? []).map(({ id }) => {
+      const inScenario = scenario?.get(id);
+      if (inScenario) return [id, inScenario];
       const widget = loaded.get(id);
       return [id, !widget || this.loading() || this.retrying().has(id) ? LOADING
         : { data: widget.data ?? null, loading: false, failed: widget.failed }];
     }));
   });
+
+  /**
+   * WO-2026-12 W-7: while the roadmap's scenario is on, the roadmap widgets show its answer; null = off, everything as
+   * without it. Until the first answer the live figures stand (no moves yet: the same); after a change of the page's
+   * figures the roadmap widgets wait for the scenario worked out on the new view.
+   */
+  private readonly scenarioStates = computed<ReadonlyMap<string, WidgetState<unknown>> | null>(() => {
+    if (!this.scenario.active()) return null;
+    const stale = this.scenario.stale();
+    const failed = this.scenario.error() !== null;
+    const answer = this.scenario.answer();
+    const states = new Map<string, WidgetState<unknown>>();
+    for (const w of this.dashboard()?.widgets ?? []) {
+      if (!w.widgetKey.startsWith('roadmap.')) continue;
+      if (stale) {
+        states.set(w.id, failed ? FAILED : LOADING);
+        continue;
+      }
+      const answered = answer?.widgets.find(x => x.widgetId === w.id);
+      if (answered) states.set(w.id, { data: answered.data ?? null, loading: false, failed: answered.failed });
+    }
+    return states;
+  });
+
+  /** The question before the scenario's moves are dropped (W-7). */
+  private readonly scenarioConfirm = viewChild<ConfirmDialogComponent>('scenarioConfirm');
+  readonly scenarioQuestion = signal<{ title: string; message: string; confirm: string; cancel: string }>(
+    { title: '', message: '', confirm: '', cancel: '' });
+  private scenarioAnswer: ((yes: boolean) => void) | null = null;
 
   /** The whole dashboard failed (also every widget on its own): one message instead of a page of them. */
   readonly failure = computed<{ reason: string } | null>(() => {
@@ -291,6 +336,21 @@ export class DashboardViewComponent {
   constructor() {
     this.loadMine();
     this.navigator.attach({ dashboard: this.dashboard, tabs: this.tabs, values: this.values });
+    this.scenario.attach({
+      dashboardId: () => this.dashboard()?.id,
+      options: () => this.options(),
+      live: () => this.data(),
+      ask: (reason, moves) => this.askScenario(reason, moves),
+    });
+
+    // W-7: another dashboard ends the scenario (with moves, the route's guard has asked).
+    effect(() => {
+      const id = this.dashboard()?.id;
+      untracked(() => {
+        const owner = this.scenario.owner();
+        if (owner && owner.dashboardId !== id) this.scenario.stop();
+      });
+    });
 
     // The old addresses become the dashboard's own.
     effect(() => {
@@ -348,6 +408,7 @@ export class DashboardViewComponent {
     if (!dashboard) return;
     keep &&= !this.loading() && this.failed() === null;   // nothing on screen to keep
     this.request?.unsubscribe();
+    this.scenario.reload();   // W-7: the moves are worked out again on the new view (nothing while it is off)
     this.retrying.set(new Set());
     this.refreshing.set(keep);
     if (!keep) {
@@ -422,6 +483,10 @@ export class DashboardViewComponent {
   retry(widget: DashboardViewWidget): void {
     const dashboard = this.dashboard();
     if (!dashboard) return;
+    if (this.scenario.active() && widget.widgetKey.startsWith('roadmap.')) {   // W-7: the scenario's answer failed
+      this.scenario.retry();
+      return;
+    }
     const wanted = this.wanted();
     const done = () => this.retrying.update(ids => new Set([...ids].filter(id => id !== widget.id)));
     this.retrying.update(ids => new Set(ids).add(widget.id));
@@ -498,6 +563,79 @@ export class DashboardViewComponent {
 
   private focusLater(selector: string): void {
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), { injector: this.injector });
+  }
+
+  // ── Scenario (WO-2026-12 W-7) ─────────────────────────
+  /**
+   * Leaving the dashboard while the roadmap's scenario holds moves asks first (the route's `dashboardLeaveGuard`); another
+   * view of the same dashboard — a filter, the workspace, a drill on it — keeps them.
+   */
+  canLeave(url: string): boolean | Promise<boolean> {
+    if (!this.scenario.hasMoves() || this.isThisDashboard(url)) return true;
+    return this.askScenario('leave', this.scenario.moveCount()).then(yes => {
+      if (yes) this.scenario.stop();
+      return yes;
+    });
+  }
+
+  /** The browser's own warning on reload or close while the scenario holds moves. */
+  warnBeforeUnload(event: BeforeUnloadEvent): void {
+    if (!this.scenario.hasMoves()) return;
+    event.preventDefault();
+    event.returnValue = '';
+  }
+
+  /**
+   * The shared confirm dialog; resolves with the answer. Closed without one (Escape — HK-2's dialog gives focus back
+   * itself) or left open by the next question, it is a "no": the scenario stays and so does the page.
+   */
+  askScenario(reason: ScenarioAsk, moves: number): Promise<boolean> {
+    const dialog = this.scenarioConfirm();
+    if (!dialog) return Promise.resolve(true);
+    this.scenarioAnswer?.(false);
+    const count = plural(moves, 'move');
+    const are = moves === 1 ? 'is' : 'are';
+    this.scenarioQuestion.set(reason === 'end'
+      ? {
+        title: 'End the scenario?',
+        message: `Your ${count} ${are} not saved anywhere. Ending the scenario drops ${moves === 1 ? 'it' : 'them'}; the live plans stay as they are.`,
+        confirm: 'End scenario', cancel: 'Keep the scenario',
+      }
+      : {
+        title: 'Leave the scenario?',
+        message: `Your ${count} on the roadmap ${are} not saved anywhere. Leaving this dashboard drops ${moves === 1 ? 'it' : 'them'}; the live plans stay as they are.`,
+        confirm: 'Leave', cancel: 'Stay',
+      });
+    const opener = document.activeElement as HTMLElement | null;
+    return new Promise<boolean>(resolve => {
+      const answer = (yes: boolean, dismissed = false) => {
+        if (this.scenarioAnswer !== answer) return;
+        this.scenarioAnswer = null;
+        resolve(yes);
+        if (!yes && !dismissed) afterNextRender(() => opener?.focus(), { injector: this.injector });
+      };
+      this.scenarioAnswer = answer;
+      afterNextRender(() => {
+        dialog.open();
+        dialog.modalEl?.nativeElement.addEventListener('hidden.bs.modal', () => answer(false, true), { once: true });
+      }, { injector: this.injector });
+    });
+  }
+
+  scenarioAnswered(yes: boolean): void {
+    this.scenarioAnswer?.(yes);
+  }
+
+  /** The address names the dashboard open here: `/dashboard` (the first tab), its id or its old address. */
+  private isThisDashboard(url: string): boolean {
+    const current = this.dashboard()?.id;
+    const match = /^\/dashboard(?:\/([^/]+))?$/.exec(url.split(/[?#]/)[0].replace(/\/+$/, ''));
+    if (!current || !match) return false;
+    const segment = match[1];
+    const target = !segment ? this.tabs()[0]?.id
+      : GUID.test(segment) ? segment.toLowerCase()
+      : this.mine()?.find(d => d.systemKey === segment)?.id;
+    return target === current;
   }
 
   // ── Drill-down ────────────────────────────────────────

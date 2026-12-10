@@ -87,6 +87,17 @@ public interface IWidgetDataService
     /// </summary>
     Task<List<WidgetDataDto>> GetDataAsync(
         IReadOnlyList<ShownWidget> widgets, int? year, PortfolioOfficeChoice? office = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// WO-2026-12 W-7: a roadmap scenario on <c>roadmap.gantt</c> <paramref name="widgetId"/> — 404 / 403 as the widget's data
+    /// route, 400 for another widget or a request that is not one (<see cref="RoadmapScenarioRequestException"/>). Every roadmap
+    /// widget shown on the dashboard, computed as <c>/data</c> computes it (the same scope, office, context and required
+    /// parameter) on a copy of the row set with the moves applied. <b>Writes nothing and keeps nothing</b>: no table, snapshot,
+    /// cache or saved layout ever sees the scenario's figures.
+    /// </summary>
+    Task<RoadmapScenarioDto> GetScenarioDataAsync(
+        Guid dashboardId, Guid widgetId, IReadOnlyList<(Guid? ProjectId, Guid? MilestoneId, DateOnly? NewDate)>? moves,
+        Guid? workspaceId = null, DashboardContextQuery? context = null, CancellationToken ct = default);
 }
 
 public sealed class WidgetDataService : IWidgetDataService
@@ -181,6 +192,44 @@ public sealed class WidgetDataService : IWidgetDataService
         IReadOnlyList<ShownWidget> widgets, int? year, PortfolioOfficeChoice? office = null, CancellationToken ct = default) =>
         DataOfAllAsync(widgets, year, new Dictionary<string, IWidgetSources>(), null, office, null, ct);
 
+    // ── WO-2026-12 W-7: roadmap scenario mode ─────────────────────────────────
+
+    public async Task<RoadmapScenarioDto> GetScenarioDataAsync(
+        Guid dashboardId, Guid widgetId, IReadOnlyList<(Guid? ProjectId, Guid? MilestoneId, DateOnly? NewDate)>? moves,
+        Guid? workspaceId = null, DashboardContextQuery? context = null, CancellationToken ct = default)
+    {
+        var gantt = (await _viewer.GetShownWidgetsAsync(dashboardId, widgetId, workspaceId, ct)).Single();   // 404 / 403 as /data
+        if (gantt.WidgetKey != RoadmapScenarioRules.GanttKey)
+            throw new RoadmapScenarioRequestException(RoadmapScenarioRules.NotTheRoadmapMessage);
+        var checkedMoves = RoadmapScenarioRules.Validate(moves);
+        var request = Parse(context);
+
+        var settings = new WidgetSettingValues(WidgetCatalog.Find(gantt.WidgetKey)!, gantt.ConfigJson);
+        var scenario = new RoadmapScenario(checkedMoves,
+            settings.Int(WidgetCatalog.RoadmapMonthsBack.Name), settings.Int(WidgetCatalog.RoadmapMonthsAhead.Name));
+
+        // As GET /data: the office among the workspaces the dashboard offers, the context, the required parameter.
+        var shown = await _viewer.GetShownWidgetsAsync(dashboardId, null, workspaceId, ct);
+        var widgets = shown.Where(w => w.WidgetKey.StartsWith(RoadmapScenarioRules.KeyPrefix, StringComparison.Ordinal)).ToList();
+        var offered = (await _viewer.GetWorkspaceOptionsAsync(shown, ct)).Select(o => o.Id).ToList();
+        var office = new PortfolioOfficeChoice(c => PinnedOfficeAsync(dashboardId, c), workspaceId,
+            _ => Task.FromResult<IReadOnlyList<Guid>>(offered));
+        var result = new RoadmapScenarioDto
+        {
+            DashboardId = dashboardId, WidgetId = widgetId, ComputedAt = _clock.GetUtcNow().UtcDateTime,
+        };
+        if (await _viewer.GetContextSetupAsync(dashboardId, ct) is { } setup
+            && MissingOf(setup, await ContextDataAsync(request, setup, office, ct)) is { } missing)
+        {
+            result.Widgets = widgets.Select(w => NotComputed(w, missing)).ToList();
+            return result;
+        }
+
+        result.Widgets = await DataOfAllAsync(widgets, null, new Dictionary<string, IWidgetSources>(), dashboardId, office, request, ct,
+            scenario);
+        return result;
+    }
+
     // ── WO-2026-12 F-8: the dashboard context ────────────────────────────────
 
     /// <summary>
@@ -268,14 +317,14 @@ public sealed class WidgetDataService : IWidgetDataService
     /// <summary>Every widget's data in order; one that fails is marked and logged, the others are unaffected.</summary>
     private async Task<List<WidgetDataDto>> DataOfAllAsync(
         IReadOnlyCollection<ShownWidget> widgets, int? year, Dictionary<string, IWidgetSources> pool, Guid? dashboardId,
-        PortfolioOfficeChoice? office, PortfolioRequest? request, CancellationToken ct)
+        PortfolioOfficeChoice? office, PortfolioRequest? request, CancellationToken ct, RoadmapScenario? scenario = null)
     {
         var result = new List<WidgetDataDto>();
         foreach (var widget in widgets)
         {
             try
             {
-                result.Add(await DataOfAsync(widget, year, pool, office, request, ct));
+                result.Add(await DataOfAsync(widget, year, pool, office, request, ct, scenario));
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
@@ -293,7 +342,7 @@ public sealed class WidgetDataService : IWidgetDataService
 
     private async Task<WidgetDataDto> DataOfAsync(
         ShownWidget widget, int? year, Dictionary<string, IWidgetSources> pool, PortfolioOfficeChoice? office,
-        PortfolioRequest? request, CancellationToken ct)
+        PortfolioRequest? request, CancellationToken ct, RoadmapScenario? scenario = null)
     {
         var definition = WidgetCatalog.Find(widget.WidgetKey)!;   // shown widgets are always in the catalogue
         var dto = new WidgetDataDto
@@ -321,7 +370,10 @@ public sealed class WidgetDataService : IWidgetDataService
             pool[poolKey] = sources = _sources.Create(narrowing, year, portfolio);
 
         dto.Data = await provider.GetDataAsync(
-            new WidgetDataContext { Sources = sources, Settings = new WidgetSettingValues(definition, widget.ConfigJson) }, ct);
+            new WidgetDataContext
+            {
+                Sources = sources, Settings = new WidgetSettingValues(definition, widget.ConfigJson), Scenario = scenario,
+            }, ct);
         return dto;
     }
 

@@ -5,6 +5,7 @@ import { roleGuard } from './core/guards/role.guard';
 import { adminGuard } from './core/guards/admin.guard';
 import { permissionGuard } from './core/guards/permission-data.guard';
 import { dashboardMatcher, strategyAddressGuard } from './features/dashboard/dashboard-view/dashboard.matcher';
+import { dashboardLeaveGuard } from './features/dashboard/dashboard-view/dashboard-leave.guard';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
@@ -55,6 +56,7 @@ export const routes: Routes = [
       {
         matcher: dashboardMatcher,
         canActivate: [permissionGuard, strategyAddressGuard],
+        canDeactivate: [dashboardLeaveGuard],   // WO-2026-12 W-7: the roadmap scenario's moves are not saved
         data: { requiredArea: 'Dashboard', requiredAction: 'View' },
         loadComponent: () =>
           import('./features/dashboard/dashboard-view/dashboard-view.component').then(

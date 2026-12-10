@@ -5,8 +5,11 @@ import {
 
 import { WidgetKey } from '../../../../models/dashboard-widget.model';
 import { RoadmapGanttData, RoadmapGroup, RoadmapRow } from '../../../../models/roadmap-widget.model';
+import { placeScenarioDate, scenarioWorkingDays } from '../../../../shared/utils/roadmap-scenario.util';
+import { addDays, toDayNumber } from '../../../../shared/utils/work-calendar.util';
 import {
-  ArrowSegment, arrowSegments, barStyle, shortDayLabel, toDay,
+  ArrowSegment, EVERY_DAY_WORKS, GanttScale, WorkingDays, arrowSegments, barStyle, dayPosition, dragDays, dragMove, dragResizeEnd,
+  shortDayLabel, toDay,
 } from '../../../projects/components/project-gantt/gantt-layout.util';
 import { DashPanelComponent } from '../../shared/dash-panel.component';
 import { RagBadgeComponent } from '../../shared/rag.component';
@@ -19,13 +22,53 @@ import {
   RoadmapBar, RoadmapPeriodBand, dependencyPath, dependencyWords, markKind, monthName, roadmapBar, roadmapPeriodBands, roadmapScale,
   roadmapTicks, todayLine, trackMinWidth,
 } from './roadmap-parts';
+import { RoadmapScenarioBannerComponent } from './roadmap-scenario-banner.component';
+import { RoadmapScenarioStore, ScenarioKey, milestoneKey, projectKey } from './roadmap-scenario.store';
 
 interface ChartRow {
   row: RoadmapRow;
   bar: RoadmapBar;
   /** The row in words for a screen reader (the bars, marks and arrows are pictures). */
   words: string;
+  /** WO-2026-12 W-7: the row's scenario handles (only while the scenario runs on this roadmap). */
+  handles?: RowHandles;
 }
+
+/** WO-2026-12 W-7: something the scenario moves — a project's planned end, or a gate's or key milestone's due day. */
+interface ScenarioHandle {
+  key: ScenarioKey;
+  kind: 'end' | 'mark';
+  projectId: string;
+  /** Percent of the track: the end's right edge, or the middle of the mark's day. */
+  left: number;
+  /** Where it is now (the scenario's day, or the plan's). */
+  day: string;
+  /** The days it may go to: the months drawn; a project's end never before its planned start. */
+  lowest: string;
+  highest: string;
+  label: string;
+  valueNow: number;
+  valueText: string;
+  /** Where the live plan has it (percent), while it is moved; null otherwise. */
+  ghost: number | null;
+  moved: boolean;
+}
+
+interface RowHandles {
+  end: ScenarioHandle | null;
+  marks: ScenarioHandle[];
+}
+
+/** A pointer drag in progress: only the widget redraws until the drop. */
+interface Dragging {
+  handle: ScenarioHandle;
+  pointerId: number;
+  startX: number;
+  trackPx: number;
+}
+
+/** Shift with an arrow, Page Up, Page Down: a week of calendar days through the same drag rule. */
+const WEEK_DAYS = 7;
 
 interface ChartGroup {
   group: RoadmapGroup;
@@ -51,15 +94,34 @@ const MINOR_LABELS_UP_TO = 30;
  * dependencies between two rows as arrows, a conflict dashed red (`showDependencies`) — the server lists only dependencies
  * whose ends are both rows, so an end the viewer cannot see is neither drawn nor mentioned. Geometry is the project Gantt's
  * (`gantt-layout.util` through `roadmap-parts`); the arrows' y is measured from the rows after layout, like the project
- * Gantt's. Nothing is draggable (W-7); the project name opens the project target, else the project page (F-8).
+ * Gantt's. The project name opens the project target, else the project page (F-8).
+ *
+ * WO-2026-12 W-7 — **scenario mode**: the "Scenario" switch (only on the dashboard page — the builder's preview has no
+ * {@link RoadmapScenarioStore} — and not printed) lets the user move a project's planned end and a gate's or key milestone's
+ * due day, by dragging its handle or with the keys (arrows a working day, Shift / Page Up / Page Down a week, Home back to the
+ * plan, Escape cancels a drag). While dragging only this widget redraws; a drop, or a key press after a pause, asks the server
+ * once, and every roadmap widget shows its answer under the banner "Scenario — not saved. Live plans are unchanged." Nothing
+ * is saved. Days land on working days of the project's own calendar inside the months drawn — the drag rules of
+ * `gantt-layout.util` and the client copy of the server's placement (`roadmap-scenario.util`). Rows stay where the live plan
+ * has them. With the mode off the widget draws exactly as without it.
  */
 @Component({
   selector: 'app-roadmap-gantt-widget',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DashPanelComponent, RagBadgeComponent, WidgetStatusComponent, PortfolioMessageComponent],
+  imports: [DashPanelComponent, RagBadgeComponent, WidgetStatusComponent, PortfolioMessageComponent, RoadmapScenarioBannerComponent],
   template: `
     <app-dash-panel title="Portfolio roadmap" [subtitle]="subtitle()" icon="bi bi-calendar-range">
+      @if (switchShown()) {
+        <button panelActions #scenarioSwitch type="button" role="switch" id="rm-scenario-switch" class="btn btn-sm rm-scn-switch"
+                [class.btn-primary]="owns()" [class.btn-outline-secondary]="!owns()" [attr.aria-checked]="owns()"
+                (click)="toggleScenario()" title="Try moves on the roadmap without saving them">
+          <i class="bi bi-signpost-split" aria-hidden="true"></i> Scenario
+        </button>
+      }
+      @if (scenarioOn()) {
+        <app-roadmap-scenario-banner [controls]="owns()" />
+      }
       @if (loading() || failed()) {
         <app-widget-status [loading]="loading()" [failed]="failed()" failedText="The roadmap could not be loaded."
                            (retry)="retry.emit()" />
@@ -145,6 +207,35 @@ const MINOR_LABELS_UP_TO = 30;
                                         [style.left.%]="m.left" [attr.title]="m.title"><span></span></span>
                                 }
                               </div>
+                              <!-- WO-2026-12 W-7: the scenario's handles lie over the track, which stays a picture -->
+                              @if (c.handles; as hs) {
+                                <div class="rm__handles">
+                                  @if (hs.end; as h) {
+                                    @if (h.ghost !== null) {
+                                      <span class="rm__ghost rm__ghost--end" [style.left.%]="h.ghost" aria-hidden="true"></span>
+                                    }
+                                    <span class="rm__handle rm__handle--end" role="slider" tabindex="0" aria-orientation="horizontal"
+                                          [class.is-moved]="h.moved" [class.is-dragging]="dragKey() === h.key" [style.left.%]="h.left"
+                                          [attr.aria-label]="h.label" aria-valuemin="0" [attr.aria-valuemax]="valueMax()"
+                                          [attr.aria-valuenow]="h.valueNow" [attr.aria-valuetext]="h.valueText" [attr.aria-describedby]="hintId()"
+                                          [attr.title]="h.label + ': ' + h.valueText"
+                                          (pointerdown)="grab($event, h)" (pointermove)="pull($event)" (pointerup)="drop($event)"
+                                          (pointercancel)="cancelDrag()" (lostpointercapture)="cancelDrag()" (keydown)="keyMove($event, h)"><span></span></span>
+                                  }
+                                  @for (h of hs.marks; track h.key) {
+                                    @if (h.ghost !== null) {
+                                      <span class="rm__ghost rm__ghost--mark" [style.left.%]="h.ghost" aria-hidden="true"></span>
+                                    }
+                                    <span class="rm__handle rm__handle--mark" role="slider" tabindex="0" aria-orientation="horizontal"
+                                          [class.is-moved]="h.moved" [class.is-dragging]="dragKey() === h.key" [style.left.%]="h.left"
+                                          [attr.aria-label]="h.label" aria-valuemin="0" [attr.aria-valuemax]="valueMax()"
+                                          [attr.aria-valuenow]="h.valueNow" [attr.aria-valuetext]="h.valueText" [attr.aria-describedby]="hintId()"
+                                          [attr.title]="h.label + ': ' + h.valueText"
+                                          (pointerdown)="grab($event, h)" (pointermove)="pull($event)" (pointerup)="drop($event)"
+                                          (pointercancel)="cancelDrag()" (lostpointercapture)="cancelDrag()" (keydown)="keyMove($event, h)"><span></span></span>
+                                  }
+                                </div>
+                              }
                               <span class="visually-hidden">{{ c.words }}</span>
                             </li>
                           }
@@ -183,7 +274,15 @@ const MINOR_LABELS_UP_TO = 30;
                 <li><span class="sw-line sw-line--conflict"></span>Conflict</li>
               }
               <li><span class="sw sw--today"></span>Today</li>
+              @if (scenarioOn()) { <li><span class="sw sw--ghost"></span>Live plan of a moved end or milestone</li> }
             </ul>
+            @if (owns()) {
+              <p class="visually-hidden" [id]="hintId()">
+                Drag it, or use the arrow keys: one working day each; with Shift, or Page Up and Page Down, a week. Home puts it back
+                to the plan; Escape cancels a drag. Nothing is saved.
+              </p>
+              <p class="visually-hidden" aria-live="polite">{{ said() }}</p>
+            }
           </div>
           <p class="panel-foot">
             <span>{{ plural(d.total, 'project') }}
@@ -244,11 +343,243 @@ export class RoadmapGanttWidgetComponent extends DashboardWidget<RoadmapGanttDat
     const s = this.scale();
     const d = this.data();
     if (!s || !d) return [];
+    if (this.scenarioOn()) return this.scenarioChart(s, d);
     return (d.groups ?? []).map(group => ({
       group,
       rows: group.rows.map(row => ({ row, bar: roadmapBar(s, row), words: this.words(row, d) })),
     }));
   });
+
+  // ── WO-2026-12 W-7: scenario mode ─────────────────────
+  private readonly scenario = inject(RoadmapScenarioStore, { optional: true });
+  private readonly switchRef = viewChild<ElementRef<HTMLElement>>('scenarioSwitch');
+
+  /** The scenario is on on this page: every roadmap widget shows the banner. */
+  readonly scenarioOn = computed(() => !!this.scenario?.active());
+  /** It runs on this roadmap: the switch is pressed and the handles are here. */
+  readonly owns = computed(() => {
+    const owner = this.scenario?.owner();
+    return !!owner && owner.widgetId === this.widgetRef()?.widgetId;
+  });
+  /** The switch: on the dashboard page only, on the roadmap the scenario runs on, or on a drawn roadmap while it is off. */
+  readonly switchShown = computed(() => !!this.scenario && !!this.widgetRef() && (this.owns()
+    || (!this.scenarioOn() && !this.loading() && !this.failed() && this.ready() && (this.data()?.total ?? 0) > 0)));
+  /** The handles: once the first answer has brought the projects' calendars. */
+  private readonly handlesOn = computed(() => this.owns() && !!this.scenario?.answer() && !this.loading() && !this.failed());
+
+  /** The record being dragged and the day under the pointer; null = no drag. */
+  private readonly drag = signal<{ key: ScenarioKey; day: string } | null>(null);
+  readonly dragKey = computed(() => this.drag()?.key ?? null);
+  private dragging: Dragging | null = null;
+  /** The last move in words (the live region). */
+  readonly said = signal('');
+  readonly valueMax = computed(() => Math.max(0, (this.scale()?.days ?? 1) - 1));
+  readonly hintId = computed(() => `rm-scn-hint-${this.widgetRef()?.widgetId ?? 'w'}`);
+
+  /** On: one request without moves brings the calendars; off: asks first when there are moves. Focus stays on the switch. */
+  async toggleScenario(): Promise<void> {
+    const store = this.scenario;
+    const ref = this.widgetRef();
+    if (!store || !ref) return;
+    if (this.owns()) await store.end();
+    else store.start(ref);
+    this.said.set('');
+    afterNextRender(() => this.switchRef()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  grab(event: PointerEvent, h: ScenarioHandle): void {
+    if (event.button !== 0 || this.dragging) return;
+    const el = event.currentTarget as HTMLElement;
+    const trackPx = el.parentElement?.getBoundingClientRect().width ?? 0;   // the handles' layer is the track's width
+    if (trackPx <= 0) return;
+    event.preventDefault();
+    try {
+      el.setPointerCapture(event.pointerId);
+    } catch {
+      // A pointer the browser does not know (a synthetic event): the drag still follows this element's events.
+    }
+    el.focus();
+    this.dragging = { handle: h, pointerId: event.pointerId, startX: event.clientX, trackPx };
+    this.drag.set({ key: h.key, day: h.day });
+  }
+
+  /** While dragging only this widget redraws: no request. */
+  pull(event: PointerEvent): void {
+    const g = this.dragging;
+    const s = this.scale();
+    if (!g || !s || event.pointerId !== g.pointerId) return;
+    const day = this.dayFor(g.handle, g.handle.day, dragDays(s, event.clientX - g.startX, g.trackPx));
+    if (day !== this.drag()?.day) this.drag.set({ key: g.handle.key, day });
+  }
+
+  /** The drop: one request for the move. */
+  drop(event: PointerEvent): void {
+    const g = this.dragging;
+    if (!g || event.pointerId !== g.pointerId) return;
+    const day = this.drag()?.day ?? g.handle.day;
+    this.dragging = null;
+    this.drag.set(null);
+    if (day !== g.handle.day) this.commit(g.handle, day, false);
+  }
+
+  cancelDrag(): void {
+    if (!this.dragging) return;
+    this.dragging = null;
+    this.drag.set(null);
+    this.said.set('Move cancelled.');
+  }
+
+  /** The keyboard does what a drag does; the server is asked after a pause without another key. */
+  keyMove(event: KeyboardEvent, h: ScenarioHandle): void {
+    if (event.key === 'Escape') {
+      if (!this.dragging) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.cancelDrag();
+      return;
+    }
+    if (this.dragging) return;
+    let day: string;
+    switch (event.key) {
+      case 'ArrowRight': case 'ArrowUp':
+        day = event.shiftKey ? this.dayFor(h, h.day, WEEK_DAYS) : this.step(h, 1);
+        break;
+      case 'ArrowLeft': case 'ArrowDown':
+        day = event.shiftKey ? this.dayFor(h, h.day, -WEEK_DAYS) : this.step(h, -1);
+        break;
+      case 'PageUp': day = this.dayFor(h, h.day, WEEK_DAYS); break;
+      case 'PageDown': day = this.dayFor(h, h.day, -WEEK_DAYS); break;
+      case 'Home': day = this.scenario?.plannedDay(h.key) ?? h.day; break;
+      default: return;
+    }
+    event.preventDefault();
+    if (day !== h.day) this.commit(h, day, true);
+  }
+
+  /** One working day of the project's calendar, through the same rule as a drag (so it stops where a drag stops). */
+  private step(h: ScenarioHandle, n: 1 | -1): string {
+    const target = this.rulesOf(h).addWorkingDays(h.day, n);
+    return target ? this.dayFor(h, h.day, toDayNumber(target) - toDayNumber(h.day)) : h.day;
+  }
+
+  /**
+   * The day a handle lands on `delta` calendar days from `origin`: the project Gantt's end-handle rule for a project's end
+   * (not before its start or the months drawn), its move rule for a milestone; then the server's placement (client copy).
+   */
+  private dayFor(h: ScenarioHandle, origin: string, delta: number): string {
+    if (delta === 0) return origin;
+    const rules = this.rulesOf(h);
+    const parent = { start: h.lowest, end: h.highest };
+    const span = h.kind === 'end'
+      ? dragResizeEnd(rules, { start: h.lowest, end: origin }, delta, { parent })
+      : dragMove(rules, { start: null, end: origin }, delta, { parent }).span;
+    return placeScenarioDate(span.end, h.lowest, h.highest, d => rules.isWorkingDay(d)) ?? origin;
+  }
+
+  /** The project's working days (the answer brings each project's calendar); unknown = every day, and the server places it. */
+  private rulesOf(h: ScenarioHandle): WorkingDays {
+    return this.scenario?.calendars().get(h.projectId.toLowerCase()) ?? EVERY_DAY_WORKS;
+  }
+
+  private commit(h: ScenarioHandle, day: string, soon: boolean): void {
+    this.scenario?.move(h.key, day, soon);
+    const planned = this.scenario?.plannedDay(h.key) ?? null;
+    if (!planned || planned === day) {
+      this.said.set(`${h.label}: back to the plan, ${shortDayLabel(day)}.`);
+      return;
+    }
+    const n = scenarioWorkingDays(d => this.rulesOf(h).isWorkingDay(d), planned, day);
+    const by = n === 0 ? '' : `, ${plural(Math.abs(n), 'working day')} ${n > 0 ? 'later' : 'earlier'} than planned`;
+    this.said.set(`${h.label}: ${shortDayLabel(day)} in the scenario${by} (planned ${shortDayLabel(planned)}).`);
+  }
+
+  /** The scenario's roadmap: rows where the live plan has them, the moves (and a drag) drawn at once, the handles. */
+  private scenarioChart(s: GanttScale, d: RoadmapGanttData): ChartGroup[] {
+    const store = this.scenario!;
+    const order = store.liveOrder();
+    const last = order.size;
+    const handles = this.handlesOn();
+    const drag = this.drag();
+    return (d.groups ?? []).map(group => ({
+      group,
+      rows: [...group.rows]
+        .sort((a, b) => (order.get(a.project.id.toLowerCase()) ?? last) - (order.get(b.project.id.toLowerCase()) ?? last))
+        .map(answered => {
+          const row = this.withMoves(answered, drag);
+          return {
+            row,
+            bar: roadmapBar(s, row),
+            words: this.words(row, d) + this.movedWords(row),
+            handles: handles ? this.handlesOf(s, d, row) : undefined,
+          };
+        }),
+    }));
+  }
+
+  /** The answer's row with the moves the answer has not had yet, and the drag. */
+  private withMoves(row: RoadmapRow, drag: { key: ScenarioKey; day: string } | null): RoadmapRow {
+    const store = this.scenario!;
+    const dayOf = (key: ScenarioKey) => drag?.key === key ? drag.day : store.dateOf(key);
+    const end = dayOf(projectKey(row.project.id));
+    const endMoved = !!end && end !== toDay(row.plannedEndDate);
+    let marksMoved = false;
+    const milestones = row.milestones.map(m => {
+      const due = dayOf(milestoneKey(m.id));
+      if (!due || due === toDay(m.plannedDueDate)) return m;
+      marksMoved = true;
+      return { ...m, plannedDueDate: due };
+    });
+    if (!endMoved && !marksMoved) return row;
+    return { ...row, plannedEndDate: endMoved ? end! : row.plannedEndDate, milestones: marksMoved ? milestones : row.milestones };
+  }
+
+  /** A project's end and its marks that lie in the months drawn. */
+  private handlesOf(s: GanttScale, d: RoadmapGanttData, row: RoadmapRow): RowHandles {
+    const store = this.scenario!;
+    const from = toDay(d.rangeFrom);
+    const to = toDay(d.rangeTo);
+    if (!from || !to) return { end: null, marks: [] };
+    const inRange = (day: string | null): day is string => !!day && day >= from && day <= to;
+    const p = row.project;
+    const handle = (key: ScenarioKey, kind: 'end' | 'mark', day: string, lowest: string, label: string): ScenarioHandle => {
+      const planned = store.plannedDay(key);
+      const moved = !!planned && planned !== day;
+      const at = (x: string) => kind === 'end' ? dayPosition(s, addDays(x, 1)) : dayPosition(s, x) + 50 / s.days;
+      return {
+        key, kind, projectId: p.id, left: at(day), day, lowest, highest: to, label,
+        valueNow: toDayNumber(day) - s.startDay,
+        valueText: moved ? `${shortDayLabel(day)}, moved from ${shortDayLabel(planned!)}` : shortDayLabel(day),
+        ghost: moved && inRange(planned) ? at(planned!) : null,
+        moved,
+      };
+    };
+    const start = toDay(row.plannedStartDate);
+    const end = toDay(row.plannedEndDate);
+    return {
+      end: inRange(end)
+        ? handle(projectKey(p.id), 'end', end, start && start > from ? start : from, `Planned end of ${p.code} ${p.name}`)
+        : null,
+      marks: d.showGates
+        ? row.milestones.flatMap(m => {
+          const due = toDay(m.plannedDueDate);
+          return inRange(due) ? [handle(milestoneKey(m.id), 'mark', due, from, `${markKind(m)} ${m.code} ${m.name} of ${p.code}`)] : [];
+        })
+        : [],
+    };
+  }
+
+  /** What the scenario changed on the row, in words. */
+  private movedWords(r: RoadmapRow): string {
+    const store = this.scenario!;
+    const parts: string[] = [];
+    const moved = (key: ScenarioKey, day: string | null, what: string) => {
+      const planned = store.plannedDay(key);
+      if (planned && day && planned !== day) parts.push(`${what} moves from ${shortDayLabel(planned)} to ${shortDayLabel(day)}`);
+    };
+    moved(projectKey(r.project.id), toDay(r.plannedEndDate), 'the planned end');
+    for (const m of r.milestones) moved(milestoneKey(m.id), toDay(m.plannedDueDate), `${m.code}`);
+    return parts.length ? ` In the scenario ${parts.join('; ')}.` : '';
+  }
 
   readonly conflicts = computed(() => (this.data()?.dependencies ?? []).filter(x => x.isConflict).length);
 

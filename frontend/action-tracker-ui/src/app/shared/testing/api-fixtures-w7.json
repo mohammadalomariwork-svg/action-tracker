@@ -1,0 +1,1574 @@
+{
+  "note": "WO-2026-12 W-7 fixtures: the real API\u0027s answers (integration test host), one office of two projects.",
+  "office": "df6f77e9-eb6b-4ef8-a926-46022e580529",
+  "holiday": "2027-01-20",
+  "ids": {
+    "dashboard": "ee7d9c92-b54f-4586-81df-5739b06cc0ba",
+    "p1": "a936a23b-a660-4ad1-9e2f-50ffc071a80e",
+    "p2": "3f131a75-9f0b-4595-b583-815cdb87b575",
+    "g1": "2217ddcf-607d-4b1e-9556-dcd77cd33f6d",
+    "k2": "2df9069b-4f67-4187-9aac-525668d2018f",
+    "stats": "d44b6dc6-ca22-49b3-bd6f-a487e035bb64",
+    "gantt": "e907dcb7-07b2-4073-abed-8956b6b3d3a2",
+    "load": "197cd655-1976-4634-a20c-ac28ea648ea0",
+    "watch": "79e49aaa-7b50-4f82-b916-9cebfc2e991e"
+  },
+  "moves": {
+    "p1End": "2027-03-17",
+    "g1Due": "2027-01-21"
+  },
+  "dashboard": {
+    "widgets": [
+      {
+        "id": "d44b6dc6-ca22-49b3-bd6f-a487e035bb64",
+        "widgetKey": "portfolio.stats",
+        "category": "portfolio",
+        "title": "Portfolio overview",
+        "takesYear": false,
+        "workspaceFilter": "office",
+        "colSpan": 1,
+        "sortOrder": 1,
+        "settings": {}
+      },
+      {
+        "id": "e907dcb7-07b2-4073-abed-8956b6b3d3a2",
+        "widgetKey": "roadmap.gantt",
+        "category": "roadmap",
+        "title": "Portfolio roadmap",
+        "takesYear": false,
+        "workspaceFilter": "office",
+        "colSpan": 1,
+        "sortOrder": 2,
+        "settings": {}
+      },
+      {
+        "id": "197cd655-1976-4634-a20c-ac28ea648ea0",
+        "widgetKey": "roadmap.load-by-month",
+        "category": "roadmap",
+        "title": "Milestone load by month",
+        "takesYear": false,
+        "workspaceFilter": "office",
+        "colSpan": 1,
+        "sortOrder": 3,
+        "settings": {}
+      },
+      {
+        "id": "79e49aaa-7b50-4f82-b916-9cebfc2e991e",
+        "widgetKey": "roadmap.watch-list",
+        "category": "roadmap",
+        "title": "Roadmap watch-list",
+        "takesYear": false,
+        "workspaceFilter": "office",
+        "colSpan": 1,
+        "sortOrder": 4,
+        "settings": {}
+      }
+    ],
+    "id": "ee7d9c92-b54f-4586-81df-5739b06cc0ba",
+    "name": "D2 2f11801f",
+    "isSystem": false,
+    "sortOrder": 0,
+    "assignedVia": "user"
+  },
+  "live": {
+    "dashboardId": "ee7d9c92-b54f-4586-81df-5739b06cc0ba",
+    "year": 2026,
+    "widgets": [
+      {
+        "widgetId": "d44b6dc6-ca22-49b3-bd6f-a487e035bb64",
+        "widgetKey": "portfolio.stats",
+        "settings": {},
+        "data": {
+          "tiles": [
+            "active",
+            "health",
+            "milestonesOnTime",
+            "behind",
+            "officeActions",
+            "decisions"
+          ],
+          "activeProjects": 2,
+          "strategic": 2,
+          "operational": 0,
+          "green": 1,
+          "amber": 0,
+          "red": 1,
+          "milestonesDueInPeriod": 0,
+          "milestonesOnTimeInPeriod": 0,
+          "behindSchedule": 1,
+          "compared": 1,
+          "withoutBaseline": 1,
+          "actionsDone": 0,
+          "plan": 0,
+          "gapPoints": 0,
+          "milestonesNext30": 2,
+          "milestonesOverdue": 0,
+          "officeActionsOpen": 0,
+          "officeActionsOverdue": 0,
+          "officeActionsDueThisWeek": 0,
+          "decisionsPending": 0,
+          "decisionsOld": 0,
+          "decisionOldAfterDays": 10,
+          "highRisks": 0,
+          "projects": [
+            {
+              "id": "a936a23b-a660-4ad1-9e2f-50ffc071a80e",
+              "code": "PRJ-W7-f1444d74-First",
+              "name": "First f1444d74",
+              "departmentKey": "541a1f6e-2a4d-4a1c-8444-780ff54f069a",
+              "departmentName": "W7 dept f1444d74",
+              "projectType": 2,
+              "typeLabel": "Strategic",
+              "statusLabel": "Active",
+              "rag": "Red",
+              "actionsDone": 0,
+              "plannedPercent": 0,
+              "varianceWorkingDays": 14,
+              "isBehindSchedule": true,
+              "plannedEndDate": "2027-03-02T00:00:00.000Z",
+              "decisionsPending": 0,
+              "decisionsOld": 0,
+              "highRisks": 0
+            },
+            {
+              "id": "3f131a75-9f0b-4595-b583-815cdb87b575",
+              "code": "PRJ-W7-f1444d74-Own",
+              "name": "Own f1444d74",
+              "departmentKey": "other",
+              "departmentName": "Office f1444d74",
+              "projectType": 2,
+              "typeLabel": "Strategic",
+              "statusLabel": "Active",
+              "rag": "Green",
+              "actionsDone": 0,
+              "isBehindSchedule": false,
+              "plannedEndDate": "2027-04-01T00:00:00.000Z",
+              "decisionsPending": 0,
+              "decisionsOld": 0,
+              "highRisks": 0
+            }
+          ],
+          "milestones": [
+            {
+              "id": "2217ddcf-607d-4b1e-9556-dcd77cd33f6d",
+              "code": "MS-W7-f1444d74-gate1",
+              "name": "gate1 f1444d74",
+              "projectId": "a936a23b-a660-4ad1-9e2f-50ffc071a80e",
+              "projectCode": "PRJ-W7-f1444d74-First",
+              "projectName": "First f1444d74",
+              "departmentKey": "541a1f6e-2a4d-4a1c-8444-780ff54f069a",
+              "departmentName": "W7 dept f1444d74",
+              "plannedDueDate": "2027-01-03T00:00:00.000Z",
+              "baselineDueDate": "2027-01-03T00:00:00.000Z",
+              "forecast": "NotStarted",
+              "forecastLabel": "Not started",
+              "varianceWorkingDays": 0,
+              "isGate": true,
+              "isKeyMilestone": false,
+              "dueInPeriod": false,
+              "onTimeInPeriod": false,
+              "next30": true,
+              "overdue": false
+            },
+            {
+              "id": "5eeabd70-7d38-41e3-8a1e-f121d398d31f",
+              "code": "MS-W7-f1444d74-plain",
+              "name": "plain f1444d74",
+              "projectId": "3f131a75-9f0b-4595-b583-815cdb87b575",
+              "projectCode": "PRJ-W7-f1444d74-Own",
+              "projectName": "Own f1444d74",
+              "departmentKey": "other",
+              "departmentName": "Office f1444d74",
+              "plannedDueDate": "2027-01-08T00:00:00.000Z",
+              "forecast": "NotStarted",
+              "forecastLabel": "Not started",
+              "isGate": false,
+              "isKeyMilestone": false,
+              "dueInPeriod": false,
+              "onTimeInPeriod": false,
+              "next30": true,
+              "overdue": false
+            }
+          ],
+          "state": "Ready",
+          "officeWorkspaceId": "df6f77e9-eb6b-4ef8-a926-46022e580529",
+          "officeTitle": "Office f1444d74",
+          "hasDepartments": true,
+          "asOf": "2026-12-10T00:00:00.000Z",
+          "periodFrom": "2026-10-01",
+          "periodTo": "2026-12-31"
+        },
+        "failed": false
+      },
+      {
+        "widgetId": "e907dcb7-07b2-4073-abed-8956b6b3d3a2",
+        "widgetKey": "roadmap.gantt",
+        "settings": {},
+        "data": {
+          "zoom": "quarter",
+          "groupBy": "department",
+          "showBaseline": true,
+          "showGates": true,
+          "showDependencies": true,
+          "showPeriods": true,
+          "monthsBack": 2,
+          "monthsAhead": 12,
+          "rangeFrom": "2026-10-01",
+          "rangeTo": "2027-12-31",
+          "groups": [
+            {
+              "key": "department:541a1f6e-2a4d-4a1c-8444-780ff54f069a",
+              "label": "W7 dept f1444d74",
+              "departmentKey": "541a1f6e-2a4d-4a1c-8444-780ff54f069a",
+              "count": 1,
+              "green": 0,
+              "amber": 0,
+              "red": 1,
+              "rows": [
+                {
+                  "project": {
+                    "id": "a936a23b-a660-4ad1-9e2f-50ffc071a80e",
+                    "code": "PRJ-W7-f1444d74-First",
+                    "name": "First f1444d74",
+                    "departmentKey": "541a1f6e-2a4d-4a1c-8444-780ff54f069a",
+                    "departmentName": "W7 dept f1444d74",
+                    "projectType": 2,
+                    "typeLabel": "Strategic",
+                    "statusLabel": "Active",
+                    "rag": "Red",
+                    "actionsDone": 0,
+                    "plannedPercent": 0,
+                    "varianceWorkingDays": 14,
+                    "isBehindSchedule": true,
+                    "plannedEndDate": "2027-03-02T00:00:00.000Z",
+                    "decisionsPending": 0,
+                    "decisionsOld": 0,
+                    "highRisks": 0
+                  },
+                  "plannedStartDate": "2026-10-11T00:00:00.000Z",
+                  "plannedEndDate": "2027-03-02T00:00:00.000Z",
+                  "hasBaseline": true,
+                  "baselineStartDate": "2026-10-11T00:00:00.000Z",
+                  "baselineEndDate": "2027-02-10T00:00:00.000Z",
+                  "inRange": true,
+                  "milestones": [
+                    {
+                      "id": "2217ddcf-607d-4b1e-9556-dcd77cd33f6d",
+                      "code": "MS-W7-f1444d74-gate1",
+                      "name": "gate1 f1444d74",
+                      "plannedDueDate": "2027-01-03T00:00:00.000Z",
+                      "isGate": true,
+                      "isKeyMilestone": false,
+                      "forecast": "NotStarted",
+                      "forecastLabel": "Not started"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "department:other",
+              "label": "Office f1444d74",
+              "departmentKey": "other",
+              "count": 1,
+              "green": 1,
+              "amber": 0,
+              "red": 0,
+              "rows": [
+                {
+                  "project": {
+                    "id": "3f131a75-9f0b-4595-b583-815cdb87b575",
+                    "code": "PRJ-W7-f1444d74-Own",
+                    "name": "Own f1444d74",
+                    "departmentKey": "other",
+                    "departmentName": "Office f1444d74",
+                    "projectType": 2,
+                    "typeLabel": "Strategic",
+                    "statusLabel": "Active",
+                    "rag": "Green",
+                    "actionsDone": 0,
+                    "isBehindSchedule": false,
+                    "plannedEndDate": "2027-04-01T00:00:00.000Z",
+                    "decisionsPending": 0,
+                    "decisionsOld": 0,
+                    "highRisks": 0
+                  },
+                  "plannedStartDate": "2026-11-30T00:00:00.000Z",
+                  "plannedEndDate": "2027-04-01T00:00:00.000Z",
+                  "hasBaseline": false,
+                  "inRange": true,
+                  "milestones": [
+                    {
+                      "id": "2df9069b-4f67-4187-9aac-525668d2018f",
+                      "code": "MS-W7-f1444d74-key2",
+                      "name": "key2 f1444d74",
+                      "plannedDueDate": "2027-01-09T00:00:00.000Z",
+                      "isGate": false,
+                      "isKeyMilestone": true,
+                      "forecast": "NotStarted",
+                      "forecastLabel": "Not started"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "total": 2,
+          "dependencies": [],
+          "periods": [],
+          "state": "Ready",
+          "officeWorkspaceId": "df6f77e9-eb6b-4ef8-a926-46022e580529",
+          "officeTitle": "Office f1444d74",
+          "hasDepartments": true,
+          "asOf": "2026-12-10T00:00:00.000Z",
+          "periodFrom": "2026-10-01",
+          "periodTo": "2026-12-31"
+        },
+        "failed": false
+      },
+      {
+        "widgetId": "197cd655-1976-4634-a20c-ac28ea648ea0",
+        "widgetKey": "roadmap.load-by-month",
+        "settings": {},
+        "data": {
+          "threshold": 8,
+          "usesSystemThreshold": true,
+          "allMilestones": false,
+          "rangeFrom": "2026-12-01",
+          "rangeTo": "2027-05-31",
+          "months": [
+            {
+              "month": "2026-12-01",
+              "total": 0,
+              "isOver": false,
+              "milestoneIds": []
+            },
+            {
+              "month": "2027-01-01",
+              "total": 2,
+              "isOver": false,
+              "milestoneIds": [
+                "2217ddcf-607d-4b1e-9556-dcd77cd33f6d",
+                "2df9069b-4f67-4187-9aac-525668d2018f"
+              ]
+            },
+            {
+              "month": "2027-02-01",
+              "total": 0,
+              "isOver": false,
+              "milestoneIds": []
+            },
+            {
+              "month": "2027-03-01",
+              "total": 0,
+              "isOver": false,
+              "milestoneIds": []
+            },
+            {
+              "month": "2027-04-01",
+              "total": 0,
+              "isOver": false,
+              "milestoneIds": []
+            },
+            {
+              "month": "2027-05-01",
+              "total": 0,
+              "isOver": false,
+              "milestoneIds": []
+            }
+          ],
+          "rows": [
+            {
+              "key": "541a1f6e-2a4d-4a1c-8444-780ff54f069a",
+              "name": "W7 dept f1444d74",
+              "isOther": false,
+              "cells": [
+                {
+                  "month": "2026-12-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-01-01",
+                  "count": 1,
+                  "isOver": false,
+                  "milestoneIds": [
+                    "2217ddcf-607d-4b1e-9556-dcd77cd33f6d"
+                  ]
+                },
+                {
+                  "month": "2027-02-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-03-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-04-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-05-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                }
+              ],
+              "total": 1
+            },
+            {
+              "key": "other",
+              "name": "Office f1444d74",
+              "isOther": true,
+              "cells": [
+                {
+                  "month": "2026-12-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-01-01",
+                  "count": 1,
+                  "isOver": false,
+                  "milestoneIds": [
+                    "2df9069b-4f67-4187-9aac-525668d2018f"
+                  ]
+                },
+                {
+                  "month": "2027-02-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-03-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-04-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-05-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                }
+              ],
+              "total": 1
+            }
+          ],
+          "total": 2,
+          "milestones": [
+            {
+              "id": "2217ddcf-607d-4b1e-9556-dcd77cd33f6d",
+              "code": "MS-W7-f1444d74-gate1",
+              "name": "gate1 f1444d74",
+              "projectId": "a936a23b-a660-4ad1-9e2f-50ffc071a80e",
+              "projectCode": "PRJ-W7-f1444d74-First",
+              "projectName": "First f1444d74",
+              "departmentKey": "541a1f6e-2a4d-4a1c-8444-780ff54f069a",
+              "departmentName": "W7 dept f1444d74",
+              "plannedDueDate": "2027-01-03T00:00:00.000Z",
+              "baselineDueDate": "2027-01-03T00:00:00.000Z",
+              "forecast": "NotStarted",
+              "forecastLabel": "Not started",
+              "varianceWorkingDays": 0,
+              "isGate": true,
+              "isKeyMilestone": false,
+              "dueInPeriod": false,
+              "onTimeInPeriod": false,
+              "next30": true,
+              "overdue": false
+            },
+            {
+              "id": "2df9069b-4f67-4187-9aac-525668d2018f",
+              "code": "MS-W7-f1444d74-key2",
+              "name": "key2 f1444d74",
+              "projectId": "3f131a75-9f0b-4595-b583-815cdb87b575",
+              "projectCode": "PRJ-W7-f1444d74-Own",
+              "projectName": "Own f1444d74",
+              "departmentKey": "other",
+              "departmentName": "Office f1444d74",
+              "plannedDueDate": "2027-01-09T00:00:00.000Z",
+              "forecast": "NotStarted",
+              "forecastLabel": "Not started",
+              "isGate": false,
+              "isKeyMilestone": true,
+              "dueInPeriod": false,
+              "onTimeInPeriod": false,
+              "next30": false,
+              "overdue": false
+            }
+          ],
+          "state": "Ready",
+          "officeWorkspaceId": "df6f77e9-eb6b-4ef8-a926-46022e580529",
+          "officeTitle": "Office f1444d74",
+          "hasDepartments": true,
+          "asOf": "2026-12-10T00:00:00.000Z",
+          "periodFrom": "2026-10-01",
+          "periodTo": "2026-12-31"
+        },
+        "failed": false
+      },
+      {
+        "widgetId": "79e49aaa-7b50-4f82-b916-9cebfc2e991e",
+        "widgetKey": "roadmap.watch-list",
+        "settings": {},
+        "data": {
+          "rules": [
+            "peakMonth",
+            "tightDependency",
+            "gateCluster",
+            "departmentLoad",
+            "gateInFreeze"
+          ],
+          "slackDays": 5,
+          "maxProjects": 5,
+          "threshold": 8,
+          "usesSystemThreshold": true,
+          "maxFindings": 6,
+          "horizonFrom": "2026-12-10",
+          "horizonTo": "2027-05-31",
+          "findings": [],
+          "total": 0,
+          "state": "Ready",
+          "officeWorkspaceId": "df6f77e9-eb6b-4ef8-a926-46022e580529",
+          "officeTitle": "Office f1444d74",
+          "hasDepartments": true,
+          "asOf": "2026-12-10T00:00:00.000Z",
+          "periodFrom": "2026-10-01",
+          "periodTo": "2026-12-31"
+        },
+        "failed": false
+      }
+    ],
+    "workspaces": [
+      {
+        "id": "df6f77e9-eb6b-4ef8-a926-46022e580529",
+        "title": "Office f1444d74"
+      },
+      {
+        "id": "5e17fe77-70a2-4c00-acd7-88548a72d3ac",
+        "title": "One f1444d74"
+      }
+    ]
+  },
+  "start": {
+    "dashboardId": "ee7d9c92-b54f-4586-81df-5739b06cc0ba",
+    "widgetId": "e907dcb7-07b2-4073-abed-8956b6b3d3a2",
+    "computedAt": "2026-12-10T18:50:53.652Z",
+    "widgets": [
+      {
+        "widgetId": "e907dcb7-07b2-4073-abed-8956b6b3d3a2",
+        "widgetKey": "roadmap.gantt",
+        "settings": {},
+        "data": {
+          "zoom": "quarter",
+          "groupBy": "department",
+          "showBaseline": true,
+          "showGates": true,
+          "showDependencies": true,
+          "showPeriods": true,
+          "monthsBack": 2,
+          "monthsAhead": 12,
+          "rangeFrom": "2026-10-01",
+          "rangeTo": "2027-12-31",
+          "groups": [
+            {
+              "key": "department:541a1f6e-2a4d-4a1c-8444-780ff54f069a",
+              "label": "W7 dept f1444d74",
+              "departmentKey": "541a1f6e-2a4d-4a1c-8444-780ff54f069a",
+              "count": 1,
+              "green": 0,
+              "amber": 0,
+              "red": 1,
+              "rows": [
+                {
+                  "project": {
+                    "id": "a936a23b-a660-4ad1-9e2f-50ffc071a80e",
+                    "code": "PRJ-W7-f1444d74-First",
+                    "name": "First f1444d74",
+                    "departmentKey": "541a1f6e-2a4d-4a1c-8444-780ff54f069a",
+                    "departmentName": "W7 dept f1444d74",
+                    "projectType": 2,
+                    "typeLabel": "Strategic",
+                    "statusLabel": "Active",
+                    "rag": "Red",
+                    "actionsDone": 0,
+                    "plannedPercent": 0,
+                    "varianceWorkingDays": 14,
+                    "isBehindSchedule": true,
+                    "plannedEndDate": "2027-03-02T00:00:00.000Z",
+                    "decisionsPending": 0,
+                    "decisionsOld": 0,
+                    "highRisks": 0
+                  },
+                  "plannedStartDate": "2026-10-11T00:00:00.000Z",
+                  "plannedEndDate": "2027-03-02T00:00:00.000Z",
+                  "hasBaseline": true,
+                  "baselineStartDate": "2026-10-11T00:00:00.000Z",
+                  "baselineEndDate": "2027-02-10T00:00:00.000Z",
+                  "inRange": true,
+                  "milestones": [
+                    {
+                      "id": "2217ddcf-607d-4b1e-9556-dcd77cd33f6d",
+                      "code": "MS-W7-f1444d74-gate1",
+                      "name": "gate1 f1444d74",
+                      "plannedDueDate": "2027-01-03T00:00:00.000Z",
+                      "isGate": true,
+                      "isKeyMilestone": false,
+                      "forecast": "NotStarted",
+                      "forecastLabel": "Not started"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "department:other",
+              "label": "Office f1444d74",
+              "departmentKey": "other",
+              "count": 1,
+              "green": 1,
+              "amber": 0,
+              "red": 0,
+              "rows": [
+                {
+                  "project": {
+                    "id": "3f131a75-9f0b-4595-b583-815cdb87b575",
+                    "code": "PRJ-W7-f1444d74-Own",
+                    "name": "Own f1444d74",
+                    "departmentKey": "other",
+                    "departmentName": "Office f1444d74",
+                    "projectType": 2,
+                    "typeLabel": "Strategic",
+                    "statusLabel": "Active",
+                    "rag": "Green",
+                    "actionsDone": 0,
+                    "isBehindSchedule": false,
+                    "plannedEndDate": "2027-04-01T00:00:00.000Z",
+                    "decisionsPending": 0,
+                    "decisionsOld": 0,
+                    "highRisks": 0
+                  },
+                  "plannedStartDate": "2026-11-30T00:00:00.000Z",
+                  "plannedEndDate": "2027-04-01T00:00:00.000Z",
+                  "hasBaseline": false,
+                  "inRange": true,
+                  "milestones": [
+                    {
+                      "id": "2df9069b-4f67-4187-9aac-525668d2018f",
+                      "code": "MS-W7-f1444d74-key2",
+                      "name": "key2 f1444d74",
+                      "plannedDueDate": "2027-01-09T00:00:00.000Z",
+                      "isGate": false,
+                      "isKeyMilestone": true,
+                      "forecast": "NotStarted",
+                      "forecastLabel": "Not started"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "total": 2,
+          "dependencies": [],
+          "periods": [],
+          "scenario": {
+            "applied": [],
+            "calendars": [
+              {
+                "projectIds": [
+                  "a936a23b-a660-4ad1-9e2f-50ffc071a80e"
+                ],
+                "calendar": {
+                  "workspaceId": "5e17fe77-70a2-4c00-acd7-88548a72d3ac",
+                  "workCalendarId": "b8720272-631e-4f45-a501-ebefca0cd152",
+                  "calendarId": "b8720272-631e-4f45-a501-ebefca0cd152",
+                  "calendarName": "W7 office f1444d74",
+                  "timeZoneId": "Asia/Dubai",
+                  "isDefault": false,
+                  "isInherited": false,
+                  "from": "2026-10-01",
+                  "to": "2027-12-31",
+                  "days": [
+                    {
+                      "dayOfWeek": "sunday",
+                      "isWorkingDay": false
+                    },
+                    {
+                      "dayOfWeek": "monday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "tuesday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "wednesday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "thursday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "friday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "saturday",
+                      "isWorkingDay": false
+                    }
+                  ],
+                  "exceptions": [
+                    {
+                      "id": "50ffb017-e8a3-4d57-b8e0-0987b62c4b8a",
+                      "name": "W7 holiday",
+                      "startDate": "2027-01-20",
+                      "endDate": "2027-01-20",
+                      "isWorkingDay": false
+                    }
+                  ]
+                }
+              },
+              {
+                "projectIds": [
+                  "3f131a75-9f0b-4595-b583-815cdb87b575"
+                ],
+                "calendar": {
+                  "workspaceId": "df6f77e9-eb6b-4ef8-a926-46022e580529",
+                  "workCalendarId": "b8720272-631e-4f45-a501-ebefca0cd152",
+                  "calendarId": "b8720272-631e-4f45-a501-ebefca0cd152",
+                  "calendarName": "W7 office f1444d74",
+                  "timeZoneId": "Asia/Dubai",
+                  "isDefault": false,
+                  "isInherited": false,
+                  "from": "2026-10-01",
+                  "to": "2027-12-31",
+                  "days": [
+                    {
+                      "dayOfWeek": "sunday",
+                      "isWorkingDay": false
+                    },
+                    {
+                      "dayOfWeek": "monday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "tuesday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "wednesday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "thursday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "friday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "saturday",
+                      "isWorkingDay": false
+                    }
+                  ],
+                  "exceptions": [
+                    {
+                      "id": "50ffb017-e8a3-4d57-b8e0-0987b62c4b8a",
+                      "name": "W7 holiday",
+                      "startDate": "2027-01-20",
+                      "endDate": "2027-01-20",
+                      "isWorkingDay": false
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "state": "Ready",
+          "officeWorkspaceId": "df6f77e9-eb6b-4ef8-a926-46022e580529",
+          "officeTitle": "Office f1444d74",
+          "hasDepartments": true,
+          "asOf": "2026-12-10T00:00:00.000Z",
+          "periodFrom": "2026-10-01",
+          "periodTo": "2026-12-31"
+        },
+        "failed": false
+      },
+      {
+        "widgetId": "197cd655-1976-4634-a20c-ac28ea648ea0",
+        "widgetKey": "roadmap.load-by-month",
+        "settings": {},
+        "data": {
+          "threshold": 8,
+          "usesSystemThreshold": true,
+          "allMilestones": false,
+          "rangeFrom": "2026-12-01",
+          "rangeTo": "2027-05-31",
+          "months": [
+            {
+              "month": "2026-12-01",
+              "total": 0,
+              "isOver": false,
+              "milestoneIds": []
+            },
+            {
+              "month": "2027-01-01",
+              "total": 2,
+              "isOver": false,
+              "milestoneIds": [
+                "2217ddcf-607d-4b1e-9556-dcd77cd33f6d",
+                "2df9069b-4f67-4187-9aac-525668d2018f"
+              ]
+            },
+            {
+              "month": "2027-02-01",
+              "total": 0,
+              "isOver": false,
+              "milestoneIds": []
+            },
+            {
+              "month": "2027-03-01",
+              "total": 0,
+              "isOver": false,
+              "milestoneIds": []
+            },
+            {
+              "month": "2027-04-01",
+              "total": 0,
+              "isOver": false,
+              "milestoneIds": []
+            },
+            {
+              "month": "2027-05-01",
+              "total": 0,
+              "isOver": false,
+              "milestoneIds": []
+            }
+          ],
+          "rows": [
+            {
+              "key": "541a1f6e-2a4d-4a1c-8444-780ff54f069a",
+              "name": "W7 dept f1444d74",
+              "isOther": false,
+              "cells": [
+                {
+                  "month": "2026-12-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-01-01",
+                  "count": 1,
+                  "isOver": false,
+                  "milestoneIds": [
+                    "2217ddcf-607d-4b1e-9556-dcd77cd33f6d"
+                  ]
+                },
+                {
+                  "month": "2027-02-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-03-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-04-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-05-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                }
+              ],
+              "total": 1
+            },
+            {
+              "key": "other",
+              "name": "Office f1444d74",
+              "isOther": true,
+              "cells": [
+                {
+                  "month": "2026-12-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-01-01",
+                  "count": 1,
+                  "isOver": false,
+                  "milestoneIds": [
+                    "2df9069b-4f67-4187-9aac-525668d2018f"
+                  ]
+                },
+                {
+                  "month": "2027-02-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-03-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-04-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-05-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                }
+              ],
+              "total": 1
+            }
+          ],
+          "total": 2,
+          "milestones": [
+            {
+              "id": "2217ddcf-607d-4b1e-9556-dcd77cd33f6d",
+              "code": "MS-W7-f1444d74-gate1",
+              "name": "gate1 f1444d74",
+              "projectId": "a936a23b-a660-4ad1-9e2f-50ffc071a80e",
+              "projectCode": "PRJ-W7-f1444d74-First",
+              "projectName": "First f1444d74",
+              "departmentKey": "541a1f6e-2a4d-4a1c-8444-780ff54f069a",
+              "departmentName": "W7 dept f1444d74",
+              "plannedDueDate": "2027-01-03T00:00:00.000Z",
+              "baselineDueDate": "2027-01-03T00:00:00.000Z",
+              "forecast": "NotStarted",
+              "forecastLabel": "Not started",
+              "varianceWorkingDays": 0,
+              "isGate": true,
+              "isKeyMilestone": false,
+              "dueInPeriod": false,
+              "onTimeInPeriod": false,
+              "next30": true,
+              "overdue": false
+            },
+            {
+              "id": "2df9069b-4f67-4187-9aac-525668d2018f",
+              "code": "MS-W7-f1444d74-key2",
+              "name": "key2 f1444d74",
+              "projectId": "3f131a75-9f0b-4595-b583-815cdb87b575",
+              "projectCode": "PRJ-W7-f1444d74-Own",
+              "projectName": "Own f1444d74",
+              "departmentKey": "other",
+              "departmentName": "Office f1444d74",
+              "plannedDueDate": "2027-01-09T00:00:00.000Z",
+              "forecast": "NotStarted",
+              "forecastLabel": "Not started",
+              "isGate": false,
+              "isKeyMilestone": true,
+              "dueInPeriod": false,
+              "onTimeInPeriod": false,
+              "next30": false,
+              "overdue": false
+            }
+          ],
+          "state": "Ready",
+          "officeWorkspaceId": "df6f77e9-eb6b-4ef8-a926-46022e580529",
+          "officeTitle": "Office f1444d74",
+          "hasDepartments": true,
+          "asOf": "2026-12-10T00:00:00.000Z",
+          "periodFrom": "2026-10-01",
+          "periodTo": "2026-12-31"
+        },
+        "failed": false
+      },
+      {
+        "widgetId": "79e49aaa-7b50-4f82-b916-9cebfc2e991e",
+        "widgetKey": "roadmap.watch-list",
+        "settings": {},
+        "data": {
+          "rules": [
+            "peakMonth",
+            "tightDependency",
+            "gateCluster",
+            "departmentLoad",
+            "gateInFreeze"
+          ],
+          "slackDays": 5,
+          "maxProjects": 5,
+          "threshold": 8,
+          "usesSystemThreshold": true,
+          "maxFindings": 6,
+          "horizonFrom": "2026-12-10",
+          "horizonTo": "2027-05-31",
+          "findings": [],
+          "total": 0,
+          "state": "Ready",
+          "officeWorkspaceId": "df6f77e9-eb6b-4ef8-a926-46022e580529",
+          "officeTitle": "Office f1444d74",
+          "hasDepartments": true,
+          "asOf": "2026-12-10T00:00:00.000Z",
+          "periodFrom": "2026-10-01",
+          "periodTo": "2026-12-31"
+        },
+        "failed": false
+      }
+    ]
+  },
+  "moved": {
+    "dashboardId": "ee7d9c92-b54f-4586-81df-5739b06cc0ba",
+    "widgetId": "e907dcb7-07b2-4073-abed-8956b6b3d3a2",
+    "computedAt": "2026-12-10T18:50:53.702Z",
+    "widgets": [
+      {
+        "widgetId": "e907dcb7-07b2-4073-abed-8956b6b3d3a2",
+        "widgetKey": "roadmap.gantt",
+        "settings": {},
+        "data": {
+          "zoom": "quarter",
+          "groupBy": "department",
+          "showBaseline": true,
+          "showGates": true,
+          "showDependencies": true,
+          "showPeriods": true,
+          "monthsBack": 2,
+          "monthsAhead": 12,
+          "rangeFrom": "2026-10-01",
+          "rangeTo": "2027-12-31",
+          "groups": [
+            {
+              "key": "department:541a1f6e-2a4d-4a1c-8444-780ff54f069a",
+              "label": "W7 dept f1444d74",
+              "departmentKey": "541a1f6e-2a4d-4a1c-8444-780ff54f069a",
+              "count": 1,
+              "green": 0,
+              "amber": 0,
+              "red": 1,
+              "rows": [
+                {
+                  "project": {
+                    "id": "a936a23b-a660-4ad1-9e2f-50ffc071a80e",
+                    "code": "PRJ-W7-f1444d74-First",
+                    "name": "First f1444d74",
+                    "departmentKey": "541a1f6e-2a4d-4a1c-8444-780ff54f069a",
+                    "departmentName": "W7 dept f1444d74",
+                    "projectType": 2,
+                    "typeLabel": "Strategic",
+                    "statusLabel": "Active",
+                    "rag": "Red",
+                    "actionsDone": 0,
+                    "plannedPercent": 0,
+                    "varianceWorkingDays": 25,
+                    "isBehindSchedule": true,
+                    "plannedEndDate": "2027-03-17T00:00:00.000Z",
+                    "decisionsPending": 0,
+                    "decisionsOld": 0,
+                    "highRisks": 0
+                  },
+                  "plannedStartDate": "2026-10-11T00:00:00.000Z",
+                  "plannedEndDate": "2027-03-17T00:00:00.000Z",
+                  "hasBaseline": true,
+                  "baselineStartDate": "2026-10-11T00:00:00.000Z",
+                  "baselineEndDate": "2027-02-10T00:00:00.000Z",
+                  "inRange": true,
+                  "milestones": [
+                    {
+                      "id": "2217ddcf-607d-4b1e-9556-dcd77cd33f6d",
+                      "code": "MS-W7-f1444d74-gate1",
+                      "name": "gate1 f1444d74",
+                      "plannedDueDate": "2027-01-21T00:00:00.000Z",
+                      "isGate": true,
+                      "isKeyMilestone": false,
+                      "forecast": "Late",
+                      "forecastLabel": "Late \u002B13"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "department:other",
+              "label": "Office f1444d74",
+              "departmentKey": "other",
+              "count": 1,
+              "green": 1,
+              "amber": 0,
+              "red": 0,
+              "rows": [
+                {
+                  "project": {
+                    "id": "3f131a75-9f0b-4595-b583-815cdb87b575",
+                    "code": "PRJ-W7-f1444d74-Own",
+                    "name": "Own f1444d74",
+                    "departmentKey": "other",
+                    "departmentName": "Office f1444d74",
+                    "projectType": 2,
+                    "typeLabel": "Strategic",
+                    "statusLabel": "Active",
+                    "rag": "Green",
+                    "actionsDone": 0,
+                    "isBehindSchedule": false,
+                    "plannedEndDate": "2027-04-01T00:00:00.000Z",
+                    "decisionsPending": 0,
+                    "decisionsOld": 0,
+                    "highRisks": 0
+                  },
+                  "plannedStartDate": "2026-11-30T00:00:00.000Z",
+                  "plannedEndDate": "2027-04-01T00:00:00.000Z",
+                  "hasBaseline": false,
+                  "inRange": true,
+                  "milestones": [
+                    {
+                      "id": "2df9069b-4f67-4187-9aac-525668d2018f",
+                      "code": "MS-W7-f1444d74-key2",
+                      "name": "key2 f1444d74",
+                      "plannedDueDate": "2027-01-09T00:00:00.000Z",
+                      "isGate": false,
+                      "isKeyMilestone": true,
+                      "forecast": "NotStarted",
+                      "forecastLabel": "Not started"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "total": 2,
+          "dependencies": [],
+          "periods": [],
+          "scenario": {
+            "applied": [
+              {
+                "projectId": "a936a23b-a660-4ad1-9e2f-50ffc071a80e",
+                "newDate": "2027-03-17"
+              },
+              {
+                "milestoneId": "2217ddcf-607d-4b1e-9556-dcd77cd33f6d",
+                "newDate": "2027-01-21",
+                "newStartDate": "2026-12-23"
+              }
+            ],
+            "calendars": [
+              {
+                "projectIds": [
+                  "a936a23b-a660-4ad1-9e2f-50ffc071a80e"
+                ],
+                "calendar": {
+                  "workspaceId": "5e17fe77-70a2-4c00-acd7-88548a72d3ac",
+                  "workCalendarId": "b8720272-631e-4f45-a501-ebefca0cd152",
+                  "calendarId": "b8720272-631e-4f45-a501-ebefca0cd152",
+                  "calendarName": "W7 office f1444d74",
+                  "timeZoneId": "Asia/Dubai",
+                  "isDefault": false,
+                  "isInherited": false,
+                  "from": "2026-10-01",
+                  "to": "2027-12-31",
+                  "days": [
+                    {
+                      "dayOfWeek": "sunday",
+                      "isWorkingDay": false
+                    },
+                    {
+                      "dayOfWeek": "monday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "tuesday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "wednesday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "thursday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "friday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "saturday",
+                      "isWorkingDay": false
+                    }
+                  ],
+                  "exceptions": [
+                    {
+                      "id": "50ffb017-e8a3-4d57-b8e0-0987b62c4b8a",
+                      "name": "W7 holiday",
+                      "startDate": "2027-01-20",
+                      "endDate": "2027-01-20",
+                      "isWorkingDay": false
+                    }
+                  ]
+                }
+              },
+              {
+                "projectIds": [
+                  "3f131a75-9f0b-4595-b583-815cdb87b575"
+                ],
+                "calendar": {
+                  "workspaceId": "df6f77e9-eb6b-4ef8-a926-46022e580529",
+                  "workCalendarId": "b8720272-631e-4f45-a501-ebefca0cd152",
+                  "calendarId": "b8720272-631e-4f45-a501-ebefca0cd152",
+                  "calendarName": "W7 office f1444d74",
+                  "timeZoneId": "Asia/Dubai",
+                  "isDefault": false,
+                  "isInherited": false,
+                  "from": "2026-10-01",
+                  "to": "2027-12-31",
+                  "days": [
+                    {
+                      "dayOfWeek": "sunday",
+                      "isWorkingDay": false
+                    },
+                    {
+                      "dayOfWeek": "monday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "tuesday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "wednesday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "thursday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "friday",
+                      "isWorkingDay": true,
+                      "startTime": "08:00:00",
+                      "endTime": "17:00:00"
+                    },
+                    {
+                      "dayOfWeek": "saturday",
+                      "isWorkingDay": false
+                    }
+                  ],
+                  "exceptions": [
+                    {
+                      "id": "50ffb017-e8a3-4d57-b8e0-0987b62c4b8a",
+                      "name": "W7 holiday",
+                      "startDate": "2027-01-20",
+                      "endDate": "2027-01-20",
+                      "isWorkingDay": false
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "state": "Ready",
+          "officeWorkspaceId": "df6f77e9-eb6b-4ef8-a926-46022e580529",
+          "officeTitle": "Office f1444d74",
+          "hasDepartments": true,
+          "asOf": "2026-12-10T00:00:00.000Z",
+          "periodFrom": "2026-10-01",
+          "periodTo": "2026-12-31"
+        },
+        "failed": false
+      },
+      {
+        "widgetId": "197cd655-1976-4634-a20c-ac28ea648ea0",
+        "widgetKey": "roadmap.load-by-month",
+        "settings": {},
+        "data": {
+          "threshold": 8,
+          "usesSystemThreshold": true,
+          "allMilestones": false,
+          "rangeFrom": "2026-12-01",
+          "rangeTo": "2027-05-31",
+          "months": [
+            {
+              "month": "2026-12-01",
+              "total": 0,
+              "isOver": false,
+              "milestoneIds": []
+            },
+            {
+              "month": "2027-01-01",
+              "total": 2,
+              "isOver": false,
+              "milestoneIds": [
+                "2217ddcf-607d-4b1e-9556-dcd77cd33f6d",
+                "2df9069b-4f67-4187-9aac-525668d2018f"
+              ]
+            },
+            {
+              "month": "2027-02-01",
+              "total": 0,
+              "isOver": false,
+              "milestoneIds": []
+            },
+            {
+              "month": "2027-03-01",
+              "total": 0,
+              "isOver": false,
+              "milestoneIds": []
+            },
+            {
+              "month": "2027-04-01",
+              "total": 0,
+              "isOver": false,
+              "milestoneIds": []
+            },
+            {
+              "month": "2027-05-01",
+              "total": 0,
+              "isOver": false,
+              "milestoneIds": []
+            }
+          ],
+          "rows": [
+            {
+              "key": "541a1f6e-2a4d-4a1c-8444-780ff54f069a",
+              "name": "W7 dept f1444d74",
+              "isOther": false,
+              "cells": [
+                {
+                  "month": "2026-12-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-01-01",
+                  "count": 1,
+                  "isOver": false,
+                  "milestoneIds": [
+                    "2217ddcf-607d-4b1e-9556-dcd77cd33f6d"
+                  ]
+                },
+                {
+                  "month": "2027-02-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-03-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-04-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-05-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                }
+              ],
+              "total": 1
+            },
+            {
+              "key": "other",
+              "name": "Office f1444d74",
+              "isOther": true,
+              "cells": [
+                {
+                  "month": "2026-12-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-01-01",
+                  "count": 1,
+                  "isOver": false,
+                  "milestoneIds": [
+                    "2df9069b-4f67-4187-9aac-525668d2018f"
+                  ]
+                },
+                {
+                  "month": "2027-02-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-03-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-04-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                },
+                {
+                  "month": "2027-05-01",
+                  "count": 0,
+                  "isOver": false,
+                  "milestoneIds": []
+                }
+              ],
+              "total": 1
+            }
+          ],
+          "total": 2,
+          "milestones": [
+            {
+              "id": "2df9069b-4f67-4187-9aac-525668d2018f",
+              "code": "MS-W7-f1444d74-key2",
+              "name": "key2 f1444d74",
+              "projectId": "3f131a75-9f0b-4595-b583-815cdb87b575",
+              "projectCode": "PRJ-W7-f1444d74-Own",
+              "projectName": "Own f1444d74",
+              "departmentKey": "other",
+              "departmentName": "Office f1444d74",
+              "plannedDueDate": "2027-01-09T00:00:00.000Z",
+              "forecast": "NotStarted",
+              "forecastLabel": "Not started",
+              "isGate": false,
+              "isKeyMilestone": true,
+              "dueInPeriod": false,
+              "onTimeInPeriod": false,
+              "next30": false,
+              "overdue": false
+            },
+            {
+              "id": "2217ddcf-607d-4b1e-9556-dcd77cd33f6d",
+              "code": "MS-W7-f1444d74-gate1",
+              "name": "gate1 f1444d74",
+              "projectId": "a936a23b-a660-4ad1-9e2f-50ffc071a80e",
+              "projectCode": "PRJ-W7-f1444d74-First",
+              "projectName": "First f1444d74",
+              "departmentKey": "541a1f6e-2a4d-4a1c-8444-780ff54f069a",
+              "departmentName": "W7 dept f1444d74",
+              "plannedDueDate": "2027-01-21T00:00:00.000Z",
+              "baselineDueDate": "2027-01-03T00:00:00.000Z",
+              "forecast": "Late",
+              "forecastLabel": "Late \u002B13",
+              "varianceWorkingDays": 13,
+              "isGate": true,
+              "isKeyMilestone": false,
+              "dueInPeriod": false,
+              "onTimeInPeriod": false,
+              "next30": false,
+              "overdue": false
+            }
+          ],
+          "state": "Ready",
+          "officeWorkspaceId": "df6f77e9-eb6b-4ef8-a926-46022e580529",
+          "officeTitle": "Office f1444d74",
+          "hasDepartments": true,
+          "asOf": "2026-12-10T00:00:00.000Z",
+          "periodFrom": "2026-10-01",
+          "periodTo": "2026-12-31"
+        },
+        "failed": false
+      },
+      {
+        "widgetId": "79e49aaa-7b50-4f82-b916-9cebfc2e991e",
+        "widgetKey": "roadmap.watch-list",
+        "settings": {},
+        "data": {
+          "rules": [
+            "peakMonth",
+            "tightDependency",
+            "gateCluster",
+            "departmentLoad",
+            "gateInFreeze"
+          ],
+          "slackDays": 5,
+          "maxProjects": 5,
+          "threshold": 8,
+          "usesSystemThreshold": true,
+          "maxFindings": 6,
+          "horizonFrom": "2026-12-10",
+          "horizonTo": "2027-05-31",
+          "findings": [],
+          "total": 0,
+          "state": "Ready",
+          "officeWorkspaceId": "df6f77e9-eb6b-4ef8-a926-46022e580529",
+          "officeTitle": "Office f1444d74",
+          "hasDepartments": true,
+          "asOf": "2026-12-10T00:00:00.000Z",
+          "periodFrom": "2026-10-01",
+          "periodTo": "2026-12-31"
+        },
+        "failed": false
+      }
+    ]
+  }
+}

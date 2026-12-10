@@ -160,6 +160,31 @@ public class DashboardsController : ControllerBase
             id, widgetId, year, workspaceId, Context(departmentId, projectId, projectType, rag, period), ct))));
 
     /// <summary>
+    /// WO-2026-12 W-7: a scenario on the portfolio roadmap (<c>roadmap.gantt</c>): up to 200 moves (<c>projectId</c> — the
+    /// planned end — or <c>milestoneId</c> — a gate's or key milestone's planned due day — with <c>newDate</c>). Answers every
+    /// roadmap widget shown on the dashboard, computed like <c>/data</c> (the query values as there) on a copy of the rows with
+    /// the moves applied. <b>Writes nothing</b>, is never cached (<c>Cache-Control: no-store</c>), and needs no edit right: a
+    /// move naming a record not on the caller's roadmap is ignored exactly like a made-up id. 404 / 403 as the widget's data
+    /// route; 400 for another widget or a request that is not one.
+    /// </summary>
+    [HttpPost("{id:guid}/widgets/{widgetId:guid}/scenario")]
+    [Authorize(Policy = PermissionPolicies.DashboardView)]
+    [ProducesResponseType(typeof(ApiResponse<RoadmapScenarioDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
+    public Task<IActionResult> RunScenario(
+        Guid id, Guid widgetId, [FromBody] RoadmapScenarioRequestDto dto, [FromQuery] Guid? workspaceId,
+        [FromQuery] string? departmentId, [FromQuery] Guid? projectId, [FromQuery] string? projectType,
+        [FromQuery] string? rag, [FromQuery] string? period, CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Run(async () => Ok(ApiResponse<RoadmapScenarioDto>.Ok(await _data.GetScenarioDataAsync(
+            id, widgetId, dto.Moves?.Select(m => (m.ProjectId, m.MilestoneId, m.NewDate)).ToList(), workspaceId,
+            Context(departmentId, projectId, projectType, rag, period), ct))));
+    }
+
+    /// <summary>
     /// The action items behind a widget's figure (its drill-down): the filters of
     /// <c>GET /api/action-items</c> (<c>mine=true</c>: of <c>/my-actions</c>) under the widget's
     /// scope. A filter can only narrow; the tag filter needs <c>ActionItems.View</c>.
@@ -312,6 +337,10 @@ public class DashboardsController : ControllerBase
             return new BadRequestObjectResult(ApiResponse<string>.Fail(ex.Message));
         }
         catch (DashboardContextRequestException ex)   // WO-2026-12 F-8
+        {
+            return new BadRequestObjectResult(ApiResponse<string>.Fail(ex.Message));
+        }
+        catch (RoadmapScenarioRequestException ex)   // WO-2026-12 W-7
         {
             return new BadRequestObjectResult(ApiResponse<string>.Fail(ex.Message));
         }

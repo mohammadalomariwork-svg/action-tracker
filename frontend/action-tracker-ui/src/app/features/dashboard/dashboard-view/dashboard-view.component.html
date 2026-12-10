@@ -195,6 +195,10 @@
 </div>
 
 <app-new-action-drawer (created)="load(true)" />
+<!-- WO-2026-12 W-7: before the roadmap scenario's moves are dropped (switching it off, leaving the dashboard) -->
+<app-confirm-dialog #scenarioConfirm [title]="scenarioQuestion().title" [message]="scenarioQuestion().message"
+                    [confirmLabel]="scenarioQuestion().confirm" [cancelLabel]="scenarioQuestion().cancel"
+                    (confirmed)="scenarioAnswered($event)" />
 <!-- WO-2026-11 D-5: deeper levels are narrowed to the chosen workspace and measure the same year as the figures -->
 <app-drilldown-panel [request]="drill()" [workspaceId]="workspaceId() || undefined" [year]="takesYear() ? year() : undefined"
                      [context]="itemContext()" (closed)="drill.set(null)" />

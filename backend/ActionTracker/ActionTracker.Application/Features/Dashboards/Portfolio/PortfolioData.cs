@@ -29,7 +29,7 @@ public static class PortfolioStates
 /// the department roll-up, the milestones and the office actions — everything already limited to what the viewer
 /// may see. A project the viewer cannot see contributes to no number. Computed once per (scope, office, period).
 /// </summary>
-public sealed class PortfolioData
+public sealed record PortfolioData
 {
     /// <summary>One of <see cref="PortfolioStates"/>.</summary>
     public string State { get; init; } = PortfolioStates.Ready;
@@ -96,6 +96,12 @@ public sealed class PortfolioData
     /// </summary>
     [JsonIgnore]
     public List<Guid> StandaloneWorkspaceIds { get; init; } = new();
+
+    // WO-2026-12 W-7: a record only so the roadmap scenario can copy it with `with`. Equality, hashing and the text
+    // stay those of a class (by reference), so nothing that compares, groups or keys by it changes.
+    public bool Equals(PortfolioData? other) => ReferenceEquals(this, other);
+    public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
+    public override string ToString() => GetType().ToString();
 }
 
 /// <summary>One project of the project picker (F-8).</summary>
@@ -125,7 +131,7 @@ public sealed class PortfolioOfficeDto
 }
 
 /// <summary>One project of the portfolio scope, as every executive widget reads it.</summary>
-public sealed class PortfolioProjectRow
+public sealed record PortfolioProjectRow
 {
     public Guid Id { get; init; }
     public string Code { get; init; } = string.Empty;
@@ -257,6 +263,12 @@ public sealed class PortfolioProjectRow
 
     /// <summary>WO-2026-12 W-1: the oldest pending decision (<c>DecisionRules</c>); null when none.</summary>
     public PortfolioDecisionRef? OldestPendingDecision { get; init; }
+
+    // WO-2026-12 W-7: a record only so the roadmap scenario can copy it with `with`. Equality, hashing and the text
+    // stay those of a class (by reference), so nothing that compares, groups or keys by it changes.
+    public bool Equals(PortfolioProjectRow? other) => ReferenceEquals(this, other);
+    public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
+    public override string ToString() => GetType().ToString();
 }
 
 /// <summary>A project's highest-scored active risk or issue (WO-2026-12 W-1).</summary>
@@ -294,7 +306,7 @@ public sealed class PortfolioNextMilestone
 }
 
 /// <summary>One milestone of a portfolio project.</summary>
-public sealed class PortfolioMilestoneRow
+public sealed record PortfolioMilestoneRow
 {
     public Guid Id { get; init; }
     public string Code { get; init; } = string.Empty;
@@ -317,6 +329,12 @@ public sealed class PortfolioMilestoneRow
     public bool IsGate { get; init; }
     public bool IsKeyMilestone { get; init; }
     public bool IsGeneral { get; init; }
+
+    // WO-2026-12 W-7: a record only so the roadmap scenario can copy it with `with`. Equality, hashing and the text
+    // stay those of a class (by reference), so nothing that compares, groups or keys by it changes.
+    public bool Equals(PortfolioMilestoneRow? other) => ReferenceEquals(this, other);
+    public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
+    public override string ToString() => GetType().ToString();
 }
 
 /// <summary>One office action (AM-2) the viewer sees.</summary>

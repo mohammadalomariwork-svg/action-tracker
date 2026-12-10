@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
 import { WidgetKey } from '../../../../models/dashboard-widget.model';
 import { RoadmapLoadCell, RoadmapLoadData, RoadmapLoadMonth, RoadmapLoadRow } from '../../../../models/roadmap-widget.model';
@@ -9,20 +9,28 @@ import { WidgetStatusComponent } from '../widget-status.component';
 import { portfolioMilestonesDrill } from '../drill-rows';
 import { PortfolioMessageComponent, isReady, plural, readyNote } from '../portfolio/portfolio-parts';
 import { monthName } from './roadmap-parts';
+import { RoadmapScenarioBannerComponent } from './roadmap-scenario-banner.component';
+import { RoadmapScenarioStore } from './roadmap-scenario.store';
 
 /**
  * `roadmap.load-by-month` (WO-2026-12 W-5) — the gates and key milestones (every milestone with `allMilestones`) due per
  * department and month, this month and the five after it, against the load threshold (`threshold`; 0 = the system's
  * `Portfolio:MilestoneLoadThreshold`). A cell above it is a peak: marked by colour **and** the word "Peak"; a month holding
  * a peak is marked in the total row. Every figure is a button listing exactly its milestones (the cell's ids).
+ *
+ * WO-2026-12 W-7: while the roadmap's scenario is on, the figures are the scenario's (the page passes its answer), under
+ * the banner "Scenario — not saved. Live plans are unchanged."
  */
 @Component({
   selector: 'app-roadmap-load-by-month-widget',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DashPanelComponent, WidgetStatusComponent, PortfolioMessageComponent],
+  imports: [DashPanelComponent, WidgetStatusComponent, PortfolioMessageComponent, RoadmapScenarioBannerComponent],
   template: `
     <app-dash-panel title="Milestone load by month" [subtitle]="subtitle()" icon="bi bi-calendar3">
+      @if (scenarioOn()) {
+        <app-roadmap-scenario-banner />
+      }
       @if (loading() || failed()) {
         <app-widget-status [loading]="loading()" [failed]="failed()" failedText="The load could not be loaded."
                            (retry)="retry.emit()" />
@@ -82,6 +90,10 @@ import { monthName } from './roadmap-parts';
 })
 export class RoadmapLoadByMonthWidgetComponent extends DashboardWidget<RoadmapLoadData> {
   readonly key: WidgetKey = 'roadmap.load-by-month';
+
+  /** WO-2026-12 W-7: the roadmap's scenario is on — this widget shows its answer, under the banner (never in the builder's preview). */
+  private readonly scenario = inject(RoadmapScenarioStore, { optional: true });
+  readonly scenarioOn = computed(() => !!this.scenario?.active());
   readonly plural = plural;
 
   readonly ready = computed(() => isReady(this.data()));

@@ -132,6 +132,12 @@ public sealed class RoadmapGanttData : PortfolioWidgetData
 
     /// <summary>Planning periods (Freeze and Information) in the months; empty when they are not shown.</summary>
     public List<RoadmapPeriod> Periods { get; init; } = new();
+
+    /// <summary>
+    /// WO-2026-12 W-7: only in a scenario answer (<c>POST …/scenario</c>) — the moves taken and the calendars the moves snap to.
+    /// Null, and so left out, on every other answer: the widget's data is then exactly what it was before W-7.
+    /// </summary>
+    public RoadmapScenarioBlock? Scenario { get; init; }
 }
 
 // ── roadmap.load-by-month ────────────────────────────────────────────────────

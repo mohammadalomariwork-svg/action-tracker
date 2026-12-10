@@ -49,6 +49,57 @@ public abstract class RoadmapWidgetProvider<TData> : PortfolioWidgetProvider<TDa
     }
 
     /// <summary>
+    /// WO-2026-12 W-7: the row set a widget draws — <paramref name="data"/> itself without a scenario (nothing else is called),
+    /// else the scenario's copy (<see cref="PortfolioScenario.Apply"/>), every move inside the gantt's months. The copy lives
+    /// only for this request: never cached, recorded or saved.
+    /// </summary>
+    protected async Task<(PortfolioData Data, PortfolioScenario.Outcome? Outcome)> WithScenarioAsync(
+        PortfolioData data, WidgetDataContext c, CancellationToken ct)
+    {
+        if (c.Scenario is not { } scenario) return (data, null);
+        var rows = RoadmapRows(data);
+        var calendars = await CalendarsAsync(rows.Select(r => r.WorkspaceId), ct);
+        var range = DepartmentViewRules.MonthRange(data.AsOf, scenario.MonthsBack, scenario.MonthsAhead);
+        var outcome = PortfolioScenario.Apply(data, scenario.Moves, calendars, range);
+        return (outcome.Data, outcome);
+    }
+
+    /// <summary>
+    /// W-7: the gantt's scenario block — the moves taken, and each row workspace's calendar over the months (the one the
+    /// project's calendar route gives; a workspace the caller cannot read is left out, so its rows offer no move).
+    /// </summary>
+    protected async Task<RoadmapScenarioBlock> ScenarioBlockAsync(
+        PortfolioScenario.Outcome outcome, IReadOnlyCollection<PortfolioProjectRow> rows, PortfolioPeriod range, CancellationToken ct)
+    {
+        if (_calendars is null)
+            throw new InvalidOperationException("The roadmap widgets need the work calendars (IWorkCalendarService).");
+        var calendars = new List<RoadmapScenarioCalendarDto>();
+        foreach (var workspace in rows.GroupBy(r => r.WorkspaceId))
+        {
+            try
+            {
+                calendars.Add(new RoadmapScenarioCalendarDto
+                {
+                    ProjectIds = workspace.Select(r => r.Id).ToList(),
+                    Calendar = await _calendars.GetWorkspaceCalendarAsync(workspace.Key, range.From, range.To, ct),
+                });
+            }
+            catch (KeyNotFoundException)
+            {
+                // Not readable by the caller: its rows get no calendar and so no handle.
+            }
+        }
+        return new RoadmapScenarioBlock
+        {
+            Applied = outcome.Applied.Select(a => new RoadmapScenarioAppliedDto
+            {
+                ProjectId = a.ProjectId, MilestoneId = a.MilestoneId, NewDate = a.NewDate, NewStartDate = a.NewStartDate,
+            }).ToList(),
+            Calendars = calendars,
+        };
+    }
+
+    /// <summary>
     /// The dependencies between two rows of <paramref name="rows"/>, each with its ends' days and its slack on the successor's
     /// workspace calendar (<see cref="DependencyRules"/>). A dependency naming a milestone that is not in the row set's
     /// milestones is left out — the roadmap never names what it cannot show.
@@ -152,6 +203,8 @@ public sealed class RoadmapGanttProvider : RoadmapWidgetProvider<RoadmapGanttDat
 
     protected override async Task<RoadmapGanttData> BuildAsync(PortfolioData data, WidgetDataContext c, CancellationToken ct)
     {
+        var (scenarioData, outcome) = await WithScenarioAsync(data, c, ct);   // W-7: without a scenario, data itself
+        data = scenarioData;
         var zoom = c.Settings.Choice(WidgetCatalog.RoadmapZoom.Name);
         var groupBy = c.Settings.Choice(WidgetCatalog.RoadmapGroupBy.Name);
         var showBaseline = c.Settings.Bool(WidgetCatalog.RoadmapShowBaseline.Name);
@@ -239,6 +292,7 @@ public sealed class RoadmapGanttProvider : RoadmapWidgetProvider<RoadmapGanttDat
             Total = rows.Count,
             Dependencies = dependencies,
             Periods = periods,
+            Scenario = outcome is null ? null : await ScenarioBlockAsync(outcome, rows, range, ct),
         };
     }
 }
@@ -253,7 +307,14 @@ public sealed class RoadmapLoadByMonthProvider : RoadmapWidgetProvider<RoadmapLo
 
     public override string Key => "roadmap.load-by-month";
 
-    protected override Task<RoadmapLoadData> BuildAsync(PortfolioData data, WidgetDataContext c, CancellationToken ct)
+    protected override Task<RoadmapLoadData> BuildAsync(PortfolioData data, WidgetDataContext c, CancellationToken ct) =>
+        c.Scenario is null ? Task.FromResult(Build(data, c)) : BuildInScenarioAsync(data, c, ct);
+
+    /// <summary>W-7: the load table of the scenario's copy of the row set.</summary>
+    private async Task<RoadmapLoadData> BuildInScenarioAsync(PortfolioData data, WidgetDataContext c, CancellationToken ct) =>
+        Build((await WithScenarioAsync(data, c, ct)).Data, c);
+
+    private RoadmapLoadData Build(PortfolioData data, WidgetDataContext c)
     {
         var setting = c.Settings.Int(WidgetCatalog.RoadmapThreshold.Name);
         var threshold = RoadmapRules.Threshold(setting, SystemLoadThreshold);
@@ -283,7 +344,7 @@ public sealed class RoadmapLoadByMonthProvider : RoadmapWidgetProvider<RoadmapLo
             MilestoneIds = tableRows.SelectMany(r => r.Cells[i].MilestoneIds).ToList(),
         }).ToList();
 
-        return Task.FromResult(new RoadmapLoadData
+        return new RoadmapLoadData
         {
             Threshold = threshold, UsesSystemThreshold = setting < 1, AllMilestones = all,
             RangeFrom = range.From, RangeTo = range.To,
@@ -291,7 +352,7 @@ public sealed class RoadmapLoadByMonthProvider : RoadmapWidgetProvider<RoadmapLo
             Rows = tableRows,
             Total = monthTotals.Sum(m => m.Total),
             Milestones = counted.Select(m => PortfolioRefs.Milestone(data, m, byId)).ToList(),
-        });
+        };
     }
 }
 
@@ -307,6 +368,7 @@ public sealed class RoadmapWatchListProvider : RoadmapWidgetProvider<RoadmapWatc
 
     protected override async Task<RoadmapWatchListData> BuildAsync(PortfolioData data, WidgetDataContext c, CancellationToken ct)
     {
+        data = (await WithScenarioAsync(data, c, ct)).Data;   // W-7: without a scenario, data itself
         var rules = c.Settings.Choices(WidgetCatalog.RoadmapRulesOn.Name).ToList();
         var slackDays = c.Settings.Int(WidgetCatalog.RoadmapSlackDays.Name);
         var maxProjects = c.Settings.Int(WidgetCatalog.RoadmapMaxProjects.Name);

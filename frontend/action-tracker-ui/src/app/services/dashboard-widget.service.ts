@@ -10,6 +10,7 @@ import {
   ActionItemStatusCount, DashboardContextValues, DashboardData, DashboardDataOptions, DashboardView, DrillKpiMeasures,
   DrillProjectMilestones, ItemsMeasure, WidgetData, WidgetRef,
 } from '../models/dashboard-widget.model';
+import { RoadmapScenarioAnswer, RoadmapScenarioMove } from '../models/roadmap-widget.model';
 
 /**
  * The dashboards assigned to the caller and their data (WO-2026-11 D-2 / D-3, DashboardsController).
@@ -50,6 +51,17 @@ export class DashboardWidgetService {
   getWidgetData(ref: WidgetRef, options: DashboardDataOptions = {}): Observable<WidgetData> {
     return this.http.get<ApiResponse<WidgetData>>(
       `${this.apiUrl}/${ref.dashboardId}/widgets/${ref.widgetId}/data`, { params: dataParams(options) })
+      .pipe(map(r => r.data));
+  }
+
+  /**
+   * WO-2026-12 W-7: the roadmap widgets of the dashboard worked out as if the moves were made — `ref` is the
+   * `roadmap.gantt` widget, the options are the page's (workspace and context). Nothing is saved and no live plan
+   * changes; the server answers it `no-store`.
+   */
+  runScenario(ref: WidgetRef, moves: readonly RoadmapScenarioMove[], options: DashboardDataOptions = {}): Observable<RoadmapScenarioAnswer> {
+    return this.http.post<ApiResponse<RoadmapScenarioAnswer>>(
+      `${this.apiUrl}/${ref.dashboardId}/widgets/${ref.widgetId}/scenario`, { moves }, { params: dataParams({ ...options, year: undefined }) })
       .pipe(map(r => r.data));
   }
 

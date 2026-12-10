@@ -134,8 +134,11 @@
   }
 }
 
-// The bar's middle is the track's middle: the arrows are measured from it.
+// The bar's middle is the track's middle: the arrows are measured from it. Placed in its cell (W-7: the scenario's handles
+// lie in the same cell, over it).
 .rm__track {
+  grid-column: 2;
+  grid-row: 1;
   position: relative;
   height: 30px;
   overflow: hidden;
@@ -365,6 +368,84 @@
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+}
+
+// ── WO-2026-12 W-7: scenario mode on roadmap.gantt ──────────────────────────
+// The handles lie over the track in its cell; the track stays the picture it is without a scenario. A handle is a 24 px
+// target (grip or dashed ring inside), focus shown by an outline; the live plan of a moved record is a dashed ghost.
+
+.rm-scn-switch { white-space: nowrap; }
+
+.rm__handles {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  z-index: 6;
+  height: 30px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.rm__handle {
+  position: absolute;
+  top: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  border-radius: 4px;
+  cursor: ew-resize;
+  touch-action: none;
+  pointer-events: auto;
+
+  > span {
+    display: block;
+    width: 6px;
+    height: 20px;
+    border: 1px solid var(--bg);
+    border-radius: 3px;
+    background: var(--accent);
+  }
+
+  &--mark > span {
+    width: 18px;
+    height: 18px;
+    border: 2px dashed var(--accent);
+    border-radius: 50%;
+    background: transparent;
+  }
+
+  &:hover > span, &.is-dragging > span { box-shadow: 0 0 0 2px rgba(var(--ar), 0.35); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+}
+
+.rm__ghost {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 0;
+  border-left: 2px dashed var(--t2);
+  pointer-events: none;
+
+  &--mark {
+    top: 10px;
+    bottom: auto;
+    width: 10px;
+    height: 10px;
+    margin-left: -5px;
+    border: 2px dashed var(--t2);
+    transform: rotate(45deg);
+  }
+}
+
+.sw--ghost { width: 0; height: 12px; border-left: 2px dashed var(--t2); border-radius: 0; }
+
+@media print {
+  // Printed: the scenario with its banner (and the live plan's ghosts) — no switch, no handles.
+  .rm-scn-switch, .rm__handle { display: none !important; }
+  .rm__ghost, .sw--ghost { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 // ── roadmap.load-by-month ───────────────────────────────────────────────────

@@ -29,6 +29,12 @@ public sealed class WidgetDataContext
 {
     public required IWidgetSources Sources { get; init; }
     public required WidgetSettingValues Settings { get; init; }
+
+    /// <summary>
+    /// WO-2026-12 W-7: the roadmap scenario a <c>POST …/scenario</c> request runs (only the roadmap widgets read it); null on
+    /// every other request, which is then answered exactly as before.
+    /// </summary>
+    public Portfolio.RoadmapScenario? Scenario { get; init; }
 }
 
 /// <summary>Typed base: <typeparamref name="TData"/> is the widget's data shape.</summary>

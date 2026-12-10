@@ -7,6 +7,8 @@
 
 import { PlanningPeriodKind } from './planning-period.model';
 import { PortfolioMilestoneRef, PortfolioProjectRef, PortfolioWidgetFrame } from './portfolio-widget.model';
+import type { WidgetData } from './dashboard-widget.model';
+import type { WorkspaceCalendar } from './work-calendar.model';
 
 // ── roadmap.gantt ────────────────────────────────────────────────────────────
 
@@ -101,6 +103,48 @@ export interface RoadmapGanttData extends PortfolioWidgetFrame {
   total: number;
   dependencies: RoadmapDependency[];
   periods: RoadmapPeriod[];
+  /** WO-2026-12 W-7: only in a scenario's answer (left out of every other one). */
+  scenario?: RoadmapScenarioBlock | null;
+}
+
+// ── WO-2026-12 W-7: scenario mode on roadmap.gantt ───────────────────────────
+// POST /api/dashboards/{id}/widgets/{widgetId}/scenario (RoadmapScenarioDtos.cs): the roadmap widgets' data as if the moves
+// were made. Nothing is saved and no live plan changes; the answer is never cached (no-store).
+
+/** One move: a project's planned end, or a gate's or key milestone's planned due day (its start moves with it). */
+export interface RoadmapScenarioMove {
+  projectId?: string;
+  milestoneId?: string;
+  /** yyyy-MM-dd. The server places it on a working day of the project's calendar inside the months drawn. */
+  newDate: string;
+}
+
+/** A move the server applied, with the day it placed it on. */
+export interface RoadmapScenarioApplied {
+  projectId?: string | null;
+  milestoneId?: string | null;
+  newDate: string;
+  /** A milestone's start, moved by the same number of working days. */
+  newStartDate?: string | null;
+}
+
+/** The calendar of the projects of one workspace, over the months drawn (the drags' working days). */
+export interface RoadmapScenarioCalendar {
+  projectIds: string[];
+  calendar: WorkspaceCalendar;
+}
+
+export interface RoadmapScenarioBlock {
+  applied: RoadmapScenarioApplied[];
+  calendars: RoadmapScenarioCalendar[];
+}
+
+/** The answer: every roadmap widget shown on the dashboard, in its order, worked out with the moves. */
+export interface RoadmapScenarioAnswer {
+  dashboardId: string;
+  widgetId: string;
+  computedAt: string;
+  widgets: WidgetData[];
 }
 
 // ── roadmap.load-by-month ────────────────────────────────────────────────────
