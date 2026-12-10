@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 
 /** Raise VERSION for every manifest change uploaded to Microsoft 365 (four numbers). */
-export const VERSION = '1.0.0.0';
+export const VERSION = '1.0.1.0';
 
 export const ENVIRONMENTS = {
   localhost: {

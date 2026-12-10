@@ -1,7 +1,7 @@
 # KUmmand Center — Outlook add-in: sign-in, framing and deployment
 
 > WO-2026-13 O-3 (task-pane shell, manifest, sign-in), O-4 (reading the e-mail), O-6 (production roll-out, pilot,
-> versioning, roll-back, operations), O-6-02 (the assignee lookup by POST). Last updated: 2026-12-10.
+> versioning, roll-back, operations), O-6-02 (the assignee lookup by POST), O-6-03 (the icons; manifest version `1.0.1.0`). Last updated: 2026-12-10.
 > Written for the owner, Digital Services IT and the Microsoft 365 administrator. Nothing in this file has been done
 > on Entra ID, IIS or the Microsoft 365 admin center by the developers: each step names who does it.
 >
@@ -156,10 +156,10 @@ always read.
 ### 6.2 The production manifest — the developers or the owner
 
 1. In `frontend/outlook-addin-manifest/generate.mjs`, `VERSION` is the manifest's version (four numbers, today
-   `1.0.0.0`). For the **first** upload leave it. For every later upload raise it (section 6.6).
+   `1.0.1.0` — raised by O-6-03 for the new icons). For the **first** upload leave it. For every later upload raise it (section 6.6).
 2. `node generate.mjs` writes `manifest.production.xml` (id `b5deba01-cca7-4a44-96a0-a08dfa9d9cd5`, name "KUmmand
-   Center", pages under `https://apps.ku.ac.ae/actiontracker`). `node generate.mjs --check` must print nothing and exit
-   0 — the committed file is then exactly what the template gives.
+   Center", pages under `https://apps.ku.ac.ae/actiontracker`). `node generate.mjs --check` must print `same` for both
+   manifests and exit 0 — the committed files are then exactly what the template gives.
 3. Optional: `npx office-addin-manifest validate manifest.production.xml` (here with `NODE_OPTIONS=--use-system-ca`) —
    0 errors, 0 warnings on 9 December 2026.
 4. Hand the file `manifest.production.xml` to the Microsoft 365 administrator. Never upload `manifest.localhost.xml`
