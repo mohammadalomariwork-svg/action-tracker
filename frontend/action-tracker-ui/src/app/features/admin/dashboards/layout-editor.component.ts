@@ -1,7 +1,8 @@
-import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDragPlaceholder, CdkDropList } from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDragPlaceholder, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, model, output, signal } from '@angular/core';
 
 import { WidgetCatalogItem, WidgetCategoryName } from '../../../models/dashboard-admin.model';
+import { movedInRows, movedSentence, withSubsetOrder } from '../../dashboard/shared/arrange.util';
 import {
   CATEGORY_LABEL, CATEGORY_ORDER, DashboardDraft, DraftWidget, MAX_WIDGETS, isDrawn, layoutRows, moved, newWidget,
   rowWidths, spanLabel,
@@ -14,12 +15,16 @@ import {
  * row), Settings and Remove — every control a button, so a layout can be built without dragging. Right, "As drawn":
  * the rows a viewer who sees every widget gets, from the renderer's own `dashboardRows` — a lone widget fills its
  * row, two 2-wide widgets share one. Nothing here saves; the builder's Save does.
+ *
+ * WO-2026-15 DB-3: the "As drawn" rows take drops too — each row a drop list connected to the others — and a drop there
+ * changes the same draft order as the list (widgets that are not drawn keep their places in it). The list's Move
+ * earlier / later buttons do everything a drop does.
  */
 @Component({
   selector: 'app-layout-editor',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CdkDropList, CdkDrag, CdkDragHandle, CdkDragPlaceholder],
+  imports: [CdkDropList, CdkDropListGroup, CdkDrag, CdkDragHandle, CdkDragPlaceholder],
   templateUrl: './layout-editor.component.html',
   styleUrl: './layout-editor.component.scss',
 })
@@ -155,6 +160,20 @@ export class LayoutEditorComponent {
     }
     const item = event.item.data as WidgetCatalogItem;
     this.add(item, event.currentIndex);
+  }
+
+  /** WO-2026-15 DB-3: a drop in the "As drawn" rows — the drawn widgets in their new order, the others where they were. */
+  droppedInRows(event: CdkDragDrop<number>): void {
+    if (!this.editable()) return;
+    const from = { row: event.previousContainer.data, index: event.previousIndex };
+    const to = { row: event.container.data, index: event.currentIndex };
+    if (from.row === to.row && from.index === to.index) return;
+    const rows = this.rows().map(row => row.items.map(b => b.widget));
+    const drawn = movedInRows(rows, from, to);
+    const widgets = withSubsetOrder(this.draft().widgets, isDrawn, drawn);
+    this.draft.set({ ...this.draft(), widgets });
+    const moved = widgets.findIndex(w => w.uid === event.item.data);
+    if (moved >= 0) this.status.set(movedSentence(this.titleOf(widgets[moved]), moved + 1, widgets.length));
   }
 
   /** The palette is a source only: nothing is dropped back into it. */

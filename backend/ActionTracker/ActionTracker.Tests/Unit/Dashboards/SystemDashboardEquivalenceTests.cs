@@ -26,7 +26,7 @@ namespace ActionTracker.Tests.Unit.Dashboards;
 public class SystemDashboardEquivalenceTests : DashboardTestBase
 {
     /// <summary>Production's grants of the permissions the pages and widgets ask for.</summary>
-    private static readonly Dictionary<string, string[]> ProductionGrants = new()
+    internal static readonly Dictionary<string, string[]> ProductionGrants = new()   // WO-2026-15 DB-3: also read by DashboardUserLayoutEquivalenceTests
     {
         ["Admin"]               = ["Dashboard", "StrategicPlans", "Workspaces", "Projects"],
         ["PMO Head"]            = ["Dashboard", "StrategicPlans", "Workspaces", "Projects"],

@@ -100,6 +100,8 @@ public interface IAppDbContext
     DbSet<DashboardWidgetAudience>  DashboardWidgetAudiences  { get; }
     DbSet<DashboardWorkspace>       DashboardWorkspaces       { get; }
     DbSet<DashboardWidgetWorkspace> DashboardWidgetWorkspaces { get; }
+    /// <summary>WO-2026-15 DB-3: each user's own widget order; read and written only by the dashboard viewer, for the request user.</summary>
+    DbSet<DashboardUserLayout>      DashboardUserLayouts      { get; }
     DbSet<UserGroup>                UserGroups                { get; }
     DbSet<UserGroupMember>          UserGroupMembers          { get; }
 

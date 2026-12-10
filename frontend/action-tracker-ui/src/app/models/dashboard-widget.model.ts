@@ -166,6 +166,11 @@ export interface DashboardView {
   widgets: DashboardViewWidget[];
   /** WO-2026-12 F-8: the context settings; missing when every one is at its default (DashboardContextSettingsDto). */
   context?: DashboardContextSettings | null;
+  /**
+   * WO-2026-15 DB-3: true when `widgets` are in the user's own order (saved with PUT …/my-layout); missing in the
+   * standard order. Each widget's `sortOrder` stays the standard one.
+   */
+  ownOrder?: boolean | null;
 }
 
 // ── Dashboard context (WO-2026-12 F-8) ───────────────────────────────────────

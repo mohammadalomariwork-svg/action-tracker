@@ -1,0 +1,522 @@
+{
+  "planId": "db300000-0000-4000-8000-0000000000f1",
+  "planApprovers": [
+    {
+      "id": "db300000-0000-4000-8000-000000000601",
+      "strategicPlanId": "db300000-0000-4000-8000-0000000000f1",
+      "userId": "u-pa1",
+      "displayName": "Fatima First",
+      "email": "u-pa1@example.org",
+      "orgUnitName": "Strategy Office",
+      "order": 1
+    },
+    {
+      "id": "db300000-0000-4000-8000-000000000602",
+      "strategicPlanId": "db300000-0000-4000-8000-0000000000f1",
+      "userId": "u-pa2",
+      "displayName": "Hessa Second",
+      "email": "u-pa2@example.org",
+      "orgUnitName": "Strategy Office",
+      "order": 2
+    },
+    {
+      "id": "db300000-0000-4000-8000-000000000603",
+      "strategicPlanId": "db300000-0000-4000-8000-0000000000f1",
+      "userId": "u-pa3",
+      "displayName": "Khalid Third",
+      "email": "u-pa3@example.org",
+      "orgUnitName": "Strategy Office",
+      "order": 3
+    }
+  ],
+  "planApproversSaveBody": {
+    "approvers": [
+      {
+        "userId": "u-pa3",
+        "order": 1
+      },
+      {
+        "userId": "u-pa1",
+        "order": 2
+      },
+      {
+        "userId": "u-pa2",
+        "order": 3
+      }
+    ]
+  },
+  "subItemsOpen": {
+    "actionItemId": "00000000-0000-0000-0000-000000000001",
+    "parentDueDate": "2026-12-31T00:00:00.000Z",
+    "parentAcceptsChanges": true,
+    "totalCount": 3,
+    "doneCount": 0,
+    "items": [
+      {
+        "id": "db300000-0000-4000-8000-000000000501",
+        "actionItemId": "00000000-0000-0000-0000-000000000001",
+        "title": "Collect the figures",
+        "endDate": "2026-12-21T00:00:00.000Z",
+        "sortOrder": 1,
+        "isDone": false,
+        "assignees": [],
+        "isOutsideParentDates": false,
+        "documentCount": 0,
+        "createdByUserId": "u-admin",
+        "createdAt": "2026-12-01T08:00:00.000Z"
+      },
+      {
+        "id": "db300000-0000-4000-8000-000000000502",
+        "actionItemId": "00000000-0000-0000-0000-000000000001",
+        "title": "Draft the note",
+        "endDate": "2026-12-22T00:00:00.000Z",
+        "sortOrder": 2,
+        "isDone": false,
+        "assignees": [],
+        "isOutsideParentDates": false,
+        "documentCount": 0,
+        "createdByUserId": "u-admin",
+        "createdAt": "2026-12-01T08:00:00.000Z"
+      },
+      {
+        "id": "db300000-0000-4000-8000-000000000503",
+        "actionItemId": "00000000-0000-0000-0000-000000000001",
+        "title": "Send for review",
+        "endDate": "2026-12-23T00:00:00.000Z",
+        "sortOrder": 3,
+        "isDone": false,
+        "assignees": [],
+        "isOutsideParentDates": false,
+        "documentCount": 0,
+        "createdByUserId": "u-admin",
+        "createdAt": "2026-12-01T08:00:00.000Z"
+      }
+    ]
+  },
+  "subItemsLocked": {
+    "actionItemId": "00000000-0000-0000-0000-000000000001",
+    "parentDueDate": "2026-12-31T00:00:00.000Z",
+    "parentAcceptsChanges": false,
+    "totalCount": 3,
+    "doneCount": 0,
+    "items": [
+      {
+        "id": "db300000-0000-4000-8000-000000000501",
+        "actionItemId": "00000000-0000-0000-0000-000000000001",
+        "title": "Collect the figures",
+        "endDate": "2026-12-21T00:00:00.000Z",
+        "sortOrder": 1,
+        "isDone": false,
+        "assignees": [],
+        "isOutsideParentDates": false,
+        "documentCount": 0,
+        "createdByUserId": "u-admin",
+        "createdAt": "2026-12-01T08:00:00.000Z"
+      },
+      {
+        "id": "db300000-0000-4000-8000-000000000502",
+        "actionItemId": "00000000-0000-0000-0000-000000000001",
+        "title": "Draft the note",
+        "endDate": "2026-12-22T00:00:00.000Z",
+        "sortOrder": 2,
+        "isDone": false,
+        "assignees": [],
+        "isOutsideParentDates": false,
+        "documentCount": 0,
+        "createdByUserId": "u-admin",
+        "createdAt": "2026-12-01T08:00:00.000Z"
+      },
+      {
+        "id": "db300000-0000-4000-8000-000000000503",
+        "actionItemId": "00000000-0000-0000-0000-000000000001",
+        "title": "Send for review",
+        "endDate": "2026-12-23T00:00:00.000Z",
+        "sortOrder": 3,
+        "isDone": false,
+        "assignees": [],
+        "isOutsideParentDates": false,
+        "documentCount": 0,
+        "createdByUserId": "u-admin",
+        "createdAt": "2026-12-01T08:00:00.000Z"
+      }
+    ]
+  },
+  "subItemsReordered": {
+    "actionItemId": "00000000-0000-0000-0000-000000000001",
+    "parentDueDate": "2026-12-31T00:00:00.000Z",
+    "parentAcceptsChanges": true,
+    "totalCount": 3,
+    "doneCount": 0,
+    "items": [
+      {
+        "id": "db300000-0000-4000-8000-000000000503",
+        "actionItemId": "00000000-0000-0000-0000-000000000001",
+        "title": "Send for review",
+        "endDate": "2026-12-23T00:00:00.000Z",
+        "sortOrder": 1,
+        "isDone": false,
+        "assignees": [],
+        "isOutsideParentDates": false,
+        "documentCount": 0,
+        "createdByUserId": "u-admin",
+        "createdAt": "2026-12-01T08:00:00.000Z"
+      },
+      {
+        "id": "db300000-0000-4000-8000-000000000501",
+        "actionItemId": "00000000-0000-0000-0000-000000000001",
+        "title": "Collect the figures",
+        "endDate": "2026-12-21T00:00:00.000Z",
+        "sortOrder": 2,
+        "isDone": false,
+        "assignees": [],
+        "isOutsideParentDates": false,
+        "documentCount": 0,
+        "createdByUserId": "u-admin",
+        "createdAt": "2026-12-01T08:00:00.000Z"
+      },
+      {
+        "id": "db300000-0000-4000-8000-000000000502",
+        "actionItemId": "00000000-0000-0000-0000-000000000001",
+        "title": "Draft the note",
+        "endDate": "2026-12-22T00:00:00.000Z",
+        "sortOrder": 3,
+        "isDone": false,
+        "assignees": [],
+        "isOutsideParentDates": false,
+        "documentCount": 0,
+        "createdByUserId": "u-admin",
+        "createdAt": "2026-12-01T08:00:00.000Z"
+      }
+    ]
+  },
+  "subItemsReorderBody": {
+    "subItemIds": [
+      "db300000-0000-4000-8000-000000000503",
+      "db300000-0000-4000-8000-000000000501",
+      "db300000-0000-4000-8000-000000000502"
+    ]
+  },
+  "workspaceApproversManaged": {
+    "id": "db300000-0000-4000-8000-0000000000e1",
+    "title": "Finance Office",
+    "organizationUnit": "Finance",
+    "orgUnitId": "db300000-0000-4000-8000-0000000000e2",
+    "strategicPlans": [],
+    "admins": [
+      {
+        "userId": "u-admin",
+        "userName": "Omar Admin",
+        "email": "omar@example.org",
+        "orgUnitName": "Finance"
+      }
+    ],
+    "members": [],
+    "projectManagers": [],
+    "strategicProjectApprovers": [
+      {
+        "userId": "u-ap1",
+        "userName": "Amna First",
+        "email": "amna@example.org",
+        "orgUnitName": "Finance",
+        "order": 1,
+        "addedAt": "2026-12-01T08:00:00.000Z"
+      },
+      {
+        "userId": "u-ap2",
+        "userName": "Badr Second",
+        "email": "badr@example.org",
+        "orgUnitName": "Finance",
+        "order": 2,
+        "addedAt": "2026-12-01T08:00:00.000Z"
+      },
+      {
+        "userId": "u-ap3",
+        "userName": "Dana Third",
+        "email": "dana@example.org",
+        "orgUnitName": "Office of the President",
+        "order": 3,
+        "addedAt": "2026-12-01T08:00:00.000Z"
+      }
+    ],
+    "isActive": true,
+    "isPrivate": false,
+    "createdAt": "2026-10-02T08:00:00.000Z",
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "canManageSettings": true,
+    "canCreateProjects": true,
+    "canCreateActionItems": true
+  },
+  "workspaceApproversReadOnly": {
+    "id": "db300000-0000-4000-8000-0000000000e1",
+    "title": "Finance Office",
+    "organizationUnit": "Finance",
+    "orgUnitId": "db300000-0000-4000-8000-0000000000e2",
+    "strategicPlans": [],
+    "admins": [
+      {
+        "userId": "u-admin",
+        "userName": "Omar Admin",
+        "email": "omar@example.org",
+        "orgUnitName": "Finance"
+      }
+    ],
+    "members": [],
+    "projectManagers": [],
+    "strategicProjectApprovers": [
+      {
+        "userId": "u-ap1",
+        "userName": "Amna First",
+        "email": "amna@example.org",
+        "orgUnitName": "Finance",
+        "order": 1,
+        "addedAt": "2026-12-01T08:00:00.000Z"
+      },
+      {
+        "userId": "u-ap2",
+        "userName": "Badr Second",
+        "email": "badr@example.org",
+        "orgUnitName": "Finance",
+        "order": 2,
+        "addedAt": "2026-12-01T08:00:00.000Z"
+      },
+      {
+        "userId": "u-ap3",
+        "userName": "Dana Third",
+        "email": "dana@example.org",
+        "orgUnitName": "Office of the President",
+        "order": 3,
+        "addedAt": "2026-12-01T08:00:00.000Z"
+      }
+    ],
+    "isActive": true,
+    "isPrivate": false,
+    "createdAt": "2026-10-02T08:00:00.000Z",
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "canManageSettings": false,
+    "canCreateProjects": false,
+    "canCreateActionItems": true
+  },
+  "approversReorderBody": {
+    "userIds": [
+      "u-ap3",
+      "u-ap1",
+      "u-ap2"
+    ]
+  },
+  "viewStandard": {
+    "widgets": [
+      {
+        "id": "db300000-0000-4000-8000-000000000a01",
+        "widgetKey": "actions.stats",
+        "category": "tasks",
+        "title": "Action items at a glance",
+        "takesYear": false,
+        "workspaceFilter": "follows",
+        "colSpan": 3,
+        "sortOrder": 1,
+        "settings": {}
+      },
+      {
+        "id": "db300000-0000-4000-8000-000000000a02",
+        "widgetKey": "actions.status",
+        "category": "tasks",
+        "title": "Action items by status",
+        "takesYear": false,
+        "workspaceFilter": "follows",
+        "colSpan": 1,
+        "sortOrder": 2,
+        "settings": {}
+      },
+      {
+        "id": "db300000-0000-4000-8000-000000000a03",
+        "widgetKey": "actions.by-priority",
+        "category": "tasks",
+        "title": "Open items by priority",
+        "takesYear": false,
+        "workspaceFilter": "follows",
+        "colSpan": 2,
+        "sortOrder": 3,
+        "settings": {}
+      },
+      {
+        "id": "db300000-0000-4000-8000-000000000a04",
+        "widgetKey": "actions.by-due",
+        "category": "tasks",
+        "title": "Open items by due date",
+        "takesYear": false,
+        "workspaceFilter": "follows",
+        "colSpan": 2,
+        "sortOrder": 4,
+        "settings": {}
+      },
+      {
+        "id": "db300000-0000-4000-8000-000000000a05",
+        "widgetKey": "actions.by-age",
+        "category": "tasks",
+        "title": "Open items by age",
+        "takesYear": false,
+        "workspaceFilter": "follows",
+        "colSpan": 1,
+        "sortOrder": 5,
+        "settings": {}
+      }
+    ],
+    "id": "db300000-0000-4000-8000-0000000000d1",
+    "name": "Action Items",
+    "description": "About Action Items",
+    "isSystem": true,
+    "systemKey": "actions",
+    "sortOrder": 2,
+    "assignedVia": "everyone"
+  },
+  "viewOwn": {
+    "widgets": [
+      {
+        "id": "db300000-0000-4000-8000-000000000a05",
+        "widgetKey": "actions.by-age",
+        "category": "tasks",
+        "title": "Open items by age",
+        "takesYear": false,
+        "workspaceFilter": "follows",
+        "colSpan": 1,
+        "sortOrder": 5,
+        "settings": {}
+      },
+      {
+        "id": "db300000-0000-4000-8000-000000000a04",
+        "widgetKey": "actions.by-due",
+        "category": "tasks",
+        "title": "Open items by due date",
+        "takesYear": false,
+        "workspaceFilter": "follows",
+        "colSpan": 2,
+        "sortOrder": 4,
+        "settings": {}
+      },
+      {
+        "id": "db300000-0000-4000-8000-000000000a01",
+        "widgetKey": "actions.stats",
+        "category": "tasks",
+        "title": "Action items at a glance",
+        "takesYear": false,
+        "workspaceFilter": "follows",
+        "colSpan": 3,
+        "sortOrder": 1,
+        "settings": {}
+      },
+      {
+        "id": "db300000-0000-4000-8000-000000000a02",
+        "widgetKey": "actions.status",
+        "category": "tasks",
+        "title": "Action items by status",
+        "takesYear": false,
+        "workspaceFilter": "follows",
+        "colSpan": 1,
+        "sortOrder": 2,
+        "settings": {}
+      },
+      {
+        "id": "db300000-0000-4000-8000-000000000a03",
+        "widgetKey": "actions.by-priority",
+        "category": "tasks",
+        "title": "Open items by priority",
+        "takesYear": false,
+        "workspaceFilter": "follows",
+        "colSpan": 2,
+        "sortOrder": 3,
+        "settings": {}
+      }
+    ],
+    "ownOrder": true,
+    "id": "db300000-0000-4000-8000-0000000000d1",
+    "name": "Action Items",
+    "description": "About Action Items",
+    "isSystem": true,
+    "systemKey": "actions",
+    "sortOrder": 2,
+    "assignedVia": "everyone"
+  },
+  "dataStandard": {
+    "dashboardId": "db300000-0000-4000-8000-0000000000d1",
+    "year": 2026,
+    "widgets": [
+      {
+        "widgetId": "db300000-0000-4000-8000-000000000a01",
+        "widgetKey": "actions.stats",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db300000-0000-4000-8000-000000000a02",
+        "widgetKey": "actions.status",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db300000-0000-4000-8000-000000000a03",
+        "widgetKey": "actions.by-priority",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db300000-0000-4000-8000-000000000a04",
+        "widgetKey": "actions.by-due",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db300000-0000-4000-8000-000000000a05",
+        "widgetKey": "actions.by-age",
+        "settings": {},
+        "failed": false
+      }
+    ],
+    "workspaces": []
+  },
+  "dataOwn": {
+    "dashboardId": "db300000-0000-4000-8000-0000000000d1",
+    "year": 2026,
+    "widgets": [
+      {
+        "widgetId": "db300000-0000-4000-8000-000000000a05",
+        "widgetKey": "actions.by-age",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db300000-0000-4000-8000-000000000a04",
+        "widgetKey": "actions.by-due",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db300000-0000-4000-8000-000000000a01",
+        "widgetKey": "actions.stats",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db300000-0000-4000-8000-000000000a02",
+        "widgetKey": "actions.status",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db300000-0000-4000-8000-000000000a03",
+        "widgetKey": "actions.by-priority",
+        "settings": {},
+        "failed": false
+      }
+    ],
+    "workspaces": []
+  },
+  "layoutBody": {
+    "widgetIds": [
+      "db300000-0000-4000-8000-000000000a05",
+      "db300000-0000-4000-8000-000000000a04",
+      "db300000-0000-4000-8000-000000000a01",
+      "db300000-0000-4000-8000-000000000a02",
+      "db300000-0000-4000-8000-000000000a03"
+    ]
+  }
+}

@@ -53,9 +53,13 @@
       No internal classifications yet. Projects in this workspace only have the global classification.
     </div>
   } @else {
-    <ol class="pcs__list">
+    <!-- WO-2026-15 DB-3: drag by the handle, or use the arrows — the same save -->
+    <ol class="pcs__list" cdkDropList [cdkDropListDisabled]="!canDrag() || busy()" (cdkDropListDropped)="dropped($event)">
       @for (c of items(); track c.id; let i = $index; let first = $first; let last = $last) {
-        <li class="pcs__item" [class.pcs__item--inactive]="!c.isActive">
+        <li class="pcs__item" [class.pcs__item--inactive]="!c.isActive" cdkDrag [cdkDragDisabled]="!canDrag() || busy()">
+          @if (canDrag()) {
+            <span class="pcs__grip" cdkDragHandle aria-hidden="true" title="Drag to reorder"><i class="bi bi-grip-vertical"></i></span>
+          }
           <span class="pcs__order" aria-hidden="true">{{ i + 1 }}</span>
 
           <div class="pcs__body">

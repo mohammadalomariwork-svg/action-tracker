@@ -246,4 +246,35 @@ describe('ProjectClassificationsSectionComponent (WO-2026-11 P-1)', () => {
     expect(isShownHere(refusal)).withContext('the error interceptor stays silent').toBeTrue();
     expect(el.querySelector<HTMLButtonElement>('#pcsDelete-b')!.disabled).toBeTrue();
   });
+
+  // ── WO-2026-15 DB-3: drag handles beside the arrows, the same save ─────────
+
+  it('a dragged classification is saved with the full new order, as the arrows save it', async () => {
+    const el = await render([capital, research, retired]);
+    expect(el.querySelectorAll('.pcs__grip').length).toBe(3);
+    expect(el.querySelector('.pcs__list.cdk-drop-list-disabled')).toBeNull();
+    svc.reorder.and.returnValue(of({ success: true, data: [retired, capital, research] } as any));
+
+    fixture.componentInstance.dropped({ previousIndex: 2, currentIndex: 0 } as never);
+    fixture.detectChanges();
+
+    expect(svc.reorder).toHaveBeenCalledOnceWith('ws-1', ['d', 'a', 'b']);
+    expect(names(el)).toEqual(['Retired', 'Capital works', 'Research']);
+    fixture.componentInstance.dropped({ previousIndex: 1, currentIndex: 1 } as never);
+    expect(svc.reorder).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no handle and drags nothing without Workspaces.Edit, or for someone who does not manage the settings', async () => {
+    let el = await render([capital, research], ['Workspaces.View']);
+    expect(el.querySelector('.pcs__grip')).toBeNull();
+    expect(el.querySelector('.pcs__list.cdk-drop-list-disabled')).not.toBeNull();
+
+    TestBed.resetTestingModule();
+    svc = jasmine.createSpyObj<ProjectClassificationService>('ProjectClassificationService', ['list', 'create', 'update', 'reorder', 'delete']);
+    el = await render([capital, research]);
+    fixture.componentRef.setInput('canManage', false);
+    fixture.detectChanges();
+    expect(el.querySelector('.pcs__grip')).toBeNull();
+    expect(el.querySelector('.pcs__list.cdk-drop-list-disabled')).not.toBeNull();
+  });
 });

@@ -514,9 +514,13 @@
       }
 
       @if (workspace.strategicProjectApprovers.length > 0) {
-        <ol class="ws-chain">
+        <!-- WO-2026-15 DB-3: drag by the handle, or use the arrows — the same save -->
+        <ol class="ws-chain" cdkDropList [cdkDropListDisabled]="!canManage || isReorderingApprovers" (cdkDropListDropped)="onApproverDropped($event)">
           @for (a of workspace.strategicProjectApprovers; track a.userId; let i = $index) {
-            <li class="ws-chain__item">
+            <li class="ws-chain__item" cdkDrag [cdkDragDisabled]="!canManage || isReorderingApprovers">
+              @if (canManage) {
+                <span class="ws-chain__grip" cdkDragHandle aria-hidden="true" title="Drag to reorder"><i class="bi bi-grip-vertical"></i></span>
+              }
               <span class="ws-chain__level">{{ a.order }}</span>
               <div class="ws-person-avatar">{{ a.userName.charAt(0).toUpperCase() || '?' }}</div>
               <div class="ws-person-info">

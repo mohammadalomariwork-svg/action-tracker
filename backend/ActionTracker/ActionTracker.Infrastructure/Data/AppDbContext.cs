@@ -199,6 +199,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
     public DbSet<DashboardWidgetAudience>  DashboardWidgetAudiences  => Set<DashboardWidgetAudience>();
     public DbSet<DashboardWorkspace>       DashboardWorkspaces       => Set<DashboardWorkspace>();
     public DbSet<DashboardWidgetWorkspace> DashboardWidgetWorkspaces => Set<DashboardWidgetWorkspace>();
+    public DbSet<DashboardUserLayout>      DashboardUserLayouts      => Set<DashboardUserLayout>();   // WO-2026-15 DB-3
     public DbSet<UserGroup>                UserGroups                => Set<UserGroup>();
     public DbSet<UserGroupMember>          UserGroupMembers          => Set<UserGroupMember>();
 

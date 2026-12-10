@@ -1,3 +1,4 @@
+import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -32,7 +33,7 @@ type AddResult<T> = { failed?: boolean; data?: T; user: UserDropdownItem; reason
 @Component({
   selector: 'app-workspace-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, BreadcrumbComponent, HasPermissionDirective,
+  imports: [CommonModule, FormsModule, RouterLink, BreadcrumbComponent, HasPermissionDirective, CdkDropList, CdkDrag, CdkDragHandle,
             ProjectClassificationsSectionComponent, HealthThresholdsSectionComponent, OfficeStaffSectionComponent,
             LinkedStrategiesSectionComponent],
   templateUrl: './workspace-settings.component.html',
@@ -585,6 +586,14 @@ export class WorkspaceSettingsComponent implements OnInit {
     const list = [...(this.workspace.strategicProjectApprovers ?? [])].sort((a, b) => a.order - b.order);
     if (index < 0 || index >= list.length - 1) return;
     [list[index], list[index + 1]] = [list[index + 1], list[index]];
+    this.persistApproverOrder(list);
+  }
+
+  /** WO-2026-15 DB-3: an approver dragged to another level — the same save as the arrows. */
+  onApproverDropped(event: CdkDragDrop<unknown>): void {
+    if (!this.workspace || !this.canManage || event.previousIndex === event.currentIndex) return;
+    const list = [...(this.workspace.strategicProjectApprovers ?? [])].sort((a, b) => a.order - b.order);
+    moveItemInArray(list, event.previousIndex, event.currentIndex);
     this.persistApproverOrder(list);
   }
 

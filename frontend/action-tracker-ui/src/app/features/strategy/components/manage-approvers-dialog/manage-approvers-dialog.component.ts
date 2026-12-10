@@ -11,6 +11,7 @@ import {
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -33,7 +34,7 @@ import { showErrorHere } from '../../../../core/http/server-reason';
 @Component({
   selector: 'app-manage-approvers-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, CdkDropList, CdkDrag, CdkDragHandle],
   templateUrl: './manage-approvers-dialog.component.html',
   styleUrl: './manage-approvers-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -124,6 +125,14 @@ export class ManageApproversDialogComponent implements OnInit {
     if (index >= arr.length - 1) return;
     const next = [...arr];
     [next[index + 1], next[index]] = [next[index], next[index + 1]];
+    this.chain.set(this.renumber(next));
+  }
+
+  /** WO-2026-15 DB-3: an approver dragged to another level — the same change as the arrows (saved by Save). */
+  dropped(event: CdkDragDrop<unknown>): void {
+    if (event.previousIndex === event.currentIndex) return;
+    const next = [...this.chain()];
+    moveItemInArray(next, event.previousIndex, event.currentIndex);
     this.chain.set(this.renumber(next));
   }
 

@@ -78,6 +78,31 @@ public class DashboardsController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// WO-2026-15 DB-3 (Q8): saves the caller's own order of the widgets of one of their dashboards — the standard ones
+    /// too — and answers the dashboard in that order (<c>ownOrder: true</c>). Only ids of widgets shown to the caller on
+    /// this dashboard count; any other id is ignored, never refused. Shown widgets left out follow in the standard
+    /// order; the standard order itself removes the saved one. Changes nothing of the dashboard and nothing for anyone
+    /// else. 404 as <c>GET /{id}</c>.
+    /// </summary>
+    [HttpPut("{id:guid}/my-layout")]
+    [Authorize(Policy = PermissionPolicies.DashboardView)]
+    [ProducesResponseType(typeof(ApiResponse<DashboardViewDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
+    public Task<IActionResult> SaveMyLayout(Guid id, [FromBody] DashboardMyLayoutDto dto, CancellationToken ct) =>
+        Run(async () => Ok(ApiResponse<DashboardViewDto>.Ok(await _viewer.SaveMyLayoutAsync(id, dto.WidgetIds!, ct))));
+
+    /// <summary>WO-2026-15 DB-3: "Reset to the standard order" — removes the caller's own order and answers the dashboard. 404 as <c>GET /{id}</c>.</summary>
+    [HttpDelete("{id:guid}/my-layout")]
+    [Authorize(Policy = PermissionPolicies.DashboardView)]
+    [ProducesResponseType(typeof(ApiResponse<DashboardViewDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
+    public Task<IActionResult> ResetMyLayout(Guid id, CancellationToken ct) =>
+        Run(async () => Ok(ApiResponse<DashboardViewDto>.Ok(await _viewer.ResetMyLayoutAsync(id, ct))));
+
     /// <summary>The widget catalogue for the dashboard builder: keys, categories, required permissions, default widths, settings.</summary>
     [HttpGet("widget-catalog")]
     [Authorize(Policy = PermissionPolicies.DashboardManagementView)]

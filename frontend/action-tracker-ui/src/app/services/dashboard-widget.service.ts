@@ -27,6 +27,19 @@ export class DashboardWidgetService {
     return this.http.get<ApiResponse<DashboardView[]>>(`${this.apiUrl}/mine`).pipe(map(r => r.data ?? []));
   }
 
+  /**
+   * WO-2026-15 DB-3: saves the caller's own order of a dashboard's widgets and answers the dashboard in it. Ids that
+   * are not widgets shown to the caller are ignored by the server; widgets left out follow in the standard order.
+   */
+  saveMyLayout(dashboardId: string, widgetIds: readonly string[]): Observable<DashboardView> {
+    return this.http.put<ApiResponse<DashboardView>>(`${this.apiUrl}/${dashboardId}/my-layout`, { widgetIds }).pipe(map(r => r.data));
+  }
+
+  /** WO-2026-15 DB-3: "Reset to the standard order" — removes the caller's own order and answers the dashboard. */
+  resetMyLayout(dashboardId: string): Observable<DashboardView> {
+    return this.http.delete<ApiResponse<DashboardView>>(`${this.apiUrl}/${dashboardId}/my-layout`).pipe(map(r => r.data));
+  }
+
   /** Every widget shown to the caller, each source computed once. */
   getDashboardData(dashboardId: string, options: DashboardDataOptions = {}): Observable<DashboardData> {
     return this.http.get<ApiResponse<DashboardData>>(`${this.apiUrl}/${dashboardId}/data`, { params: dataParams(options) })

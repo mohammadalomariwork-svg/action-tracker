@@ -9,6 +9,7 @@ import { OfficeStaffSectionComponent } from './office-staff-section/office-staff
 import { WorkspaceSettingsComponent } from './workspace-settings.component';
 import { LinkedStrategiesSectionComponent } from './linked-strategies-section/linked-strategies-section.component';
 import { st2 } from '../../../../shared/testing/st2-fixtures';
+import { db3 } from '../../../../shared/testing/db3-fixtures';
 
 /**
  * WO-2026-12 F-6 step 2: the page hands the two new sections the server's `canManageSettings` (never a client-side
@@ -118,5 +119,46 @@ describe('WorkspaceSettingsComponent — Linked strategies (WO-2026-15 ST-2)', (
     const put = [...requests].reverse().find(r => r.method === 'PUT' && r.url.endsWith(`/workspaces/${ws.id}`));
     expect(put).withContext('the workspace PUT').toBeDefined();
     expect(Object.keys(put!.body as object).filter(k => /strategicPlan/i.test(k))).toEqual([]);
+  });
+});
+
+/**
+ * WO-2026-15 DB-3 (Q9): the strategic project approver chain is dragged by a handle beside its arrows — the same save
+ * (PUT …/strategic-project-approvers/reorder with the whole order) — only for someone who manages the settings.
+ */
+describe('WorkspaceSettingsComponent — dragging the approver chain (WO-2026-15 DB-3)', () => {
+  function render(workspace: Workspace) {
+    const api = provideApi({ [`/workspaces/${workspace.id}`]: workspace, '/calendar': null }, { id: workspace.id });
+    TestBed.configureTestingModule({ imports: [WorkspaceSettingsComponent], providers: api.providers });
+    const fixture = TestBed.createComponent(WorkspaceSettingsComponent);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    return { fixture, host: fixture.nativeElement as HTMLElement, requests: api.requests };
+  }
+  const names = (host: HTMLElement) => [...host.querySelectorAll('.ws-chain .ws-person-name')].map(n => n.textContent!.trim());
+
+  it('saves a dragged approver with the whole new order, as the arrows do', () => {
+    const fx = db3();
+    const { fixture, host, requests } = render(fx.workspaceApproversManaged);
+    expect(host.querySelectorAll('.ws-chain .ws-chain__grip').length).toBe(3);
+    expect(host.querySelector('.ws-chain.cdk-drop-list-disabled')).toBeNull();
+
+    fixture.componentInstance.onApproverDropped({ previousIndex: 2, currentIndex: 0 } as never);
+    fixture.detectChanges();
+    const put = requests.filter(r => r.method === 'PUT' && r.url.endsWith('/strategic-project-approvers/reorder'));
+    expect(put.length).toBe(1);
+    expect(put[0].body).toEqual(fx.approversReorderBody);
+    expect(names(host)).toEqual(['Dana Third', 'Amna First', 'Badr Second']);
+
+    fixture.componentInstance.onApproverDropped({ previousIndex: 1, currentIndex: 1 } as never);
+    expect(requests.filter(r => r.method === 'PUT').length).withContext('dropped where it was').toBe(1);
+  });
+
+  it('shows no handle and saves nothing for someone who does not manage the settings', () => {
+    const { fixture, host, requests } = render(db3().workspaceApproversReadOnly);
+    expect(host.querySelector('.ws-chain__grip')).toBeNull();
+    expect(host.querySelector('.ws-chain.cdk-drop-list-disabled')).not.toBeNull();
+    fixture.componentInstance.onApproverDropped({ previousIndex: 2, currentIndex: 0 } as never);
+    expect(requests.filter(r => r.method === 'PUT').length).toBe(0);
   });
 });

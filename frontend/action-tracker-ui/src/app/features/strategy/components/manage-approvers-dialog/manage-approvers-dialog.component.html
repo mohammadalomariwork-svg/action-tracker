@@ -31,9 +31,11 @@
         <p>No approvers configured yet. Add the first approver below.</p>
       </div>
     } @else {
-      <ol class="ma-chain" aria-label="Approval chain">
+      <!-- WO-2026-15 DB-3: drag by the handle, or use the arrows — both change the chain Save sends -->
+      <ol class="ma-chain" aria-label="Approval chain" cdkDropList [cdkDropListDisabled]="submitting()" (cdkDropListDropped)="dropped($event)">
         @for (a of chain(); track a.userId; let i = $index) {
-          <li class="ma-chain-item">
+          <li class="ma-chain-item" cdkDrag cdkDragPreviewContainer="parent" [cdkDragDisabled]="submitting()">
+            <span class="ma-grip" cdkDragHandle aria-hidden="true" title="Drag to reorder"><i class="bi bi-grip-vertical"></i></span>
             <span class="ma-level-badge">L{{ i + 1 }}</span>
             <div class="ma-chain-body">
               <div class="ma-chain-name">{{ a.displayName }}</div>

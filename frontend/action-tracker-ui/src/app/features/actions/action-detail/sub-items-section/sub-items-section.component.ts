@@ -14,6 +14,7 @@ import { ActionItem, AssignableUser } from '../../../../core/models/action-item.
 import { ToastService } from '../../../../core/services/toast.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { PermissionStateService } from '../../../permissions/services/permission-state.service';
+import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { WorkspaceService } from '../../../workspaces/services/workspace.service';
 import { ProjectPeopleService } from '../../../../services/project-people.service';
 import { ActionItemSubItemService } from '../../../../services/action-item-sub-item.service';
@@ -68,7 +69,7 @@ const notBlank: ValidatorFn = (c: AbstractControl): ValidationErrors | null =>
   imports: [
     DatePipe, ReactiveFormsModule, HasPermissionDirective, ConfirmDialogComponent,
     WorkingDayHintComponent, WorkingDaysComponent, SubItemCountComponent, ActionUpdatesSectionComponent,
-    DocumentsSectionComponent,
+    DocumentsSectionComponent, CdkDropList, CdkDrag, CdkDragHandle,
   ],
   templateUrl: './sub-items-section.component.html',
   styleUrl: './sub-items-section.component.scss',
@@ -384,21 +385,40 @@ export class SubItemsSectionComponent {
 
   // ── Reorder ─────────────────────────────────────────────────────────────
   move(s: ActionItemSubItem, delta: -1 | 1): void {
+    const count = this.items().length;
+    const to = this.items().findIndex(i => i.id === s.id) + delta;
+    this.reorderTo(s, to, () => {
+      // Keep focus on the moved row; at the top / bottom use the other arrow.
+      const edge = (delta < 0 && to === 0) || (delta > 0 && to === count - 1);
+      const target = edge ? (delta < 0 ? `si-down-${s.id}` : `si-up-${s.id}`) : (delta < 0 ? `si-up-${s.id}` : `si-down-${s.id}`);
+      afterNextRender(() => this.focus(target), { injector: this.injector });
+    });
+  }
+
+  /** WO-2026-15 DB-3: the handle and dragging follow what the arrows follow. */
+  canReorder(): boolean {
+    return this.acceptsChanges() && this.canWorkItem() && this.permState.hasPermission('ActionItems', 'Edit');
+  }
+
+  /** WO-2026-15 DB-3: a sub-item dragged to another place — the same save as the arrows. */
+  dropped(event: CdkDragDrop<unknown>): void {
+    const s = this.items()[event.previousIndex];
+    if (s && event.previousIndex !== event.currentIndex) this.reorderTo(s, event.currentIndex);
+  }
+
+  /** Moves `s` to place `to` and saves the whole order (one request); `after` runs once it is saved. */
+  private reorderTo(s: ActionItemSubItem, to: number, after?: () => void): void {
     const ids = this.items().map(i => i.id);
     const from = ids.indexOf(s.id);
-    const to = from + delta;
-    if (from < 0 || to < 0 || to >= ids.length) return;
-    [ids[from], ids[to]] = [ids[to], ids[from]];
+    if (from < 0 || to < 0 || to >= ids.length || from === to) return;
+    moveItemInArray(ids, from, to);
 
     this.busyId.set(s.id);
     this.service.reorder(this.actionItem().id, ids).subscribe({
       next: r => {
         this.busyId.set(null);
         if (r?.data) this.list.set(r.data);
-        // Keep focus on the moved row; at the top / bottom use the other arrow.
-        const edge = (delta < 0 && to === 0) || (delta > 0 && to === ids.length - 1);
-        const target = edge ? (delta < 0 ? `si-down-${s.id}` : `si-up-${s.id}`) : (delta < 0 ? `si-up-${s.id}` : `si-down-${s.id}`);
-        afterNextRender(() => this.focus(target), { injector: this.injector });
+        after?.();
       },
       error: (err: HttpErrorResponse) => {
         this.busyId.set(null);

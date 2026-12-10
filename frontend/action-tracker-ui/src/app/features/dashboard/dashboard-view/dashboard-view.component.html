@@ -25,10 +25,19 @@
         <i class="bi bi-calendar-range" aria-hidden="true"></i> Open roadmap
       </button>
     }
-    <button type="button" id="dash-print" class="btn btn-sm btn-outline-secondary" (click)="print()"
-            aria-keyshortcuts="Control+P Meta+P">
-      <i class="bi bi-printer" aria-hidden="true"></i> Print
-    </button>
+    @if (!arranging()) {
+      <!-- WO-2026-15 DB-3: each user's own order of the widgets -->
+      @if (canArrange()) {
+        <button *appHasPermission="'Dashboard'; action: 'View'" type="button" id="dash-arrange" class="btn btn-sm btn-outline-secondary"
+                (click)="startArranging()" title="Put the widgets in your own order">
+          <i class="bi bi-arrows-move" aria-hidden="true"></i> Arrange
+        </button>
+      }
+      <button type="button" id="dash-print" class="btn btn-sm btn-outline-secondary" (click)="print()"
+              aria-keyshortcuts="Control+P Meta+P">
+        <i class="bi bi-printer" aria-hidden="true"></i> Print
+      </button>
+    }
   }
   <app-new-action-button />
   @if (tabs().length > 0) {
@@ -145,8 +154,41 @@
         @if (pickerAbove()) {
           <app-dashboard-picker [context]="context()!" [workspaces]="workspaces()" [inline]="true" (workspace)="setWorkspace($event)" />
         }
-        <app-dashboard-body [widgets]="dashboard()!.widgets" [dashboardId]="dashboard()!.id" [states]="states()" [notes]="notes()"
-                            [workspaceFilterShown]="workspaceFilterShown()" (drill)="openDrill($event)" (retry)="retry($event)" />
+        <!-- WO-2026-15 DB-3: arranging — saved once on Done -->
+        @if (arranging()) {
+          <section class="dash-arrange" aria-labelledby="dash-arrange-title">
+            <div class="dash-arrange__text">
+              <h2 class="dash-arrange__title" id="dash-arrange-title" tabindex="-1">Arrange this dashboard</h2>
+              <p class="dash-arrange__hint">
+                Drag a widget by its handle, or use its Move earlier and Move later buttons. The order is yours alone:
+                nothing else on the dashboard changes, for you or anyone else.
+              </p>
+            </div>
+            <div class="dash-arrange__tools">
+              @if (dashboard()!.ownOrder) {
+                <button type="button" id="dash-arrange-reset" class="btn btn-sm btn-outline-secondary" [disabled]="layoutBusy()" (click)="resetLayout()">
+                  <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Reset to the standard order
+                </button>
+              }
+              <button type="button" id="dash-arrange-cancel" class="btn btn-sm btn-outline-secondary" [disabled]="layoutBusy()" (click)="cancelArranging()">
+                Cancel
+              </button>
+              <button type="button" id="dash-arrange-done" class="btn btn-sm btn-primary" [disabled]="layoutBusy()" (click)="doneArranging()">
+                @if (layoutBusy()) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> }
+                Done
+              </button>
+            </div>
+            @if (layoutError(); as e) {
+              <p class="dash-arrange__error" id="dash-arrange-error" role="alert">
+                <i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ e }}
+              </p>
+            }
+            <p class="visually-hidden" aria-live="polite">{{ arrangeStatus() }}</p>
+          </section>
+        }
+        <app-dashboard-body [widgets]="bodyWidgets()" [dashboardId]="dashboard()!.id" [states]="states()" [notes]="notes()"
+                            [workspaceFilterShown]="workspaceFilterShown()" [arranging]="arranging()" (moved)="arranged($event)"
+                            (drill)="openDrill($event)" (retry)="retry($event)" />
       }
     }
   }

@@ -60,10 +60,12 @@
     @if (l.items.length === 0) {
       <p class="si-muted si-empty">No sub-items yet.</p>
     } @else {
-      <ol class="si-list" aria-label="Sub-items">
+      <!-- WO-2026-15 DB-3: drag by the handle beside the arrows — the same save -->
+      <ol class="si-list" aria-label="Sub-items" cdkDropList [cdkDropListDisabled]="!canReorder() || busyId() !== null"
+          (cdkDropListDropped)="dropped($event)">
         @for (s of l.items; track s.id; let first = $first; let last = $last) {
           <li class="si-row" [class.si-row--done]="s.isDone" [class.si-row--outside]="s.isOutsideParentDates"
-              [attr.aria-busy]="busyId() === s.id">
+              [attr.aria-busy]="busyId() === s.id" cdkDrag [cdkDragDisabled]="!canReorder() || busyId() !== null">
             <div class="si-row__check">
               <input type="checkbox" class="form-check-input" [id]="'si-done-' + s.id"
                      [checked]="s.isDone" [disabled]="!canTick(s) || busyId() === s.id"
@@ -112,6 +114,7 @@
             </div>
             @if (acceptsChanges() && canWorkItem()) {
               <div *appHasPermission="'ActionItems'; action: 'Edit'" class="si-row__actions">
+                <span class="si-grip" cdkDragHandle aria-hidden="true" title="Drag to reorder"><i class="bi bi-grip-vertical"></i></span>
                 <button type="button" class="btn btn-sm si-icon-btn" [id]="'si-up-' + s.id"
                         [disabled]="first || busyId() === s.id" (click)="move(s, -1)"
                         [attr.aria-label]="'Move ' + s.title + ' up'" title="Move up">

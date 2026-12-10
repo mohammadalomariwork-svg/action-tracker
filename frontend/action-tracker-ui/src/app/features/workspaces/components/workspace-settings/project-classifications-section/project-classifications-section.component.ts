@@ -1,3 +1,4 @@
+import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild,
 } from '@angular/core';
@@ -6,6 +7,7 @@ import { ProjectClassification, PROJECT_CLASSIFICATION_MAX_LENGTH } from '../../
 import { ProjectClassificationService } from '../../../../../services/project-classification.service';
 import { ConfirmDialogComponent } from '../../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { HasPermissionDirective } from '../../../../../shared';
+import { PermissionStateService } from '../../../../permissions/services/permission-state.service';
 import {
   classificationNameProblem, cleanClassificationName, duplicateClassificationProblem,
 } from '../../../../../shared/utils/project-classification-rules.util';
@@ -26,13 +28,14 @@ import { showErrorHere } from '../../../../../core/http/server-reason';
   selector: 'app-project-classifications-section',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConfirmDialogComponent, HasPermissionDirective],
+  imports: [ConfirmDialogComponent, HasPermissionDirective, CdkDropList, CdkDrag, CdkDragHandle],
   templateUrl: './project-classifications-section.component.html',
   styleUrl: './project-classifications-section.component.scss',
 })
 export class ProjectClassificationsSectionComponent {
   private readonly service = inject(ProjectClassificationService);
   private readonly injector = inject(Injector);
+  private readonly permissions = inject(PermissionStateService);
 
   readonly workspaceId = input.required<string>();
   /** WO-2026-11 P-2b: this workspace's admins or an Admin (`canManageSettings`); `Workspaces.Edit` on top. */
@@ -227,14 +230,37 @@ export class ProjectClassificationsSectionComponent {
   // ── Reorder ───────────────────────────────────────────────────────────────
 
   move(c: ProjectClassification, direction: -1 | 1): void {
+    const list = this.items();
+    const to = list.findIndex(x => x.id === c.id) + direction;
+    this.reorderTo(c, to, () => {
+      // Keep focus on the arrow that was used; at the end of the list use the other one.
+      const atEdge = (direction === -1 && to === 0) || (direction === 1 && to === list.length - 1);
+      const same = direction === -1 ? 'pcsUp' : 'pcsDown';
+      const other = direction === -1 ? 'pcsDown' : 'pcsUp';
+      this.focus(`${atEdge ? other : same}-${c.id}`);
+    });
+  }
+
+  /** WO-2026-15 DB-3: the handle shows, and a row can be dragged, where the arrows can be used. */
+  canDrag(): boolean {
+    return this.canManage() && this.renamingId() === null && this.permissions.hasPermission('Workspaces', 'Edit');
+  }
+
+  /** WO-2026-15 DB-3: a classification dragged to another place — the same save as the arrows. */
+  dropped(event: CdkDragDrop<unknown>): void {
+    const c = this.items()[event.previousIndex];
+    if (c && event.previousIndex !== event.currentIndex) this.reorderTo(c, event.currentIndex);
+  }
+
+  /** Moves `c` to place `to` and saves the whole order (one request); `after` runs once it is saved. */
+  private reorderTo(c: ProjectClassification, to: number, after?: () => void): void {
     if (this.busy()) return;
     const list = this.items();
     const from = list.findIndex(x => x.id === c.id);
-    const to = from + direction;
-    if (from < 0 || to < 0 || to >= list.length) return;
+    if (from < 0 || to < 0 || to >= list.length || from === to) return;
 
     const ids = list.map(x => x.id);
-    [ids[from], ids[to]] = [ids[to], ids[from]];
+    moveItemInArray(ids, from, to);
     this.busy.set(true);
     this.actionError.set(null);
     this.service.reorder(this.workspaceId(), ids).subscribe({
@@ -242,11 +268,7 @@ export class ProjectClassificationsSectionComponent {
         this.busy.set(false);
         this.items.set(res.data ?? list);
         this.announce(`"${c.name}" moved to position ${to + 1} of ${list.length}.`);
-        // Keep focus on the arrow that was used; at the end of the list use the other one.
-        const atEdge = (direction === -1 && to === 0) || (direction === 1 && to === list.length - 1);
-        const same = direction === -1 ? 'pcsUp' : 'pcsDown';
-        const other = direction === -1 ? 'pcsDown' : 'pcsUp';
-        this.focus(`${atEdge ? other : same}-${c.id}`);
+        after?.();
       },
       error: (err: HttpErrorResponse) => {
         this.busy.set(false);

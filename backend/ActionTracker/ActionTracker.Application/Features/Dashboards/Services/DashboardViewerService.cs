@@ -4,6 +4,7 @@ using ActionTracker.Application.Features.Dashboards.Interfaces;
 using ActionTracker.Application.Features.Dashboards.Widgets;
 using ActionTracker.Application.Helpers;
 using ActionTracker.Application.Permissions.Services;
+using ActionTracker.Domain.Entities;
 using ActionTracker.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -104,17 +105,22 @@ public sealed class DashboardViewerService : IDashboardViewerService
     {
         var viewer = await LoadRequestViewerAsync(ct);
         if (viewer is null) return new List<DashboardViewDto>();
-        return await GetDashboardsForAsync(viewer, await GrantedAsync(viewer.UserId), ct);
+        return await DashboardsForAsync(viewer, await GrantedAsync(viewer.UserId), ownOrder: true, ct);
     }
 
     /// <inheritdoc />
-    public async Task<List<DashboardViewDto>> GetDashboardsForAsync(
-        DashboardViewer viewer, IReadOnlySet<string> granted, CancellationToken ct = default)
+    /// <remarks>WO-2026-15 DB-3: in the standard order — the builder's preview lays out the draft, not a person's own order.</remarks>
+    public Task<List<DashboardViewDto>> GetDashboardsForAsync(
+        DashboardViewer viewer, IReadOnlySet<string> granted, CancellationToken ct = default) =>
+        DashboardsForAsync(viewer, granted, ownOrder: false, ct);
+
+    private async Task<List<DashboardViewDto>> DashboardsForAsync(
+        DashboardViewer viewer, IReadOnlySet<string> granted, bool ownOrder, CancellationToken ct)
     {
         // Each dashboard once, however many assignments reach the viewer.
         var assigned = BestRanked(await MatchingAssignmentsAsync(viewer, null, ct));
 
-        return (await ResolveManyAsync(viewer, assigned, granted, ct))
+        return (await ResolveManyAsync(viewer, assigned, granted, ct, ownOrder: ownOrder))
             .Select(r => r.Dashboard)
             .OrderBy(d => DashboardAudience.Rank(d.AssignedVia))
             .ThenBy(d => d.SortOrder)
@@ -132,15 +138,18 @@ public sealed class DashboardViewerService : IDashboardViewerService
         Guid Id, string WidgetKey, string? Title, int SortOrder, int ColSpan, string ConfigJson,
         WidgetDefinition Definition, bool HasPermission);
 
-    private sealed record Resolved(DashboardViewer Viewer, DashboardViewDto Dashboard, IReadOnlyList<Candidate> Candidates);
+    /// <param name="Candidates">In the order they are drawn: the caller's own when they saved one (WO-2026-15 DB-3), else the standard order.</param>
+    /// <param name="StandardShownIds">The ids of the widgets shown to the caller (permission held), in the standard order.</param>
+    private sealed record Resolved(
+        DashboardViewer Viewer, DashboardViewDto Dashboard, IReadOnlyList<Candidate> Candidates, IReadOnlyList<Guid> StandardShownIds);
 
-    /// <summary>The dashboard and the widgets shown to the caller; 404 when it is not one of theirs.</summary>
+    /// <summary>The dashboard and the widgets shown to the caller, in their own order; 404 when it is not one of theirs.</summary>
     private async Task<Resolved> ResolveAsync(Guid dashboardId, CancellationToken ct)
     {
         var viewer = await LoadRequestViewerAsync(ct) ?? throw new KeyNotFoundException(NotFound);
 
         var assigned = BestRanked(await MatchingAssignmentsAsync(viewer, dashboardId, ct));
-        return (await ResolveManyAsync(viewer, assigned, await GrantedAsync(viewer.UserId), ct)).SingleOrDefault()
+        return (await ResolveManyAsync(viewer, assigned, await GrantedAsync(viewer.UserId), ct, ownOrder: true)).SingleOrDefault()
                ?? throw new KeyNotFoundException(NotFound);
     }
 
@@ -156,9 +165,13 @@ public sealed class DashboardViewerService : IDashboardViewerService
     /// WO-2026-12 F-8: also work out each dashboard's context settings, its drill targets limited to the dashboards the
     /// viewer has with at least one widget for them (false only for that inner look-up).
     /// </param>
+    /// <param name="ownOrder">
+    /// WO-2026-15 DB-3: draw each dashboard's widgets in the order the viewer saved (they must be the request user) —
+    /// applied after every visibility rule, so it decides the order only. False = the standard order.
+    /// </param>
     private async Task<List<Resolved>> ResolveManyAsync(
         DashboardViewer viewer, IReadOnlyDictionary<Guid, DashboardTargetType> assigned, IReadOnlySet<string> granted, CancellationToken ct,
-        bool withTargets = true)
+        bool withTargets = true, bool ownOrder = false)
     {
         var ids = assigned.Keys.ToList();
         var dashboards = ids.Count == 0 ? new() : await _db.Dashboards.AsNoTracking()   // query filter: not deleted
@@ -195,9 +208,20 @@ public sealed class DashboardViewerService : IDashboardViewerService
                 x.Row.Id, x.Row.WidgetKey, x.Row.Title, x.Row.SortOrder, x.Row.ColSpan, x.Row.ConfigJson,
                 x.Definition!, granted.Contains(x.Definition!.RequiredPermission)));
 
+        // WO-2026-15 DB-3: the viewer's own orders, read only for the request user (the rows are theirs alone).
+        var saved = ownOrder && viewer.UserId == _db.CurrentUserId
+            ? (await _db.DashboardUserLayouts.AsNoTracking()
+                    .Where(l => l.UserId == viewer.UserId && ids.Contains(l.DashboardId))
+                    .Select(l => new { l.DashboardId, l.OrderJson })
+                    .ToListAsync(ct))
+                .ToDictionary(l => l.DashboardId, l => DashboardUserLayoutRules.Parse(l.OrderJson))
+            : new Dictionary<Guid, IReadOnlyList<Guid>>();
+
         var resolved = dashboards.Select(dashboard =>
         {
-            var own = candidates[dashboard.Id].ToList();
+            var standard = candidates[dashboard.Id].ToList();
+            var hasOwn = saved.TryGetValue(dashboard.Id, out var order);
+            var own = hasOwn ? DashboardUserLayoutRules.Order(standard, c => c.Id, order) : standard;
             return new Resolved(viewer, new DashboardViewDto
             {
                 Id = dashboard.Id, Name = dashboard.Name, Description = dashboard.Description,
@@ -205,7 +229,8 @@ public sealed class DashboardViewerService : IDashboardViewerService
                 AssignedVia = assigned[dashboard.Id],
                 Widgets = own.Where(c => c.HasPermission).Select(View).ToList(),
                 Context = dashboard.Context.IsDefault ? null : dashboard.Context,
-            }, own);
+                OwnOrder = hasOwn ? true : null,
+            }, own, standard.Where(c => c.HasPermission).Select(c => c.Id).ToList());
         }).ToList();
 
         if (withTargets) await LimitDrillTargetsAsync(viewer, granted, resolved, ct);
@@ -266,6 +291,64 @@ public sealed class DashboardViewerService : IDashboardViewerService
 
     public async Task<DashboardViewDto> GetAsync(Guid dashboardId, CancellationToken ct = default) =>
         (await ResolveAsync(dashboardId, ct)).Dashboard;
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // WO-2026-15 DB-3: the caller's own widget order
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /// <inheritdoc />
+    public async Task<DashboardViewDto> SaveMyLayoutAsync(Guid dashboardId, IReadOnlyList<Guid> widgetIds, CancellationToken ct = default)
+    {
+        var resolved = await ResolveAsync(dashboardId, ct);   // 404 when it is not one of theirs
+        // Only the widgets shown to them on this dashboard: any other id — hidden, of another dashboard, made up — is dropped.
+        var store = DashboardUserLayoutRules.ToStore(resolved.StandardShownIds, widgetIds);
+        await WriteLayoutAsync(dashboardId, resolved.Viewer.UserId, store, ct);
+        return (await ResolveAsync(dashboardId, ct)).Dashboard;
+    }
+
+    /// <inheritdoc />
+    public async Task<DashboardViewDto> ResetMyLayoutAsync(Guid dashboardId, CancellationToken ct = default)
+    {
+        var resolved = await ResolveAsync(dashboardId, ct);
+        if (resolved.Dashboard.OwnOrder is null) return resolved.Dashboard;
+        await WriteLayoutAsync(dashboardId, resolved.Viewer.UserId, null, ct);
+        return (await ResolveAsync(dashboardId, ct)).Dashboard;
+    }
+
+    /// <summary>Stores the order (null = removes it). Two saves of the same user at once: the last one wins.</summary>
+    private async Task WriteLayoutAsync(Guid dashboardId, string userId, IReadOnlyList<Guid>? order, CancellationToken ct)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            var row = await _db.DashboardUserLayouts.FirstOrDefaultAsync(l => l.DashboardId == dashboardId && l.UserId == userId, ct);
+            if (order is null)
+            {
+                if (row is null) return;
+                _db.DashboardUserLayouts.Remove(row);
+            }
+            else
+            {
+                if (row is null)
+                {
+                    row = new DashboardUserLayout { DashboardId = dashboardId, UserId = userId };
+                    _db.DashboardUserLayouts.Add(row);
+                }
+                row.OrderJson = DashboardUserLayoutRules.Serialize(order);
+                row.UpdatedAt = DateTime.UtcNow;
+            }
+
+            try
+            {
+                await _db.SaveChangesAsync(ct);
+                return;
+            }
+            catch (DbUpdateException) when (attempt == 0)
+            {
+                // Another request of theirs inserted or removed the row in between: forget this attempt, read it again.
+                _db.DashboardUserLayouts.Entry(row).State = EntityState.Detached;
+            }
+        }
+    }
 
     /// <inheritdoc />
     public async Task<DashboardContextSetup?> GetContextSetupAsync(Guid dashboardId, CancellationToken ct = default)

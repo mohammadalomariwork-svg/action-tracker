@@ -103,7 +103,7 @@
 
 .ma-chain-item {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto auto 1fr auto;   // WO-2026-15 DB-3: the drag handle first
   gap: 0.75rem;
   align-items: center;
   padding: 0.65rem 0.85rem;
@@ -266,4 +266,24 @@
   color: var(--err);
   border-radius: 8px;
   font-size: 0.85rem;
+}
+
+// ── WO-2026-15 DB-3: the chain is dragged by its handle ───
+.ma-grip {
+  color: var(--t2);
+  cursor: grab;
+  touch-action: none;
+}
+
+.ma-chain-item.cdk-drag-preview {
+  box-shadow: var(--sh-drop);
+}
+
+.ma-chain-item.cdk-drag-placeholder {
+  opacity: 0.4;
+}
+
+.cdk-drag-animating,
+.ma-chain.cdk-drop-list-dragging .ma-chain-item:not(.cdk-drag-placeholder) {
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
 }

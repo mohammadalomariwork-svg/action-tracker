@@ -11,6 +11,8 @@ import { Subscription } from 'rxjs';
 import { showErrorHere } from '../../../core/http/server-reason';
 import { AuthUser } from '../../../core/models/auth.models';
 import { AuthService } from '../../../core/services/auth.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import {
   DashboardContextValues, DashboardData, DashboardDataOptions, DashboardView, DashboardViewWidget, WidgetState,
 } from '../../../models/dashboard-widget.model';
@@ -21,6 +23,7 @@ import { NewActionButtonComponent } from '../new-action/new-action-button.compon
 import { NewActionDrawerComponent } from '../new-action/new-action-drawer.component';
 import { NewActionLauncher } from '../new-action/new-action-launcher';
 import { DashTabsComponent } from '../shared/dash-tabs.component';
+import { movedSentence } from '../shared/arrange.util';
 import { dashboardIcon } from '../shared/dashboard-icon';
 import { DrilldownPanelComponent } from '../shared/drilldown-panel.component';
 import { DrilldownRequest, WidgetDrill } from '../shared/drilldown.model';
@@ -29,7 +32,7 @@ import {
   AddressChange, DashboardAddress, addressParams, dashboardBreadcrumb, namesWorkspace, rawParams, readAddress, sameParams, usesContext,
   withDepartment, withFilter, withProject, withWorkspace,
 } from './dashboard-address';
-import { DashboardBodyComponent } from './dashboard-body.component';
+import { ArrangeMove, DashboardBodyComponent } from './dashboard-body.component';
 import { DashboardFilterBarComponent } from './dashboard-filter-bar.component';
 import { DashboardNavigator } from './dashboard-navigator';
 import { DashboardPickerComponent, pickerKind } from './dashboard-picker.component';
@@ -68,6 +71,12 @@ function greeting(): string {
  * (`DashboardWorkspaceMemory`) and comes back when the dashboard is opened without one in its address; a workspace the
  * answer does not offer — unknown or hidden alike — is left out and forgotten. While the page offers a workspace, a
  * widget that does not follow it says so.
+ *
+ * WO-2026-15 DB-3 (Q8): Arrange lets the user put the widgets in their own order — dragged by a handle, or with Move
+ * earlier / Move later — drawn in rows as they will be (`dashboardRows`), with the widgets' clicks off. Done saves once
+ * (PUT …/my-layout), Cancel puts the order back, "Reset to the standard order" removes the user's own (DELETE). The
+ * order is the server's answer, as everything else on the page; a new order loads no data again (the data are by
+ * widget, not by place). Leaving the dashboard while arranging saves nothing. Not in the builder's preview or in print.
  */
 @Component({
   selector: 'app-dashboard-view',
@@ -76,6 +85,7 @@ function greeting(): string {
   imports: [
     DatePipe, FormsModule, NgTemplateOutlet, RouterLink, BreadcrumbComponent, PageHeaderComponent, DashTabsComponent, DrilldownPanelComponent,
     NewActionButtonComponent, NewActionDrawerComponent, DashboardBodyComponent, DashboardFilterBarComponent, DashboardPickerComponent,
+    HasPermissionDirective,
   ],
   providers: [NewActionLauncher, DashboardNavigator, DashboardPrint],
   templateUrl: './dashboard-view.component.html',
@@ -91,6 +101,7 @@ export class DashboardViewComponent {
   readonly navigator          = inject(DashboardNavigator);
   private readonly printer    = inject(DashboardPrint);
   private readonly memory     = inject(DashboardWorkspaceMemory);
+  private readonly toast      = inject(ToastService);
 
   // ── Which dashboard ───────────────────────────────────
   private readonly address = toSignal(this.route.paramMap, { requireSync: true });
@@ -181,11 +192,14 @@ export class DashboardViewComponent {
   private readonly retrying = signal<ReadonlySet<string>>(new Set());
   private request: Subscription | null = null;
 
-  /** What the data is loaded for; a change loads it again. */
+  /**
+   * What the data is loaded for; a change loads it again. The widgets by id, not by place (WO-2026-15 DB-3): the data are
+   * by widget, so a new order of the same widgets loads nothing again.
+   */
   private readonly wanted = computed(() => {
     const dashboard = this.dashboard();
     return dashboard?.widgets.length
-      ? JSON.stringify([dashboard.id, this.options(), dashboard.widgets.map(w => w.id)])
+      ? JSON.stringify([dashboard.id, this.options(), dashboard.widgets.map(w => w.id).sort()])
       : null;
   });
 
@@ -242,6 +256,30 @@ export class DashboardViewComponent {
       facts.push({ label: 'Period', value: label === days ? days : `${label} (${days})` });
     }
     return facts;
+  });
+
+  // ── Arranging (WO-2026-15 DB-3) ───────────────────────
+  /** The order being arranged (widget ids); null = not arranging. Another dashboard ends it, saving nothing. */
+  private readonly arrangeOrder = linkedSignal<string | undefined, readonly string[] | null>({
+    source: () => this.dashboard()?.id, computation: () => null,
+  });
+  readonly arranging     = computed(() => this.arrangeOrder() !== null);
+  readonly layoutBusy    = signal(false);
+  readonly layoutError   = signal<string | null>(null);
+  /** The arrange bar's live region: "Moved … to position n of m." */
+  readonly arrangeStatus = signal('');
+
+  /** Something to arrange: the widgets are drawn and there are two or more. */
+  readonly canArrange = computed(() =>
+    this.page() === 'dashboard' && this.dashboard()!.widgets.length > 1 && !this.failure() && !this.pickerInPlace());
+
+  /** The widgets as drawn: in the order being arranged while arranging. */
+  readonly bodyWidgets = computed<readonly DashboardViewWidget[]>(() => {
+    const widgets = this.dashboard()?.widgets ?? [];
+    const order = this.arrangeOrder();
+    if (!order) return widgets;
+    const byId = new Map(widgets.map(w => [w.id, w]));
+    return order.map(id => byId.get(id)).filter((w): w is DashboardViewWidget => !!w);
   });
 
   /** A tab was just chosen (the effect below returns the focus to it). */
@@ -396,6 +434,70 @@ export class DashboardViewComponent {
         },
         error: err => { showErrorHere(err); done(); },
       });
+  }
+
+  // ── Arranging (WO-2026-15 DB-3) ───────────────────────
+  startArranging(): void {
+    const dashboard = this.dashboard();
+    if (!dashboard) return;
+    this.arrangeOrder.set(dashboard.widgets.map(w => w.id));
+    this.layoutError.set(null);
+    this.arrangeStatus.set('');
+    this.focusLater('#dash-arrange-title');
+  }
+
+  /** A widget dropped elsewhere or moved by a button: drawn at once, said in the live region. */
+  arranged(move: ArrangeMove): void {
+    this.arrangeOrder.set(move.order);
+    const widget = this.dashboard()?.widgets.find(w => w.id === move.movedId);
+    if (widget) this.arrangeStatus.set(movedSentence(widget.customTitle || widget.title, move.order.indexOf(move.movedId) + 1, move.order.length));
+  }
+
+  cancelArranging(): void {
+    this.arrangeOrder.set(null);
+    this.layoutError.set(null);
+    this.focusLater('#dash-arrange');
+  }
+
+  /** Done: one save when the order changed; the answer is the dashboard in the order the server keeps. */
+  doneArranging(): void {
+    const dashboard = this.dashboard();
+    const order = this.arrangeOrder();
+    if (!dashboard || !order) return;
+    if (order.join() === dashboard.widgets.map(w => w.id).join()) {
+      this.cancelArranging();
+      return;
+    }
+    this.saveLayout(this.api.saveMyLayout(dashboard.id, order), 'Your order of this dashboard is saved.');
+  }
+
+  /** "Reset to the standard order": removes the user's own order. */
+  resetLayout(): void {
+    const dashboard = this.dashboard();
+    if (dashboard) this.saveLayout(this.api.resetMyLayout(dashboard.id), 'This dashboard is back in its standard order.');
+  }
+
+  private saveLayout(request: ReturnType<DashboardWidgetService['saveMyLayout']>, done: string): void {
+    this.layoutBusy.set(true);
+    this.layoutError.set(null);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: saved => {
+        this.layoutBusy.set(false);
+        this.mine.update(list => list?.map(d => d.id === saved.id ? saved : d) ?? list);
+        this.arrangeOrder.set(null);
+        this.toast.success(done);
+        this.focusLater('#dash-arrange');
+      },
+      error: err => {
+        this.layoutBusy.set(false);
+        this.layoutError.set(showErrorHere(err) ?? 'Your order could not be saved. Try again.');
+        if (err?.status === 404) this.loadMine();   // not assigned any more
+      },
+    });
+  }
+
+  private focusLater(selector: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), { injector: this.injector });
   }
 
   // ── Drill-down ────────────────────────────────────────

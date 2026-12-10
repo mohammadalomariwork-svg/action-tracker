@@ -95,19 +95,25 @@
   <!-- ── As drawn ───────────────────────────────────────────── -->
   <section class="le-rows" aria-labelledby="le-rows-title">
     <h3 class="le-h" id="le-rows-title">As drawn</h3>
-    <p class="le-hint">The rows someone who sees every widget gets. A widget alone in a row fills it; two 2-wide widgets share one.</p>
+    <p class="le-hint">The rows someone who sees every widget gets. A widget alone in a row fills it; two 2-wide widgets share one.@if (editable()) { Drag a widget here to move it; the list's Move buttons do the same. }</p>
     @if (rows().length === 0) {
       <p class="le-note">Nothing is drawn yet.</p>
     } @else {
-      <ol class="le-grid" aria-label="Rows as drawn">
+      <!-- WO-2026-15 DB-3: each row is a drop list connected to the others; a drop changes the same draft order -->
+      <ol class="le-grid" aria-label="Rows as drawn" cdkDropListGroup>
         @for (row of rows(); track row.id; let r = $index) {
-          <li class="le-row">
+          <li class="le-row" cdkDropList cdkDropListOrientation="mixed" [cdkDropListData]="r" [cdkDropListDisabled]="!editable()"
+              (cdkDropListDropped)="droppedInRows($event)">
             <span class="visually-hidden">Row {{ r + 1 }}:</span>
             @for (b of row.items; track b.widget.uid) {
-              <span class="le-block" [style.flex-basis.%]="b.width * 100"
-                    [class.le-block--who]="b.widget.audience.length > 0">
-                <span class="le-block__title">{{ titleOf(b.widget) }}</span>
+              <span class="le-block" [style.flex-basis.%]="b.width * 100" cdkDrag [cdkDragData]="b.widget.uid" [cdkDragDisabled]="!editable()"
+                    [class.le-block--who]="b.widget.audience.length > 0" [class.le-block--drag]="editable()">
+                <span class="le-block__title">
+                  @if (editable()) { <i class="bi bi-grip-vertical le-block__grip" aria-hidden="true"></i> }
+                  {{ titleOf(b.widget) }}
+                </span>
                 <span class="le-block__width">{{ b.width === 1 ? 'whole row' : b.width > 0.6 ? 'two thirds' : b.width === 0.5 ? 'half' : 'a third' }}</span>
+                <span *cdkDragPlaceholder class="le-block le-block--placeholder" [style.flex-basis.%]="b.width * 100"></span>
               </span>
             }
           </li>

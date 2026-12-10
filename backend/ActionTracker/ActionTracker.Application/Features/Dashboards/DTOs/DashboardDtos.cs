@@ -35,6 +35,23 @@ public class DashboardViewDto : MyDashboardDto
     /// dashboard without them answers exactly as before.
     /// </summary>
     public DashboardContextSettingsDto? Context { get; set; }
+
+    /// <summary>
+    /// WO-2026-15 DB-3: true when <see cref="Widgets"/> are in the caller's own order (saved with
+    /// <c>PUT /api/dashboards/{id}/my-layout</c>); null — left out of the JSON — in the standard order, so a dashboard
+    /// nobody arranged answers exactly as before. Each widget's <c>sortOrder</c> stays the standard one.
+    /// </summary>
+    public bool? OwnOrder { get; set; }
+}
+
+/// <summary>
+/// WO-2026-15 DB-3: <c>PUT /api/dashboards/{id}/my-layout</c> — the caller's widget ids in the order they want. An id
+/// that is not a widget shown to them on this dashboard is ignored, never refused; the ones left out follow in the
+/// standard order.
+/// </summary>
+public class DashboardMyLayoutDto
+{
+    public List<Guid>? WidgetIds { get; set; }
 }
 
 /// <summary>

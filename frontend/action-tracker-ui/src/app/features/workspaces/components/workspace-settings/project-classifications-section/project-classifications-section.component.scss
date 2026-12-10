@@ -185,3 +185,24 @@
 
   .pcs__rename { flex-wrap: wrap; }
 }
+
+// ── WO-2026-15 DB-3: drag by the handle ───────────────────
+.pcs__grip {
+  flex-shrink: 0;
+  color: var(--t2);
+  cursor: grab;
+  touch-action: none;
+}
+
+.pcs__item.cdk-drag-preview {
+  box-shadow: var(--sh-drop);
+}
+
+.pcs__item.cdk-drag-placeholder {
+  opacity: 0.4;
+}
+
+.cdk-drag-animating,
+.pcs__list.cdk-drop-list-dragging .pcs__item:not(.cdk-drag-placeholder) {
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+}

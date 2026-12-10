@@ -22,6 +22,18 @@ public interface IDashboardViewerService
     Task<DashboardViewDto> GetAsync(Guid dashboardId, CancellationToken ct = default);
 
     /// <summary>
+    /// WO-2026-15 DB-3 (Q8): saves the caller's own widget order of one of their dashboards — system dashboards too —
+    /// and answers the dashboard as <see cref="GetAsync"/> then does. Only ids of widgets shown to the caller on it are
+    /// kept (any other is ignored, never refused, so nothing is revealed); the shown widgets left out follow in the
+    /// standard order; an order equal to the standard one removes the saved one. Changes nothing for anyone else and
+    /// nothing of the dashboard. 404 when the dashboard is not one of the caller's.
+    /// </summary>
+    Task<DashboardViewDto> SaveMyLayoutAsync(Guid dashboardId, IReadOnlyList<Guid> widgetIds, CancellationToken ct = default);
+
+    /// <summary>WO-2026-15 DB-3: "Reset to the standard order" — removes the caller's own order of the dashboard (if any) and answers it. 404 as <see cref="GetAsync"/>.</summary>
+    Task<DashboardViewDto> ResetMyLayoutAsync(Guid dashboardId, CancellationToken ct = default);
+
+    /// <summary>
     /// WO-2026-12 F-8: the dashboard's context settings and the scope it covers for the caller without a chosen workspace
     /// — null when the dashboard shows no filter-bar control and requires no parameter (then a data request answers as
     /// before). Checks nothing itself: call it only after <see cref="GetShownWidgetsAsync"/> for the same dashboard.

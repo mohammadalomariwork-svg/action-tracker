@@ -311,3 +311,24 @@
 
   > select { min-width: min(260px, 100%); }
 }
+
+// ── WO-2026-15 DB-3: the approver chain is dragged by its handle ──
+.ws-chain__grip {
+  flex-shrink: 0;
+  color: var(--t2);
+  cursor: grab;
+  touch-action: none;
+}
+
+.ws-chain__item.cdk-drag-preview {
+  box-shadow: var(--sh-drop);
+}
+
+.ws-chain__item.cdk-drag-placeholder {
+  opacity: 0.4;
+}
+
+.cdk-drag-animating,
+.ws-chain.cdk-drop-list-dragging .ws-chain__item:not(.cdk-drag-placeholder) {
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+}
