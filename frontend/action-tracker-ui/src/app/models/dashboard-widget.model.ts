@@ -31,7 +31,9 @@ export type WidgetKey =
   | 'portfolio.project-table' | 'portfolio.baseline-vs-forecast' | 'office.actions-list'
   // WO-2026-12 W-3: the project drill-down widgets (models/project-widget.model.ts).
   | 'project.header' | 'project.stats' | 'project.milestones' | 'project.progress-history' | 'project.decisions'
-  | 'project.risks-issues' | 'project.latest-status';
+  | 'project.risks-issues' | 'project.latest-status'
+  // WO-2026-12 W-5: the portfolio roadmap widgets (models/roadmap-widget.model.ts).
+  | 'roadmap.gantt' | 'roadmap.load-by-month' | 'roadmap.watch-list';
 
 /** What a widget is drawn from. `data` is null while loading and after a failure. */
 export interface WidgetState<T> {

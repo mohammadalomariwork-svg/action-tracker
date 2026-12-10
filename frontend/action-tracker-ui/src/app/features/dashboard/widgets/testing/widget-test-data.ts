@@ -9,10 +9,12 @@ import D5 from './api-fixtures-d5.json';
 import { w1 } from '../../../../shared/testing/w1-fixtures';
 import { w2 } from '../../../../shared/testing/w2-fixtures';
 import { w3 } from '../../../../shared/testing/w3-fixtures';
+import { w5 } from '../../../../shared/testing/w5-fixtures';
 
 const W1 = w1();
 const W2 = w2();
 const W3 = w3();   // WO-2026-12 W-3
+const W5 = w5();   // WO-2026-12 W-5
 
 const slices = (pairs: [string, string, number][]) => pairs.map(([key, label, count]) => ({ key, label, count }));
 
@@ -163,6 +165,10 @@ export const WIDGET_DATA: Record<string, unknown> = {
   'project.decisions': W3.decisions,
   'project.risks-issues': W3.risks,
   'project.latest-status': W3.latest,
+  // WO-2026-12 W-5: generated from the DTOs with the API's JSON options (api-fixtures-w5.json)
+  'roadmap.gantt': W5.gantt,
+  'roadmap.load-by-month': W5.load,
+  'roadmap.watch-list': W5.watch,
 };
 
 export const DATA_KEYS = Object.keys(WIDGET_DATA) as WidgetKey[];
@@ -194,4 +200,8 @@ export const NO_RECORDS: Record<string, unknown> = {
   'project.decisions': W3.decisionsNone,
   'project.risks-issues': W3.risksNone,
   'project.latest-status': W3.latestNone,
+  // WO-2026-12 W-5: a Ready office without a project under way
+  'roadmap.gantt': W5.ganttNone,
+  'roadmap.load-by-month': W5.loadNone,
+  'roadmap.watch-list': W5.watchNone,
 };

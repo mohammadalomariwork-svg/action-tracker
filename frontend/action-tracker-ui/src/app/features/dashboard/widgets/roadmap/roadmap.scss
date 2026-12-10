@@ -1,0 +1,442 @@
+// WO-2026-12 W-5: the roadmap widgets — the portfolio roadmap's chart (the project Gantt's look: gate diamonds, key rings,
+// hatched freeze bands, arrows with a dashed red conflict), the load table's peaks and the watch-list. Theme tokens only, so
+// both themes and print follow; RAG colours are the `--rag-*` tokens and a RAG, a peak or a severity is always a word too.
+
+// ── roadmap.gantt ────────────────────────────────────────────────────────────
+
+.rm { --rm-name: 220px; }
+
+// The chart scrolls sideways inside the panel below its zoom's width (keyboard: the region takes focus).
+.rm__scroll {
+  overflow-x: auto;
+  border-radius: var(--r-sm);
+
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+
+.rm__head,
+.rm__row {
+  display: grid;
+  grid-template-columns: var(--rm-name) minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+
+.rm__scale { position: relative; }
+
+.rm__band {
+  position: relative;
+  height: 18px;
+}
+
+.rm__tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding-left: 4px;
+  border-left: 1px solid var(--bd);
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--t2);
+}
+
+.rm__band--minor .rm__tick { font-weight: 400; }
+
+// "Q3 2027": where the band is too narrow, the year wraps onto the hidden second line (W-2's split label).
+.rm__tick--split {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  column-gap: 0.3em;
+  height: 18px;
+}
+
+.rm__body { position: relative; }
+
+.rm__group + .rm__group { margin-top: 4px; }
+
+.rm__group-head {
+  margin: 6px 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rm__toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: rgba(var(--ar), 0.06);
+  color: var(--t1);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover, &:focus-visible { background: rgba(var(--ar), 0.14); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+}
+
+.rm__group-count { font-weight: 400; color: var(--t2); }
+
+.rm__mix {
+  display: inline-flex;
+  gap: 8px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rm__mix-n {
+  &--green { color: var(--rag-green); }
+  &--amber { color: var(--rag-amber); }
+  &--red   { color: var(--rag-red); }
+}
+
+.rm__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rm__row {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--bd);
+
+  &:last-child { border-bottom: none; }
+}
+
+.rm__name {
+  min-width: 0;
+
+  .row-btn {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+
+  small {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--t2);
+  }
+}
+
+// The bar's middle is the track's middle: the arrows are measured from it.
+.rm__track {
+  position: relative;
+  height: 30px;
+  overflow: hidden;
+}
+
+.rm__grid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--bd);
+}
+
+.rm__period {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dotted rgba(var(--ar), 0.5);
+  border-right: 1px dotted rgba(var(--ar), 0.5);
+  background: rgba(var(--ar), 0.07);
+
+  // A freeze: hatched like the project Gantt's.
+  &--freeze {
+    border-left: 1px dashed rgba(var(--a2r), 0.7);
+    border-right: 1px dashed rgba(var(--a2r), 0.7);
+    background: repeating-linear-gradient(135deg, rgba(var(--a2r), 0.16) 0 4px, transparent 4px 9px);
+  }
+}
+
+.rm__today {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--rag-red-fill);
+}
+
+.rm__baseline {
+  position: absolute;
+  z-index: 1;
+  top: 24px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--t3);
+}
+
+// The planned span: a tint of the RAG with its colour as the border; filled to Actions done in the solid colour (AM-11).
+.rm__bar {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  height: 14px;
+  min-width: 2px;
+  border: 1px solid var(--t3);
+  border-radius: 3px;
+  background: rgba(var(--t3r, 128, 128, 128), 0.18);
+
+  &--green { border-color: var(--rag-green-fill); background: rgba(var(--rag-green-r), 0.2); }
+  &--amber { border-color: var(--rag-amber-fill); background: rgba(var(--rag-amber-r), 0.22); }
+  &--red   { border-color: var(--rag-red-fill);   background: rgba(var(--rag-red-r), 0.2); }
+  // On Hold: dashed (the row's words say it).
+  &.is-hold { border-style: dashed; }
+
+  &.cut-start { border-left-style: none; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+  &.cut-end { border-right-style: none; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+}
+
+.rm__fill {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  height: 14px;
+  border-radius: 3px 0 0 3px;
+  background: var(--t3);
+  pointer-events: none;
+
+  &--green { background: var(--rag-green-fill); }
+  &--amber { background: var(--rag-amber-fill); }
+  &--red   { background: var(--rag-red-fill); }
+  &.cut-start { border-radius: 0; }
+}
+
+.rm__none {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+  font-size: 11px;
+  font-style: italic;
+  line-height: 14px;
+  color: var(--t2);
+}
+
+// A gate: the project Gantt's diamond; a key milestone: a ring; both: the diamond ringed.
+.rm__mark {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  > span {
+    flex: none;
+    width: 11px;
+    height: 11px;
+    border: 2px solid var(--t1);
+    border-radius: 50%;
+    background: var(--bg);
+  }
+
+  &--gate > span {
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--bg);
+    border-radius: 1px;
+    background: var(--t1);
+    transform: rotate(45deg);
+  }
+
+  &--gate.rm__mark--key > span { box-shadow: 0 0 0 2px var(--warn); }
+}
+
+.rm__arrows {
+  position: absolute;
+  top: 0;
+  left: calc(var(--rm-name) + 10px);
+  width: calc(100% - var(--rm-name) - 10px);
+  height: 100%;
+  overflow: hidden;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.rm__arrow {
+  line { stroke: var(--t2); stroke-width: 1.5; }
+  polygon { fill: var(--t2); }
+
+  &--conflict {
+    line { stroke: var(--err); stroke-dasharray: 4 3; }
+    polygon { fill: var(--err); }
+  }
+}
+
+.rm__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11.5px;
+  color: var(--t2);
+
+  li { display: inline-flex; align-items: center; gap: 6px; }
+}
+
+.rm__periods {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--t2);
+}
+
+.sw {
+  display: inline-block;
+  width: 16px;
+  height: 9px;
+  border-radius: 2px;
+
+  &--bar {
+    border: 1px solid var(--rag-green-fill);
+    background: linear-gradient(90deg, var(--rag-green-fill) 0 55%, rgba(var(--rag-green-r), 0.2) 55% 100%);
+  }
+  &--baseline { height: 3px; background: var(--t3); }
+  &--freeze {
+    border: 1px dashed rgba(var(--a2r), 0.7);
+    background: repeating-linear-gradient(135deg, rgba(var(--a2r), 0.35) 0 3px, transparent 3px 6px);
+  }
+  &--info { border: 1px dotted rgba(var(--ar), 0.6); background: rgba(var(--ar), 0.12); }
+  &--today { width: 2px; height: 14px; border-radius: 1px; background: var(--rag-red-fill); }
+}
+
+.sw-mark {
+  display: inline-flex;
+  width: 14px;
+  justify-content: center;
+
+  > span {
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--t1);
+    border-radius: 50%;
+  }
+
+  &--gate > span {
+    width: 9px;
+    height: 9px;
+    border: 0;
+    border-radius: 1px;
+    background: var(--t1);
+    transform: rotate(45deg);
+  }
+}
+
+.sw-line {
+  display: inline-block;
+  width: 18px;
+  border-top: 2px solid var(--t2);
+
+  &--conflict { border-top: 2px dashed var(--err); }
+}
+
+// A phone: a narrower name column; the chart keeps its rows and scrolls sideways.
+@media (max-width: 575.98px) {
+  .rm { --rm-name: 118px; }
+}
+
+@media print {
+  // The arrows' rows are measured on screen — they would not fit the printed rows (the project Gantt does the same).
+  .rm__arrows, .rm__legend li:has(.sw-line) { display: none !important; }
+  .rm__scroll { overflow: visible; }
+  .rm__chart { min-width: 0 !important; }
+  .rm__bar, .rm__fill, .rm__today, .rm__grid, .rm__baseline, .rm__period, .rm__mark > span, .sw, .sw-mark > span {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+// ── roadmap.load-by-month ───────────────────────────────────────────────────
+
+.rl .rl__year {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--t2);
+}
+
+// A peak: a tint of red behind the figure and the word "Peak" under it (never colour alone).
+.rl td.is-peak { background: rgba(var(--rag-red-r), 0.1); }
+
+.rl__peak {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--rag-red);
+}
+
+@media print {
+  .rl td.is-peak { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+// ── roadmap.watch-list ──────────────────────────────────────────────────────
+
+.wl {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wl__item {
+  padding: 8px 0 8px 10px;
+  border-left: 3px solid var(--bd);
+  border-bottom: 1px solid var(--bd);
+
+  &:last-child { border-bottom: none; }
+  &--high { border-left-color: var(--rag-red-fill); }
+}
+
+.wl__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.wl__sev {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(var(--rag-amber-r), 0.17);
+  color: var(--rag-amber);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+
+  &--high { background: rgba(var(--rag-red-r), 0.15); color: var(--rag-red); }
+}
+
+.wl__rule { color: var(--t2); font-weight: 600; }
+
+.wl__text {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--t1);
+
+  .row-btn { font-weight: 600; }
+}

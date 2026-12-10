@@ -1,0 +1,1418 @@
+{
+  "asOf": "2026-12-09",
+  "gantt": {
+    "zoom": "quarter",
+    "groupBy": "department",
+    "showBaseline": true,
+    "showGates": true,
+    "showDependencies": true,
+    "showPeriods": true,
+    "monthsBack": 2,
+    "monthsAhead": 12,
+    "rangeFrom": "2026-10-01",
+    "rangeTo": "2027-12-31",
+    "groups": [
+      {
+        "key": "department:a5000000-0000-4000-8000-0000000000d1",
+        "label": "Digital Services",
+        "departmentKey": "a5000000-0000-4000-8000-0000000000d1",
+        "count": 3,
+        "green": 1,
+        "amber": 1,
+        "red": 1,
+        "rows": [
+          {
+            "project": {
+              "id": "a5000000-0000-4000-8000-0000000000b1",
+              "code": "PRJ-2026-081",
+              "name": "ERP \u003Cupgrade\u003E \u0026 cut-over",
+              "departmentKey": "a5000000-0000-4000-8000-0000000000d1",
+              "departmentName": "Digital Services",
+              "projectType": 2,
+              "typeLabel": "Strategic",
+              "statusLabel": "Active",
+              "rag": "Red",
+              "actionsDone": 30,
+              "plannedPercent": 55,
+              "varianceWorkingDays": 22,
+              "isBehindSchedule": true,
+              "plannedEndDate": "2027-03-31T00:00:00.000Z",
+              "decisionsPending": 0,
+              "decisionsOld": 0,
+              "highRisks": 0
+            },
+            "plannedStartDate": "2026-09-01T00:00:00.000Z",
+            "plannedEndDate": "2027-03-31T00:00:00.000Z",
+            "hasBaseline": true,
+            "baselineStartDate": "2026-09-01T00:00:00.000Z",
+            "baselineEndDate": "2027-02-26T00:00:00.000Z",
+            "inRange": true,
+            "milestones": [
+              {
+                "id": "a5000000-0000-4000-8000-0000000000f2",
+                "code": "MS-002",
+                "name": "Data migrated",
+                "plannedDueDate": "2027-01-20T00:00:00.000Z",
+                "isGate": false,
+                "isKeyMilestone": true,
+                "forecast": "OnTrack",
+                "forecastLabel": "On track"
+              },
+              {
+                "id": "a5000000-0000-4000-8000-0000000000f3",
+                "code": "MS-003",
+                "name": "Go-live gate",
+                "plannedDueDate": "2027-03-15T00:00:00.000Z",
+                "isGate": true,
+                "isKeyMilestone": false,
+                "forecast": "OnTrack",
+                "forecastLabel": "On track"
+              }
+            ]
+          },
+          {
+            "project": {
+              "id": "a5000000-0000-4000-8000-0000000000b2",
+              "code": "PRJ-2026-082",
+              "name": "Campus Wi-Fi refresh",
+              "departmentKey": "a5000000-0000-4000-8000-0000000000d1",
+              "departmentName": "Digital Services",
+              "projectType": 1,
+              "typeLabel": "Operational",
+              "statusLabel": "On Hold",
+              "rag": "Amber",
+              "actionsDone": 40,
+              "plannedPercent": 45,
+              "varianceWorkingDays": 6,
+              "isBehindSchedule": true,
+              "plannedEndDate": "2027-02-26T00:00:00.000Z",
+              "decisionsPending": 0,
+              "decisionsOld": 0,
+              "highRisks": 0
+            },
+            "plannedStartDate": "2026-11-02T00:00:00.000Z",
+            "plannedEndDate": "2027-02-26T00:00:00.000Z",
+            "hasBaseline": true,
+            "baselineStartDate": "2026-11-02T00:00:00.000Z",
+            "baselineEndDate": "2027-02-12T00:00:00.000Z",
+            "inRange": true,
+            "milestones": [
+              {
+                "id": "a5000000-0000-4000-8000-0000000000f4",
+                "code": "MS-004",
+                "name": "Design approved",
+                "plannedDueDate": "2027-01-12T00:00:00.000Z",
+                "isGate": true,
+                "isKeyMilestone": true,
+                "forecast": "OnTrack",
+                "forecastLabel": "On track"
+              }
+            ]
+          },
+          {
+            "project": {
+              "id": "a5000000-0000-4000-8000-0000000000b6",
+              "code": "PRJ-2026-086",
+              "name": "Identity platform",
+              "departmentKey": "a5000000-0000-4000-8000-0000000000d1",
+              "departmentName": "Digital Services",
+              "projectType": 2,
+              "typeLabel": "Strategic",
+              "statusLabel": "Active",
+              "rag": "Green",
+              "actionsDone": 55,
+              "plannedPercent": 50,
+              "varianceWorkingDays": -1,
+              "isBehindSchedule": false,
+              "plannedEndDate": "2027-06-30T00:00:00.000Z",
+              "decisionsPending": 0,
+              "decisionsOld": 0,
+              "highRisks": 0
+            },
+            "plannedStartDate": "2026-12-01T00:00:00.000Z",
+            "plannedEndDate": "2027-06-30T00:00:00.000Z",
+            "hasBaseline": true,
+            "baselineStartDate": "2026-12-01T00:00:00.000Z",
+            "baselineEndDate": "2027-06-30T00:00:00.000Z",
+            "inRange": true,
+            "milestones": []
+          }
+        ]
+      },
+      {
+        "key": "department:a5000000-0000-4000-8000-0000000000d2",
+        "label": "Finance",
+        "departmentKey": "a5000000-0000-4000-8000-0000000000d2",
+        "count": 2,
+        "green": 1,
+        "amber": 1,
+        "red": 0,
+        "rows": [
+          {
+            "project": {
+              "id": "a5000000-0000-4000-8000-0000000000b3",
+              "code": "PRJ-2026-083",
+              "name": "Budget planning tool",
+              "departmentKey": "a5000000-0000-4000-8000-0000000000d2",
+              "departmentName": "Finance",
+              "projectType": 2,
+              "typeLabel": "Strategic",
+              "statusLabel": "Active",
+              "rag": "Green",
+              "actionsDone": 70,
+              "plannedPercent": 65,
+              "varianceWorkingDays": 0,
+              "isBehindSchedule": false,
+              "plannedEndDate": "2027-01-29T00:00:00.000Z",
+              "decisionsPending": 0,
+              "decisionsOld": 0,
+              "highRisks": 0
+            },
+            "plannedStartDate": "2026-10-05T00:00:00.000Z",
+            "plannedEndDate": "2027-01-29T00:00:00.000Z",
+            "hasBaseline": true,
+            "baselineStartDate": "2026-10-05T00:00:00.000Z",
+            "baselineEndDate": "2027-01-29T00:00:00.000Z",
+            "inRange": true,
+            "milestones": [
+              {
+                "id": "a5000000-0000-4000-8000-0000000000f6",
+                "code": "MS-006",
+                "name": "Vendor selected",
+                "plannedDueDate": "2026-12-29T00:00:00.000Z",
+                "isGate": true,
+                "isKeyMilestone": false,
+                "forecast": "OnTrack",
+                "forecastLabel": "On track"
+              },
+              {
+                "id": "a5000000-0000-4000-8000-0000000000f7",
+                "code": "MS-007",
+                "name": "UAT sign-off",
+                "plannedDueDate": "2027-01-07T00:00:00.000Z",
+                "isGate": true,
+                "isKeyMilestone": false,
+                "forecast": "OnTrack",
+                "forecastLabel": "On track"
+              },
+              {
+                "id": "a5000000-0000-4000-8000-0000000000f8",
+                "code": "MS-008",
+                "name": "Budget live",
+                "plannedDueDate": "2027-01-28T00:00:00.000Z",
+                "isGate": false,
+                "isKeyMilestone": true,
+                "forecast": "OnTrack",
+                "forecastLabel": "On track"
+              }
+            ]
+          },
+          {
+            "project": {
+              "id": "a5000000-0000-4000-8000-0000000000b5",
+              "code": "PRJ-2026-085",
+              "name": "Records archive",
+              "departmentKey": "a5000000-0000-4000-8000-0000000000d2",
+              "departmentName": "Finance",
+              "projectType": 1,
+              "typeLabel": "Operational",
+              "statusLabel": "Active",
+              "rag": "Amber",
+              "actionsDone": 0,
+              "isBehindSchedule": false,
+              "plannedEndDate": "2028-06-30T00:00:00.000Z",
+              "decisionsPending": 0,
+              "decisionsOld": 0,
+              "highRisks": 0
+            },
+            "plannedStartDate": "2028-02-01T00:00:00.000Z",
+            "plannedEndDate": "2028-06-30T00:00:00.000Z",
+            "hasBaseline": false,
+            "inRange": false,
+            "milestones": []
+          }
+        ]
+      },
+      {
+        "key": "department:other",
+        "label": "Office of the President",
+        "departmentKey": "other",
+        "count": 1,
+        "green": 1,
+        "amber": 0,
+        "red": 0,
+        "rows": [
+          {
+            "project": {
+              "id": "a5000000-0000-4000-8000-0000000000b4",
+              "code": "PRJ-2026-084",
+              "name": "Office move",
+              "departmentKey": "other",
+              "departmentName": "Office of the President",
+              "projectType": 1,
+              "typeLabel": "Operational",
+              "statusLabel": "Active",
+              "rag": "Green",
+              "actionsDone": 20,
+              "isBehindSchedule": false,
+              "plannedEndDate": "2028-03-31T00:00:00.000Z",
+              "decisionsPending": 0,
+              "decisionsOld": 0,
+              "highRisks": 0
+            },
+            "plannedStartDate": "2027-01-04T00:00:00.000Z",
+            "plannedEndDate": "2028-03-31T00:00:00.000Z",
+            "hasBaseline": false,
+            "inRange": true,
+            "milestones": []
+          }
+        ]
+      }
+    ],
+    "total": 6,
+    "dependencies": [
+      {
+        "id": "a5000000-0000-4000-8000-0000000000c1",
+        "predecessor": {
+          "projectId": "a5000000-0000-4000-8000-0000000000b3",
+          "projectCode": "PRJ-2026-083",
+          "projectName": "Budget planning tool",
+          "milestoneId": "a5000000-0000-4000-8000-0000000000f7",
+          "milestoneCode": "MS-007",
+          "milestoneName": "UAT sign-off",
+          "date": "2027-01-07"
+        },
+        "successor": {
+          "projectId": "a5000000-0000-4000-8000-0000000000b1",
+          "projectCode": "PRJ-2026-081",
+          "projectName": "ERP \u003Cupgrade\u003E \u0026 cut-over",
+          "milestoneId": "a5000000-0000-4000-8000-0000000000f3",
+          "milestoneCode": "MS-003",
+          "milestoneName": "Go-live gate",
+          "date": "2027-03-01"
+        },
+        "slackWorkingDays": 36,
+        "isConflict": false
+      },
+      {
+        "id": "a5000000-0000-4000-8000-0000000000c2",
+        "predecessor": {
+          "projectId": "a5000000-0000-4000-8000-0000000000b1",
+          "projectCode": "PRJ-2026-081",
+          "projectName": "ERP \u003Cupgrade\u003E \u0026 cut-over",
+          "date": "2027-03-31"
+        },
+        "successor": {
+          "projectId": "a5000000-0000-4000-8000-0000000000b4",
+          "projectCode": "PRJ-2026-084",
+          "projectName": "Office move",
+          "date": "2027-01-04"
+        },
+        "slackWorkingDays": -63,
+        "isConflict": true
+      },
+      {
+        "id": "a5000000-0000-4000-8000-0000000000c3",
+        "predecessor": {
+          "projectId": "a5000000-0000-4000-8000-0000000000b1",
+          "projectCode": "PRJ-2026-081",
+          "projectName": "ERP \u003Cupgrade\u003E \u0026 cut-over",
+          "milestoneId": "a5000000-0000-4000-8000-0000000000f2",
+          "milestoneCode": "MS-002",
+          "milestoneName": "Data migrated",
+          "date": "2027-01-20"
+        },
+        "successor": {
+          "projectId": "a5000000-0000-4000-8000-0000000000b1",
+          "projectCode": "PRJ-2026-081",
+          "projectName": "ERP \u003Cupgrade\u003E \u0026 cut-over",
+          "milestoneId": "a5000000-0000-4000-8000-0000000000f3",
+          "milestoneCode": "MS-003",
+          "milestoneName": "Go-live gate",
+          "date": "2027-03-01"
+        },
+        "slackWorkingDays": 27,
+        "isConflict": false
+      }
+    ],
+    "periods": [
+      {
+        "id": "a5000000-0000-4000-8000-0000000000a1",
+        "name": "Year-end freeze",
+        "startDate": "2026-12-20",
+        "endDate": "2027-01-03",
+        "kind": "freeze"
+      },
+      {
+        "id": "a5000000-0000-4000-8000-0000000000a2",
+        "name": "Ramadan hours",
+        "startDate": "2027-02-08",
+        "endDate": "2027-03-09",
+        "kind": "information"
+      }
+    ],
+    "state": "Ready",
+    "officeWorkspaceId": "a5000000-0000-4000-8000-000000000001",
+    "officeTitle": "Office of the President",
+    "hasDepartments": true,
+    "asOf": "2026-12-09T06:00:00.125Z",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31"
+  },
+  "ganttPlain": {
+    "zoom": "year",
+    "groupBy": "none",
+    "showBaseline": false,
+    "showGates": false,
+    "showDependencies": false,
+    "showPeriods": false,
+    "monthsBack": 2,
+    "monthsAhead": 12,
+    "rangeFrom": "2026-10-01",
+    "rangeTo": "2027-12-31",
+    "groups": [
+      {
+        "key": "all",
+        "label": "All projects",
+        "count": 6,
+        "green": 3,
+        "amber": 2,
+        "red": 1,
+        "rows": [
+          {
+            "project": {
+              "id": "a5000000-0000-4000-8000-0000000000b1",
+              "code": "PRJ-2026-081",
+              "name": "ERP \u003Cupgrade\u003E \u0026 cut-over",
+              "departmentKey": "a5000000-0000-4000-8000-0000000000d1",
+              "departmentName": "Digital Services",
+              "projectType": 2,
+              "typeLabel": "Strategic",
+              "statusLabel": "Active",
+              "rag": "Red",
+              "actionsDone": 30,
+              "plannedPercent": 55,
+              "varianceWorkingDays": 22,
+              "isBehindSchedule": true,
+              "plannedEndDate": "2027-03-31T00:00:00.000Z",
+              "decisionsPending": 0,
+              "decisionsOld": 0,
+              "highRisks": 0
+            },
+            "plannedStartDate": "2026-09-01T00:00:00.000Z",
+            "plannedEndDate": "2027-03-31T00:00:00.000Z",
+            "hasBaseline": true,
+            "inRange": true,
+            "milestones": []
+          },
+          {
+            "project": {
+              "id": "a5000000-0000-4000-8000-0000000000b3",
+              "code": "PRJ-2026-083",
+              "name": "Budget planning tool",
+              "departmentKey": "a5000000-0000-4000-8000-0000000000d2",
+              "departmentName": "Finance",
+              "projectType": 2,
+              "typeLabel": "Strategic",
+              "statusLabel": "Active",
+              "rag": "Green",
+              "actionsDone": 70,
+              "plannedPercent": 65,
+              "varianceWorkingDays": 0,
+              "isBehindSchedule": false,
+              "plannedEndDate": "2027-01-29T00:00:00.000Z",
+              "decisionsPending": 0,
+              "decisionsOld": 0,
+              "highRisks": 0
+            },
+            "plannedStartDate": "2026-10-05T00:00:00.000Z",
+            "plannedEndDate": "2027-01-29T00:00:00.000Z",
+            "hasBaseline": true,
+            "inRange": true,
+            "milestones": []
+          },
+          {
+            "project": {
+              "id": "a5000000-0000-4000-8000-0000000000b2",
+              "code": "PRJ-2026-082",
+              "name": "Campus Wi-Fi refresh",
+              "departmentKey": "a5000000-0000-4000-8000-0000000000d1",
+              "departmentName": "Digital Services",
+              "projectType": 1,
+              "typeLabel": "Operational",
+              "statusLabel": "On Hold",
+              "rag": "Amber",
+              "actionsDone": 40,
+              "plannedPercent": 45,
+              "varianceWorkingDays": 6,
+              "isBehindSchedule": true,
+              "plannedEndDate": "2027-02-26T00:00:00.000Z",
+              "decisionsPending": 0,
+              "decisionsOld": 0,
+              "highRisks": 0
+            },
+            "plannedStartDate": "2026-11-02T00:00:00.000Z",
+            "plannedEndDate": "2027-02-26T00:00:00.000Z",
+            "hasBaseline": true,
+            "inRange": true,
+            "milestones": []
+          },
+          {
+            "project": {
+              "id": "a5000000-0000-4000-8000-0000000000b6",
+              "code": "PRJ-2026-086",
+              "name": "Identity platform",
+              "departmentKey": "a5000000-0000-4000-8000-0000000000d1",
+              "departmentName": "Digital Services",
+              "projectType": 2,
+              "typeLabel": "Strategic",
+              "statusLabel": "Active",
+              "rag": "Green",
+              "actionsDone": 55,
+              "plannedPercent": 50,
+              "varianceWorkingDays": -1,
+              "isBehindSchedule": false,
+              "plannedEndDate": "2027-06-30T00:00:00.000Z",
+              "decisionsPending": 0,
+              "decisionsOld": 0,
+              "highRisks": 0
+            },
+            "plannedStartDate": "2026-12-01T00:00:00.000Z",
+            "plannedEndDate": "2027-06-30T00:00:00.000Z",
+            "hasBaseline": true,
+            "inRange": true,
+            "milestones": []
+          },
+          {
+            "project": {
+              "id": "a5000000-0000-4000-8000-0000000000b4",
+              "code": "PRJ-2026-084",
+              "name": "Office move",
+              "departmentKey": "other",
+              "departmentName": "Office of the President",
+              "projectType": 1,
+              "typeLabel": "Operational",
+              "statusLabel": "Active",
+              "rag": "Green",
+              "actionsDone": 20,
+              "isBehindSchedule": false,
+              "plannedEndDate": "2028-03-31T00:00:00.000Z",
+              "decisionsPending": 0,
+              "decisionsOld": 0,
+              "highRisks": 0
+            },
+            "plannedStartDate": "2027-01-04T00:00:00.000Z",
+            "plannedEndDate": "2028-03-31T00:00:00.000Z",
+            "hasBaseline": false,
+            "inRange": true,
+            "milestones": []
+          },
+          {
+            "project": {
+              "id": "a5000000-0000-4000-8000-0000000000b5",
+              "code": "PRJ-2026-085",
+              "name": "Records archive",
+              "departmentKey": "a5000000-0000-4000-8000-0000000000d2",
+              "departmentName": "Finance",
+              "projectType": 1,
+              "typeLabel": "Operational",
+              "statusLabel": "Active",
+              "rag": "Amber",
+              "actionsDone": 0,
+              "isBehindSchedule": false,
+              "plannedEndDate": "2028-06-30T00:00:00.000Z",
+              "decisionsPending": 0,
+              "decisionsOld": 0,
+              "highRisks": 0
+            },
+            "plannedStartDate": "2028-02-01T00:00:00.000Z",
+            "plannedEndDate": "2028-06-30T00:00:00.000Z",
+            "hasBaseline": false,
+            "inRange": false,
+            "milestones": []
+          }
+        ]
+      }
+    ],
+    "total": 6,
+    "dependencies": [],
+    "periods": [],
+    "state": "Ready",
+    "officeWorkspaceId": "a5000000-0000-4000-8000-000000000001",
+    "officeTitle": "Office of the President",
+    "hasDepartments": true,
+    "asOf": "2026-12-09T06:00:00.125Z",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31"
+  },
+  "ganttNone": {
+    "zoom": "month",
+    "groupBy": "department",
+    "showBaseline": true,
+    "showGates": true,
+    "showDependencies": true,
+    "showPeriods": true,
+    "monthsBack": 2,
+    "monthsAhead": 12,
+    "rangeFrom": "2026-10-01",
+    "rangeTo": "2027-12-31",
+    "groups": [],
+    "total": 0,
+    "dependencies": [],
+    "periods": [],
+    "state": "Ready",
+    "officeWorkspaceId": "a5000000-0000-4000-8000-000000000001",
+    "officeTitle": "Office of the President",
+    "hasDepartments": true,
+    "asOf": "2026-12-09T06:00:00.125Z",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31"
+  },
+  "ganttChoose": {
+    "zoom": "quarter",
+    "groupBy": "department",
+    "showBaseline": false,
+    "showGates": false,
+    "showDependencies": false,
+    "showPeriods": false,
+    "monthsBack": 2,
+    "monthsAhead": 12,
+    "rangeFrom": "2026-10-01",
+    "rangeTo": "2027-12-31",
+    "groups": [],
+    "total": 0,
+    "dependencies": [],
+    "periods": [],
+    "state": "ChooseWorkspace",
+    "message": "Choose a workspace to see its figures.",
+    "hasDepartments": false,
+    "asOf": "2026-12-09T06:00:00.125Z",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31"
+  },
+  "load": {
+    "threshold": 1,
+    "usesSystemThreshold": false,
+    "allMilestones": false,
+    "rangeFrom": "2026-12-01",
+    "rangeTo": "2027-05-31",
+    "months": [
+      {
+        "month": "2026-12-01",
+        "total": 1,
+        "isOver": false,
+        "milestoneIds": [
+          "a5000000-0000-4000-8000-0000000000f6"
+        ]
+      },
+      {
+        "month": "2027-01-01",
+        "total": 4,
+        "isOver": true,
+        "milestoneIds": [
+          "a5000000-0000-4000-8000-0000000000f4",
+          "a5000000-0000-4000-8000-0000000000f2",
+          "a5000000-0000-4000-8000-0000000000f7",
+          "a5000000-0000-4000-8000-0000000000f8"
+        ]
+      },
+      {
+        "month": "2027-02-01",
+        "total": 0,
+        "isOver": false,
+        "milestoneIds": []
+      },
+      {
+        "month": "2027-03-01",
+        "total": 1,
+        "isOver": false,
+        "milestoneIds": [
+          "a5000000-0000-4000-8000-0000000000f3"
+        ]
+      },
+      {
+        "month": "2027-04-01",
+        "total": 0,
+        "isOver": false,
+        "milestoneIds": []
+      },
+      {
+        "month": "2027-05-01",
+        "total": 0,
+        "isOver": false,
+        "milestoneIds": []
+      }
+    ],
+    "rows": [
+      {
+        "key": "a5000000-0000-4000-8000-0000000000d1",
+        "name": "Digital Services",
+        "isOther": false,
+        "cells": [
+          {
+            "month": "2026-12-01",
+            "count": 0,
+            "isOver": false,
+            "milestoneIds": []
+          },
+          {
+            "month": "2027-01-01",
+            "count": 2,
+            "isOver": true,
+            "milestoneIds": [
+              "a5000000-0000-4000-8000-0000000000f4",
+              "a5000000-0000-4000-8000-0000000000f2"
+            ]
+          },
+          {
+            "month": "2027-02-01",
+            "count": 0,
+            "isOver": false,
+            "milestoneIds": []
+          },
+          {
+            "month": "2027-03-01",
+            "count": 1,
+            "isOver": false,
+            "milestoneIds": [
+              "a5000000-0000-4000-8000-0000000000f3"
+            ]
+          },
+          {
+            "month": "2027-04-01",
+            "count": 0,
+            "isOver": false,
+            "milestoneIds": []
+          },
+          {
+            "month": "2027-05-01",
+            "count": 0,
+            "isOver": false,
+            "milestoneIds": []
+          }
+        ],
+        "total": 3
+      },
+      {
+        "key": "a5000000-0000-4000-8000-0000000000d2",
+        "name": "Finance",
+        "isOther": false,
+        "cells": [
+          {
+            "month": "2026-12-01",
+            "count": 1,
+            "isOver": false,
+            "milestoneIds": [
+              "a5000000-0000-4000-8000-0000000000f6"
+            ]
+          },
+          {
+            "month": "2027-01-01",
+            "count": 2,
+            "isOver": true,
+            "milestoneIds": [
+              "a5000000-0000-4000-8000-0000000000f7",
+              "a5000000-0000-4000-8000-0000000000f8"
+            ]
+          },
+          {
+            "month": "2027-02-01",
+            "count": 0,
+            "isOver": false,
+            "milestoneIds": []
+          },
+          {
+            "month": "2027-03-01",
+            "count": 0,
+            "isOver": false,
+            "milestoneIds": []
+          },
+          {
+            "month": "2027-04-01",
+            "count": 0,
+            "isOver": false,
+            "milestoneIds": []
+          },
+          {
+            "month": "2027-05-01",
+            "count": 0,
+            "isOver": false,
+            "milestoneIds": []
+          }
+        ],
+        "total": 3
+      },
+      {
+        "key": "other",
+        "name": "Office of the President",
+        "isOther": true,
+        "cells": [
+          {
+            "month": "2026-12-01",
+            "count": 0,
+            "isOver": false,
+            "milestoneIds": []
+          },
+          {
+            "month": "2027-01-01",
+            "count": 0,
+            "isOver": false,
+            "milestoneIds": []
+          },
+          {
+            "month": "2027-02-01",
+            "count": 0,
+            "isOver": false,
+            "milestoneIds": []
+          },
+          {
+            "month": "2027-03-01",
+            "count": 0,
+            "isOver": false,
+            "milestoneIds": []
+          },
+          {
+            "month": "2027-04-01",
+            "count": 0,
+            "isOver": false,
+            "milestoneIds": []
+          },
+          {
+            "month": "2027-05-01",
+            "count": 0,
+            "isOver": false,
+            "milestoneIds": []
+          }
+        ],
+        "total": 0
+      }
+    ],
+    "total": 6,
+    "milestones": [
+      {
+        "id": "a5000000-0000-4000-8000-0000000000f6",
+        "code": "MS-006",
+        "name": "Vendor selected",
+        "projectId": "a5000000-0000-4000-8000-0000000000b3",
+        "projectCode": "PRJ-2026-083",
+        "projectName": "Budget planning tool",
+        "departmentKey": "a5000000-0000-4000-8000-0000000000d2",
+        "departmentName": "Finance",
+        "plannedDueDate": "2026-12-29T00:00:00.000Z",
+        "baselineDueDate": "2026-12-29T00:00:00.000Z",
+        "forecast": "OnTrack",
+        "forecastLabel": "On track",
+        "varianceWorkingDays": 0,
+        "isGate": true,
+        "isKeyMilestone": false,
+        "dueInPeriod": false,
+        "onTimeInPeriod": false,
+        "next30": false,
+        "overdue": false
+      },
+      {
+        "id": "a5000000-0000-4000-8000-0000000000f7",
+        "code": "MS-007",
+        "name": "UAT sign-off",
+        "projectId": "a5000000-0000-4000-8000-0000000000b3",
+        "projectCode": "PRJ-2026-083",
+        "projectName": "Budget planning tool",
+        "departmentKey": "a5000000-0000-4000-8000-0000000000d2",
+        "departmentName": "Finance",
+        "plannedDueDate": "2027-01-07T00:00:00.000Z",
+        "baselineDueDate": "2027-01-07T00:00:00.000Z",
+        "forecast": "OnTrack",
+        "forecastLabel": "On track",
+        "varianceWorkingDays": 0,
+        "isGate": true,
+        "isKeyMilestone": false,
+        "dueInPeriod": false,
+        "onTimeInPeriod": false,
+        "next30": false,
+        "overdue": false
+      },
+      {
+        "id": "a5000000-0000-4000-8000-0000000000f4",
+        "code": "MS-004",
+        "name": "Design approved",
+        "projectId": "a5000000-0000-4000-8000-0000000000b2",
+        "projectCode": "PRJ-2026-082",
+        "projectName": "Campus Wi-Fi refresh",
+        "departmentKey": "a5000000-0000-4000-8000-0000000000d1",
+        "departmentName": "Digital Services",
+        "plannedDueDate": "2027-01-12T00:00:00.000Z",
+        "baselineDueDate": "2027-01-12T00:00:00.000Z",
+        "forecast": "OnTrack",
+        "forecastLabel": "On track",
+        "varianceWorkingDays": 0,
+        "isGate": true,
+        "isKeyMilestone": true,
+        "dueInPeriod": false,
+        "onTimeInPeriod": false,
+        "next30": false,
+        "overdue": false
+      },
+      {
+        "id": "a5000000-0000-4000-8000-0000000000f2",
+        "code": "MS-002",
+        "name": "Data migrated",
+        "projectId": "a5000000-0000-4000-8000-0000000000b1",
+        "projectCode": "PRJ-2026-081",
+        "projectName": "ERP \u003Cupgrade\u003E \u0026 cut-over",
+        "departmentKey": "a5000000-0000-4000-8000-0000000000d1",
+        "departmentName": "Digital Services",
+        "plannedDueDate": "2027-01-20T00:00:00.000Z",
+        "baselineDueDate": "2027-01-20T00:00:00.000Z",
+        "forecast": "OnTrack",
+        "forecastLabel": "On track",
+        "varianceWorkingDays": 0,
+        "isGate": false,
+        "isKeyMilestone": true,
+        "dueInPeriod": false,
+        "onTimeInPeriod": false,
+        "next30": false,
+        "overdue": false
+      },
+      {
+        "id": "a5000000-0000-4000-8000-0000000000f8",
+        "code": "MS-008",
+        "name": "Budget live",
+        "projectId": "a5000000-0000-4000-8000-0000000000b3",
+        "projectCode": "PRJ-2026-083",
+        "projectName": "Budget planning tool",
+        "departmentKey": "a5000000-0000-4000-8000-0000000000d2",
+        "departmentName": "Finance",
+        "plannedDueDate": "2027-01-28T00:00:00.000Z",
+        "baselineDueDate": "2027-01-28T00:00:00.000Z",
+        "forecast": "OnTrack",
+        "forecastLabel": "On track",
+        "varianceWorkingDays": 0,
+        "isGate": false,
+        "isKeyMilestone": true,
+        "dueInPeriod": false,
+        "onTimeInPeriod": false,
+        "next30": false,
+        "overdue": false
+      },
+      {
+        "id": "a5000000-0000-4000-8000-0000000000f3",
+        "code": "MS-003",
+        "name": "Go-live gate",
+        "projectId": "a5000000-0000-4000-8000-0000000000b1",
+        "projectCode": "PRJ-2026-081",
+        "projectName": "ERP \u003Cupgrade\u003E \u0026 cut-over",
+        "departmentKey": "a5000000-0000-4000-8000-0000000000d1",
+        "departmentName": "Digital Services",
+        "plannedDueDate": "2027-03-15T00:00:00.000Z",
+        "baselineDueDate": "2027-03-15T00:00:00.000Z",
+        "forecast": "OnTrack",
+        "forecastLabel": "On track",
+        "varianceWorkingDays": 0,
+        "isGate": true,
+        "isKeyMilestone": false,
+        "dueInPeriod": false,
+        "onTimeInPeriod": false,
+        "next30": false,
+        "overdue": false
+      }
+    ],
+    "state": "Ready",
+    "officeWorkspaceId": "a5000000-0000-4000-8000-000000000001",
+    "officeTitle": "Office of the President",
+    "hasDepartments": true,
+    "asOf": "2026-12-09T06:00:00.125Z",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31"
+  },
+  "loadNone": {
+    "threshold": 8,
+    "usesSystemThreshold": true,
+    "allMilestones": false,
+    "rangeFrom": "2026-12-01",
+    "rangeTo": "2027-05-31",
+    "months": [
+      {
+        "month": "2026-12-01",
+        "total": 0,
+        "isOver": false,
+        "milestoneIds": []
+      },
+      {
+        "month": "2027-01-01",
+        "total": 0,
+        "isOver": false,
+        "milestoneIds": []
+      },
+      {
+        "month": "2027-02-01",
+        "total": 0,
+        "isOver": false,
+        "milestoneIds": []
+      },
+      {
+        "month": "2027-03-01",
+        "total": 0,
+        "isOver": false,
+        "milestoneIds": []
+      },
+      {
+        "month": "2027-04-01",
+        "total": 0,
+        "isOver": false,
+        "milestoneIds": []
+      },
+      {
+        "month": "2027-05-01",
+        "total": 0,
+        "isOver": false,
+        "milestoneIds": []
+      }
+    ],
+    "rows": [],
+    "total": 0,
+    "milestones": [],
+    "state": "Ready",
+    "officeWorkspaceId": "a5000000-0000-4000-8000-000000000001",
+    "officeTitle": "Office of the President",
+    "hasDepartments": true,
+    "asOf": "2026-12-09T06:00:00.125Z",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31"
+  },
+  "watch": {
+    "rules": [
+      "peakMonth",
+      "tightDependency",
+      "gateCluster",
+      "departmentLoad",
+      "gateInFreeze"
+    ],
+    "slackDays": 5,
+    "maxProjects": 1,
+    "threshold": 1,
+    "usesSystemThreshold": false,
+    "maxFindings": 6,
+    "horizonFrom": "2026-12-09",
+    "horizonTo": "2027-05-31",
+    "findings": [
+      {
+        "rule": "gateInFreeze",
+        "severity": "high",
+        "date": "2026-12-29",
+        "departmentKey": "a5000000-0000-4000-8000-0000000000d2",
+        "departmentName": "Finance",
+        "from": "2026-12-20",
+        "to": "2027-01-03",
+        "projects": [
+          {
+            "id": "a5000000-0000-4000-8000-0000000000b3",
+            "code": "PRJ-2026-083",
+            "name": "Budget planning tool",
+            "departmentKey": "a5000000-0000-4000-8000-0000000000d2",
+            "departmentName": "Finance",
+            "projectType": 2,
+            "typeLabel": "Strategic",
+            "statusLabel": "Active",
+            "rag": "Green",
+            "actionsDone": 70,
+            "plannedPercent": 65,
+            "varianceWorkingDays": 0,
+            "isBehindSchedule": false,
+            "plannedEndDate": "2027-01-29T00:00:00.000Z",
+            "decisionsPending": 0,
+            "decisionsOld": 0,
+            "highRisks": 0
+          }
+        ],
+        "milestones": [
+          {
+            "id": "a5000000-0000-4000-8000-0000000000f6",
+            "code": "MS-006",
+            "name": "Vendor selected",
+            "projectId": "a5000000-0000-4000-8000-0000000000b3",
+            "projectCode": "PRJ-2026-083",
+            "projectName": "Budget planning tool",
+            "departmentKey": "a5000000-0000-4000-8000-0000000000d2",
+            "departmentName": "Finance",
+            "plannedDueDate": "2026-12-29T00:00:00.000Z",
+            "baselineDueDate": "2026-12-29T00:00:00.000Z",
+            "forecast": "OnTrack",
+            "forecastLabel": "On track",
+            "varianceWorkingDays": 0,
+            "isGate": true,
+            "isKeyMilestone": false,
+            "dueInPeriod": false,
+            "onTimeInPeriod": false,
+            "next30": false,
+            "overdue": false
+          }
+        ],
+        "period": {
+          "id": "a5000000-0000-4000-8000-0000000000a1",
+          "name": "Year-end freeze",
+          "startDate": "2026-12-20",
+          "endDate": "2027-01-03",
+          "kind": "freeze"
+        }
+      },
+      {
+        "rule": "tightDependency",
+        "severity": "high",
+        "date": "2027-01-04",
+        "limit": 5,
+        "projects": [
+          {
+            "id": "a5000000-0000-4000-8000-0000000000b1",
+            "code": "PRJ-2026-081",
+            "name": "ERP \u003Cupgrade\u003E \u0026 cut-over",
+            "departmentKey": "a5000000-0000-4000-8000-0000000000d1",
+            "departmentName": "Digital Services",
+            "projectType": 2,
+            "typeLabel": "Strategic",
+            "statusLabel": "Active",
+            "rag": "Red",
+            "actionsDone": 30,
+            "plannedPercent": 55,
+            "varianceWorkingDays": 22,
+            "isBehindSchedule": true,
+            "plannedEndDate": "2027-03-31T00:00:00.000Z",
+            "decisionsPending": 0,
+            "decisionsOld": 0,
+            "highRisks": 0
+          },
+          {
+            "id": "a5000000-0000-4000-8000-0000000000b4",
+            "code": "PRJ-2026-084",
+            "name": "Office move",
+            "departmentKey": "other",
+            "departmentName": "Office of the President",
+            "projectType": 1,
+            "typeLabel": "Operational",
+            "statusLabel": "Active",
+            "rag": "Green",
+            "actionsDone": 20,
+            "isBehindSchedule": false,
+            "plannedEndDate": "2028-03-31T00:00:00.000Z",
+            "decisionsPending": 0,
+            "decisionsOld": 0,
+            "highRisks": 0
+          }
+        ],
+        "milestones": [],
+        "dependency": {
+          "id": "a5000000-0000-4000-8000-0000000000c2",
+          "predecessor": {
+            "projectId": "a5000000-0000-4000-8000-0000000000b1",
+            "projectCode": "PRJ-2026-081",
+            "projectName": "ERP \u003Cupgrade\u003E \u0026 cut-over",
+            "date": "2027-03-31"
+          },
+          "successor": {
+            "projectId": "a5000000-0000-4000-8000-0000000000b4",
+            "projectCode": "PRJ-2026-084",
+            "projectName": "Office move",
+            "date": "2027-01-04"
+          },
+          "slackWorkingDays": -63,
+          "isConflict": true
+        }
+      },
+      {
+        "rule": "departmentLoad",
+        "severity": "watch",
+        "date": "2026-10-01",
+        "departmentKey": "a5000000-0000-4000-8000-0000000000d1",
+        "departmentName": "Digital Services",
+        "from": "2026-10-01",
+        "to": "2026-12-31",
+        "count": 2,
+        "limit": 1,
+        "projects": [
+          {
+            "id": "a5000000-0000-4000-8000-0000000000b1",
+            "code": "PRJ-2026-081",
+            "name": "ERP \u003Cupgrade\u003E \u0026 cut-over",
+            "departmentKey": "a5000000-0000-4000-8000-0000000000d1",
+            "departmentName": "Digital Services",
+            "projectType": 2,
+            "typeLabel": "Strategic",
+            "statusLabel": "Active",
+            "rag": "Red",
+            "actionsDone": 30,
+            "plannedPercent": 55,
+            "varianceWorkingDays": 22,
+            "isBehindSchedule": true,
+            "plannedEndDate": "2027-03-31T00:00:00.000Z",
+            "decisionsPending": 0,
+            "decisionsOld": 0,
+            "highRisks": 0
+          },
+          {
+            "id": "a5000000-0000-4000-8000-0000000000b6",
+            "code": "PRJ-2026-086",
+            "name": "Identity platform",
+            "departmentKey": "a5000000-0000-4000-8000-0000000000d1",
+            "departmentName": "Digital Services",
+            "projectType": 2,
+            "typeLabel": "Strategic",
+            "statusLabel": "Active",
+            "rag": "Green",
+            "actionsDone": 55,
+            "plannedPercent": 50,
+            "varianceWorkingDays": -1,
+            "isBehindSchedule": false,
+            "plannedEndDate": "2027-06-30T00:00:00.000Z",
+            "decisionsPending": 0,
+            "decisionsOld": 0,
+            "highRisks": 0
+          }
+        ],
+        "milestones": []
+      },
+      {
+        "rule": "gateCluster",
+        "severity": "watch",
+        "date": "2026-12-29",
+        "departmentKey": "a5000000-0000-4000-8000-0000000000d2",
+        "departmentName": "Finance",
+        "from": "2026-12-29",
+        "to": "2027-01-11",
+        "count": 2,
+        "projects": [
+          {
+            "id": "a5000000-0000-4000-8000-0000000000b3",
+            "code": "PRJ-2026-083",
+            "name": "Budget planning tool",
+            "departmentKey": "a5000000-0000-4000-8000-0000000000d2",
+            "departmentName": "Finance",
+            "projectType": 2,
+            "typeLabel": "Strategic",
+            "statusLabel": "Active",
+            "rag": "Green",
+            "actionsDone": 70,
+            "plannedPercent": 65,
+            "varianceWorkingDays": 0,
+            "isBehindSchedule": false,
+            "plannedEndDate": "2027-01-29T00:00:00.000Z",
+            "decisionsPending": 0,
+            "decisionsOld": 0,
+            "highRisks": 0
+          }
+        ],
+        "milestones": [
+          {
+            "id": "a5000000-0000-4000-8000-0000000000f6",
+            "code": "MS-006",
+            "name": "Vendor selected",
+            "projectId": "a5000000-0000-4000-8000-0000000000b3",
+            "projectCode": "PRJ-2026-083",
+            "projectName": "Budget planning tool",
+            "departmentKey": "a5000000-0000-4000-8000-0000000000d2",
+            "departmentName": "Finance",
+            "plannedDueDate": "2026-12-29T00:00:00.000Z",
+            "baselineDueDate": "2026-12-29T00:00:00.000Z",
+            "forecast": "OnTrack",
+            "forecastLabel": "On track",
+            "varianceWorkingDays": 0,
+            "isGate": true,
+            "isKeyMilestone": false,
+            "dueInPeriod": false,
+            "onTimeInPeriod": false,
+            "next30": false,
+            "overdue": false
+          },
+          {
+            "id": "a5000000-0000-4000-8000-0000000000f7",
+            "code": "MS-007",
+            "name": "UAT sign-off",
+            "projectId": "a5000000-0000-4000-8000-0000000000b3",
+            "projectCode": "PRJ-2026-083",
+            "projectName": "Budget planning tool",
+            "departmentKey": "a5000000-0000-4000-8000-0000000000d2",
+            "departmentName": "Finance",
+            "plannedDueDate": "2027-01-07T00:00:00.000Z",
+            "baselineDueDate": "2027-01-07T00:00:00.000Z",
+            "forecast": "OnTrack",
+            "forecastLabel": "On track",
+            "varianceWorkingDays": 0,
+            "isGate": true,
+            "isKeyMilestone": false,
+            "dueInPeriod": false,
+            "onTimeInPeriod": false,
+            "next30": false,
+            "overdue": false
+          }
+        ]
+      },
+      {
+        "rule": "peakMonth",
+        "severity": "watch",
+        "date": "2027-01-01",
+        "departmentKey": "a5000000-0000-4000-8000-0000000000d1",
+        "departmentName": "Digital Services",
+        "from": "2027-01-01",
+        "to": "2027-01-31",
+        "count": 2,
+        "limit": 1,
+        "projects": [],
+        "milestones": [
+          {
+            "id": "a5000000-0000-4000-8000-0000000000f4",
+            "code": "MS-004",
+            "name": "Design approved",
+            "projectId": "a5000000-0000-4000-8000-0000000000b2",
+            "projectCode": "PRJ-2026-082",
+            "projectName": "Campus Wi-Fi refresh",
+            "departmentKey": "a5000000-0000-4000-8000-0000000000d1",
+            "departmentName": "Digital Services",
+            "plannedDueDate": "2027-01-12T00:00:00.000Z",
+            "baselineDueDate": "2027-01-12T00:00:00.000Z",
+            "forecast": "OnTrack",
+            "forecastLabel": "On track",
+            "varianceWorkingDays": 0,
+            "isGate": true,
+            "isKeyMilestone": true,
+            "dueInPeriod": false,
+            "onTimeInPeriod": false,
+            "next30": false,
+            "overdue": false
+          },
+          {
+            "id": "a5000000-0000-4000-8000-0000000000f2",
+            "code": "MS-002",
+            "name": "Data migrated",
+            "projectId": "a5000000-0000-4000-8000-0000000000b1",
+            "projectCode": "PRJ-2026-081",
+            "projectName": "ERP \u003Cupgrade\u003E \u0026 cut-over",
+            "departmentKey": "a5000000-0000-4000-8000-0000000000d1",
+            "departmentName": "Digital Services",
+            "plannedDueDate": "2027-01-20T00:00:00.000Z",
+            "baselineDueDate": "2027-01-20T00:00:00.000Z",
+            "forecast": "OnTrack",
+            "forecastLabel": "On track",
+            "varianceWorkingDays": 0,
+            "isGate": false,
+            "isKeyMilestone": true,
+            "dueInPeriod": false,
+            "onTimeInPeriod": false,
+            "next30": false,
+            "overdue": false
+          }
+        ]
+      },
+      {
+        "rule": "peakMonth",
+        "severity": "watch",
+        "date": "2027-01-01",
+        "departmentKey": "a5000000-0000-4000-8000-0000000000d2",
+        "departmentName": "Finance",
+        "from": "2027-01-01",
+        "to": "2027-01-31",
+        "count": 2,
+        "limit": 1,
+        "projects": [],
+        "milestones": [
+          {
+            "id": "a5000000-0000-4000-8000-0000000000f7",
+            "code": "MS-007",
+            "name": "UAT sign-off",
+            "projectId": "a5000000-0000-4000-8000-0000000000b3",
+            "projectCode": "PRJ-2026-083",
+            "projectName": "Budget planning tool",
+            "departmentKey": "a5000000-0000-4000-8000-0000000000d2",
+            "departmentName": "Finance",
+            "plannedDueDate": "2027-01-07T00:00:00.000Z",
+            "baselineDueDate": "2027-01-07T00:00:00.000Z",
+            "forecast": "OnTrack",
+            "forecastLabel": "On track",
+            "varianceWorkingDays": 0,
+            "isGate": true,
+            "isKeyMilestone": false,
+            "dueInPeriod": false,
+            "onTimeInPeriod": false,
+            "next30": false,
+            "overdue": false
+          },
+          {
+            "id": "a5000000-0000-4000-8000-0000000000f8",
+            "code": "MS-008",
+            "name": "Budget live",
+            "projectId": "a5000000-0000-4000-8000-0000000000b3",
+            "projectCode": "PRJ-2026-083",
+            "projectName": "Budget planning tool",
+            "departmentKey": "a5000000-0000-4000-8000-0000000000d2",
+            "departmentName": "Finance",
+            "plannedDueDate": "2027-01-28T00:00:00.000Z",
+            "baselineDueDate": "2027-01-28T00:00:00.000Z",
+            "forecast": "OnTrack",
+            "forecastLabel": "On track",
+            "varianceWorkingDays": 0,
+            "isGate": false,
+            "isKeyMilestone": true,
+            "dueInPeriod": false,
+            "onTimeInPeriod": false,
+            "next30": false,
+            "overdue": false
+          }
+        ]
+      }
+    ],
+    "total": 7,
+    "state": "Ready",
+    "officeWorkspaceId": "a5000000-0000-4000-8000-000000000001",
+    "officeTitle": "Office of the President",
+    "hasDepartments": true,
+    "asOf": "2026-12-09T06:00:00.125Z",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31"
+  },
+  "watchNone": {
+    "rules": [
+      "peakMonth",
+      "tightDependency",
+      "gateCluster",
+      "departmentLoad",
+      "gateInFreeze"
+    ],
+    "slackDays": 5,
+    "maxProjects": 5,
+    "threshold": 8,
+    "usesSystemThreshold": true,
+    "maxFindings": 6,
+    "horizonFrom": "2026-12-09",
+    "horizonTo": "2027-05-31",
+    "findings": [],
+    "total": 0,
+    "state": "Ready",
+    "officeWorkspaceId": "a5000000-0000-4000-8000-000000000001",
+    "officeTitle": "Office of the President",
+    "hasDepartments": true,
+    "asOf": "2026-12-09T06:00:00.125Z",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31"
+  },
+  "watchChoose": {
+    "rules": [
+      "peakMonth",
+      "tightDependency",
+      "gateCluster",
+      "departmentLoad",
+      "gateInFreeze"
+    ],
+    "slackDays": 5,
+    "maxProjects": 5,
+    "threshold": 8,
+    "usesSystemThreshold": true,
+    "maxFindings": 6,
+    "horizonFrom": "2026-12-09",
+    "horizonTo": "2027-05-31",
+    "findings": [],
+    "total": 0,
+    "state": "ChooseWorkspace",
+    "message": "Choose a workspace to see its figures.",
+    "hasDepartments": false,
+    "asOf": "2026-12-09T06:00:00.125Z",
+    "periodFrom": "2026-10-01",
+    "periodTo": "2026-12-31"
+  }
+}

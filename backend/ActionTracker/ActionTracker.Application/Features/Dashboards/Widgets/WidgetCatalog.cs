@@ -19,6 +19,9 @@ public enum WidgetCategory
 
     /// <summary>WO-2026-12 W-3: the project drill-down widgets (Appendix A "Project").</summary>
     Project          = 8,
+
+    /// <summary>WO-2026-12 W-5: the portfolio roadmap widgets (Appendix A "Roadmap").</summary>
+    Roadmap          = 9,
 }
 
 /// <summary>
@@ -332,6 +335,61 @@ public static class WidgetCatalog
     public static readonly WidgetSettingDefinition StatusLines = new("lines", "Lines before \"Show more\"", WidgetSettingType.Integer,
         ProjectWidgetRules.LinesMin, ProjectWidgetRules.LinesMax, ProjectWidgetRules.LinesDefault);
 
+    // ── WO-2026-12 W-5 settings ──────────────────────────────────────────────
+
+    /// <summary><c>roadmap.gantt</c>: the time axis — months over weeks, quarters over months, years over quarters.</summary>
+    public static readonly WidgetSettingDefinition RoadmapZoom = WidgetSettingDefinition.OneOf("zoom", "Zoom",
+        [O(RoadmapRules.ZoomMonth, "Month"), O(RoadmapRules.ZoomQuarter, "Quarter"), O(RoadmapRules.ZoomYear, "Year")],
+        RoadmapRules.ZoomQuarter);
+
+    public static readonly WidgetSettingDefinition RoadmapGroupBy = WidgetSettingDefinition.OneOf("groupBy", "Group by",
+        [
+            O(RoadmapRules.GroupDepartment, "Department"),
+            O(RoadmapRules.GroupType, "Project type"),
+            O(RoadmapRules.GroupWorkspace, "Workspace"),
+            O(RoadmapRules.GroupNone, "No grouping"),
+        ],
+        RoadmapRules.GroupDepartment);
+
+    public static readonly WidgetSettingDefinition RoadmapShowBaseline = WidgetSettingDefinition.Switch("showBaseline", "Show baseline", true);
+    public static readonly WidgetSettingDefinition RoadmapShowGates =
+        WidgetSettingDefinition.Switch("showGates", "Show gates and key milestones", true);
+    public static readonly WidgetSettingDefinition RoadmapShowDependencies =
+        WidgetSettingDefinition.Switch("showDependencies", "Show dependencies", true);
+    public static readonly WidgetSettingDefinition RoadmapShowPeriods =
+        WidgetSettingDefinition.Switch("showPeriods", "Show planning periods", true);
+
+    /// <summary>The roadmap's range: months before and after the current one.</summary>
+    public static readonly WidgetSettingDefinition RoadmapMonthsBack = new("monthsBack", "Months back", WidgetSettingType.Integer,
+        RoadmapRules.MonthsBackMin, RoadmapRules.MonthsBackMax, RoadmapRules.MonthsBackDefault);
+
+    public static readonly WidgetSettingDefinition RoadmapMonthsAhead = new("monthsAhead", "Months ahead", WidgetSettingType.Integer,
+        RoadmapRules.MonthsAheadMin, RoadmapRules.MonthsAheadMax, RoadmapRules.MonthsAheadDefault);
+
+    /// <summary>The load threshold (per department and month); 0 = the system's <c>Portfolio:MilestoneLoadThreshold</c>.</summary>
+    public static readonly WidgetSettingDefinition RoadmapThreshold = new("threshold", "Load threshold (0 = the system's)",
+        WidgetSettingType.Integer, RoadmapRules.ThresholdMin, RoadmapRules.ThresholdMax, RoadmapRules.ThresholdDefault);
+
+    /// <summary><c>roadmap.watch-list</c>: the rules on.</summary>
+    public static readonly WidgetSettingDefinition RoadmapRulesOn = WidgetSettingDefinition.SomeOf("rules", "Rules",
+        [
+            O(RoadmapRules.RulePeakMonth, "Peak month"),
+            O(RoadmapRules.RuleTightDependency, "Tight dependency"),
+            O(RoadmapRules.RuleGateCluster, "Gates in one fortnight"),
+            O(RoadmapRules.RuleDepartmentLoad, "Department load in a quarter"),
+            O(RoadmapRules.RuleGateInFreeze, "Gate inside a freeze"),
+        ],
+        [.. RoadmapRules.AllRules]);
+
+    public static readonly WidgetSettingDefinition RoadmapSlackDays = new("slackDays", "Tight below (working days of slack)",
+        WidgetSettingType.Integer, RoadmapRules.SlackDaysMin, RoadmapRules.SlackDaysMax, RoadmapRules.SlackDaysDefault);
+
+    public static readonly WidgetSettingDefinition RoadmapMaxProjects = new("maxProjects", "Active projects per department and quarter",
+        WidgetSettingType.Integer, RoadmapRules.MaxProjectsMin, RoadmapRules.MaxProjectsMax, RoadmapRules.MaxProjectsDefault);
+
+    public static readonly WidgetSettingDefinition RoadmapMaxFindings = new("maxFindings", "Maximum findings",
+        WidgetSettingType.Integer, RoadmapRules.MaxFindingsMin, RoadmapRules.MaxFindingsMax, RoadmapRules.MaxFindingsDefault);
+
     private static readonly WidgetSettingDefinition[] None = [];
 
     private static WidgetDefinition W(
@@ -347,6 +405,7 @@ public static class WidgetCatalog
     private const WidgetCategory Folio    = WidgetCategory.Portfolio;
     private const WidgetCategory Office   = WidgetCategory.OfficeActions;
     private const WidgetCategory Project  = WidgetCategory.Project;
+    private const WidgetCategory Roadmap  = WidgetCategory.Roadmap;
 
     private const string Dash   = WidgetPermissions.DashboardView;
     private const string Plans  = WidgetPermissions.StrategicPlansView;
@@ -509,6 +568,19 @@ public static class WidgetCatalog
         W("project.latest-status",    Project, "Latest status update",
           "Done, Next and Blockers of the last submitted status update, a stale notice and the last request.",
           Proj, 1, StatusLines) with { WorkspaceFilter = AsOffice },
+
+        // WO-2026-12 W-5 — the portfolio roadmap (Appendix A "Roadmap", slide 3); on no system dashboard (W-6).
+        W("roadmap.gantt",          Roadmap, "Portfolio roadmap",
+          "Projects by department on a timeline: bars filled to Actions done and coloured by RAG, baseline, gates, dependencies, planning periods and today.",
+          Proj, 3, RoadmapZoom, RoadmapGroupBy, RoadmapShowBaseline, RoadmapShowGates, RoadmapShowDependencies,
+          RoadmapShowPeriods, RoadmapMonthsBack, RoadmapMonthsAhead) with { WorkspaceFilter = AsOffice },
+        W("roadmap.load-by-month",  Roadmap, "Milestone load by month",
+          "Gates and key milestones planned per department and month for six months, with totals; peaks over the threshold marked.",
+          Proj, 2, RoadmapThreshold, AllMilestones) with { WorkspaceFilter = AsOffice },
+        W("roadmap.watch-list",     Roadmap, "Roadmap watch-list",
+          "Findings of fixed rules: peak months, tight dependencies, gates bunched in a fortnight, department load, gates in a freeze.",
+          Proj, 1, RoadmapRulesOn, RoadmapSlackDays, RoadmapMaxProjects, RoadmapThreshold, RoadmapMaxFindings)
+          with { WorkspaceFilter = AsOffice },
     ];
 
     private static readonly Dictionary<string, WidgetDefinition> ByKey =

@@ -348,11 +348,13 @@ export const CATEGORY_LABEL: Record<WidgetCategoryName, string> = {
   strategy: 'Strategy', projects: 'Projects', tasks: 'Tasks', staffPerformance: 'Staff performance', risks: 'Risks',
   portfolio: 'Portfolio', officeActions: 'Office actions',   // WO-2026-12 W-1
   project: 'Project',   // WO-2026-12 W-3
+  roadmap: 'Roadmap',   // WO-2026-12 W-5
 };
 
 export const CATEGORY_ORDER: readonly WidgetCategoryName[] =
   ['strategy', 'projects', 'tasks', 'staffPerformance', 'risks', 'portfolio', 'officeActions',
-   'project'];   // WO-2026-12 W-3
+   'project',   // WO-2026-12 W-3
+   'roadmap'];   // WO-2026-12 W-5
 
 /** "Everyone", "2 roles · 1 user", "Nobody yet" — who a dashboard is assigned to. */
 export function assignedSummary(s: { isForEveryone: boolean; roleCount: number; userCount: number; groupCount: number }): string {

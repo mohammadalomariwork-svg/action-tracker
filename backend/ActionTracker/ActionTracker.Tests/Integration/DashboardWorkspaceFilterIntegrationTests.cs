@@ -148,10 +148,11 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
                 WidgetWorkspaceFilter.Follows => "follows", WidgetWorkspaceFilter.Partly => "partly",
                 WidgetWorkspaceFilter.Office => "office", _ => "none",
             }, d.Key);
-        said.Count(x => x.Value != "follows").Should().Be(21,
-            "strategy.stats and objectives-ranked partly; kpi-health, kpis-weakest, plans not; the six W-1, three W-2 and seven W-3 widgets take it as the office");
+        said.Count(x => x.Value != "follows").Should().Be(24,
+            "strategy.stats and objectives-ranked partly; kpi-health, kpis-weakest, plans not; the six W-1, three W-2, seven W-3 and three W-5 widgets take it as the office");
         said.Where(x => x.Value == "office").Select(x => x.Key).Should().BeEquivalentTo(
-            PortfolioFigureChecks.Keys.Concat(DepartmentViewFigureChecks.Keys).Concat(ProjectFigureChecks.Keys));
+            PortfolioFigureChecks.Keys.Concat(DepartmentViewFigureChecks.Keys).Concat(ProjectFigureChecks.Keys)
+                .Concat(RoadmapFigureChecks.Keys));
     }
 
     // ── Figure = list, with a workspace chosen ───────────────────────────────
@@ -429,7 +430,14 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
         ["project.decisions"]        = (t, c) => t.ProjectAsync(c, "project.decisions"),
         ["project.risks-issues"]     = (t, c) => t.ProjectAsync(c, "project.risks-issues"),
         ["project.latest-status"]    = (t, c) => t.ProjectAsync(c, "project.latest-status"),
+
+        // WO-2026-12 W-5: the roadmap — every figure against the rows, milestones and findings it lists (RoadmapFigureChecks).
+        ["roadmap.gantt"]         = (t, c) => t.RoadmapAsync(c, "roadmap.gantt"),
+        ["roadmap.load-by-month"] = (t, c) => t.RoadmapAsync(c, "roadmap.load-by-month"),
+        ["roadmap.watch-list"]    = (t, c) => t.RoadmapAsync(c, "roadmap.watch-list"),
     };
+
+    private Task<int> RoadmapAsync(Ctx c, string key) => Task.FromResult(RoadmapFigureChecks.Check(key, DataOf(c.Batch, key)));
 
     private Task<int> DepartmentViewAsync(Ctx c, string key) =>
         DepartmentViewFigureChecks.CheckAsync(key, DataOf(c.Batch, key), (k, query) => ItemsAsync(c, k, query));
@@ -508,7 +516,8 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
             Int(DataOf(JsonNode.Parse(asHidden)!["data"]!, "actions.stats"), "total").Should().Be(0);
 
             foreach (var key in new[] { "actions.stats", "projects.stats", "strategy.projects", "staff.scorecard" }
-                         .Concat(PortfolioFigureChecks.Keys).Concat(DepartmentViewFigureChecks.Keys).Concat(ProjectFigureChecks.Keys))
+                         .Concat(PortfolioFigureChecks.Keys).Concat(DepartmentViewFigureChecks.Keys).Concat(ProjectFigureChecks.Keys)
+                         .Concat(RoadmapFigureChecks.Keys))
             {
                 var widget = widgetIds[key];
                 (await BodyAsync($"/api/dashboards/{board}/widgets/{widget}/data?workspaceId={hidden}", w.Admin))

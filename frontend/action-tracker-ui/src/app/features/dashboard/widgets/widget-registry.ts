@@ -55,6 +55,9 @@ import { ProjectProgressHistoryWidgetComponent } from './project/project-progres
 import { ProjectDecisionsWidgetComponent } from './project/project-decisions-widget.component';
 import { ProjectRisksIssuesWidgetComponent } from './project/project-risks-issues-widget.component';
 import { ProjectLatestStatusWidgetComponent } from './project/project-latest-status-widget.component';
+import { RoadmapGanttWidgetComponent } from './roadmap/roadmap-gantt-widget.component';
+import { RoadmapLoadByMonthWidgetComponent } from './roadmap/roadmap-load-by-month-widget.component';
+import { RoadmapWatchListWidgetComponent } from './roadmap/roadmap-watch-list-widget.component';
 
 /**
  * Any widget component. A widget's data type differs per key and signal inputs make
@@ -136,6 +139,10 @@ const COMPONENTS: Record<WidgetKey, WidgetComponentType> = {
   'portfolio.project-table':        PortfolioProjectTableWidgetComponent,
   'portfolio.baseline-vs-forecast': PortfolioBaselineForecastWidgetComponent,
   'office.actions-list':            OfficeActionsListWidgetComponent,
+  // WO-2026-12 W-5: the portfolio roadmap
+  'roadmap.gantt':                  RoadmapGanttWidgetComponent,
+  'roadmap.load-by-month':          RoadmapLoadByMonthWidgetComponent,
+  'roadmap.watch-list':             RoadmapWatchListWidgetComponent,
 };
 
 /** Key → component, default column span and settings form, in catalogue (palette) order. */

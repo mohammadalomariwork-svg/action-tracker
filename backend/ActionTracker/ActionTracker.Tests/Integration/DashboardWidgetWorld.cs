@@ -52,7 +52,8 @@ public abstract class DashboardWidgetTestBase : DashboardsIntegrationTestBase
     /// endpoint of before to compare with, the F-8 context values narrow them, and they read gates and risk kinds.
     /// </summary>
     protected static readonly string[] PortfolioKeys =
-        [.. PortfolioFigureChecks.Keys, .. DepartmentViewFigureChecks.Keys, .. ProjectFigureChecks.Keys];   // W-1, W-2, W-3: the same row set
+        [.. PortfolioFigureChecks.Keys, .. DepartmentViewFigureChecks.Keys, .. ProjectFigureChecks.Keys,
+         .. RoadmapFigureChecks.Keys];   // W-1, W-2, W-3, W-5: the same row set
 
     protected async Task<World> BuildWorldAsync()
     {

@@ -9,6 +9,7 @@ import {
   PortfolioUpcomingGatesData, PortfolioWidgetFrame,
 } from '../../../models/portfolio-widget.model';
 import { BaselineForecastData, ProjectTableData } from '../../../models/department-view-widget.model';
+import { RoadmapGanttData, RoadmapLoadData } from '../../../models/roadmap-widget.model';
 import { underWay } from './project-groups';
 
 /** Widgets that speak of the same records: their panels say "nothing to report yet" together. */
@@ -83,6 +84,11 @@ const RULES: Partial<Record<WidgetKey, EmptyRule<any>>> = {
                                       none: (d: ProjectTableData) => ready(d) && d.rows.length === 0 },
   'portfolio.baseline-vs-forecast': { group: 'portfolio', empty: (d: BaselineForecastData) => ready(d) && d.rows.length === 0,
                                       none: (d: BaselineForecastData) => ready(d) && d.total === 0 },
+  // WO-2026-12 W-5: the roadmap. The watch-list speaks for itself ("Nothing to watch"; it carries no project count).
+  'roadmap.gantt':                  { group: 'portfolio', empty: (d: RoadmapGanttData) => ready(d) && d.total === 0,
+                                      none: (d: RoadmapGanttData) => ready(d) && d.total === 0 },
+  'roadmap.load-by-month':          { group: 'portfolio', empty: (d: RoadmapLoadData) => ready(d) && d.rows.length === 0,
+                                      none: (d: RoadmapLoadData) => ready(d) && d.rows.length === 0 },
 };
 
 function ready(data: PortfolioWidgetFrame): boolean {

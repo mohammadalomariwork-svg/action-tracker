@@ -48,10 +48,13 @@ public class WidgetCatalogTests
         "project.risks-issues", "project.latest-status",
     ];
 
+    /// <summary>Added by WO-2026-12 W-5 (portfolio roadmap).</summary>
+    private static readonly string[] AddedByW5 = ["roadmap.gantt", "roadmap.load-by-month", "roadmap.watch-list"];
+
     [Fact]
     public void The_catalogue_holds_exactly_the_keys_of_Appendix_A_D2_and_W1_once_each()
     {
-        WidgetCatalog.All.Select(w => w.Key).Should().BeEquivalentTo(AppendixA.Concat(AddedByD2).Concat(AddedByW1).Concat(AddedByW2).Concat(AddedByW3));
+        WidgetCatalog.All.Select(w => w.Key).Should().BeEquivalentTo(AppendixA.Concat(AddedByD2).Concat(AddedByW1).Concat(AddedByW2).Concat(AddedByW3).Concat(AddedByW5));
         WidgetCatalog.All.Select(w => w.Key).Should().OnlyHaveUniqueItems();
         WidgetCatalog.Find("actions.status").Should().NotBeNull();
         WidgetCatalog.Find("Actions.Status").Should().BeNull("keys are exact");
@@ -130,6 +133,10 @@ public class WidgetCatalogTests
             ["project.decisions"]             = WidgetWorkspaceFilter.Office,
             ["project.risks-issues"]          = WidgetWorkspaceFilter.Office,
             ["project.latest-status"]         = WidgetWorkspaceFilter.Office,
+            // WO-2026-12 W-5: the roadmap reads the same office's portfolio.
+            ["roadmap.gantt"]                 = WidgetWorkspaceFilter.Office,
+            ["roadmap.load-by-month"]         = WidgetWorkspaceFilter.Office,
+            ["roadmap.watch-list"]            = WidgetWorkspaceFilter.Office,
         };
         foreach (var w in WidgetCatalog.All)
         {
@@ -160,7 +167,10 @@ public class WidgetCatalogTests
              // WO-2026-12 W-2 (Appendix A): the project table's sort, Draft switch and page size; the chart's months.
              "sortBy", "includeDraft", "pageSize", "monthsBack", "monthsAhead",
              // WO-2026-12 W-3 (Appendix A "Project").
-             "buttons", "keyOnly", "showPhase", "onlyMine", "kinds", "lines"]);
+             "buttons", "keyOnly", "showPhase", "onlyMine", "kinds", "lines",
+             // WO-2026-12 W-5 (Appendix A "Roadmap"): zoom, group by, the four switches, the range; threshold; rules.
+             "zoom", "showBaseline", "showGates", "showDependencies", "showPeriods", "threshold", "rules", "slackDays",
+             "maxProjects", "maxFindings"]);
         // WO-2026-11 D-5: the staff measures' period; W-1: the office actions' on-time closure uses the same measures.
         WidgetCatalog.All.Where(w => w.Settings.Any(s => s.Name == "periodDays")).Select(w => w.Key).Should()
             .Equal("staff.on-time-ranking", "staff.scorecard", "office.actions-by-department");
@@ -194,6 +204,23 @@ public class WidgetCatalogTests
         WidgetCatalog.Find("project.risks-issues")!.Settings.Should().Contain(s => s.Name == "topN" && s.Default == 3)
             .And.Contain(s => s.Name == "kinds" && s.DefaultChoices.SequenceEqual(new[] { "Risk", "Issue" }));
         WidgetCatalog.Find("project.latest-status")!.Settings.Should().ContainSingle(s => s.Name == "lines" && s.Default == 4 && s.Min == 1 && s.Max == 20);
+        // WO-2026-12 W-5: Appendix A's settings and defaults.
+        WidgetCatalog.Find("roadmap.gantt")!.Settings.Select(s => s.Name).Should().Equal(
+            "zoom", "groupBy", "showBaseline", "showGates", "showDependencies", "showPeriods", "monthsBack", "monthsAhead");
+        WidgetCatalog.Find("roadmap.gantt")!.Settings.Should().Contain(s => s.Name == "zoom" && s.DefaultChoice == "quarter")
+            .And.Contain(s => s.Name == "groupBy" && s.DefaultChoice == "department"
+                              && s.Options.Select(o => o.Value).SequenceEqual(new[] { "department", "type", "workspace", "none" }))
+            .And.Contain(s => s.Name == "monthsBack" && s.Default == 2).And.Contain(s => s.Name == "monthsAhead" && s.Default == 12);
+        WidgetCatalog.Find("roadmap.gantt")!.Settings.Where(s => s.Type == WidgetSettingType.Boolean).Should()
+            .HaveCount(4).And.OnlyContain(s => s.DefaultBoolean);
+        WidgetCatalog.Find("roadmap.load-by-month")!.Settings.Select(s => s.Name).Should().Equal("threshold", "allMilestones");
+        WidgetCatalog.Find("roadmap.load-by-month")!.Settings.Should().Contain(s => s.Name == "threshold" && s.Default == 0 && s.Min == 0);
+        WidgetCatalog.Find("roadmap.watch-list")!.Settings.Should()
+            .Contain(s => s.Name == "rules" && s.DefaultChoices.SequenceEqual(new[] { "peakMonth", "tightDependency", "gateCluster", "departmentLoad", "gateInFreeze" }))
+            .And.Contain(s => s.Name == "maxFindings" && s.Default == 6)
+            .And.Contain(s => s.Name == "slackDays" && s.Default == 5)
+            .And.Contain(s => s.Name == "maxProjects" && s.Default == 5);
+        WidgetCatalog.All.Where(w => w.Category == WidgetCategory.Roadmap).Select(w => w.Key).Should().Equal(AddedByW5);
         WidgetCatalog.All.Should().OnlyContain(w => w.DefaultColSpan >= 1 && w.DefaultColSpan <= 3);
         WidgetCatalog.Find("actions.created-vs-completed")!.Settings.Should().ContainSingle(s => s.Name == "weeks" && s.Default == 8);
     }
