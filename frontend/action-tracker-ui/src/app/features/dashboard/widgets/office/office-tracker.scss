@@ -1,0 +1,344 @@
+// WO-2026-12 W-4: the office action tracker widgets — added to W-1's portfolio-table.scss (tables, figure buttons, row
+// buttons, chips, panel foot) and W-2's department-view.scss (pager, export error). Theme tokens only, so both themes and
+// print follow; on time / late are the `--rag-*` tones, always with their words.
+
+// ── office.actions-by-owner ──────────────────────────────────────────────────
+
+.obo {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.obo__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(40px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--bd);
+
+  &:last-child { border-bottom: none; }
+}
+
+.obo__who {
+  min-width: 0;
+
+  // A name wraps rather than being cut: at 375 px the column is narrow, and the whole name is what a person looks for.
+  .row-btn {
+    display: block;
+    max-width: 100%;
+    text-align: left;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+  }
+
+  small {
+    display: block;
+    overflow-wrap: anywhere;
+    font-size: 11.5px;
+    color: var(--t2);
+  }
+}
+
+.obo__track,
+.src-bar__track {
+  height: 8px;
+  border-radius: var(--r-full);
+  background: rgba(var(--ar), 0.14);
+  overflow: hidden;
+}
+
+.obo__fill,
+.src-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);   // a plain fill, 3:1 against its track in both themes (the brand gradient's sky end is not)
+}
+
+.obo__figs {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.obo__unit {
+  margin-right: 6px;
+  font-size: 11.5px;
+  color: var(--t2);
+}
+
+.obo__foot,
+.panel-foot {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  color: var(--t2);
+}
+
+// ── office.actions-by-source ─────────────────────────────────────────────────
+
+.src-bar {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px;
+  margin: 0 -6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--t2);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover, &:focus-visible { background: rgba(var(--ar), 0.08); }
+}
+
+.src-bar__label { color: var(--t1); }
+
+.src-bar__n {
+  font-weight: 700;
+  text-align: right;
+  color: var(--t1);
+  font-variant-numeric: tabular-nums;
+}
+
+// ── office.actions-closed-per-week ───────────────────────────────────────────
+
+.cpw-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  color: var(--t2);
+
+  span { display: inline-flex; align-items: center; gap: 5px; }
+}
+
+.cpw-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+
+  &--on   { background: var(--rag-green); }
+  &--late { background: var(--rag-red); }
+  &--nj   { background: var(--t3); }
+}
+
+.cpw {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cpw__row {
+  display: grid;
+  grid-template-columns: 72px minmax(40px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--bd);
+  font-size: 12.5px;
+
+  &:last-child { border-bottom: none; }
+}
+
+.cpw__week {
+  color: var(--t2);
+  white-space: nowrap;
+}
+
+.cpw__row--now .cpw__week { font-weight: 700; color: var(--t1); }
+
+.cpw__bar {
+  display: flex;
+  height: 12px;
+  border-radius: var(--r-sm);
+  background: rgba(var(--ar), 0.1);
+  overflow: hidden;
+}
+
+// On time / late take the RAG text tones (made for tints): 3:1 against the track in both themes, where the fills are
+// not (light green fill on the track: 2.8). A segment is drawn only for a figure above 0; the next one is set off by a
+// 2 px line of the panel's colour, so two segments never touch.
+.cpw__seg {
+  display: block;
+  height: 100%;
+
+  & + & { box-shadow: inset 2px 0 0 var(--sf); }
+
+  &--on   { background: var(--rag-green); }
+  &--late { background: var(--rag-red); }
+  &--nj   { background: var(--t3); }
+}
+
+.cpw__figs {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding-right: 6px;   // the last figure button's hit area (-6px margin) stays inside the row
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.cpw__sep { color: var(--t2); }
+
+// ── office.actions-tracker ───────────────────────────────────────────────────
+
+.trk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.trk-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.trk-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 140px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--t2);
+
+  .form-select { border-color: var(--inp-bd); }
+}
+
+.trk-clear { padding-bottom: 0.3rem; }
+
+.trk-views .btn { white-space: nowrap; }
+
+.trk-list { transition: opacity 0.15s var(--ease); }
+.trk-list--busy { opacity: 0.6; }
+
+.trk-ext { margin-left: 6px; }
+
+.trk-hint {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--t2);
+}
+
+.trk-board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(180px, 1fr);
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.trk-col {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-md);
+  background: var(--sfh);
+}
+
+.trk-col__title,
+.trk-owner__name {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--t1);
+}
+
+.trk-col__n {
+  margin-left: 4px;
+  font-weight: 500;
+  color: var(--t2);
+}
+
+.trk-col__none {
+  margin: 0;
+  font-size: 12px;
+  color: var(--t2);
+}
+
+.trk-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trk-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 8px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-sm);
+  background: var(--sf);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+
+  small { font-size: 11px; color: var(--t2); }
+}
+
+.trk-owners {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.trk-owner {
+  padding: 8px 10px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-md);
+}
+
+.trk-owner__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--bd);
+    font-size: 12.5px;
+    overflow-wrap: anywhere;
+
+    &:last-child { border-bottom: none; }
+  }
+}
+
+.trk-owner__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--t2);
+}
+
+@media print {
+  .trk-bar, .trk-hint { display: none; }
+  .trk-board { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+  .trk-list--busy { opacity: 1; }
+}

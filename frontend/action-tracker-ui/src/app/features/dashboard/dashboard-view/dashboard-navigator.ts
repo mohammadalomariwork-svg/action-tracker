@@ -1,7 +1,7 @@
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { DashboardView } from '../../../models/dashboard-widget.model';
+import { DashboardContextValues, DashboardView } from '../../../models/dashboard-widget.model';
 import { DashboardDrill, DashboardDrillTarget } from '../shared/drilldown.model';
 import { AddressChange, DashboardAddress, addressParams, drillDestination, drillTarget, usesContext, withFilter } from './dashboard-address';
 
@@ -47,6 +47,15 @@ export class DashboardNavigator {
   readonly typeFilterOffered = computed(() => !!this.page()?.dashboard()?.context?.filterBar.projectType);
   /** The type the dashboard is filtered by (`Strategic` / `Operational`), else null. */
   readonly projectType = computed(() => this.page()?.values().type ?? null);
+
+  /**
+   * WO-2026-12 W-4: what a widget that lists through its own route takes from the page (`office.actions-tracker`) — the
+   * workspace chosen and the context values, exactly as the drawer's lists take them (DashboardViewComponent.itemContext).
+   */
+  readonly listScope = computed<{ workspaceId?: string; context: DashboardContextValues }>(() => {
+    const v = this.page()?.values() ?? {};
+    return { workspaceId: v.ws, context: { departmentId: v.dept, projectType: v.type, rag: v.rag, period: v.period } };
+  });
 
   /** Sets (or, with null, clears) the type filter — the same view filtered differently replaces the history entry. */
   setProjectType(type: string | null): void {

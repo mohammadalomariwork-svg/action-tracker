@@ -145,6 +145,9 @@ public class ActionItemService : IActionItemService
             // WO-2026-11 D-5: grouped by status, stable across pages (the drill-down's "by status" lists).
             ("statusdue", false) => query.OrderBy(a => a.Status).ThenBy(a => a.DueDate).ThenBy(a => a.Id),
             ("statusdue", true)  => query.OrderByDescending(a => a.Status).ThenBy(a => a.DueDate).ThenBy(a => a.Id),
+            // WO-2026-12 W-4: by planned end, stable across pages (the office action tracker's pages).
+            ("due",       false) => query.OrderBy(a => a.DueDate).ThenBy(a => a.Id),
+            ("due",       true)  => query.OrderByDescending(a => a.DueDate).ThenBy(a => a.Id),
             ("createdat", false) => query.OrderBy(a => a.CreatedAt),
             ("createdat", true)  => query.OrderByDescending(a => a.CreatedAt),
             ("progress",  false) => query.OrderBy(a => a.Progress),
@@ -267,6 +270,18 @@ public class ActionItemService : IActionItemService
         var officeAgePredicate = ActionItemRules.OfficeAgeBucketPredicate(filter.OfficeAgeBucket, today);
         if (officeAgePredicate != null)
             query = query.Where(officeAgePredicate);
+
+        // WO-2026-12 W-4: an actual-end window (whole days, both inclusive) — one week of office.actions-closed-per-week.
+        if (filter.ActualEndFrom is { } endFrom)
+        {
+            var fromDay = endFrom.Date;
+            query = query.Where(a => a.ActualEndDate != null && a.ActualEndDate >= fromDay);
+        }
+        if (filter.ActualEndTo is { } endTo)
+        {
+            var beforeDay = endTo.Date.AddDays(1);
+            query = query.Where(a => a.ActualEndDate != null && a.ActualEndDate < beforeDay);
+        }
 
         // Workspace-membership scoping: regular users only see action items in
         // workspaces they're a member/admin of. Privileged roles pass null.

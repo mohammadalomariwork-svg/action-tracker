@@ -32,6 +32,9 @@ export type WidgetKey =
   // WO-2026-12 W-3: the project drill-down widgets (models/project-widget.model.ts).
   | 'project.header' | 'project.stats' | 'project.milestones' | 'project.progress-history' | 'project.decisions'
   | 'project.risks-issues' | 'project.latest-status'
+  // WO-2026-12 W-4: the office action tracker widgets (models/office-tracker-widget.model.ts).
+  | 'office.actions-stats' | 'office.actions-tracker' | 'office.actions-by-owner' | 'office.actions-by-source'
+  | 'office.actions-closed-per-week'
   // WO-2026-12 W-5: the portfolio roadmap widgets (models/roadmap-widget.model.ts).
   | 'roadmap.gantt' | 'roadmap.load-by-month' | 'roadmap.watch-list';
 
@@ -475,6 +478,16 @@ export interface StaffOverdueData { people: StaffMember[] }
  * on the widget). Overdue and open use the list's `overdueOnly` / `openOnly` filters instead.
  */
 export type StaffMeasure = 'assigned' | 'completed' | 'onTime' | 'late' | 'notJudged' | 'noActualEnd';
+
+/**
+ * WO-2026-12 W-4: the office action tracker's own measures (OfficeTrackerRules.Measure*) — taken only by its widgets'
+ * /items: items with a pending extension request, the closures an average days to close is taken over, the items
+ * created in the period.
+ */
+export type OfficeTrackerMeasure = 'extensionRequest' | 'daysToClose' | 'created';
+
+/** What a widget's /items takes as `measure` (the period is the one stored on the widget). */
+export type ItemsMeasure = StaffMeasure | OfficeTrackerMeasure;
 
 // ── Drill-down levels (WO-2026-11 D-5) ───────────────────────────────────────
 

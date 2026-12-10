@@ -47,6 +47,10 @@ public class ActionItemFilterDto
     public string? AgeBucket { get; set; }
     /// <summary>WO-2026-12 W-1: office ageing window for open items (days since creation): 0-7 | 8-30 | 31-60 | 60+.</summary>
     public string? OfficeAgeBucket { get; set; }
+    /// <summary>WO-2026-12 W-4: only items whose actual end lies on or after this day …</summary>
+    public DateTime? ActualEndFrom { get; set; }
+    /// <summary>… and on or before this day (whole days, both inclusive) — one week of office.actions-closed-per-week.</summary>
+    public DateTime? ActualEndTo { get; set; }
 
     public int PageNumber { get; set; } = 1;
 

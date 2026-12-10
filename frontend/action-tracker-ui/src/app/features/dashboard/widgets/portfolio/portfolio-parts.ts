@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import {
   PortfolioMilestoneRef, PortfolioProjectRef, PortfolioWidgetFrame, RagName,
 } from '../../../../models/portfolio-widget.model';
-import { StaffMeasure } from '../../../../models/dashboard-widget.model';
+import { ItemsMeasure } from '../../../../models/dashboard-widget.model';
 import { ActionDrill, DrillRow, RowDrill } from '../../shared/drilldown.model';
 import { portfolioMilestonesDrill, portfolioProjectDrillRow, portfolioProjectsDrill } from '../drill-rows';
 
@@ -56,7 +56,7 @@ type ActionFilter = ActionDrill['filter'];
  */
 export function officeActionsDrill(
   d: PortfolioWidgetFrame, title: string, subtitle: string, filter: ActionFilter,
-  department?: string | null, measure?: StaffMeasure,
+  department?: string | null, measure?: ItemsMeasure,
 ): ActionDrill {
   return {
     kind: 'actions', scope: 'all', title, subtitle, groupByStatus: !measure,

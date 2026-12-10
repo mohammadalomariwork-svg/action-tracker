@@ -1,5 +1,5 @@
 import { ActionItemFilter } from '../../../core/models/action-item.model';
-import { DashboardContextValues, StaffMeasure, WidgetRef } from '../../../models/dashboard-widget.model';
+import { DashboardContextValues, ItemsMeasure, WidgetRef } from '../../../models/dashboard-widget.model';
 
 /** Colour role for a badge or bar in a drill-down row. */
 export type DrillTone = 'brand' | 'good' | 'warn' | 'bad' | 'neutral';
@@ -67,8 +67,11 @@ export interface ActionDrill extends DrillBase {
   fullList?: { label: string; link: unknown[]; queryParams?: Record<string, string | number> };
   /** WO-2026-11 D-5: grouped by status (status, then planned end), with each group's count from the server. */
   groupByStatus?: boolean;
-  /** WO-2026-11 D-5: the items behind a staff figure (needs `widget`; the period is the one stored on it). */
-  measure?: StaffMeasure;
+  /**
+   * WO-2026-11 D-5: the items behind a staff figure (needs `widget`; the period is the one stored on it); since W-4 also
+   * the office tracker's own measures.
+   */
+  measure?: ItemsMeasure;
   /**
    * WO-2026-12 W-1: dashboard context values of this list only, over the page's (a department row's figure lists that
    * department's items). Applies to a widget's route only.

@@ -48,13 +48,20 @@ public class WidgetCatalogTests
         "project.risks-issues", "project.latest-status",
     ];
 
+    /// <summary>Added by WO-2026-12 W-4 (office action tracker).</summary>
+    private static readonly string[] AddedByW4 =
+    [
+        "office.actions-stats", "office.actions-tracker", "office.actions-by-owner", "office.actions-by-source",
+        "office.actions-closed-per-week",
+    ];
+
     /// <summary>Added by WO-2026-12 W-5 (portfolio roadmap).</summary>
     private static readonly string[] AddedByW5 = ["roadmap.gantt", "roadmap.load-by-month", "roadmap.watch-list"];
 
     [Fact]
     public void The_catalogue_holds_exactly_the_keys_of_Appendix_A_D2_and_W1_once_each()
     {
-        WidgetCatalog.All.Select(w => w.Key).Should().BeEquivalentTo(AppendixA.Concat(AddedByD2).Concat(AddedByW1).Concat(AddedByW2).Concat(AddedByW3).Concat(AddedByW5));
+        WidgetCatalog.All.Select(w => w.Key).Should().BeEquivalentTo(AppendixA.Concat(AddedByD2).Concat(AddedByW1).Concat(AddedByW2).Concat(AddedByW3).Concat(AddedByW4).Concat(AddedByW5));
         WidgetCatalog.All.Select(w => w.Key).Should().OnlyHaveUniqueItems();
         WidgetCatalog.Find("actions.status").Should().NotBeNull();
         WidgetCatalog.Find("Actions.Status").Should().BeNull("keys are exact");
@@ -133,6 +140,12 @@ public class WidgetCatalogTests
             ["project.decisions"]             = WidgetWorkspaceFilter.Office,
             ["project.risks-issues"]          = WidgetWorkspaceFilter.Office,
             ["project.latest-status"]         = WidgetWorkspaceFilter.Office,
+            // WO-2026-12 W-4: the office action tracker, on the same office.
+            ["office.actions-stats"]           = WidgetWorkspaceFilter.Office,
+            ["office.actions-tracker"]         = WidgetWorkspaceFilter.Office,
+            ["office.actions-by-owner"]        = WidgetWorkspaceFilter.Office,
+            ["office.actions-by-source"]       = WidgetWorkspaceFilter.Office,
+            ["office.actions-closed-per-week"] = WidgetWorkspaceFilter.Office,
             // WO-2026-12 W-5: the roadmap reads the same office's portfolio.
             ["roadmap.gantt"]                 = WidgetWorkspaceFilter.Office,
             ["roadmap.load-by-month"]         = WidgetWorkspaceFilter.Office,
@@ -168,12 +181,15 @@ public class WidgetCatalogTests
              "sortBy", "includeDraft", "pageSize", "monthsBack", "monthsAhead",
              // WO-2026-12 W-3 (Appendix A "Project").
              "buttons", "keyOnly", "showPhase", "onlyMine", "kinds", "lines",
+             // WO-2026-12 W-4 (Appendix A "Office actions"): targets, the tracker's view and buttons, the source count.
+             "onTimeTarget", "daysTarget", "view", "showNew", "showExport", "count",
              // WO-2026-12 W-5 (Appendix A "Roadmap"): zoom, group by, the four switches, the range; threshold; rules.
              "zoom", "showBaseline", "showGates", "showDependencies", "showPeriods", "threshold", "rules", "slackDays",
              "maxProjects", "maxFindings"]);
         // WO-2026-11 D-5: the staff measures' period; W-1: the office actions' on-time closure uses the same measures.
         WidgetCatalog.All.Where(w => w.Settings.Any(s => s.Name == "periodDays")).Select(w => w.Key).Should()
-            .Equal("staff.on-time-ranking", "staff.scorecard", "office.actions-by-department");
+            .Equal("staff.on-time-ranking", "staff.scorecard", "office.actions-by-department",
+                "office.actions-stats", "office.actions-by-source");   // W-4
         WidgetCatalog.PeriodDays.Should().Be(new WidgetSettingDefinition("periodDays", "Period (days)", WidgetSettingType.Integer, 7, 730, 90));
         WidgetCatalog.All.SelectMany(w => w.Settings).Where(s => s.Type == WidgetSettingType.Integer)
             .Should().OnlyContain(s => s.Default >= s.Min && s.Default <= s.Max);

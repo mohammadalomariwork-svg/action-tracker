@@ -31,6 +31,8 @@ export function actionItemFilterParams(filter: ActionItemFilter): HttpParams {
   if (filter.dueBucket)           params = params.set('dueBucket', filter.dueBucket);
   if (filter.ageBucket)           params = params.set('ageBucket', filter.ageBucket);
   if (filter.officeAgeBucket)     params = params.set('officeAgeBucket', filter.officeAgeBucket);   // WO-2026-12 W-1
+  if (filter.actualEndFrom)       params = params.set('actualEndFrom', filter.actualEndFrom);       // WO-2026-12 W-4
+  if (filter.actualEndTo)         params = params.set('actualEndTo', filter.actualEndTo);
   for (const id of filter.tagIds ?? []) params = params.append('tagIds', id);   // WO-2026-11 A-5
   if (filter.source != null)      params = params.set('source', filter.source);   // WO-2026-12 F-5
   if (filter.createdByOfficeOf)   params = params.set('createdByOfficeOf', filter.createdByOfficeOf);

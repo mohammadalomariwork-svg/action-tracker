@@ -9,11 +9,13 @@ import D5 from './api-fixtures-d5.json';
 import { w1 } from '../../../../shared/testing/w1-fixtures';
 import { w2 } from '../../../../shared/testing/w2-fixtures';
 import { w3 } from '../../../../shared/testing/w3-fixtures';
+import { w4 } from '../../../../shared/testing/w4-fixtures';
 import { w5 } from '../../../../shared/testing/w5-fixtures';
 
 const W1 = w1();
 const W2 = w2();
 const W3 = w3();   // WO-2026-12 W-3
+const W4 = w4();   // WO-2026-12 W-4
 const W5 = w5();   // WO-2026-12 W-5
 
 const slices = (pairs: [string, string, number][]) => pairs.map(([key, label, count]) => ({ key, label, count }));
@@ -165,6 +167,12 @@ export const WIDGET_DATA: Record<string, unknown> = {
   'project.decisions': W3.decisions,
   'project.risks-issues': W3.risks,
   'project.latest-status': W3.latest,
+  // WO-2026-12 W-4: generated from the DTOs with the API's JSON options (api-fixtures-w4.json)
+  'office.actions-stats': W4.stats,
+  'office.actions-tracker': W4.tracker,
+  'office.actions-by-owner': W4.byOwner,
+  'office.actions-by-source': W4.bySource,
+  'office.actions-closed-per-week': W4.closedPerWeek,
   // WO-2026-12 W-5: generated from the DTOs with the API's JSON options (api-fixtures-w5.json)
   'roadmap.gantt': W5.gantt,
   'roadmap.load-by-month': W5.load,
@@ -200,6 +208,8 @@ export const NO_RECORDS: Record<string, unknown> = {
   'project.decisions': W3.decisionsNone,
   'project.risks-issues': W3.risksNone,
   'project.latest-status': W3.latestNone,
+  // WO-2026-12 W-4: an office without an open action (the other W-4 widgets always draw their rows)
+  'office.actions-by-owner': W4.byOwnerNone,
   // WO-2026-12 W-5: a Ready office without a project under way
   'roadmap.gantt': W5.ganttNone,
   'roadmap.load-by-month': W5.loadNone,

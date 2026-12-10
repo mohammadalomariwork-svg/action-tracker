@@ -1,0 +1,207 @@
+<app-dash-panel title="Office action tracker" [subtitle]="subtitle()" icon="bi bi-list-task">
+  <!-- Each header button is the only element of its block, so it is projected into the panel's header (W-2). -->
+  @if (showNew()) {
+    <app-new-action-button panelActions />
+  }
+  @if (showExport()) {
+    <button panelActions type="button" class="btn btn-sm btn-outline-primary" [disabled]="exporting()" (click)="exportExcel()"
+            [attr.aria-label]="'Export the office actions' + (filtered() ? ' that match the filters' : '') + ' to Excel'">
+      <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Export to Excel
+    </button>
+  }
+
+  @if (loading() || failed()) {
+    <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Office actions could not be loaded."
+                       (retry)="retry.emit()" />
+  } @else if (data(); as d) {
+    @if (!ready()) {
+      <app-portfolio-message [text]="d.message ?? 'There is nothing to show here.'" />
+    } @else {
+      <div class="trk-bar">
+        <div class="trk-filters" role="group" aria-label="Filter the office actions">
+          <label class="trk-filter">
+            <span>Status</span>
+            <select class="form-select form-select-sm" (change)="set('status', $event)">
+              @for (o of statusOptions; track o.value) {
+                <option [value]="o.value" [selected]="o.value === choice().status">{{ o.label }}</option>
+              }
+            </select>
+          </label>
+          <label class="trk-filter">
+            <span>Source</span>
+            <select class="form-select form-select-sm" (change)="set('source', $event)">
+              @for (o of sourceOptions; track o.value) {
+                <option [value]="o.value" [selected]="o.value === choice().source">{{ o.label }}</option>
+              }
+            </select>
+          </label>
+          <label class="trk-filter">
+            <span>Priority</span>
+            <select class="form-select form-select-sm" (change)="set('priority', $event)">
+              @for (o of priorityOptions; track o.value) {
+                <option [value]="o.value" [selected]="o.value === choice().priority">{{ o.label }}</option>
+              }
+            </select>
+          </label>
+          <label class="trk-filter">
+            <span>Owner</span>
+            <select class="form-select form-select-sm" (change)="set('owner', $event)">
+              @for (o of ownerOptions(); track o.value) {
+                <option [value]="o.value" [selected]="o.value === choice().owner">{{ o.label }}</option>
+              }
+            </select>
+          </label>
+          @if (filtered()) {
+            <button type="button" class="btn btn-sm btn-link trk-clear" (click)="clearFilters()">Clear filters</button>
+          }
+        </div>
+        <div class="btn-group btn-group-sm trk-views" role="group" aria-label="View">
+          @for (v of views; track v.value) {
+            <button type="button" class="btn" [class.btn-primary]="view() === v.value"
+                    [class.btn-outline-secondary]="view() !== v.value" [attr.aria-pressed]="view() === v.value"
+                    (click)="setView(v.value)">
+              <i [class]="v.icon" aria-hidden="true"></i> {{ v.label }}
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (!onPage) {
+        <p class="panel-empty">The office actions are listed on the dashboard.</p>
+      } @else if (list().error; as e) {
+        <app-widget-status [failed]="true" [failedText]="e" (retry)="reload()" />
+      } @else if (list().items.length === 0) {
+        @if (list().loading) {
+          <app-widget-status [loading]="true" />
+        } @else {
+          <p class="panel-empty">{{ filtered() ? 'No office action matches the filters.' : 'The office has no action yet.' }}</p>
+        }
+      } @else {
+        <div class="trk-list" [class.trk-list--busy]="list().loading" [attr.aria-busy]="list().loading">
+          @switch (view()) {
+            @case ('table') {
+              <div class="dash-table-wrap">
+                <table class="dash-table">
+                  <caption class="visually-hidden">Office actions, soonest planned end first; rows {{ from() }} to {{ to() }} of {{ list().total }}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Action</th>
+                      @for (c of columns(); track c) {
+                        <th scope="col" [class.num]="numeric(c)">{{ headers[c] }}</th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (item of list().items; track item.id) {
+                      <tr>
+                        <td class="cell-title">
+                          <a [routerLink]="['/actions', item.id, 'view']">{{ item.title }}</a>
+                          @if (extension(item)) { <span class="chip chip--warn trk-ext">Extension requested</span> }
+                        </td>
+                        @for (c of columns(); track c) {
+                          @switch (c) {
+                            @case ('id') { <td class="text-nowrap">{{ item.actionId }}</td> }
+                            @case ('department') { <td>{{ department(item) }}</td> }
+                            @case ('owner') { <td [attr.title]="ownersFull(item)">{{ ownerText(item) }}</td> }
+                            @case ('source') { <td class="text-nowrap">{{ item.sourceLabel }}</td> }
+                            @case ('priority') { <td><app-priority-badge [priority]="item.priority" [code]="item.priorityCode" /></td> }
+                            @case ('assigned') { <td class="text-nowrap">{{ item.createdAt | date:'MMM d, y':'UTC' }}</td> }
+                            @case ('due') { <td class="text-nowrap">{{ item.dueDate | date:'MMM d, y':'UTC' }}</td> }
+                            @case ('daysOverdue') {
+                              <td class="num">
+                                @if (daysOverdue(item) > 0) { <span class="bad">{{ daysOverdue(item) }}</span> } @else { <span class="quiet">—</span> }
+                              </td>
+                            }
+                            @case ('status') { <td><app-status-badge [status]="item.status" [code]="item.statusCode" /></td> }
+                            @case ('lastUpdate') {
+                              <td class="text-nowrap">
+                                @if (lastUpdate(item); as u) { {{ u | date:'MMM d, y' }} } @else { <span class="quiet">None</span> }
+                              </td>
+                            }
+                            @case ('project') { <td>{{ item.projectName ?? 'Standalone' }}</td> }
+                          }
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              @if (pages() > 1) {
+                <nav class="pager" aria-label="Pages of office actions">
+                  <!-- aria-disabled, not disabled: the button keeps the focus when the last (first) page is reached. -->
+                  <button type="button" class="btn btn-sm btn-outline-secondary" [class.disabled]="pageIndex() === 0"
+                          [attr.aria-disabled]="pageIndex() === 0" (click)="go(-1)">
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i> Previous
+                  </button>
+                  <span class="pager__where" aria-live="polite">Rows {{ from() }}–{{ to() }} of {{ list().total }}</span>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" [class.disabled]="pageIndex() >= pages() - 1"
+                          [attr.aria-disabled]="pageIndex() >= pages() - 1" (click)="go(1)">
+                    Next <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                  </button>
+                </nav>
+              }
+            }
+            @case ('board') {
+              <p class="trk-hint">Read-only: a status changes on the action's own page.</p>
+              <div class="trk-board">
+                @for (col of board(); track col.code) {
+                  <section class="trk-col" [attr.aria-labelledby]="'trk-col-' + uid + '-' + col.code">
+                    <h3 class="trk-col__title" [id]="'trk-col-' + uid + '-' + col.code">
+                      {{ col.label }} <span class="trk-col__n">{{ col.items.length }}</span>
+                    </h3>
+                    @if (col.items.length === 0) {
+                      <p class="trk-col__none">None</p>
+                    } @else {
+                      <ul class="trk-cards">
+                        @for (item of col.items; track item.id) {
+                          <li class="trk-card">
+                            <a [routerLink]="['/actions', item.id, 'view']">{{ item.title }}</a>
+                            <small>{{ item.actionId }} · {{ ownerText(item) }}</small>
+                            <small>
+                              <span class="visually-hidden">Planned end </span>{{ item.dueDate | date:'MMM d':'UTC' }}
+                              @if (daysOverdue(item) > 0) { · <span class="bad">{{ plural(daysOverdue(item), 'day') }} overdue</span> }
+                            </small>
+                          </li>
+                        }
+                      </ul>
+                    }
+                  </section>
+                }
+              </div>
+            }
+            @case ('owner') {
+              <p class="trk-hint">A shared action is listed under each of its owners.</p>
+              <div class="trk-owners">
+                @for (g of owners(); track g.userId ?? 'none') {
+                  <section class="trk-owner" [attr.aria-label]="g.name + ', ' + plural(g.items.length, 'action') + ', ' + g.open + ' open'">
+                    <h3 class="trk-owner__name">{{ g.name }} <span class="trk-col__n">{{ g.items.length }} · {{ g.open }} open</span></h3>
+                    <ul class="trk-owner__items">
+                      @for (item of g.items; track item.id) {
+                        <li>
+                          <a [routerLink]="['/actions', item.id, 'view']">{{ item.title }}</a>
+                          <span class="trk-owner__meta">
+                            <app-status-badge [status]="item.status" [code]="item.statusCode" />
+                            <span class="text-nowrap"><span class="visually-hidden">Planned end </span>{{ item.dueDate | date:'MMM d, y':'UTC' }}</span>
+                          </span>
+                        </li>
+                      }
+                    </ul>
+                  </section>
+                }
+              </div>
+            }
+          }
+        </div>
+        @if (list().missing > 0) {
+          <p class="export-error" role="status">{{ plural(list().missing, 'action') }} of {{ list().total }} could not be loaded.</p>
+        }
+      }
+      @if (exportError(); as e) { <p class="export-error" role="alert">{{ e }}</p> }
+      <p class="panel-foot">
+        <span>{{ filtered() ? plural(list().total, 'action') + ' match the filters' : plural(d.total, 'office action') }}</span>
+        <span>{{ creators }}</span>
+      </p>
+      @if (note(); as n) { <app-portfolio-message class="d-block mt-2" [text]="n" [note]="true" /> }
+    }
+  }
+</app-dash-panel>

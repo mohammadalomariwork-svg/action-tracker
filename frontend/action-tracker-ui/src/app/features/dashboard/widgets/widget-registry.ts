@@ -55,6 +55,12 @@ import { ProjectProgressHistoryWidgetComponent } from './project/project-progres
 import { ProjectDecisionsWidgetComponent } from './project/project-decisions-widget.component';
 import { ProjectRisksIssuesWidgetComponent } from './project/project-risks-issues-widget.component';
 import { ProjectLatestStatusWidgetComponent } from './project/project-latest-status-widget.component';
+// WO-2026-12 W-4: the office action tracker
+import { OfficeActionsStatsWidgetComponent } from './office/office-actions-stats-widget.component';
+import { OfficeActionsTrackerWidgetComponent } from './office/office-actions-tracker-widget.component';
+import { OfficeActionsByOwnerWidgetComponent } from './office/office-actions-by-owner-widget.component';
+import { OfficeActionsBySourceWidgetComponent } from './office/office-actions-by-source-widget.component';
+import { OfficeActionsClosedPerWeekWidgetComponent } from './office/office-actions-closed-per-week-widget.component';
 import { RoadmapGanttWidgetComponent } from './roadmap/roadmap-gantt-widget.component';
 import { RoadmapLoadByMonthWidgetComponent } from './roadmap/roadmap-load-by-month-widget.component';
 import { RoadmapWatchListWidgetComponent } from './roadmap/roadmap-watch-list-widget.component';
@@ -81,7 +87,8 @@ export interface WidgetRegistration {
 
 const STAT_ROWS: ReadonlySet<WidgetKey> = new Set<WidgetKey>(
   ['actions.stats', 'actions.summary', 'projects.stats', 'projects.portfolio', 'strategy.stats', 'portfolio.stats',
-   'project.stats']);   // WO-2026-12 W-3
+   'project.stats',   // WO-2026-12 W-3
+   'office.actions-stats']);   // WO-2026-12 W-4
 
 /** The widget for each catalogue key (WO-2026-11 D-2; the three staff-performance widgets since D-5). */
 const COMPONENTS: Record<WidgetKey, WidgetComponentType> = {
@@ -139,6 +146,12 @@ const COMPONENTS: Record<WidgetKey, WidgetComponentType> = {
   'portfolio.project-table':        PortfolioProjectTableWidgetComponent,
   'portfolio.baseline-vs-forecast': PortfolioBaselineForecastWidgetComponent,
   'office.actions-list':            OfficeActionsListWidgetComponent,
+  // WO-2026-12 W-4: the office action tracker
+  'office.actions-stats':           OfficeActionsStatsWidgetComponent,
+  'office.actions-tracker':         OfficeActionsTrackerWidgetComponent,
+  'office.actions-by-owner':        OfficeActionsByOwnerWidgetComponent,
+  'office.actions-by-source':       OfficeActionsBySourceWidgetComponent,
+  'office.actions-closed-per-week': OfficeActionsClosedPerWeekWidgetComponent,
   // WO-2026-12 W-5: the portfolio roadmap
   'roadmap.gantt':                  RoadmapGanttWidgetComponent,
   'roadmap.load-by-month':          RoadmapLoadByMonthWidgetComponent,

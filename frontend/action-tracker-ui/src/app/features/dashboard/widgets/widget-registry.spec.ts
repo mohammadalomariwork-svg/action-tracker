@@ -10,10 +10,11 @@ import { WIDGET_REGISTRY, widgetRegistration } from './widget-registry';
 // WO-2026-11 D-2. widget-catalog.json is the client's copy of WidgetCatalog.cs; the backend
 // test WidgetCatalogClientCopyTests keeps the two equal.
 describe('Widget catalogue and registry (WO-2026-11 D-2)', () => {
-  it('the catalogue copy holds the 54 keys once each, spans 1–3, defaults inside their range', () => {
+  it('the catalogue copy holds the 59 keys once each, spans 1–3, defaults inside their range', () => {
     // 35 since D-5; WO-2026-12 W-1 added the six portfolio overview keys, W-2 the three department view keys, W-3 the seven project drill-down keys, W-5 the three roadmap keys.
-    expect(WIDGET_CATALOG.length).toBe(54);
-    expect(new Set(WIDGET_CATALOG.map(e => e.key)).size).toBe(54);
+    // WO-2026-12 W-4: the five office action tracker keys.
+    expect(WIDGET_CATALOG.length).toBe(59);
+    expect(new Set(WIDGET_CATALOG.map(e => e.key)).size).toBe(59);
     for (const e of WIDGET_CATALOG) {
       expect(e.defaultColSpan).withContext(e.key).toBeGreaterThanOrEqual(1);
       expect(e.defaultColSpan).withContext(e.key).toBeLessThanOrEqual(3);
@@ -23,7 +24,7 @@ describe('Widget catalogue and registry (WO-2026-11 D-2)', () => {
 
   it('has a widget for every catalogue key (the three D-5 staff widgets too), in catalogue order', () => {
     expect([...WIDGET_REGISTRY.keys()]).toEqual(WIDGET_CATALOG.map(e => e.key));
-    expect(WIDGET_REGISTRY.size).toBe(54);
+    expect(WIDGET_REGISTRY.size).toBe(59);   // WO-2026-12 W-4, W-5
     for (const k of ['staff.on-time-ranking', 'staff.overdue-by-person', 'staff.scorecard'])
       expect(widgetRegistration(k)).withContext(k).not.toBeNull();
     expect(widgetRegistration('no.such-key')).toBeNull();

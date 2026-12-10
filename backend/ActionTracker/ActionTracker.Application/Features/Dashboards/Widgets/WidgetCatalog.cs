@@ -569,6 +569,28 @@ public static class WidgetCatalog
           "Done, Next and Blockers of the last submitted status update, a stale notice and the last request.",
           Proj, 1, StatusLines) with { WorkspaceFilter = AsOffice },
 
+        // ── Office action tracker (WO-2026-12 W-4, Appendix A, slide 6) ────
+        // The office actions of W-1's portfolio (IOfficeScopeService, AM-2 / AM-9); every list is the widget's /items
+        // through the action-item list with the F-5 filters. Settings: OfficeTrackerWidgetSettings.
+        W("office.actions-stats",           Office, "Office action figures",
+          "Open, overdue, due this week, on-time closure and average days to close against their targets, and extension requests.",
+          Dash, 3, OfficeTrackerWidgetSettings.StatsTiles, OfficeTrackerWidgetSettings.OnTimeTarget,
+          OfficeTrackerWidgetSettings.DaysTarget, PeriodDays) with { WorkspaceFilter = AsOffice },
+        W("office.actions-tracker",         Office, "Office action tracker",
+          "Every office action with filters by status, source, priority and owner, as a table, a read-only board or by owner; New action and Export to Excel.",
+          Dash, 3, OfficeTrackerWidgetSettings.DefaultView, OfficeTrackerWidgetSettings.TrackerColumns,
+          OfficeTrackerWidgetSettings.TrackerPageSize, OfficeTrackerWidgetSettings.ShowNewAction,
+          OfficeTrackerWidgetSettings.ShowExport) with { WorkspaceFilter = AsOffice },
+        W("office.actions-by-owner",        Office, "Office actions by owner",
+          "The owners with the most open office actions: department, open, overdue and a load bar.",
+          Dash, 1, TopN(6)) with { WorkspaceFilter = AsOffice },
+        W("office.actions-by-source",       Office, "Office actions by source",
+          "Office actions by where they came from: meeting, e-mail, manual, project milestone.",
+          Dash, 1, OfficeTrackerWidgetSettings.SourceCount, PeriodDays) with { WorkspaceFilter = AsOffice },
+        W(OfficeTrackerWidgetSettings.ClosedPerWeekKey, Office, "Office actions closed per week",
+          "Office actions closed each week, on time and late; closures before actual dates were reliable are named, not judged.",
+          Dash, 1, OfficeTrackerWidgetSettings.ClosedWeeks) with { WorkspaceFilter = AsOffice },
+
         // WO-2026-12 W-5 — the portfolio roadmap (Appendix A "Roadmap", slide 3); on no system dashboard (W-6).
         W("roadmap.gantt",          Roadmap, "Portfolio roadmap",
           "Projects by department on a timeline: bars filled to Actions done and coloured by RAG, baseline, gates, dependencies, planning periods and today.",

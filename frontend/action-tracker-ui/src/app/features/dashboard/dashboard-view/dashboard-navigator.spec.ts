@@ -116,6 +116,18 @@ describe('DashboardNavigator (WO-2026-12 F-8)', () => {
     expect(nav.departmentDrillOffered()).toBeFalse();
   });
 
+  it('WO-2026-12 W-4: listScope is the page\'s workspace and every context value, and follows the address', () => {
+    expect(nav.listScope()).toEqual({
+      workspaceId: WS,
+      context: { departmentId: undefined, projectType: 'Strategic', rag: 'Red', period: 'thisYear' },
+    });
+    values.set({ ws: WS, dept: A1, period: '2026-10-01..2026-12-31' });
+    expect(nav.listScope()).toEqual({
+      workspaceId: WS,
+      context: { departmentId: A1, projectType: undefined, rag: undefined, period: '2026-10-01..2026-12-31' },
+    });
+  });
+
   it('before a page is attached, nothing happens', () => {
     const fresh = TestBed.runInInjectionContext(() => new DashboardNavigator());
     fresh.open({ kind: 'dashboard', target: 'department', departmentId: A1 });

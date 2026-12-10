@@ -148,11 +148,11 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
                 WidgetWorkspaceFilter.Follows => "follows", WidgetWorkspaceFilter.Partly => "partly",
                 WidgetWorkspaceFilter.Office => "office", _ => "none",
             }, d.Key);
-        said.Count(x => x.Value != "follows").Should().Be(24,
-            "strategy.stats and objectives-ranked partly; kpi-health, kpis-weakest, plans not; the six W-1, three W-2, seven W-3 and three W-5 widgets take it as the office");
+        said.Count(x => x.Value != "follows").Should().Be(29,
+            "strategy.stats and objectives-ranked partly; kpi-health, kpis-weakest, plans not; the six W-1, three W-2, seven W-3, five W-4 and three W-5 widgets take it as the office");
         said.Where(x => x.Value == "office").Select(x => x.Key).Should().BeEquivalentTo(
             PortfolioFigureChecks.Keys.Concat(DepartmentViewFigureChecks.Keys).Concat(ProjectFigureChecks.Keys)
-                .Concat(RoadmapFigureChecks.Keys));
+                .Concat(OfficeTrackerFigureChecks.Keys).Concat(RoadmapFigureChecks.Keys));
     }
 
     // ── Figure = list, with a workspace chosen ───────────────────────────────
@@ -431,11 +431,22 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
         ["project.risks-issues"]     = (t, c) => t.ProjectAsync(c, "project.risks-issues"),
         ["project.latest-status"]    = (t, c) => t.ProjectAsync(c, "project.latest-status"),
 
+        // WO-2026-12 W-4: the office action tracker on the same office — every figure through /items with createdByOfficeOf
+        // and the F-5 filters or a measure (OfficeTrackerFigureChecks).
+        ["office.actions-stats"]           = (t, c) => t.OfficeTrackerAsync(c, "office.actions-stats"),
+        ["office.actions-tracker"]         = (t, c) => t.OfficeTrackerAsync(c, "office.actions-tracker"),
+        ["office.actions-by-owner"]        = (t, c) => t.OfficeTrackerAsync(c, "office.actions-by-owner"),
+        ["office.actions-by-source"]       = (t, c) => t.OfficeTrackerAsync(c, "office.actions-by-source"),
+        ["office.actions-closed-per-week"] = (t, c) => t.OfficeTrackerAsync(c, "office.actions-closed-per-week"),
+
         // WO-2026-12 W-5: the roadmap — every figure against the rows, milestones and findings it lists (RoadmapFigureChecks).
         ["roadmap.gantt"]         = (t, c) => t.RoadmapAsync(c, "roadmap.gantt"),
         ["roadmap.load-by-month"] = (t, c) => t.RoadmapAsync(c, "roadmap.load-by-month"),
         ["roadmap.watch-list"]    = (t, c) => t.RoadmapAsync(c, "roadmap.watch-list"),
     };
+
+    private Task<int> OfficeTrackerAsync(Ctx c, string key) =>
+        OfficeTrackerFigureChecks.CheckAsync(key, DataOf(c.Batch, key), (k, query) => ItemsAsync(c, k, query));
 
     private Task<int> RoadmapAsync(Ctx c, string key) => Task.FromResult(RoadmapFigureChecks.Check(key, DataOf(c.Batch, key)));
 
@@ -517,7 +528,7 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
 
             foreach (var key in new[] { "actions.stats", "projects.stats", "strategy.projects", "staff.scorecard" }
                          .Concat(PortfolioFigureChecks.Keys).Concat(DepartmentViewFigureChecks.Keys).Concat(ProjectFigureChecks.Keys)
-                         .Concat(RoadmapFigureChecks.Keys))
+                         .Concat(OfficeTrackerFigureChecks.Keys).Concat(RoadmapFigureChecks.Keys))
             {
                 var widget = widgetIds[key];
                 (await BodyAsync($"/api/dashboards/{board}/widgets/{widget}/data?workspaceId={hidden}", w.Admin))

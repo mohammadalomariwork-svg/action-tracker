@@ -384,15 +384,16 @@ public sealed class WidgetDataService : IWidgetDataService
         if (string.IsNullOrWhiteSpace(measure)) return null;
 
         var definition = WidgetCatalog.Find(widget.WidgetKey)!;
-        if (definition.Settings.All(s => s.Name != WidgetCatalog.PeriodDays.Name))
-            throw new DashboardDrillRequestException($"Widget \"{widget.WidgetKey}\" has no period, so it lists no measure.");
+        var today = DateTime.UtcNow.Date;
+        // WO-2026-12 W-4: the office tracker's period and measures (OfficeTrackerMeasures) — every other widget as before.
+        var from = OfficeTrackerMeasures.PeriodStart(definition, widget.ConfigJson, today)
+                   ?? throw new DashboardDrillRequestException($"Widget \"{widget.WidgetKey}\" has no period, so it lists no measure.");
+        if (OfficeTrackerMeasures.Predicate(definition, measure, from, _staff.ActualDatesReliableFrom) is { } officeMeasure)
+            return officeMeasure;
         if (!StaffPerformanceRules.Measures.Contains(measure, StringComparer.Ordinal))
             throw new DashboardDrillRequestException(
-                $"\"{measure}\" is not a measure. Measures: {string.Join(", ", StaffPerformanceRules.Measures)}.");
+                $"\"{measure}\" is not a measure. Measures: {string.Join(", ", OfficeTrackerMeasures.MeasuresOf(definition))}.");
 
-        var days  = new WidgetSettingValues(definition, widget.ConfigJson).Int(WidgetCatalog.PeriodDays.Name);
-        var today = DateTime.UtcNow.Date;
-        return StaffPerformanceRules.MeasurePredicate(
-            measure, StaffPerformanceRules.PeriodStart(days, today), today, _staff.ActualDatesReliableFrom);
+        return StaffPerformanceRules.MeasurePredicate(measure, from, today, _staff.ActualDatesReliableFrom);
     }
 }

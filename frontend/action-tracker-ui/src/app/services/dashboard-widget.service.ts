@@ -8,7 +8,7 @@ import { ActionItem, ActionItemFilter } from '../core/models/action-item.model';
 import { actionItemFilterParams } from '../core/services/action-item.service';
 import {
   ActionItemStatusCount, DashboardContextValues, DashboardData, DashboardDataOptions, DashboardView, DrillKpiMeasures,
-  DrillProjectMilestones, StaffMeasure, WidgetData, WidgetRef,
+  DrillProjectMilestones, ItemsMeasure, WidgetData, WidgetRef,
 } from '../models/dashboard-widget.model';
 
 /**
@@ -47,7 +47,7 @@ export class DashboardWidgetService {
    * department, type, RAG and period — a portfolio widget's list is narrowed as its figure is; every other widget
    * ignores them.
    */
-  getItems(ref: WidgetRef, filter: ActionItemFilter, mine: boolean, measure?: StaffMeasure, context: DashboardContextValues = {})
+  getItems(ref: WidgetRef, filter: ActionItemFilter, mine: boolean, measure?: ItemsMeasure, context: DashboardContextValues = {})
     : Observable<ApiResponse<PagedResult<ActionItem>>> {
     return this.http.get<ApiResponse<PagedResult<ActionItem>>>(
       `${this.apiUrl}/${ref.dashboardId}/widgets/${ref.widgetId}/items`, { params: itemParams(filter, mine, measure, context) });
@@ -57,7 +57,7 @@ export class DashboardWidgetService {
    * WO-2026-11 D-5: the rows of {@link getItems} for the same filter counted per status, in status
    * order (statuses with none left out) — the group headers of a "by status" list.
    */
-  getStatusCounts(ref: WidgetRef, filter: ActionItemFilter, mine: boolean, measure?: StaffMeasure, context: DashboardContextValues = {})
+  getStatusCounts(ref: WidgetRef, filter: ActionItemFilter, mine: boolean, measure?: ItemsMeasure, context: DashboardContextValues = {})
     : Observable<ActionItemStatusCount[]> {
     return this.http.get<ApiResponse<ActionItemStatusCount[]>>(
       `${this.apiUrl}/${ref.dashboardId}/widgets/${ref.widgetId}/items/status-counts`, { params: itemParams(filter, mine, measure, context) })
@@ -80,7 +80,7 @@ export class DashboardWidgetService {
   }
 }
 
-function itemParams(filter: ActionItemFilter, mine: boolean, measure: StaffMeasure | undefined, context: DashboardContextValues): HttpParams {
+function itemParams(filter: ActionItemFilter, mine: boolean, measure: ItemsMeasure | undefined, context: DashboardContextValues): HttpParams {
   let params = actionItemFilterParams(filter);
   if (mine) params = params.set('mine', true);
   if (measure) params = params.set('measure', measure);

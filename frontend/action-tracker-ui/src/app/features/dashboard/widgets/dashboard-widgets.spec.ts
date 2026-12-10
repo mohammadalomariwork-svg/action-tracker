@@ -29,7 +29,8 @@ function create(key: WidgetKey, state: WidgetState<unknown>, extra: Record<strin
 const loaded = (key: WidgetKey) => ({ data: WIDGET_DATA[key], loading: false, failed: false });
 const text = (f: ComponentFixture<unknown>) => (f.nativeElement as HTMLElement).textContent!.replace(/\s+/g, ' ').trim();
 const STAT_ROWS = new Set(['actions.stats', 'actions.summary', 'projects.stats', 'projects.portfolio', 'strategy.stats', 'portfolio.stats',
-  'project.stats']);   // WO-2026-12 W-3
+  'project.stats',   // WO-2026-12 W-3
+  'office.actions-stats']);   // WO-2026-12 W-4
 
 describe('Dashboard widgets (WO-2026-11 D-2)', () => {
   beforeEach(() => {
