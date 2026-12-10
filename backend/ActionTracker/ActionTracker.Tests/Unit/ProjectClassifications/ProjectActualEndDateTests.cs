@@ -1,3 +1,4 @@
+using ActionTracker.Application.Features.ActionItems;
 using ActionTracker.Application.Features.Projects;
 using ActionTracker.Application.Features.Projects.DTOs;
 using ActionTracker.Domain.Entities;
@@ -91,7 +92,13 @@ public class ProjectActualDatesTests
 /// <summary>The actual end date through <c>ProjectService.UpdateAsync</c> (2026-12-08).</summary>
 public class ProjectActualEndDateServiceTests : ClassificationTestBase
 {
-    private static DateTime TodayUtc => DateTime.SpecifyKind(DateTime.UtcNow.Date, DateTimeKind.Utc);
+    /// <summary>
+    /// Today as the service works it out: the day in the time zone of the workspace's calendar
+    /// (here the default calendar, Asia/Dubai), not the UTC day — the two differ from 00:00 to
+    /// 04:00 Gulf time.
+    /// </summary>
+    private DateTime WorkspaceToday => ActionItemActualDates.Today(
+        Db.WorkCalendars.AsNoTracking().Single(c => c.IsDefault).TimeZoneId, DateTime.UtcNow);
 
     /// <summary>An update that repeats the stored project, changed by <paramref name="change"/>.</summary>
     private async Task<ProjectResponseDto> UpdateAsync(Guid projectId, Action<ProjectUpdateDto> change)
@@ -111,7 +118,7 @@ public class ProjectActualEndDateServiceTests : ClassificationTestBase
     {
         var project = await AddProjectAsync(Alpha, status: status);
         var row = await Db.Projects.IgnoreQueryFilters().FirstAsync(p => p.Id == project.Id);
-        row.ActualStartDate = actualStart ?? TodayUtc.AddDays(-30);
+        row.ActualStartDate = actualStart ?? WorkspaceToday.AddDays(-30);
         row.ActualEndDate = actualEnd;
         await Db.SaveChangesAsync();
         Db.ChangeTracker.Clear();
@@ -125,15 +132,15 @@ public class ProjectActualEndDateServiceTests : ClassificationTestBase
 
         var response = await UpdateAsync(project.Id, d => d.Status = ProjectStatus.Completed);
 
-        response.ActualEndDate.Should().Be(TodayUtc);
-        (await RawProjectAsync(project.Id)).ActualEndDate.Should().Be(TodayUtc);
+        response.ActualEndDate.Should().Be(WorkspaceToday);
+        (await RawProjectAsync(project.Id)).ActualEndDate.Should().Be(WorkspaceToday);
     }
 
     [Fact]
     public async Task Completing_with_a_typed_date_keeps_that_date()
     {
         var project = await ProjectAsync(ProjectStatus.OnHold);
-        var typed = TodayUtc.AddDays(-3);
+        var typed = WorkspaceToday.AddDays(-3);
 
         (await UpdateAsync(project.Id, d => { d.Status = ProjectStatus.Completed; d.ActualEndDate = typed; }))
             .ActualEndDate.Should().Be(typed);
@@ -144,7 +151,7 @@ public class ProjectActualEndDateServiceTests : ClassificationTestBase
     {
         var project = await ProjectAsync(ProjectStatus.Active);
 
-        var act = () => UpdateAsync(project.Id, d => { d.Name = "Renamed"; d.ActualEndDate = TodayUtc; });
+        var act = () => UpdateAsync(project.Id, d => { d.Name = "Renamed"; d.ActualEndDate = WorkspaceToday; });
 
         await act.Should().ThrowAsync<ProjectRuleViolationException>().WithMessage(ProjectActualDates.OnlyWhenCompleted);
         var stored = await RawProjectAsync(project.Id);
@@ -155,15 +162,15 @@ public class ProjectActualEndDateServiceTests : ClassificationTestBase
     [Fact]
     public async Task While_Completed_a_save_without_it_keeps_it_a_correction_replaces_it_and_a_future_date_is_refused()
     {
-        var stored = TodayUtc.AddDays(-5);
+        var stored = WorkspaceToday.AddDays(-5);
         var project = await ProjectAsync(ProjectStatus.Completed, actualEnd: stored);
 
         (await UpdateAsync(project.Id, d => d.Name = "Renamed")).ActualEndDate.Should().Be(stored);
-        (await UpdateAsync(project.Id, d => d.ActualEndDate = TodayUtc.AddDays(-2))).ActualEndDate.Should().Be(TodayUtc.AddDays(-2));
+        (await UpdateAsync(project.Id, d => d.ActualEndDate = WorkspaceToday.AddDays(-2))).ActualEndDate.Should().Be(WorkspaceToday.AddDays(-2));
 
-        var future = () => UpdateAsync(project.Id, d => d.ActualEndDate = TodayUtc.AddDays(1));
+        var future = () => UpdateAsync(project.Id, d => d.ActualEndDate = WorkspaceToday.AddDays(1));
         await future.Should().ThrowAsync<ProjectRuleViolationException>().WithMessage("*cannot be after today*");
-        (await RawProjectAsync(project.Id)).ActualEndDate.Should().Be(TodayUtc.AddDays(-2));
+        (await RawProjectAsync(project.Id)).ActualEndDate.Should().Be(WorkspaceToday.AddDays(-2));
     }
 
     [Fact]
@@ -172,15 +179,15 @@ public class ProjectActualEndDateServiceTests : ClassificationTestBase
         var project = await ProjectAsync(ProjectStatus.Completed);
 
         (await UpdateAsync(project.Id, d => d.Name = "Renamed")).ActualEndDate.Should().BeNull();
-        (await UpdateAsync(project.Id, d => d.ActualEndDate = TodayUtc.AddDays(-1))).ActualEndDate.Should().Be(TodayUtc.AddDays(-1));
+        (await UpdateAsync(project.Id, d => d.ActualEndDate = WorkspaceToday.AddDays(-1))).ActualEndDate.Should().Be(WorkspaceToday.AddDays(-1));
     }
 
     [Fact]
     public async Task An_end_before_the_actual_start_is_refused()
     {
-        var project = await ProjectAsync(ProjectStatus.Active, actualStart: TodayUtc.AddDays(-2));
+        var project = await ProjectAsync(ProjectStatus.Active, actualStart: WorkspaceToday.AddDays(-2));
 
-        var act = () => UpdateAsync(project.Id, d => { d.Status = ProjectStatus.Completed; d.ActualEndDate = TodayUtc.AddDays(-4); });
+        var act = () => UpdateAsync(project.Id, d => { d.Status = ProjectStatus.Completed; d.ActualEndDate = WorkspaceToday.AddDays(-4); });
 
         await act.Should().ThrowAsync<ProjectRuleViolationException>().WithMessage("*cannot be before the actual start date*");
         (await RawProjectAsync(project.Id)).Status.Should().Be(ProjectStatus.Active);

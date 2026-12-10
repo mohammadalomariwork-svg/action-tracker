@@ -8,17 +8,26 @@
 | Prepared | 9 December 2026, from the measured times of WO-2026-12 F-1 to F-8 step 1 |
 | Package list | `Docs/KUmmand-Center-Backlog.md` (29 open packages, lanes A, B, C) |
 
-> **Change of 9 December 2026 (owner): one repository and one folder — no lanes, no worktrees — with up to two packages being built in it at the same time.** This replaces Sections 5 and 6 and the "one folder per lane" rule of `KUmmand-Center-Backlog.md` Section 4. Sections 2, 3, 4, 7 and 8 stand, with "lane" removed from the prompt.
+> **Change of 9 December 2026 (owner): one repository and one folder — no lanes, no worktrees — with up to three packages being built in it at the same time: at most two dashboard packages and one that touches no dashboard file.** This replaces Sections 5 and 6 and the "one folder per lane" rule of `KUmmand-Center-Backlog.md` Section 4. Sections 2, 3, 4, 7 and 8 stand, with "lane" removed from the prompt.
 >
 > **Two sessions in one folder is the owner's decision, not a stop reason.** The rules for it:
 >
-> - The two packages are of different kinds: one dashboard package and one that touches no dashboard file (today: the Outlook packages).
-> - Only one of the two may have a migration. That session's uncommitted migration is expected; the other session does not stop for it and creates none itself.
+> - The packages are of different kinds: at most two dashboard packages (see "Two widget packages at once" below) and one that touches no dashboard file (today: the Outlook packages).
+> - Only one of them may have a migration. That session's uncommitted migration is expected; the other session does not stop for it and creates none itself.
 > - Each session leaves the other's files alone. If a build or test fails in a file it did not touch, it waits and retries; it does not change that file.
 > - Each session uses its own build output folder and API port, and **commits its own work** under the rules of "Commits by the session" below.
 > - `status.md`, `CLAUDE.md` and the two overview files are shared: each session edits only its own entry, never the other's. The "Last updated" line names every package not yet committed, not only the session's own.
 > - Read-only plans for further packages may run beside the two builds.
 >
+>
+> **Two widget packages at once (9 December 2026, night).** W-2 to W-5 depend only on W-1, so two of them may be built at the same time, under these extra rules:
+>
+> - **Pairs.** W-3 (project widgets) may run beside W-2 or W-4. W-2 and W-4 are not run together: both extend the office-actions provider. W-5 may run beside any one of them. W-6 runs alone, after all of them.
+> - **Own files.** Each package keeps its providers, components, specs and fixtures in files of its own; it does not add to a file the other widget package created in this round.
+> - **Shared registration files** — `WidgetCatalog.cs`, `widget-catalog.json`, `widget-registry.ts`, the drill-down row kinds, DB-1's "figure equals drill-down" table and the workspace-relation list: each session adds only its own entries, in one block, and at commit time **stages only its own lines** of those files (for example with a patch applied to the index), never the whole file. The stand-alone build of the commit is what proves this was done right.
+> - **Check on a clean base.** Builds, tests, rule-removal runs and browser passes are run on a scratch copy made from the last commit plus the session's own files — not on the shared folder, where the other session's half-added keys would fail the catalogue and table tests.
+> - **Scratch copies.** A session removes only the scratch folders and `node_modules` links it created itself, and never touches the repository's own `node_modules`.
+> - **Second to commit.** The session that commits second first re-reads the shared registration files as committed, and makes sure its own block still applies on top.
 >
 > **Commits by the session (owner, 9 December 2026, evening).** Everything else stays as it is; the one change is that the session commits its own package. The owner reviews after the commit.
 >

@@ -259,7 +259,13 @@ public class ProjectStatusUpdatesIntegrationTests
         var w = await ActiveWorldAsync();
         (await SendAsync(HttpMethod.Post, Url(w.ProjectId, "/request"), w.Viewer)).StatusCode.Should().Be(HttpStatusCode.OK);
         await WaitForNotifiedAsync(w.ProjectId, "StatusUpdateRequested", 2);
-        var emailsBefore = Factory.Emails.Sent.Count(e => e.RelatedEntityId == w.ProjectId);
+        // The request's two e-mails (lead and additional PM) are sent after the response, each on its
+        // own; under load the second can arrive after the in-app notifications. Wait for both, so the
+        // count taken here is the one submit must leave unchanged.
+        var emailsBefore = (await Factory.Emails.WaitForAsync(e => e.RelatedEntityId == w.ProjectId
+            && e.TemplateKey == WorkflowNotificationHelper.ProjectStatusUpdateRequestedTemplateKey, count: 2)).Count;
+        emailsBefore.Should().Be(2);
+        Factory.Emails.Sent.Count(e => e.RelatedEntityId == w.ProjectId).Should().Be(emailsBefore);
 
         var draft = await DataAsync(await SendAsync(HttpMethod.Post, Url(w.ProjectId), w.Lead, Body()));
         await Task.Delay(300);

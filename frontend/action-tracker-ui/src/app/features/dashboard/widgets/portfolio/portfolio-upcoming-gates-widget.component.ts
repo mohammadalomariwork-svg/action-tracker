@@ -13,8 +13,8 @@ import { PortfolioMessageComponent, isReady, milestonesBehind, readyNote } from 
 
 /**
  * `portfolio.upcoming-gates` (WO-2026-12 W-1) — gates and key milestones (or, by the setting, every milestone) due in
- * the next `daysAhead` days, and the overdue ones not done, overdue first. A row opens the milestone's page; "Open
- * roadmap" when the dashboard has a roadmap target.
+ * the next `daysAhead` days, and the overdue ones not done, overdue first. A row opens the milestone's page; "View all N"
+ * and, when the dashboard has a roadmap target, "Open roadmap" sit in the panel's header.
  */
 @Component({
   selector: 'app-portfolio-upcoming-gates-widget',
@@ -23,14 +23,13 @@ import { PortfolioMessageComponent, isReady, milestonesBehind, readyNote } from 
   imports: [DatePipe, DashPanelComponent, WidgetStatusComponent, PortfolioMessageComponent],
   template: `
     <app-dash-panel [title]="title()" [subtitle]="subtitle()" icon="bi bi-signpost-2">
+      @if (viewAll(); as n) {
+        <button panelActions type="button" class="btn btn-sm btn-outline-primary" (click)="openAll()">View all {{ n }}</button>
+      }
       @if (roadmap()) {
         <button panelActions type="button" class="btn btn-sm btn-outline-primary" (click)="openRoadmap()">
           Open roadmap <i class="bi bi-arrow-right" aria-hidden="true"></i>
         </button>
-      } @else if (data(); as d) {
-        @if (ready() && d.total > shown().length) {
-          <button panelActions type="button" class="btn btn-sm btn-outline-primary" (click)="openAll()">View all {{ d.total }}</button>
-        }
       }
       @if (loading() || failed()) {
         <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Milestones could not be loaded."
@@ -75,9 +74,6 @@ import { PortfolioMessageComponent, isReady, milestonesBehind, readyNote } from 
               </tbody>
             </table>
           </div>
-          @if (roadmap() && d.total > shown().length) {
-            <p class="panel-foot"><button type="button" class="btn btn-sm btn-link p-0" (click)="openAll()">View all {{ d.total }}</button></p>
-          }
           @if (note(); as n) { <app-portfolio-message [text]="n" [note]="true" /> }
         }
       }
@@ -94,6 +90,14 @@ export class PortfolioUpcomingGatesWidgetComponent extends DashboardWidget<Portf
   readonly note  = computed(() => readyNote(this.data()));
   readonly topN  = computed(() => this.setting('topN'));
   readonly shown = computed(() => (this.data()?.milestones ?? []).slice(0, this.topN()));
+  /**
+   * "View all N" when not every milestone is drawn; 0 = none. Each header button is the only element of its own `@if`
+   * block, so it is projected into the panel's header — inside a nested block Angular would draw it in the panel's body.
+   */
+  readonly viewAll = computed(() => {
+    const d = this.data();
+    return d && this.ready() && d.total > this.shown().length ? d.total : 0;
+  });
   readonly roadmap = computed(() => !!this.navigator?.roadmap());
   readonly title = computed(() => this.data()?.allMilestones ? 'Upcoming milestones' : 'Upcoming gates and key milestones');
   readonly subtitle = computed(() => {

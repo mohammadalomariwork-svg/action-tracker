@@ -29,10 +29,8 @@ const ISSUE_FROM: Record<string, string> = {
   imports: [DashPanelComponent, RagBadgeComponent, WidgetStatusComponent, PortfolioMessageComponent],
   template: `
     <app-dash-panel title="Projects needing attention" [subtitle]="subtitle()" icon="bi bi-exclamation-octagon">
-      @if (data(); as d) {
-        @if (ready() && d.total > shown().length) {
-          <button panelActions type="button" class="btn btn-sm btn-outline-primary" (click)="openAll()">View all {{ d.total }}</button>
-        }
+      @if (viewAll(); as n) {
+        <button panelActions type="button" class="btn btn-sm btn-outline-primary" (click)="openAll()">View all {{ n }}</button>
       }
       @if (loading() || failed()) {
         <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Projects could not be loaded."
@@ -104,6 +102,14 @@ export class PortfolioAttentionWidgetComponent extends DashboardWidget<Portfolio
   readonly note  = computed(() => readyNote(this.data()));
   readonly topN  = computed(() => this.setting('topN'));
   readonly shown = computed(() => (this.data()?.rows ?? []).slice(0, this.topN()));
+  /**
+   * "View all N" when not every row is drawn; 0 = none. The button is the only element of its `@if` block, so it is
+   * projected into the panel's header — inside a nested block Angular would draw it in the panel's body.
+   */
+  readonly viewAll = computed(() => {
+    const d = this.data();
+    return d && this.ready() && d.total > this.shown().length ? d.total : 0;
+  });
   readonly subtitle = computed(() => this.data()?.includeAmber === false ? 'Red projects, worst first' : 'Red and amber projects, worst first');
 
   issueFrom(r: PortfolioAttentionRow): string {

@@ -323,6 +323,46 @@ describe('Portfolio overview widgets (WO-2026-12 W-1)', () => {
     });
   });
 
+  // ── The panel's header (housekeeping HK-1) ─────────────────────────────────────
+  describe('"View all N" and "Open roadmap" sit in the header of the panel, not its body', () => {
+    const inHeader = (f: ComponentFixture<unknown>, label: string) => {
+      const button = [...el(f).querySelectorAll('button')].find(b => b.textContent!.includes(label)) as HTMLButtonElement | undefined;
+      expect(button).withContext(label).toBeTruthy();
+      expect(button!.closest('.dp__actions')).withContext(label).not.toBeNull();
+      expect(button!.closest('.dp__body')).withContext(label).toBeNull();
+      return button!;
+    };
+
+    it('portfolio.attention', () => {
+      setUp();
+      const { f, drills } = create('portfolio.attention', w1().attention, { topN: 1 });
+      inHeader(f, 'View all 2').click();
+      expect(rows(drills[0]).length).toBe(2);
+    });
+
+    it('portfolio.upcoming-gates without a roadmap target', () => {
+      setUp();
+      const { f } = create('portfolio.upcoming-gates', w1().gates, { topN: 2 });
+      inHeader(f, 'View all 3');
+      expect(el(f).querySelectorAll('.dp__actions button').length).toBe(1);
+    });
+
+    it('portfolio.upcoming-gates with a roadmap target: both, and nothing of them in the body', () => {
+      setUp(navigatorStub({ roadmap: true }).stub);
+      const { f, drills } = create('portfolio.upcoming-gates', w1().gates, { topN: 2 });
+      inHeader(f, 'Open roadmap');
+      inHeader(f, 'View all 3').click();
+      expect(rows(drills[0]).length).toBe(3);
+      expect(el(f).querySelector('.dp__body')!.textContent).not.toContain('View all');
+    });
+
+    it('no "View all" when every row is drawn', () => {
+      setUp();
+      expect(text(create('portfolio.attention', w1().attention).f)).not.toContain('View all');
+      expect(text(create('portfolio.upcoming-gates', w1().gates).f)).not.toContain('View all');
+    });
+  });
+
   describe('the portfolio row kinds (drill-rows.ts)', () => {
     it('a project: RAG badge and tone, Actions done against plan in words — never Completion', () => {
       const row = portfolioProjectDrillRow(w1().stats.projects[0]);
