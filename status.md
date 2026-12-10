@@ -1,6 +1,6 @@
 # KU Action Tracker — Implementation Status
 
-> Last updated: 2026-12-10 (WO-2026-12 W-6 — the five executive system dashboards (Portfolio overview, Department view, Project view, Office action tracker, Portfolio roadmap) seeded for the VP role and linked by their drill-down targets; every existing user keeps exactly their tabs; a dashboard table keeps its hidden text inside its scroll box (375 px); `Docs/Executive-Dashboards-Setup-Guide.md`; no migration — section 7. WO-2026-15 ST-1 — several strategic plans per workspace, backend: the link table `WorkspaceStrategicPlans`, `GET` / `PUT /api/workspaces/{id}/strategies`, the archived rule, a project's set or changed objective checked against the linked plans, the old single-plan route and fields kept for the current screens; migration `Add_WorkspaceStrategicPlans`, not yet applied to ActionsCenter — section 3. Earlier entries: git history)
+> Last updated: 2026-12-10 (WO-2026-15 ST-1 — several strategic plans per workspace, backend: the link table `WorkspaceStrategicPlans`, `GET` / `PUT /api/workspaces/{id}/strategies`, the archived rule, a project's set or changed objective checked against the linked plans, the old single-plan route and fields kept for the current screens; migration `Add_WorkspaceStrategicPlans` applied to ActionsCenter 2026-12-10 08:23 UTC (12:23 UTC+4), the 2 existing links copied — section 3. Earlier entries: git history)
 
 ---
 
@@ -144,7 +144,7 @@ Actions, Projects, Milestones, KPIs, Strategic Objectives, Org Chart, Workspaces
   - A link to a soft-deleted plan is not listed and offers no objective; a save keeps it, and it shows again when the plan is restored.
 - The objective list offers every linked active plan's objectives, grouped by plan; project responses name the objective's plan and whether it is archived.
 - Kept for the current screens: `PUT …/strategy` (one plan or none = the whole list); `strategicPlanId` / `strategicPlanName` on workspace responses (= the first active link); `strategicPlanId` on `POST /api/workspaces` (= the first link, under the new-link rules). `PUT /api/workspaces/{id}` ignores it.
-- Migration `Add_WorkspaceStrategicPlans` copies every existing link, and Down drops the table. **Not yet applied to ActionsCenter.** While it is pending, these fail (SQL 208): workspace details, create and edit, the strategy routes, and the objective list (also the Outlook add-in's project targets).
+- Migration `Add_WorkspaceStrategicPlans` copies every existing link, and Down drops the table. **Applied to ActionsCenter 2026-12-10 08:23 UTC (12:23 UTC+4):** the 2 existing links copied, every other table unchanged; live check with TEST accounts 25 of 25. On another database, while it is pending, these fail (SQL 208): workspace details, create and edit, the strategy routes, and the objective list (also the Outlook add-in's project targets) — migrate first, then start.
 - Search, sort, pagination, org-unit filter dropdown
 - Archive/restore (soft-delete)
 - Export to Excel and Print to PDF
