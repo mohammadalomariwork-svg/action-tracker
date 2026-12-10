@@ -27,6 +27,11 @@ public interface IAppDbContext
     DbSet<RefreshToken>        RefreshTokens       { get; }
     DbSet<ApplicationUser>     Users               { get; }
     DbSet<KuEmployeeInfo>      KuEmployeeInfo { get; }
+    /// <summary>
+    /// WO-2026-15 CM-1: the committees system's <c>CMT_ActionsInbox</c>, read-only and untracked —
+    /// its only writes go through <c>ICommitteeInboxWriter</c>.
+    /// </summary>
+    IQueryable<CommitteeInboxRow> CommitteeInbox { get; }
     DbSet<OrgUnit>             OrgUnits       { get; }
     DbSet<Workspace>           Workspaces     { get; }
     DbSet<WorkspaceAdmin>      WorkspaceAdmins { get; }

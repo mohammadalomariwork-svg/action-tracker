@@ -135,6 +135,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
     public DbSet<Document>             Documents             => Set<Document>();
     public DbSet<RefreshToken>        RefreshTokens        => Set<RefreshToken>();
     public DbSet<KuEmployeeInfo>      KuEmployeeInfo       => Set<KuEmployeeInfo>();
+    /// <summary>WO-2026-15 CM-1: another system's table, read untracked (writes: <c>CommitteeInboxWriter</c> only).</summary>
+    public IQueryable<CommitteeInboxRow> CommitteeInbox    => Set<CommitteeInboxRow>().AsNoTracking();
     public DbSet<OrgUnit>             OrgUnits             => Set<OrgUnit>();
     public DbSet<StrategicObjective>  StrategicObjectives  => Set<StrategicObjective>();
     public DbSet<StrategicPlan>       StrategicPlans       => Set<StrategicPlan>();

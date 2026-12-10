@@ -24,6 +24,7 @@ public class CreateTargetsService : ICreateTargetsService
         $"Project {projectId} is not a project you can add an action item to.";
 
     public const string OneTargetOnly = "Give either a workspace or a project, not both.";
+    public const string CallerAssigneeActionItemsOnly = "Places where you can be assigned are listed for action items only.";
     public static string TooManyAddresses => $"At most {MaxAddresses} addresses can be checked at once.";
     public static string SearchTooLong => $"The search is at most {MaxSearchLength} characters.";
 
@@ -48,9 +49,12 @@ public class CreateTargetsService : ICreateTargetsService
 
     /// <inheritdoc />
     public async Task<List<WorkspaceTargetDto>> GetWorkspaceTargetsAsync(
-        CreateTargetKind kind, CreatePermissions permissions, CancellationToken ct)
+        CreateTargetKind kind, CreatePermissions permissions, CancellationToken ct,
+        CreateTargetAssignee assignee = CreateTargetAssignee.Anyone)
     {
         var project = kind == CreateTargetKind.Project;
+        if (project && assignee == CreateTargetAssignee.Caller)
+            throw new ArgumentException(CallerAssigneeActionItemsOnly);
         if (!(project ? permissions.ProjectsCreate : permissions.ActionItemsCreate))
             return new List<WorkspaceTargetDto>();
 
@@ -66,7 +70,17 @@ public class CreateTargetsService : ICreateTargetsService
             .ToList();
 
         if (!project)
+        {
+            if (assignee == CreateTargetAssignee.Caller)
+            {
+                // CM-1 (Q3): only where the workspace's pool holds the caller.
+                var kept = new HashSet<Guid>();
+                foreach (var c in allowed)
+                    if (IsCaller(await _workspaces.GetAssignableUsersAsync(c.Id))) kept.Add(c.Id);
+                allowed = allowed.Where(c => kept.Contains(c.Id)).ToList();
+            }
             return allowed.Select(c => new WorkspaceTargetDto { WorkspaceId = c.Id, Title = c.Title, IsPrivate = c.IsPrivate }).ToList();
+        }
 
         // A project needs a lead PM from the workspace's Project Managers list (ProjectService),
         // so a workspace whose list is empty accepts no project.
@@ -99,7 +113,8 @@ public class CreateTargetsService : ICreateTargetsService
 
     /// <inheritdoc />
     public async Task<ProjectTargetPageDto> GetProjectTargetsAsync(
-        string? search, int page, int pageSize, CreatePermissions permissions, CancellationToken ct)
+        string? search, int page, int pageSize, CreatePermissions permissions, CancellationToken ct,
+        CreateTargetAssignee assignee = CreateTargetAssignee.Anyone)
     {
         page = Math.Max(1, page);
         pageSize = pageSize < 1 ? DefaultPageSize : Math.Min(pageSize, MaxPageSize);
@@ -123,6 +138,14 @@ public class CreateTargetsService : ICreateTargetsService
             .ToListAsync(ct);
 
         var targets = await TargetsOfAsync(candidates);
+        if (assignee == CreateTargetAssignee.Caller)
+        {
+            // CM-1 (Q3): only projects whose pool holds the caller — before paging, so the total is right.
+            var kept = new List<(ProjectRow Row, ProjectAccess Access)>();
+            foreach (var t in targets)
+                if (await CallerInProjectPoolAsync(t.Row.Id)) kept.Add(t);
+            targets = kept;
+        }
         var ordered = targets
             .OrderBy(t => t.Row.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(t => t.Row.Code, StringComparer.OrdinalIgnoreCase)
@@ -150,9 +173,12 @@ public class CreateTargetsService : ICreateTargetsService
 
     /// <inheritdoc />
     public async Task<ProjectTargetMilestonesDto> GetMilestonesAsync(
-        Guid projectId, CreatePermissions permissions, CancellationToken ct)
+        Guid projectId, CreatePermissions permissions, CancellationToken ct,
+        CreateTargetAssignee assignee = CreateTargetAssignee.Anyone)
     {
         var target = await RequireProjectTargetAsync(projectId, permissions, ct);
+        if (assignee == CreateTargetAssignee.Caller && !await CallerInProjectPoolAsync(projectId))
+            throw new KeyNotFoundException(NotAProjectTarget(projectId));
 
         // Live milestones through the query filter (it follows the project).
         var milestones = await _db.Milestones.AsNoTracking()
@@ -187,7 +213,8 @@ public class CreateTargetsService : ICreateTargetsService
 
     /// <inheritdoc />
     public async Task<AssigneeTargetsDto> GetAssigneesAsync(
-        Guid? workspaceId, Guid? projectId, IReadOnlyCollection<string> emails, CreatePermissions permissions, CancellationToken ct)
+        Guid? workspaceId, Guid? projectId, IReadOnlyCollection<string> emails, CreatePermissions permissions, CancellationToken ct,
+        CreateTargetAssignee assignee = CreateTargetAssignee.Anyone)
     {
         var ws = workspaceId is { } w && w != Guid.Empty ? w : (Guid?)null;
         var pid = projectId is { } p && p != Guid.Empty ? p : (Guid?)null;
@@ -212,6 +239,9 @@ public class CreateTargetsService : ICreateTargetsService
             await RequireProjectTargetAsync(pid!.Value, permissions, ct);
             pool = await _people.GetAssignableUsersAsync(pid.Value);
         }
+        // CM-1 (Q3): a place whose pool does not hold the caller is answered like any non-target.
+        if (assignee == CreateTargetAssignee.Caller && !IsCaller(pool))
+            throw new KeyNotFoundException(ws is { } notMine ? NotAWorkspaceTarget(notMine) : NotAProjectTarget(pid!.Value));
 
         var byEmail = new Dictionary<string, AssignableUserDto>(StringComparer.OrdinalIgnoreCase);
         foreach (var u in pool.Where(u => !string.IsNullOrWhiteSpace(u.Email)))
@@ -280,6 +310,13 @@ public class CreateTargetsService : ICreateTargetsService
             return;
         throw new KeyNotFoundException(NotAWorkspaceTarget(workspaceId));
     }
+
+    /// <summary>CM-1 (Q3): the pool the web forms use for this project holds the caller.</summary>
+    private async Task<bool> CallerInProjectPoolAsync(Guid projectId)
+        => IsCaller(await _people.GetAssignableUsersAsync(projectId));
+
+    private bool IsCaller(IEnumerable<AssignableUserDto> pool)
+        => pool.Any(u => Same(u.UserId, _db.CurrentUserId));
 
     private static bool Same(string? a, string? b)
         => a != null && b != null && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);

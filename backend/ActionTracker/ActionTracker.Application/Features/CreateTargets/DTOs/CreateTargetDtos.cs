@@ -23,6 +23,22 @@ public enum CreateTargetKind
 }
 
 /// <summary>
+/// WO-2026-15 CM-1 (Q3): which targets to list. The default is O-1's — every place where the
+/// create is accepted; the Outlook add-in always asks for it, so its answers do not change.
+/// </summary>
+public enum CreateTargetAssignee
+{
+    /// <summary>Every place where the create would be accepted (WO-2026-13 O-1).</summary>
+    Anyone = 0,
+
+    /// <summary>
+    /// Only places whose assignee pool — the list the web forms offer — holds the caller: the
+    /// committee inbox, where the caller assigns the action to themself. Action items only.
+    /// </summary>
+    Caller = 1,
+}
+
+/// <summary>
 /// A workspace where the create would be accepted for the caller (WO-2026-13 O-1). For a
 /// project target also whether the caller is on the workspace's Project Managers list (the lead
 /// PM must be on it) and whether a strategic project is possible (a linked plan with objectives).

@@ -189,6 +189,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ActionTracker.Application.Features.OutlookAddin.Interfaces.IOutlookAddinService, ActionTracker.Application.Features.OutlookAddin.Services.OutlookAddinService>();
         // WO-2026-13 O-2: convert an e-mail (the web create services, the link, then the files)
         services.AddScoped<ActionTracker.Application.Features.OutlookAddin.Interfaces.IEmailConversionService, ActionTracker.Application.Features.OutlookAddin.Services.EmailConversionService>();
+        // WO-2026-15 CM-1: the committee inbox (reads the committees system's table; the writer is its only UPDATE path)
+        services.AddScoped<ActionTracker.Application.Features.CommitteeInbox.Interfaces.ICommitteeInboxService, ActionTracker.Application.Features.CommitteeInbox.Services.CommitteeInboxService>();
+        services.AddScoped<ActionTracker.Application.Features.CommitteeInbox.Interfaces.ICommitteeInboxWriter, ActionTracker.Infrastructure.Services.CommitteeInboxWriter>();
+        services.AddSingleton<ActionTracker.Application.Features.CommitteeInbox.Interfaces.ICommitteeInboxSchemaState, ActionTracker.Infrastructure.Services.CommitteeInboxSchemaState>();
 
         // Work calendars — the cache is process-wide, the service per request
         services.AddSingleton<WorkCalendarCache>();

@@ -14,21 +14,35 @@ namespace ActionTracker.Application.Features.CreateTargets.Interfaces;
 /// web forms. A place that is not a target — unknown, hidden or simply not allowed — is answered
 /// alike (404 with the same text), so nothing is learnt about places the caller cannot see.
 /// </para>
+/// <para>
+/// WO-2026-15 CM-1: <c>assignee</c> <see cref="CreateTargetAssignee.Caller"/> keeps only
+/// the places whose assignee pool holds the caller (Q3: the caller assigns the action to themself);
+/// a place left out is answered like any other place that is not a target. The default,
+/// <see cref="CreateTargetAssignee.Anyone"/>, is O-1's answer unchanged.
+/// </para>
 /// </summary>
 public interface ICreateTargetsService
 {
-    /// <summary>The active workspaces where the create of <paramref name="kind"/> would be accepted, by title.</summary>
-    Task<List<WorkspaceTargetDto>> GetWorkspaceTargetsAsync(CreateTargetKind kind, CreatePermissions permissions, CancellationToken ct);
+    /// <summary>
+    /// The active workspaces where the create of <paramref name="kind"/> would be accepted, by title.
+    /// <see cref="CreateTargetAssignee.Caller"/> only with <see cref="CreateTargetKind.ActionItem"/> (400 otherwise).
+    /// </summary>
+    Task<List<WorkspaceTargetDto>> GetWorkspaceTargetsAsync(
+        CreateTargetKind kind, CreatePermissions permissions, CancellationToken ct,
+        CreateTargetAssignee assignee = CreateTargetAssignee.Anyone);
 
     /// <summary>
     /// The projects the caller may add an action item to today, filtered by
     /// <paramref name="search"/> (code or name), one page of at most <paramref name="pageSize"/>.
     /// </summary>
     Task<ProjectTargetPageDto> GetProjectTargetsAsync(
-        string? search, int page, int pageSize, CreatePermissions permissions, CancellationToken ct);
+        string? search, int page, int pageSize, CreatePermissions permissions, CancellationToken ct,
+        CreateTargetAssignee assignee = CreateTargetAssignee.Anyone);
 
     /// <summary>The live milestones of a project target. 404 when the project is not a target.</summary>
-    Task<ProjectTargetMilestonesDto> GetMilestonesAsync(Guid projectId, CreatePermissions permissions, CancellationToken ct);
+    Task<ProjectTargetMilestonesDto> GetMilestonesAsync(
+        Guid projectId, CreatePermissions permissions, CancellationToken ct,
+        CreateTargetAssignee assignee = CreateTargetAssignee.Anyone);
 
     /// <summary>
     /// The assignee pool of exactly one target — a workspace target for a standalone action item,
@@ -36,5 +50,6 @@ public interface ICreateTargetsService
     /// 400 for neither / both / too many addresses; 404 when the place is not a target.
     /// </summary>
     Task<AssigneeTargetsDto> GetAssigneesAsync(
-        Guid? workspaceId, Guid? projectId, IReadOnlyCollection<string> emails, CreatePermissions permissions, CancellationToken ct);
+        Guid? workspaceId, Guid? projectId, IReadOnlyCollection<string> emails, CreatePermissions permissions, CancellationToken ct,
+        CreateTargetAssignee assignee = CreateTargetAssignee.Anyone);
 }

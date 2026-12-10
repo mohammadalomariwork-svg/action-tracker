@@ -1,6 +1,6 @@
 # KU Action Tracker - Backend Overview
 
-> Last updated: 2026-12-10 (WO-2026-15 ST-2 (frontend) — `PUT /api/workspaces/{id}/strategy` and the workspace's `strategicPlanId` / `strategicPlanName` have no caller in the web app any more; to be dropped as a housekeeping item (status.md section 21), nothing removed. WO-2026-15 DB-2 — strategy widgets follow the dashboard's workspaces: a strategy widget's plans = the viewer's strategic scope ∩ the plans linked (ST-1) to the widget's workspaces when it is limited to some (replaces WO-2026-11 D-2's decision 3a), `noLinkedStrategy` on the strategy data, every strategy key `Follows`, `workspaceId` on the KPI drill level, `WorkspaceStrategyLinks.PlanIdsLinkedToAsync`; no migration. WO-2026-15 ST-1 — several strategic plans per workspace: entity / table `WorkspaceStrategicPlans` (`WorkspaceStrategicPlan`), `GET` / `PUT /api/workspaces/{id}/strategies`, rules `WorkspaceStrategyRules` (new link refused for an Archived plan, removal refused while a project uses its objectives, a set or changed objective must be of a linked plan that is not archived), `PUT …/strategy` and `strategicPlanId` kept for the current screens, `Workspaces.StrategicPlanId` no longer read or written; migration `Add_WorkspaceStrategicPlans` applied to ActionsCenter 2026-12-10 08:23 UTC (12:23 UTC+4). Earlier entries: git history)
+> Last updated: 2026-12-10 (WO-2026-15 CM-1 — the committee inbox, backend: `CommitteeInboxController` (`/api/committee-inbox` list, count, places, convert, dismiss; `/api/action-items/{id}/committee-origin`), entity `CommitteeInboxRow` over the committees system's `dbo.CMT_ActionsInbox` (excluded from migrations; `ICommitteeInboxWriter` the only writes, `ICommitteeInboxSchemaState`), `ICreateTargetsService`'s opt-in `CreateTargetAssignee`; no migration. WO-2026-15 ST-2 (frontend) — `PUT /api/workspaces/{id}/strategy` and the workspace's `strategicPlanId` / `strategicPlanName` have no caller in the web app any more; to be dropped as a housekeeping item (status.md section 21), nothing removed. WO-2026-15 DB-2 — strategy widgets follow the dashboard's workspaces: a strategy widget's plans = the viewer's strategic scope ∩ the plans linked (ST-1) to the widget's workspaces when it is limited to some (replaces WO-2026-11 D-2's decision 3a), `noLinkedStrategy` on the strategy data, every strategy key `Follows`, `workspaceId` on the KPI drill level, `WorkspaceStrategyLinks.PlanIdsLinkedToAsync`; no migration. WO-2026-15 ST-1 — several strategic plans per workspace: entity / table `WorkspaceStrategicPlans` (`WorkspaceStrategicPlan`), `GET` / `PUT /api/workspaces/{id}/strategies`, rules `WorkspaceStrategyRules` (new link refused for an Archived plan, removal refused while a project uses its objectives, a set or changed objective must be of a linked plan that is not archived), `PUT …/strategy` and `strategicPlanId` kept for the current screens, `Workspaces.StrategicPlanId` no longer read or written; migration `Add_WorkspaceStrategicPlans` applied to ActionsCenter 2026-12-10 08:23 UTC (12:23 UTC+4). Earlier entries: git history)
 
 ## Tech Stack
 
@@ -722,6 +722,55 @@ project's approver chain; refusals case by case; a private workspace answered as
 route), `EmailConversionRulesTests`. Tests: `OutlookAddinIntegrationTests` (every route 401 /
 403 — also with only `OutlookAddin.Use` revoked —, each listed target followed by the real create for seven kinds of caller, links privacy,
 assignees, 404 texts, 400s, paging), `OutlookAddinPermissionSeedTests`, `OwnershipRuleTests.The_create_batch_equals_the_guard_for_every_person_and_workspace`.
+
+### CommitteeInboxController (`/api/committee-inbox`, `/api/action-items/{id}/committee-origin`) — WO-2026-15 CM-1
+The committee inbox: the committee actions the committees management system has sent to the caller (its table `dbo.CMT_ActionsInbox`,
+entity `CommitteeInboxRow` below), turned into action items or dismissed. **Every inbox route needs `ActionItems.Create`**, the origin route
+`ActionItems.View` (401 not signed in, 403 without the permission). **A row is the caller's own or it does not exist:** its `UserEmail` is the
+caller's account e-mail (trimmed, any case), else its `EmpNo` is the caller's employee number in `ku_employee_info` (found by the caller's
+e-mail) and its e-mail belongs to no active account (Q2) — `CommitteeInboxRules.AddressedTo` (query) / `IsAddressedTo` (function), **change
+both together**. Nobody else sees a row, **the Admin included**; another person's row and a made-up id get the same 404 (`RowNotFound`).
+**Open** = unread and no KUMMAND line in its notes (`Open` / `IsOpen`, change both together; the writer's `OpenCondition` is the same rule in
+SQL): a converted or dismissed row is never offered or converted again, even when the committees system resets its read flag.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/committee-inbox?page=&pageSize=` | The caller's open rows, newest first (`SentDate`, then `InboxId`), 20 a page, at most 50 (`CommitteeInboxPageDto`: `items`, `totalCount`, `page`, `pageSize`, `available`). Each `CommitteeInboxItemDto`: `inboxId`, `committeeActionId`, `committeeCode`, `committeeName`, `meetingNumber`, `meetingDate`, `actionNumber`, `actionOwner`, `statusName`, `priority` (their word), `dueDate`, `receivedDate`, `text` (plain, line breaks `\n`), and the form's suggestions: `suggestedTitle` (the text's first line, cut at a word with "…" above 255; "Committee action &lt;n&gt;" when empty), `suggestedDescription` (cut so that it and "[n more characters are in the committees system.]" fit 5,000; `descriptionCut`), `suggestedPriority` (their word when it is one of ours, any case; else none), `sourceReference` |
+| GET | `/api/committee-inbox/count` | `{ count, available }` — the open rows |
+| GET | `/api/committee-inbox/targets/workspaces` | The workspaces where the caller may create a standalone action item **and** is in the assignee pool (Q3) — `ICreateTargetsService.GetWorkspaceTargetsAsync(ActionItem, …, CreateTargetAssignee.Caller)` |
+| GET | `/api/committee-inbox/targets/projects?search=&page=&pageSize=` | The projects likewise (the pool of the project's own assignee list); 400 for a too-long search |
+| GET | `/api/committee-inbox/targets/projects/{projectId}/milestones` | A project target's milestones; 404 with the targets service's text for any other project |
+| GET | `/api/committee-inbox/targets/assignees?workspaceId=\|projectId=` | The place's assignee pool (`AssignableUserDto[]`); 400 neither / both, 404 a place that is not a target |
+| POST | `/api/committee-inbox/{inboxId}/convert` | Body `CommitteeInboxConvertDto`: `workspaceId` or `projectId` (+ `milestoneId`), `title` (required, ≤ 255), `description` (≤ 5,000), `startDate`, `dueDate` (required), `priority` (required), `assigneeIds`, `tags`. **The caller is always an assignee**; the others must be in the place's pool (400 `AssigneeNotInPool`). `PrepareConversionAsync` builds **the web route's `ActionItemCreateDto`** — source **Meeting** (Q6), reference "&lt;committee code&gt;, Meeting &lt;n&gt;, Action &lt;n&gt;" (≤ 200), source date = the meeting date unless it is after today in the workspace calendar's time zone — and the controller runs the web route's model validation on it (`TryValidateModel`); `ConvertAsync` then, **in one SQL Server transaction**: claims the row (`IsRead` = 1, `ReadDate` = `SYSDATETIME()`, only while open), calls **`IActionItemService.CreateAsync`** (the web route's create, as the caller), appends `KUMMAND_ACTION_ID=<item id>;CODE=<ACT-…>;BY=<user id>;AT=<yyyy-MM-ddTHH:mm:ssZ>`. 201 (`Location` = the action item) with `{ inboxId, actionItem }` (the web route's `ActionItemResponseDto`). A refusal carries the web route's status and body — 400 `NonWorkingDateException` / `TagRuleException` / `ActionSourceRuleException` (`ApiResponse.Fail`), 503 `TagsUnavailableException`, the rest through the middleware — and **leaves the row exactly as it was** (the claim rolls back). 404 not the caller's row, **409** already converted / dismissed / read (`CommitteeInboxHandledException`, with the reason), 503 the table cannot be read |
+| POST | `/api/committee-inbox/{inboxId}/dismiss` | Optional body `{ reason }` (≤ 200; one line: line breaks and control characters removed, spaces collapsed). One UPDATE: `IsRead`, `ReadDate`, the line `KUMMAND_DISMISSED;BY=<user id>;AT=<UTC>;REASON=<reason>`. 204; 404 / 409 / 503 as above; 400 a longer reason |
+| GET | `/api/action-items/{id}/committee-origin` | `ActionItems.View`. For an item converted from the inbox: `CommitteeOriginDto` (`actionItemId`, `committeeActionId`, `committeeCode`, `committeeName`, `meetingNumber`, `meetingDate`, `actionNumber`). The item is read through its own query filters; the row is found by the converted line in the notes (a scan — section 21 of status.md). **One 404** (`NoOrigin`) for every other case: a manual item, a Meeting item made on the web, an unknown or hidden id, the table unreadable |
+
+**Their table, our writes.** The entity is mapped **excluded from migrations**; the application reads it through
+`IAppDbContext.CommitteeInbox` (no tracking) and writes to it **only through `ICommitteeInboxWriter`** (Infrastructure
+`CommitteeInboxWriter`, scoped): `TryClaimAsync` (`ClaimSql`), `CompleteConversionAsync` (`CompleteSql`), `TryDismissAsync` (`DismissSql`) —
+three UPDATE statements that set `IsRead`, `ReadDate` (`SYSDATETIME()`: the server's local time, as their `SentDate`) and `Notes` (the line
+appended after CRLF; earlier notes kept), each `WHERE [InboxId] = @id` and the open condition; no INSERT, DELETE or other column. Of two
+converts or dismisses of the same row exactly one passes the claim; the other gets 409 and creates nothing. On the InMemory test provider the
+writer checks and writes through the tracked entity. **`ICommitteeInboxSchemaState`** (Infrastructure `CommitteeInboxSchemaState`,
+singleton) asks `INFORMATION_SCHEMA` whether the table and every mapped column exist, kept for one minute either way (their table can
+change without us); while it answers no: the list is empty with `available: false`, the count 0, convert and dismiss 503 (`Unavailable`),
+the origin 404, the targets work; a warning names what is missing. Log lines: the row id, the item id and the user id — nothing of the
+committee's text. No notification of its own (the create sends the web route's).
+
+**`ICreateTargetsService` (O-1) and CM-1.** The places come from O-1's service, not a copy: the new optional parameter
+`CreateTargetAssignee` (`Anyone` = O-1's answer, the default the add-in uses; `Caller` = only places whose assignee pool — the list the web
+forms offer — holds the caller, action items only: 400 `CallerAssigneeActionItemsOnly` for a project target list) on its four methods; a place
+left out is answered like any other place that is not a target (the same 404 text). The add-in's answers are unchanged byte for byte (live
+comparison of the CM-1 API with the HEAD API, see status.md).
+
+Rules: `CommitteeInboxRules` (`Features/CommitteeInbox`: whose row, open, the notes lines, `AppendNotes`, `CleanReason`, `CleanText`,
+`SuggestedTitle`, `SuggestedDescription`, `SuggestedPriority`, `SourceReference`, `SourceDate`, the texts); services `ICommitteeInboxService` /
+`CommitteeInboxService` (`GetMineAsync`, `CountMineAsync`, `GetOriginAsync`, `PrepareConversionAsync`, `ConvertAsync`, `DismissAsync`).
+Tests: `CommitteeInboxRulesTests` (each rule, the query / function twins on the same rows, the limits equal the DTOs' and the source rule's,
+the writer's SQL), `CommitteeInboxSchemaTests` (table, key, column types, no FK, excluded from migrations, no pending model change, neither the
+create script nor the migrations script names the table), `CommitteeInboxIntegrationTests` (whose rows; the item equals the web route's;
+second convert / dismiss 409 with one item; refusals leave the row; places ⊆ the add-in's; a private or closed project answered as a made-up
+id; dismiss; origin; 401 / 403), `CommitteeInboxUnavailableIntegrationTests` (the table missing).
 
 ### DashboardController (`/api/dashboard`)
 | Method | Endpoint | Description |
@@ -2038,6 +2087,30 @@ any signed-in user (`LocalBearer,AzureAD`).
 | GET | `/?entityType=ActionItem\|Project&entityId=` | `EmailLinkDetailDto[]`, newest first: `id`, `entityType`, `entityId`, `subject`, `senderName`, `senderEmail`, `receivedAt`, `bodyText`, `createdByUserId`, `createdByName`, `createdAt`. 400 unknown type (`EntityTypeMustBeKnown`); 403 without the type's View permission (`ActionItems.View` / `Projects.View`, checked before the record is looked at); 404 `RecordNotFound` when the record does not load through its own query filters for the caller — the same rule as its own `GET` (deleted, hidden, unknown alike) |
 
 `IOutlookAddinService.GetRecordLinksAsync`.
+
+#### CommitteeInboxRow (`dbo.CMT_ActionsInbox` — the committees system's table) — WO-2026-15 CM-1
+One committee action the committees management system has sent to one person; **their table — it only pushes rows into it**. Mapped
+**excluded from migrations** (`ToTable(…, t => t.ExcludeFromMigrations())` in `CommitteeInboxRowConfiguration`): no migration creates,
+alters or drops it, the model snapshot does not hold it, and the migrations script never names it (`CommitteeInboxSchemaTests`). Only the
+columns used are mapped; no FK, no navigation, no query filter (a row is answered only to the person it is addressed to —
+`CommitteeInboxService`). Read through `IAppDbContext.CommitteeInbox` (`AsNoTracking`); **written only by `ICommitteeInboxWriter`** —
+`IsRead`, `ReadDate`, `Notes`, nothing else.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| InboxId | int (PK, identity) | Their key |
+| ActionId | int | Their id of the action (unique in their table — an action reaches one person) |
+| UserEmail | string(256) | The person (Q2: matched with the account e-mail, trimmed, any case) |
+| EmpNo | string(50)? | Their employee number (`ku_employee_info.EmpNo`; the fallback of Q2) |
+| CommitteeCode / CommitteeName | string(50) / string(256) | |
+| MeetingNumber / ActionNumber | string(50)? | |
+| MeetingDate / DueDate | `date` / `date`? | |
+| ActionDescription | string (`nvarchar(max)`) | The action's text; the table has no title |
+| ActionOwner / StatusName / Priority | string(256)? / string(50)? / string(50)? | Their words |
+| Notes | string? | **Appended to** by the writer: one line after CRLF, `KUMMAND_ACTION_ID=…` or `KUMMAND_DISMISSED;…` |
+| SentDate | `datetime2` | Their send time (server local time) |
+| IsRead | bool | Set to 1 by a convert or a dismiss |
+| ReadDate | `datetime2`? | `SYSDATETIME()` in the same UPDATE as `IsRead` |
 
 #### WorkspaceProjectManager (workspace-scoped whitelist of eligible PMs)
 | Field | Type | Description |
