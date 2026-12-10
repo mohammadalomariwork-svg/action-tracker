@@ -69,6 +69,23 @@ public class EmailLinksQueryDto
 }
 
 /// <summary>
+/// WO-2026-13 O-6-02: the body of <c>POST /api/outlook-addin/targets/assignees</c>. The e-mail's
+/// addresses travel in the body, never in an address, so they are kept out of server and proxy logs.
+/// Exactly one of <see cref="WorkspaceId"/> / <see cref="ProjectId"/>.
+/// </summary>
+public class AssigneeTargetsQueryDto
+{
+    /// <summary>A workspace target, for a standalone action item.</summary>
+    public Guid? WorkspaceId { get; set; }
+
+    /// <summary>A project target, for an item of that project.</summary>
+    public Guid? ProjectId { get; set; }
+
+    /// <summary>The e-mail's addresses: each entry one address or a comma- / semicolon-separated list; at most 50 in all.</summary>
+    public string[]? Emails { get; set; }
+}
+
+/// <summary>
 /// A record created from the e-mail that the caller may see: its type (<c>ActionItem</c> /
 /// <c>Project</c>), code, title, status (the API's camelCase name and its label) and its address
 /// in the web app.

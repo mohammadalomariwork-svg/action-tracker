@@ -19,7 +19,9 @@ namespace ActionTracker.Tests.Unit.OutlookAddin;
 /// WO-2026-13 O-6 — the security review's checks on the code itself: <c>OutlookAddin.Use</c> on every
 /// route of the add-in's controller and nothing anonymous (a reflection test over the controller); the
 /// convert routes carry their create policy and the rate limit; <c>links</c> reads the message id from
-/// the body only; the limiter's settings (30 per user per 10 minutes); the log line's values.
+/// the body only, and since O-6-02 <c>targets/assignees</c> the e-mail's addresses too — no route reads
+/// anything of the e-mail from an address; the limiter's settings (30 per user per 10 minutes); the log
+/// line's values.
 /// </summary>
 public class OutlookAddinHardeningTests
 {
@@ -76,6 +78,37 @@ public class OutlookAddinHardeningTests
         parameters[0].ParameterType.Should().Be(typeof(EmailLinksQueryDto));
         parameters[0].GetCustomAttribute<FromBodyAttribute>().Should().NotBeNull();
         links.GetParameters().Should().NotContain(p => p.GetCustomAttribute<FromQueryAttribute>() != null);
+    }
+
+    [Fact]
+    public void Assignees_is_a_POST_that_reads_the_place_and_the_addresses_from_the_body_only()
+    {
+        var assignees = Controller.GetMethod(nameof(OutlookAddinController.Assignees))!;
+        assignees.GetCustomAttributes<HttpMethodAttribute>().Should().ContainSingle()
+            .Which.Should().BeOfType<HttpPostAttribute>().Which.Template.Should().Be("targets/assignees");
+        var parameters = assignees.GetParameters().Where(p => p.ParameterType != typeof(CancellationToken)).ToList();
+        parameters.Should().ContainSingle();
+        parameters[0].ParameterType.Should().Be(typeof(AssigneeTargetsQueryDto));
+        parameters[0].GetCustomAttribute<FromBodyAttribute>().Should().NotBeNull();
+    }
+
+    [Fact]
+    public void No_route_reads_anything_of_the_e_mail_from_the_address()
+    {
+        // What a route reads from its address (query and route values): none of it may be a value of the
+        // e-mail — the message id, an address, the subject, the sender. Bodies and forms are not addresses.
+        var fromAddress = Actions().SelectMany(a => a.GetParameters()
+                .Where(p => p.ParameterType != typeof(CancellationToken)
+                    && p.GetCustomAttribute<FromBodyAttribute>() is null
+                    && p.GetCustomAttribute<FromFormAttribute>() is null)
+                .Select(p => $"{a.Name}.{p.Name}"))
+            .ToList();
+        fromAddress.Should().BeEquivalentTo(
+            $"{nameof(OutlookAddinController.WorkspaceTargets)}.kind",
+            $"{nameof(OutlookAddinController.ProjectTargets)}.search",
+            $"{nameof(OutlookAddinController.ProjectTargets)}.page",
+            $"{nameof(OutlookAddinController.ProjectTargets)}.pageSize",
+            $"{nameof(OutlookAddinController.Milestones)}.projectId");
     }
 
     [Fact]

@@ -78,15 +78,15 @@ export class OutlookAddinApiService {
 
   /**
    * O-5: the assignee pool of a place — the list the web forms use — and which of `emails` (the e-mail's sender and
-   * recipients, at most 50) are in it. The addresses are the only other part of the e-mail sent before Create.
+   * recipients, at most 50) are in it. The addresses are the only other part of the e-mail sent before Create — since
+   * O-6-02 in the request body of a POST with the place, never in the address (like `links`).
    */
   assignees(place: AssigneePlace, emails: readonly string[]): Observable<AssigneeTargets> {
-    let params = 'workspaceId' in place
-      ? new HttpParams().set('workspaceId', place.workspaceId)
-      : new HttpParams().set('projectId', place.projectId);
-    for (const email of emails) params = params.append('emails', email);
+    const body = 'workspaceId' in place
+      ? { workspaceId: place.workspaceId, emails: [...emails] }
+      : { projectId: place.projectId, emails: [...emails] };
     return this.http
-      .get<ApiResponse<AssigneeTargets>>(`${this.baseUrl}/targets/assignees`, { params })
+      .post<ApiResponse<AssigneeTargets>>(`${this.baseUrl}/targets/assignees`, body)
       .pipe(map(res => res.data ?? { pool: [], addresses: [] }));
   }
 

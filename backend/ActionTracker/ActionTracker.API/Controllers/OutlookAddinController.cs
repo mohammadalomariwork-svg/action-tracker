@@ -31,8 +31,8 @@ namespace ActionTracker.API.Controllers;
 /// <c>Projects.Create</c> are evaluated here with the web routes' own policies, the places come
 /// from <c>IProjectAccessService</c>'s batch methods, and nothing here writes.
 /// <para>
-/// No route carries a workspace id in its path; the one that takes it as a query value
-/// (<c>targets/assignees?workspaceId=</c>) answers only for a workspace where the caller may create
+/// No route carries a workspace id in its path; the one that takes it in its body
+/// (<c>POST targets/assignees</c>) answers only for a workspace where the caller may create
 /// — which needs the workspace-level rule — and 404 with the same text for any other id, hidden
 /// or not (the <c>[WorkspaceLevelAccess]</c> filter reads route values only).
 /// </para>
@@ -48,6 +48,8 @@ namespace ActionTracker.API.Controllers;
 /// addresses and so out of server and proxy logs); the convert routes are rate limited
 /// (<see cref="OutlookAddinRateLimiting"/>: 30 per user per 10 minutes, 429) and each conversion writes
 /// one structured log line without any e-mail content (<see cref="ConversionLogRules"/>).
+/// O-6-02: <c>targets/assignees</c> is a POST too — the e-mail's addresses travel in the body, never in
+/// an address; no route of the add-in reads anything of the e-mail from a query string.
 /// </para>
 /// </summary>
 [ApiController]
@@ -186,22 +188,25 @@ public class OutlookAddinController : ControllerBase
 
     /// <summary>
     /// The assignee pool of one target — <c>workspaceId</c> (a standalone item) or <c>projectId</c> —
-    /// as the web forms use it, and which of the given <c>emails</c> (repeated or comma-separated,
-    /// at most 50) are in it. An address outside the pool is answered "not assignable" only.
-    /// 400 for neither / both / too many; 404 when the place is not a target.
+    /// as the web forms use it, and which of the given <c>emails</c> (each entry one address or a
+    /// comma- / semicolon-separated list, at most 50 in all) are in it. An address outside the pool is
+    /// answered "not assignable" only. 400 for neither / both / too many; 404 when the place is not a target.
+    /// O-6-02: a read sent as a POST — the body <c>{ "workspaceId" | "projectId": "…", "emails": ["…"] }</c>
+    /// carries the e-mail's addresses, so they never appear in an address (GET answers 405). Writes nothing.
     /// </summary>
-    [HttpGet("targets/assignees")]
+    [HttpPost("targets/assignees")]
+    [Consumes("application/json")]
     [ProducesResponseType(typeof(ApiResponse<AssigneeTargetsDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Assignees(
-        [FromQuery] Guid? workspaceId, [FromQuery] Guid? projectId, [FromQuery] string[]? emails, CancellationToken ct)
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] AssigneeTargetsQueryDto? query, CancellationToken ct)
     {
         try
         {
             return Ok(ApiResponse<AssigneeTargetsDto>.Ok(await _targets.GetAssigneesAsync(
-                workspaceId, projectId, emails ?? Array.Empty<string>(), await CreatePermissionsAsync(), ct)));
+                query?.WorkspaceId, query?.ProjectId, query?.Emails ?? Array.Empty<string>(), await CreatePermissionsAsync(), ct)));
         }
         catch (KeyNotFoundException ex)
         {

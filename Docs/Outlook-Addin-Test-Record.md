@@ -1,15 +1,16 @@
 # KUmmand Center — Outlook add-in: test record
 
-> WO-2026-13 O-6. Last updated: 2026-12-10.
+> WO-2026-13 O-6, O-6-02. Last updated: 2026-12-10.
 > Written for the owner, Digital Services IT and whoever runs the pilot tests in Outlook.
 >
-> **Status on 2026-12-10:** the automated cases have been run on the O-6 code (section 3). **None of the cases in real
+> **Status on 2026-12-10:** the automated cases have been run on the O-6 code (section 3) and, for the assignee lookup
+> moved into a request body, on the O-6-02 code (section 3.2). **None of the cases in real
 > Outlook (section 2) has been run yet: they wait on IT's four redirect addresses** (`Outlook-Addin-Deployment.md`,
 > section 3). Until they are run, no case in section 2 counts as passed.
 
 | Field | Value |
 |---|---|
-| Code | commit `2026-12-10-0745-O-6-01` (O-6), on `440a199` (O-1 … O-5 and the W packages before it) |
+| Code | commit `2026-12-10-1102-O-6-02` (O-6-02: the assignee lookup by POST), on `41e4deb` (W-4); O-6 = `2026-12-10-0745-O-6-01` (`2a3ae22`), on `440a199` (O-1 … O-5 and the W packages before it) |
 | Database | ActionsCenter — WO-2026-13 AM-1: TEST accounts and TEST records only, soft-deleted after each run; nobody real notified |
 | Clients (Q3) | Outlook on the web (Microsoft 365), new Outlook for Windows, classic Outlook for Windows (Microsoft 365), Outlook for Mac. Not Outlook mobile, not compose mode |
 | Manifest | add-in only (XML), `frontend/outlook-addin-manifest/manifest.production.xml` — read surface, `ReadItem`, Mailbox 1.8 |
@@ -127,6 +128,17 @@ None yet — nothing has been run.
   exactly three conversion log lines with the client and file counts; two rate-limit warnings with the user id only;
   **nothing of the e-mail anywhere in the API's log** (message id, subject, sender, text, file names); no token in it.
 
+### 3.2 Runs on the O-6-02 code (the assignee lookup by POST)
+
+| Run | What | Result |
+|---|---|---|
+| Backend suite | Every test of `ActionTracker.Tests` on 41e4deb + O-6-02 (2 new in `OutlookAddinHardeningTests`: the lookup is a POST bound from the body only; no add-in route reads anything of the e-mail from the address; `OutlookAddinIntegrationTests` moved to POST bodies, plus GET 405, a place or addresses in the query ignored) | **2,122 / 0** (W-4: 2,120) |
+| Frontend specs | Full Karma on 41e4deb + O-6-02 (the service spec checks the POST, its body and an empty address; the form spec checks that no request address carries an `@`) | **1,492, 1,491 pass** — the one failure is the stale `App should render title` |
+| O-5 browser pass, rerun | O-5's harness again, adapted only where O-6-02 changed the contract: the mock answers the POST (GET 405), C1 reads the addresses from the body; two checks added (every assignee lookup a POST with nothing in its address; no request address carries an e-mail address) | **124 / 124**; negative control: the O-6 build fails C1 (its lookup is a GET with the addresses in the address) |
+| Live API run (3) | API from this code on port 7143 against ActionsCenter, TEST accounts, 2026-12-10 06:39–06:40 UTC; nothing created (the lookup only reads) | **24 / 24**: 401; GET 405, also with addresses in the query; a form body 415; the workspace pool = the web form's, the TEST team member assignable, a person outside the pool answered like a made-up address; a project's pool = its assignable users (a real project the TEST checker may add items to — only the count logged); both places, neither, 51 addresses (also in one string) 400, 50 → 200; a workspace that is not a target 404; a place only in the query 400, addresses in the query beside a body ignored; four more personas reach the route; **none of the addresses sent in a body is in the API's log** |
+| Rule-removal mutations | backend 5 (the lookup back to GET; POST bound from the query; a GET beside the POST; addresses or the workspace also read from the query); frontend 4 (the service back to GET; the addresses also in the address; the body without the place; a project sent as a workspace) | All killed |
+| Production build | 41e4deb against O-6-02 | initial JavaScript the same after normalising lazy chunk names (816,390 bytes both), styles equal, lazy chunks −46 bytes, warnings 15 = 15 |
+
 ---
 
 ## 4. O-1 … O-5 acceptance points on the O-6 code
@@ -136,7 +148,7 @@ None yet — nothing has been run.
 | O-1 | Without `OutlookAddin.Use` every route is 403 | Live run; `OutlookAddinIntegrationTests`; reflection test | Passed |
 | O-1 | Every listed target accepts the create, an unlisted one refuses it (six kinds of user) | `OutlookAddinIntegrationTests` (seven kinds); live run (seven personas) | Passed |
 | O-1 | `links` shows a private workspace's record to its members only | Live run (outsider 0, names nothing); integration tests | Passed |
-| O-1 | `targets/assignees` reveals nothing about an address outside the pool | Live run; integration tests | Passed |
+| O-1 | `targets/assignees` reveals nothing about an address outside the pool | Live runs (O-6; O-6-02 with the addresses in the body); integration tests | Passed |
 | O-2 | A record differs from a web one only in source and link (notifications, audit fields, flags) | `OutlookAddinConversionIntegrationTests`; live run (web GETs; TEST recipients only) | Passed |
 | O-2 | A refusal carries the web route's status and message | Conversion tests case by case; live run (two 400s, one 403) | Passed |
 | O-2 | A 12 MB file is skipped with a reason, the record exists with the others | Conversion tests | Passed |
@@ -163,23 +175,26 @@ None yet — nothing has been run.
 | E-mail text never rendered as HTML | The pane and the web app's e-mail line put e-mail values only through Angular interpolation; no `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` or `bypassSecurityTrust*` in `features/outlook-addin`, `shared/components/email-origin` or `EmailLinkService`; the server keeps the text cleaned of markup (`EmailText.Clean`) | Search of the code (none found); specs feed `<b>` and `<script>` text and find it shown as text; O-6 browser pass (the kept text with markup shown literally, no element made from it) | Passed |
 | Tokens absent from addresses and logs | MSAL's tokens travel in the `Authorization` header; the Office dialog returns the token by `messageParent`, checked for origin and shape, never in an address; the pane and the e-mail line log nothing (no `console.*`) | O-3 browser pass (every request address and the console; rerun 144 / 144); live run (no token in the API log) | Passed |
 | Message id kept out of addresses (owner decision 1) | `POST /api/outlook-addin/links` with `{ internetMessageId }` in the body; GET 405; a query value is never read | `OutlookAddinHardeningTests` (bound from the body only); live run (405; id only in the address → 400); O-4 / O-5 reruns (no address carries a message id) | Passed |
+| E-mail addresses kept out of addresses (O-6-02, owner decision) | `POST /api/outlook-addin/targets/assignees` with `{ workspaceId \| projectId, emails }` in the body (`AssigneeTargetsQueryDto`; JSON only — a form body 415); GET 405; a query value is never read; the pane's `OutlookAddinApiService.assignees` posts the body | `OutlookAddinHardeningTests` (bound from the body only; no add-in route reads from the address more than `kind`, `search`, `page`, `pageSize` and the milestones' project id); `OutlookAddinIntegrationTests` (405; a place or addresses in the query ignored; the 400s at the same limits); pane specs (no request address carries an `@`); O-5 browser rerun (every assignee lookup a POST with nothing in its address; no request address carries an e-mail address); O-6-02 live run (none of the addresses sent in a body appears in the API log) | Passed |
 | Nothing of the e-mail in a log | One Information line per conversion: user id, record type and id, files attached / skipped, client (`ConversionLogRules`); a 429 logs the user id only | `OutlookAddinHardeningIntegrationTests` (Serilog events carry none of the e-mail's values); live run (the whole API log searched for the message id, subject, sender, text and file names: none) | Passed |
 | Limits enforced on the server | Request size 64 MB (`RequestSizeLimit`); files through `DocumentService` (10 MB, the extension and content-type lists, 10 per record, none on a project); message id ≤ 500, conversation id ≤ 500, sender address ≤ 320; description cut at its column; kept text ≤ 100,000; assignee addresses ≤ 50; project search ≤ 100, page size ≤ 50 | `OutlookAddinIntegrationTests`, `OutlookAddinConversionIntegrationTests`, `EmailConversionRulesTests`; live run (files skipped with the upload route's reasons) | Passed |
 | `OutlookAddin.Use` on every route | Class policy on `OutlookAddinController`; the convert routes also need the web create policy | `OutlookAddinHardeningTests` (reflection over every action: the policy, no `[AllowAnonymous]`); live run (401 / 403 on every route) | Passed |
-| Rate limit (Q11, owner decision 2) | `OutlookAddinRateLimiting`: 30 per signed-in user in any 10 minutes over both convert routes, sliding window of ten segments, no queue; after `UsePermissionEnforcement` | `OutlookAddinHardeningTests` (options, partition, only the convert routes); `OutlookAddinHardeningIntegrationTests` (the 31st is 429 with `Retry-After`, nothing created, another user free, 403s not counted); live run (the same on ActionsCenter) | Passed |
+| Rate limit (Q11, owner decision 2) | `OutlookAddinRateLimiting`: 30 per signed-in user in any 10 minutes over both convert routes, sliding window of ten segments, no queue; after `UsePermissionEnforcement` | `OutlookAddinHardeningTests` (options, partition, only the convert routes); `OutlookAddinHardeningIntegrationTests` (the 31st is 429 with `Retry-After`, nothing created, another user free, 403s not counted — **the 30 counted requests are all refused by the route itself (400), so a refused request counts**); live run (the same on ActionsCenter) | Passed |
 | Private workspaces | Targets, links and `/email-links` load each record through its own query filters | Integration tests; live run (outsider and project-only PM answered as a made-up id) | Passed |
 
 **Open points (owner):**
-- `GET /api/outlook-addin/targets/assignees?emails=` (O-1) still carries the e-mail's addresses in the query string,
-  so the IIS log keeps them. Decision 1 named only the message id; moving the addresses into a body is the same kind of
-  change.
+- **A request the convert route refuses still counts towards the rate limit** once it has passed sign-in and the
+  permission policies — a bad payload, a refused field (a Saturday planned end, a lead PM not on the list), a place that
+  is not a target. The limit is 30 tries per person in 10 minutes, not 30 records: someone who corrects a form many
+  times can reach it and then waits. Requests refused by sign-in (401) or a policy (403) are not counted.
 - The rate limit's counts live in each API process's memory: a restart, or a second instance behind a load balancer,
   counts again from zero.
 - The client in the log line is the platform `Office.onReady` reports, sent by the pane; the server keeps only one of
   Office's platform names, otherwise `unknown` — a caller could send another known name. `OfficeOnline` covers both Outlook on the web and
   the new Outlook for Windows.
-- Shared and delegated mailboxes are not offered (case M1). Supporting them is a manifest change
-  (`SupportsSharedFolders`) plus a decision on whose record it is; Q3 left them out.
+- Shared and delegated mailboxes are not offered (case M1; the user guide says so since O-6-02). Supporting them is a
+  manifest change (`SupportsSharedFolders`) plus a decision on whose record it is; Q3 left them out.
+- (Closed by O-6-02: the e-mail's addresses in the assignee lookup's query string — now in the body of a POST.)
 
 ---
 
@@ -201,3 +216,9 @@ the start and off at the end of each run.
 Notifications since 02:12:34 UTC: in-app and e-mail only to TEST addresses (`test.…@test.invalid`) — 0 to anyone else
 (read-only query after the runs). The e-mail log records those e-mails as Failed (delivery from this environment fails;
 known before O-6).
+
+**O-6-02 live run (06:39–06:40 UTC):** nothing was created — the assignee lookup only reads; no permission override
+was needed. The TEST set was switched on at the start and off at the end: afterwards seven TEST accounts, inactive, no
+role; the TEST workspace inactive and private, no live project or item in it; no `EmailLinks` row; every override on a
+TEST account soft-deleted (none added). One real project's assignee list was read by the TEST checker to compare it with
+the web form's — only its size (57) was logged. Notifications and e-mails since 06:39:02 UTC: none (read-only query).

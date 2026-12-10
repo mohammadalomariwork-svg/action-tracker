@@ -26,7 +26,10 @@ const REMEMBER_KEY = (kind: string) => `ku-addin-workspace:${kind}:u-pane`;
 
 const LINKS = route('POST', '/outlook-addin/links');
 const CONVERT = route('POST', '/outlook-addin/action-items');
-const ASSIGNEES = route('GET', '/outlook-addin/targets/assignees');
+const ASSIGNEES = route('POST', '/outlook-addin/targets/assignees');
+
+/** O-6-02: the assignee lookup's body — the place and the e-mail's addresses. */
+const assigneeBody = (req: HttpRequest<unknown>) => req.body as { workspaceId?: string; projectId?: string; emails?: string[] };
 
 interface Setup {
   mode?: ActionItemFormMode;
@@ -56,7 +59,7 @@ async function setup(opts: Setup = {}) {
     .on(route('GET', '/outlook-addin/targets/projects', ['page', '2']), { body: o5().projectsPage2 })
     .on(route('GET', /\/outlook-addin\/targets\/projects\/[^/]+\/milestones$/),
       req => ({ body: req.url.includes(P2.projectId) ? o5().milestonesNoGeneral : o5().milestones }))
-    .on(ASSIGNEES, req => ({ body: req.params.has('projectId') ? o5().assigneesProject : o5().assignees }))
+    .on(ASSIGNEES, req => ({ body: assigneeBody(req).projectId ? o5().assigneesProject : o5().assignees }))
     .on(route('GET', /\/(workspaces|projects)\/[^/]+\/calendar$/), { body: o5().calendar })
     .on(route('GET', /\/workspaces\/[^/]+\/tags$/), { body: ok([]) })
     .on(LINKS, { body: o4().linksNone })
@@ -141,11 +144,17 @@ describe('AddinActionItemFormComponent — Create action item (WO-2026-13 O-5)',
     await backend.run(f);
     const pool = backend.sent(ASSIGNEES);
     expect(pool.length).toBe(1);
-    expect(pool[0].params.get('workspaceId')).toBe(DS);
-    expect(pool[0].params.getAll('emails')).toEqual([
-      'sara.facilities@ku-sample.invalid', 'mariam.pane@ku-sample.invalid', 'omar.planning@ku-sample.invalid',
-      'library.office@ku-sample.invalid',
-    ]);
+    // O-6-02: a POST — the place and the addresses in the body, nothing in the address.
+    expect(pool[0].urlWithParams).toMatch(/\/outlook-addin\/targets\/assignees$/);
+    expect(pool[0].params.keys()).toEqual([]);
+    expect(assigneeBody(pool[0])).toEqual({
+      workspaceId: DS,
+      emails: [
+        'sara.facilities@ku-sample.invalid', 'mariam.pane@ku-sample.invalid', 'omar.planning@ku-sample.invalid',
+        'library.office@ku-sample.invalid',
+      ],
+    });
+    for (const r of backend.log) expect(r.urlWithParams).withContext('no address in any request address').not.toContain('@');
     expect(backend.sent(route('GET', `/workspaces/${DS}/calendar`)).length).toBe(1);
     for (const r of backend.log) {
       const sent = r.urlWithParams + JSON.stringify(r.body ?? '');
@@ -447,7 +456,8 @@ describe('AddinActionItemFormComponent — Add action item to a project (WO-2026
     await backend.run(f);
     expect(text(q(f, '#addin-ai-project-chosen'))).toContain(`${P1.projectCode} ${P1.name}`);
     expect(backend.sent(route('GET', `/workspaces/${P1.workspaceId}/calendar`)).length).toBe(1);
-    expect(backend.sent(ASSIGNEES)[0].params.get('projectId')).toBe(P1.projectId);
+    expect(assigneeBody(backend.sent(ASSIGNEES)[0])).toEqual(jasmine.objectContaining({ projectId: P1.projectId }));
+    expect(Object.keys(assigneeBody(backend.sent(ASSIGNEES)[0]))).toEqual(['projectId', 'emails']);
     expect(all(f, '#addin-ai-milestone option').map(text)).toEqual(['General', `Design (MS-002) · ${DESIGN.statusLabel}`]);
     expect(text(q(f, '#addin-ai-milestone-hint'))).toBe("Planned dates between 1 Dec 2026 and 30 Jun 2027 (the project's planned dates).");
     expect(q(f, '#addin-ai-start')!.getAttribute('min')).toBe('2026-12-01');
@@ -490,7 +500,7 @@ describe('AddinActionItemFormComponent — Add action item to a project (WO-2026
     q(f, '#addin-ai-tags')!.dispatchEvent(new Event('focus'));
     await backend.run(f);
     expect(backend.sent(route('GET', `/projects/${P2.projectId}/calendar`)).length).toBe(1);
-    expect(backend.sent(ASSIGNEES)[0].params.get('projectId')).toBe(P2.projectId);
+    expect(assigneeBody(backend.sent(ASSIGNEES)[0]).projectId).toBe(P2.projectId);
     expect(backend.log.filter(r => r.url.includes('/workspaces/')).map(r => r.url)).toEqual([]);
     expect(text(q(f, '#addin-ai-milestone option'))).toBe('General (made when the item is saved)');
   });

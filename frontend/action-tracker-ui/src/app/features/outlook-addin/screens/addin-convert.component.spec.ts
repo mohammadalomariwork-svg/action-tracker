@@ -44,7 +44,7 @@ async function setup(kind: ConvertKind = 'action-item') {
     .on(LINKS, { body: o4().linksNone })
     .on(route('GET', '/outlook-addin/targets/workspaces'), { body: o5().workspacesItemOne })
     .on(route('GET', '/outlook-addin/targets/projects'), { body: o5().projectsPage1 })
-    .on(route('GET', '/outlook-addin/targets/assignees'), { body: o5().assignees })
+    .on(route('POST', '/outlook-addin/targets/assignees'), { body: o5().assignees })
     .on(route('GET', /\/workspaces\/[^/]+\/calendar$/), { body: o5().calendar })
     .on(route('GET', /\/workspaces\/[^/]+\/project-managers$/), { body: o5().projectManagers })
     .on(route('GET', /\/workspaces\/[^/]+\/project-classifications$/), { body: o5().classifications })

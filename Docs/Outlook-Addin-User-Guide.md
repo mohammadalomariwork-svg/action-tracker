@@ -6,6 +6,8 @@
 
 **Where it works.** Outlook on the web, the new Outlook for Windows, classic Outlook for Windows (Microsoft 365) and Outlook for Mac — on an e-mail you are **reading**. Not on Outlook mobile, not while writing an e-mail, not on meeting invitations.
 
+**Not in shared or delegated mailboxes.** The add-in is offered only in your own mailbox, not in a shared mailbox or in a mailbox you open for someone else.
+
 ## Use it
 
 1. **Open an e-mail.** In Outlook on the web and the new Outlook, choose **Apps** (or **…**) on the e-mail and then **KUmmand Center**. In classic Outlook and on the Mac, choose **KUmmand Center** on the ribbon. Pin the pane (the pin in its title bar) to keep it open as you move between e-mails.

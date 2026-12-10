@@ -1,7 +1,7 @@
 # KUmmand Center — Outlook add-in: sign-in, framing and deployment
 
 > WO-2026-13 O-3 (task-pane shell, manifest, sign-in), O-4 (reading the e-mail), O-6 (production roll-out, pilot,
-> versioning, roll-back, operations). Last updated: 2026-12-10.
+> versioning, roll-back, operations), O-6-02 (the assignee lookup by POST). Last updated: 2026-12-10.
 > Written for the owner, Digital Services IT and the Microsoft 365 administrator. Nothing in this file has been done
 > on Entra ID, IIS or the Microsoft 365 admin center by the developers: each step names who does it.
 >
@@ -146,8 +146,8 @@ always read.
 
 | # | Step | Who | Done when |
 |---|---|---|---|
-| 1 | Deploy the API and the web app **together** from the same commit (O-6 or later). Since O-6 the pane asks for an e-mail's records with `POST /api/outlook-addin/links` (the message id in the body, no longer in the address): an O-5 pane against an O-6 API, or the other way round, cannot list "Already in KUmmand Center" | Owner / IT | The web app's footer build and the API's build are the same commit |
-| 2 | Database: migrations `Add_EmailLinks` and `Add_EmailLinkBodyText` applied (ActionsCenter: both applied on 9 December 2026). O-6 has no migration | Owner | `__EFMigrationsHistory` lists both |
+| 1 | Deploy the API and the web app **together** from the same commit (O-6-02 or later). Since O-6 the pane asks for an e-mail's records with `POST /api/outlook-addin/links` (the message id in the body, no longer in the address), and since O-6-02 for the assignee suggestions with `POST /api/outlook-addin/targets/assignees` (the place and the addresses in the body): a pane and an API from different packages cannot list "Already in KUmmand Center" or cannot suggest people | Owner / IT | The web app's footer build and the API's build are the same commit |
+| 2 | Database: migrations `Add_EmailLinks` and `Add_EmailLinkBodyText` applied (ActionsCenter: both applied on 9 December 2026). O-6 and O-6-02 have no migration | Owner | `__EFMigrationsHistory` lists both |
 | 3 | The production registration's two redirect addresses (section 3) | IT (Entra ID) | Both listed under *Single-page application* |
 | 4 | The `web.config` with the three outbound rules (section 4), and the two `curl` checks of section 4 | IT (IIS) | The first `curl` shows `frame-ancestors`, the second `X-Frame-Options: SAMEORIGIN` |
 | 5 | Who may use it: `OutlookAddin.Use` is held by every role that may create action items (the WO-2026-13 Q2 default — all 1,690 active users on 9 December). The Microsoft 365 assignment (6.3) decides who **sees** the button; the permission decides who may **use** it. To keep the pilot strictly to the pilot group, either leave the permission as it is (people outside the group have no button) or remove it from roles and grant it to the pilot users only: **Role Permissions** (`/admin/permissions/roles`) — the row **OutlookAddin**, the switch in the column **Use**, per role; **User Permission Overrides** (`/admin/permissions/users`) — search the person → new override: Area **OutlookAddin**, Action **Use**, Type **Granted** (or **Revoked** to keep one person out) | Owner | Decided |
@@ -229,7 +229,8 @@ the "Created from e-mail" line keeps showing on their pages. No database roll-ba
 sliding-window limiter, ten one-minute segments). The 31st answers **429** with `Retry-After` and "Too many records
 created from Outlook: at most 30 in 10 minutes. Wait a few minutes, then try again." — the pane shows that text on the
 form and keeps what was typed. Reads (context, targets, links) are not limited; requests refused for a missing
-permission are not counted. The count is kept in the memory of the API process: an application-pool recycle starts it
+permission are not counted. **A request that passes sign-in and the permissions counts even when the convert route
+then refuses it** (a bad payload, a refused field, a place that is not a target): the limit is 30 tries, not 30 records. The count is kept in the memory of the API process: an application-pool recycle starts it
 again, and if the API ever runs on more than one server each counts its own.
 
 **Log line (O-6).** Each conversion writes one Information line through the API's Serilog configuration:
@@ -243,7 +244,8 @@ Outlook add-in conversion: user {UserId} created {EntityType} {EntityId}; files 
 A request refused by the rate limit writes one Warning line with the user id only.
 
 **What reaches the server before Create.** The e-mail's message id (in the body of `POST …/links`) and the addresses of
-its sender and recipients (for the assignee suggestions, `GET …/targets/assignees?emails=`, at most 50). Everything
+its sender and recipients (for the assignee suggestions, in the body of `POST …/targets/assignees` since O-6-02, at most
+50). Neither is ever in an address, so neither reaches the IIS or a proxy's request log. Everything
 else of the e-mail — subject, text, the ticked files — is sent only when the user presses Create.
 
 **What is kept.** An action item or project created from an e-mail keeps one `EmailLinks` row: subject, sender name and

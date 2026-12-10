@@ -175,7 +175,7 @@ export interface AddressMatch {
   userName?: string;
 }
 
-/** `GET /targets/assignees` (`AssigneeTargetsDto`): the pool the web forms use, and the e-mail's addresses in it. */
+/** `POST /targets/assignees` (`AssigneeTargetsDto`; O-6-02: place and addresses in the body): the pool the web forms use, and the e-mail's addresses in it. */
 export interface AssigneeTargets {
   pool: AssignableUser[];
   addresses: AddressMatch[];

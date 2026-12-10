@@ -185,7 +185,7 @@ public class OutlookAddinIntegrationTests : ProjectPeopleIntegrationTestBase, IC
 
     /// <summary>
     /// A GET as it is; a POST with the content type it consumes — O-2's convert routes an empty multipart
-    /// form, O-6's links a JSON body.
+    /// form, O-6's links and O-6-02's assignees a JSON body.
     /// </summary>
     private async Task<HttpStatusCode> RouteStatusAsync(HttpMethod method, string route, Session? as_)
     {
@@ -193,7 +193,9 @@ public class OutlookAddinIntegrationTests : ProjectPeopleIntegrationTestBase, IC
         if (method == HttpMethod.Post)
             request.Content = route.Contains("/links")
                 ? JsonContent.Create(new { internetMessageId = "x" })
-                : new MultipartFormDataContent();
+                : route.Contains("/targets/assignees")
+                    ? JsonContent.Create(new { workspaceId = Guid.NewGuid(), emails = new[] { "x@y.test" } })
+                    : new MultipartFormDataContent();
         if (as_ is not null)
             request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", as_.Token);
         return (await Client.SendAsync(request)).StatusCode;
@@ -205,7 +207,8 @@ public class OutlookAddinIntegrationTests : ProjectPeopleIntegrationTestBase, IC
         var routes = AddinRoutes();
         routes.Should().HaveCount(8,
             "context, three target lists, the milestones of a project target, the links and O-2's two convert routes");
-        routes.Count(r => r.Method == HttpMethod.Post).Should().Be(3, "the two convert routes and, since O-6, the links");
+        routes.Count(r => r.Method == HttpMethod.Post).Should().Be(4,
+            "the two convert routes, since O-6 the links and since O-6-02 the assignees");
 
         var n = Guid.NewGuid().ToString("N")[..8];
         var viewer = await SignInAsync($"o1.viewer.{n}", AppRoles.Viewer);
@@ -419,9 +422,13 @@ public class OutlookAddinIntegrationTests : ProjectPeopleIntegrationTestBase, IC
         var memberEmail = Email($"o1.member.{w.N}");
 
         // The workspace pool, as GET /api/workspaces/{id}/assignable-users gives it.
-        var raw = await SendAsync(HttpMethod.Get,
-            $"/api/outlook-addin/targets/assignees?workspaceId={w.W1}&emails={Uri.EscapeDataString(memberEmail.ToUpperInvariant())}"
-            + $"&emails={Uri.EscapeDataString(outsiderEmail + "; " + madeUpEmail)}&emails={Uri.EscapeDataString(memberEmail)}", w.WsAdmin);
+        // O-6-02: everything in the body of a POST — the e-mail's addresses never in an address.
+        const string route = "/api/outlook-addin/targets/assignees";
+        var raw = await SendAsync(HttpMethod.Post, route, w.WsAdmin, new
+        {
+            workspaceId = w.W1,
+            emails = new[] { memberEmail.ToUpperInvariant(), outsiderEmail + "; " + madeUpEmail, memberEmail },
+        });
         raw.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await ReadAsync<AssigneeTargetsDto>(raw);
         var web = await ReadAsync<List<AssignableUserDto>>(await SendAsync(HttpMethod.Get, $"/api/workspaces/{w.W1}/assignable-users", w.WsAdmin));
@@ -445,8 +452,8 @@ public class OutlookAddinIntegrationTests : ProjectPeopleIntegrationTestBase, IC
         // The project pool, as GET /api/projects/{id}/assignable-users gives it — also for the project-only PM.
         foreach (var s in new[] { w.ProjectOnly, w.PrivMember })
         {
-            var project = await ReadAsync<AssigneeTargetsDto>(await SendAsync(HttpMethod.Get,
-                $"/api/outlook-addin/targets/assignees?projectId={w.PP}&emails={Uri.EscapeDataString(Email($"o1.privother.{w.N}"))}", s));
+            var project = await ReadAsync<AssigneeTargetsDto>(await SendAsync(HttpMethod.Post, route, s,
+                new { projectId = w.PP, emails = new[] { Email($"o1.privother.{w.N}") } }));
             var projectWeb = await ReadAsync<List<AssignableUserDto>>(await SendAsync(HttpMethod.Get, $"/api/projects/{w.PP}/assignable-users", s));
             project.Pool.Select(u => u.UserId).Should().BeEquivalentTo(projectWeb.Select(u => u.UserId));
             project.Addresses.Single().Assignable.Should().Be(project.Pool.Any(u => u.UserId == w.PrivOther.UserId));
@@ -455,7 +462,8 @@ public class OutlookAddinIntegrationTests : ProjectPeopleIntegrationTestBase, IC
         // Not a target → 404 with one text: hidden, not allowed, inactive, unknown.
         async Task<string> NotFoundText(Session s, string query, Guid id)
         {
-            var r = await SendAsync(HttpMethod.Get, $"/api/outlook-addin/targets/assignees?{query}={id}&emails={Uri.EscapeDataString(memberEmail)}", s);
+            var body = new Dictionary<string, object> { [query] = id, ["emails"] = new[] { memberEmail } };
+            var r = await SendAsync(HttpMethod.Post, route, s, body);
             r.StatusCode.Should().Be(HttpStatusCode.NotFound, $"{query} {w.Name(id)}");
             (await r.Content.ReadAsStringAsync()).Should().NotContain(memberEmail).And.NotContain("O-1");
             return (await MessageAsync(r))!.Replace(id.ToString(), "{id}");
@@ -469,19 +477,31 @@ public class OutlookAddinIntegrationTests : ProjectPeopleIntegrationTestBase, IC
         (await NotFoundText(w.Member, "projectId", w.P1)).Should().Be(unknownProject);
 
         // 400s.
-        async Task<string?> BadRequest(string query)
+        async Task<string?> BadRequest(object? body, string query = "")
         {
-            var r = await SendAsync(HttpMethod.Get, "/api/outlook-addin/targets/assignees?" + query, w.WsAdmin);
-            r.StatusCode.Should().Be(HttpStatusCode.BadRequest, query);
+            var r = await SendAsync(HttpMethod.Post, route + query, w.WsAdmin, body);
+            r.StatusCode.Should().Be(HttpStatusCode.BadRequest, JsonSerializer.Serialize(body) + query);
             return await MessageAsync(r);
         }
-        (await BadRequest("emails=a@b.c")).Should().Be(CreateTargetsService.OneTargetOnly);
-        (await BadRequest($"workspaceId={w.W1}&projectId={w.P1}")).Should().Be(CreateTargetsService.OneTargetOnly);
+        (await BadRequest(null)).Should().Be(CreateTargetsService.OneTargetOnly);
+        (await BadRequest(new { emails = new[] { "a@b.c" } })).Should().Be(CreateTargetsService.OneTargetOnly);
+        (await BadRequest(new { workspaceId = w.W1, projectId = w.P1 })).Should().Be(CreateTargetsService.OneTargetOnly);
         var many = string.Join(",", Enumerable.Range(0, CreateTargetsService.MaxAddresses + 1).Select(i => $"p{i}@x.test"));
-        (await BadRequest($"workspaceId={w.W1}&emails={Uri.EscapeDataString(many)}")).Should().Be(CreateTargetsService.TooManyAddresses);
+        (await BadRequest(new { workspaceId = w.W1, emails = new[] { many } })).Should().Be(CreateTargetsService.TooManyAddresses);
+        var fiftyOneEntries = Enumerable.Range(0, CreateTargetsService.MaxAddresses + 1).Select(i => $"p{i}@x.test").ToArray();
+        (await BadRequest(new { workspaceId = w.W1, emails = fiftyOneEntries })).Should().Be(CreateTargetsService.TooManyAddresses);
         var fifty = string.Join(";", Enumerable.Range(0, CreateTargetsService.MaxAddresses).Select(i => $"p{i}@x.test"));
-        (await StatusAsync(HttpMethod.Get, $"/api/outlook-addin/targets/assignees?workspaceId={w.W1}&emails={Uri.EscapeDataString(fifty)}", w.WsAdmin))
+        (await StatusAsync(HttpMethod.Post, route, w.WsAdmin, new { workspaceId = w.W1, emails = new[] { fifty } }))
             .Should().Be(HttpStatusCode.OK);
+
+        // O-6-02: the address is never read — query values find nothing, and GET is gone.
+        (await BadRequest(new { }, $"?workspaceId={w.W1}&emails={Uri.EscapeDataString(memberEmail)}"))
+            .Should().Be(CreateTargetsService.OneTargetOnly);
+        var queryIgnored = await ReadAsync<AssigneeTargetsDto>(await SendAsync(HttpMethod.Post,
+            route + "?emails=" + Uri.EscapeDataString(memberEmail), w.WsAdmin, new { workspaceId = w.W1 }));
+        queryIgnored.Addresses.Should().BeEmpty();
+        (await SendAsync(HttpMethod.Get, $"{route}?workspaceId={w.W1}&emails={Uri.EscapeDataString(memberEmail)}", w.WsAdmin))
+            .StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
     }
 
     // ── Links ────────────────────────────────────────────────────────────────
