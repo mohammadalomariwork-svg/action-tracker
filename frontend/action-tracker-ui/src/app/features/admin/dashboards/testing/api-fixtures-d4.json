@@ -483,6 +483,1070 @@
           "default": 8
         }
       ]
+    },
+    {
+      "key": "portfolio.stats",
+      "category": "portfolio",
+      "title": "Portfolio overview",
+      "description": "Tiles over the office\u0027s projects with a RAG: active projects, health, milestones on time, behind schedule, actions done vs plan, milestones next 30 days, office actions, decisions, high risks.",
+      "requiredPermission": "Projects.View",
+      "defaultColSpan": 3,
+      "settings": [
+        {
+          "name": "tiles",
+          "label": "Tiles",
+          "type": "multiChoice",
+          "default": [
+            "active",
+            "health",
+            "milestonesOnTime",
+            "behind",
+            "officeActions",
+            "decisions"
+          ],
+          "options": [
+            {
+              "value": "active",
+              "label": "Active projects"
+            },
+            {
+              "value": "health",
+              "label": "Portfolio health"
+            },
+            {
+              "value": "milestonesOnTime",
+              "label": "Milestones on time"
+            },
+            {
+              "value": "behind",
+              "label": "Behind schedule"
+            },
+            {
+              "value": "doneVsPlan",
+              "label": "Actions done vs plan"
+            },
+            {
+              "value": "milestonesNext30",
+              "label": "Milestones next 30 days"
+            },
+            {
+              "value": "officeActions",
+              "label": "Office actions open"
+            },
+            {
+              "value": "decisions",
+              "label": "Decisions pending"
+            },
+            {
+              "value": "highRisks",
+              "label": "Active high risks"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "portfolio.department-health",
+      "category": "portfolio",
+      "title": "Department health",
+      "description": "Per department: strategic and operational projects, RAG mix, actions done vs plan, milestones, office actions and trend.",
+      "requiredPermission": "Projects.View",
+      "defaultColSpan": 3,
+      "settings": [
+        {
+          "name": "columns",
+          "label": "Columns",
+          "type": "multiChoice",
+          "default": [
+            "type",
+            "rag",
+            "doneVsPlan",
+            "milestonesNext30",
+            "milestonesOverdue",
+            "officeOpen",
+            "officeOverdue",
+            "trend"
+          ],
+          "options": [
+            {
+              "value": "type",
+              "label": "Strategic / operational"
+            },
+            {
+              "value": "rag",
+              "label": "RAG mix"
+            },
+            {
+              "value": "doneVsPlan",
+              "label": "Actions done / plan"
+            },
+            {
+              "value": "milestonesNext30",
+              "label": "Milestones next 30 days"
+            },
+            {
+              "value": "milestonesOverdue",
+              "label": "Overdue milestones"
+            },
+            {
+              "value": "officeOpen",
+              "label": "Office actions open"
+            },
+            {
+              "value": "officeOverdue",
+              "label": "Office actions overdue"
+            },
+            {
+              "value": "trend",
+              "label": "Trend"
+            }
+          ]
+        },
+        {
+          "name": "showOther",
+          "label": "Show \u0022Other\u0022",
+          "type": "boolean",
+          "default": true
+        }
+      ]
+    },
+    {
+      "key": "portfolio.attention",
+      "category": "portfolio",
+      "title": "Red and amber projects",
+      "description": "Red and amber projects, worst first, with their issue, ask and working days behind baseline.",
+      "requiredPermission": "Projects.View",
+      "defaultColSpan": 2,
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 5
+        },
+        {
+          "name": "includeAmber",
+          "label": "Include amber",
+          "type": "boolean",
+          "default": true
+        }
+      ]
+    },
+    {
+      "key": "portfolio.type-split",
+      "category": "portfolio",
+      "title": "Strategic and operational portfolio",
+      "description": "Projects by type: RAG mix, actions done vs plan, behind schedule.",
+      "requiredPermission": "Projects.View",
+      "defaultColSpan": 1,
+      "settings": [
+        {
+          "name": "groupBy",
+          "label": "Group by",
+          "type": "choice",
+          "default": "type",
+          "options": [
+            {
+              "value": "type",
+              "label": "Project type"
+            },
+            {
+              "value": "classification",
+              "label": "Internal classification"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "portfolio.upcoming-gates",
+      "category": "portfolio",
+      "title": "Gates and key milestones",
+      "description": "Gates and key milestones due in the next days, and overdue ones until done, with their forecast.",
+      "requiredPermission": "Projects.View",
+      "defaultColSpan": 2,
+      "settings": [
+        {
+          "name": "daysAhead",
+          "label": "Days ahead",
+          "type": "integer",
+          "min": 7,
+          "max": 90,
+          "default": 30
+        },
+        {
+          "name": "allMilestones",
+          "label": "All milestones",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 8
+        }
+      ]
+    },
+    {
+      "key": "office.actions-by-department",
+      "category": "officeActions",
+      "title": "Office actions by department",
+      "description": "Open, overdue, due in 7 days and on-time closure of the office\u0027s actions per department, with their age.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 1,
+      "settings": [
+        {
+          "name": "periodDays",
+          "label": "Period (days)",
+          "type": "integer",
+          "min": 7,
+          "max": 730,
+          "default": 90
+        },
+        {
+          "name": "showAgeing",
+          "label": "Show ageing",
+          "type": "boolean",
+          "default": true
+        }
+      ]
+    },
+    {
+      "key": "portfolio.project-table",
+      "category": "portfolio",
+      "title": "Projects",
+      "description": "The office\u0027s projects with RAG, project manager, actions done against plan, next milestone, variance and last update; sortable by setting, exported to Excel.",
+      "requiredPermission": "Projects.View",
+      "defaultColSpan": 3,
+      "settings": [
+        {
+          "name": "columns",
+          "label": "Columns",
+          "type": "multiChoice",
+          "default": [
+            "type",
+            "rag",
+            "pm",
+            "doneVsPlan",
+            "nextMilestone",
+            "due",
+            "variance",
+            "openActions",
+            "lastUpdate"
+          ],
+          "options": [
+            {
+              "value": "department",
+              "label": "Department"
+            },
+            {
+              "value": "type",
+              "label": "Type"
+            },
+            {
+              "value": "status",
+              "label": "Status"
+            },
+            {
+              "value": "rag",
+              "label": "RAG"
+            },
+            {
+              "value": "pm",
+              "label": "Project manager"
+            },
+            {
+              "value": "doneVsPlan",
+              "label": "Actions done / plan"
+            },
+            {
+              "value": "completion",
+              "label": "Completion"
+            },
+            {
+              "value": "nextMilestone",
+              "label": "Next milestone"
+            },
+            {
+              "value": "due",
+              "label": "Planned end"
+            },
+            {
+              "value": "variance",
+              "label": "Variance (WD)"
+            },
+            {
+              "value": "openActions",
+              "label": "Open actions"
+            },
+            {
+              "value": "lastUpdate",
+              "label": "Last update"
+            }
+          ]
+        },
+        {
+          "name": "sortBy",
+          "label": "Default sort",
+          "type": "choice",
+          "default": "rag",
+          "options": [
+            {
+              "value": "rag",
+              "label": "RAG, worst first"
+            },
+            {
+              "value": "variance",
+              "label": "Most behind baseline first"
+            },
+            {
+              "value": "plannedEnd",
+              "label": "Planned end, soonest first"
+            },
+            {
+              "value": "lastUpdate",
+              "label": "Longest without an update first"
+            },
+            {
+              "value": "code",
+              "label": "Code"
+            },
+            {
+              "value": "name",
+              "label": "Name"
+            }
+          ]
+        },
+        {
+          "name": "includeDraft",
+          "label": "Include Draft and Pending Approval",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "pageSize",
+          "label": "Rows per page",
+          "type": "integer",
+          "min": 5,
+          "max": 50,
+          "default": 10
+        }
+      ]
+    },
+    {
+      "key": "portfolio.baseline-vs-forecast",
+      "category": "portfolio",
+      "title": "Baseline vs forecast",
+      "description": "Per project over the months: the baseline, the forecast finish (the current planned end) and the part past the baseline, with today.",
+      "requiredPermission": "Projects.View",
+      "defaultColSpan": 2,
+      "settings": [
+        {
+          "name": "monthsBack",
+          "label": "Months back",
+          "type": "integer",
+          "min": 0,
+          "max": 12,
+          "default": 1
+        },
+        {
+          "name": "monthsAhead",
+          "label": "Months ahead",
+          "type": "integer",
+          "min": 1,
+          "max": 24,
+          "default": 7
+        },
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 10
+        }
+      ]
+    },
+    {
+      "key": "office.actions-list",
+      "category": "officeActions",
+      "title": "Office actions",
+      "description": "The office\u0027s most urgent open actions: most days overdue first, with owner, planned end and status.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 1,
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 5
+        }
+      ]
+    },
+    {
+      "key": "project.header",
+      "category": "project",
+      "title": "Project header",
+      "description": "The project\u0027s code, name, RAG, objective, baseline end and last status update, with the buttons the viewer may use.",
+      "requiredPermission": "Projects.View",
+      "defaultColSpan": 3,
+      "settings": [
+        {
+          "name": "buttons",
+          "label": "Buttons",
+          "type": "multiChoice",
+          "default": [
+            "open",
+            "request",
+            "assign"
+          ],
+          "options": [
+            {
+              "value": "open",
+              "label": "Open full project plan"
+            },
+            {
+              "value": "request",
+              "label": "Request status update"
+            },
+            {
+              "value": "assign",
+              "label": "Assign action"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "project.stats",
+      "category": "project",
+      "title": "Project figures",
+      "description": "Actions done vs plan, Completion, last status update, forecast finish, milestones, open actions, risks and issues.",
+      "requiredPermission": "Projects.View",
+      "defaultColSpan": 3,
+      "settings": [
+        {
+          "name": "tiles",
+          "label": "Tiles",
+          "type": "multiChoice",
+          "default": [
+            "doneVsPlan",
+            "completion",
+            "lastUpdate",
+            "forecast",
+            "milestones",
+            "actions",
+            "risks"
+          ],
+          "options": [
+            {
+              "value": "doneVsPlan",
+              "label": "Actions done vs plan"
+            },
+            {
+              "value": "completion",
+              "label": "Completion"
+            },
+            {
+              "value": "lastUpdate",
+              "label": "Last status update"
+            },
+            {
+              "value": "forecast",
+              "label": "Forecast finish"
+            },
+            {
+              "value": "milestones",
+              "label": "Milestones"
+            },
+            {
+              "value": "actions",
+              "label": "Open actions"
+            },
+            {
+              "value": "risks",
+              "label": "Risks and issues"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "project.milestones",
+      "category": "project",
+      "title": "Project milestones",
+      "description": "Each milestone with its baseline, forecast, variance in working days, % done and status; gates marked.",
+      "requiredPermission": "Projects.View",
+      "defaultColSpan": 2,
+      "settings": [
+        {
+          "name": "keyOnly",
+          "label": "Gates and key milestones only",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "showPhase",
+          "label": "Phase column",
+          "type": "boolean",
+          "default": false
+        }
+      ]
+    },
+    {
+      "key": "project.progress-history",
+      "category": "project",
+      "title": "Progress history",
+      "description": "Actions done week by week, coloured by that week\u0027s RAG, against the planned %.",
+      "requiredPermission": "Projects.View",
+      "defaultColSpan": 1,
+      "settings": [
+        {
+          "name": "weeks",
+          "label": "Weeks",
+          "type": "integer",
+          "min": 4,
+          "max": 26,
+          "default": 8
+        }
+      ]
+    },
+    {
+      "key": "project.decisions",
+      "category": "project",
+      "title": "Pending decisions",
+      "description": "Pending decisions with when they were raised, the impact if late and the needed-by date; old ones marked. Without a project, every project of the office.",
+      "requiredPermission": "Projects.View",
+      "defaultColSpan": 1,
+      "settings": [
+        {
+          "name": "onlyMine",
+          "label": "Only mine",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 5
+        }
+      ]
+    },
+    {
+      "key": "project.risks-issues",
+      "category": "project",
+      "title": "Top risks and issues",
+      "description": "The project\u0027s highest-scored active risks and issues, with kind, rating, owner and mitigation.",
+      "requiredPermission": "Projects.View",
+      "defaultColSpan": 1,
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 3
+        },
+        {
+          "name": "kinds",
+          "label": "Kinds",
+          "type": "multiChoice",
+          "default": [
+            "Risk",
+            "Issue"
+          ],
+          "options": [
+            {
+              "value": "Risk",
+              "label": "Risks"
+            },
+            {
+              "value": "Issue",
+              "label": "Issues"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "project.latest-status",
+      "category": "project",
+      "title": "Latest status update",
+      "description": "Done, Next and Blockers of the last submitted status update, a stale notice and the last request.",
+      "requiredPermission": "Projects.View",
+      "defaultColSpan": 1,
+      "settings": [
+        {
+          "name": "lines",
+          "label": "Lines before \u0022Show more\u0022",
+          "type": "integer",
+          "min": 1,
+          "max": 20,
+          "default": 4
+        }
+      ]
+    },
+    {
+      "key": "office.actions-stats",
+      "category": "officeActions",
+      "title": "Office action figures",
+      "description": "Open, overdue, due this week, on-time closure and average days to close against their targets, and extension requests.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 3,
+      "settings": [
+        {
+          "name": "tiles",
+          "label": "Tiles",
+          "type": "multiChoice",
+          "default": [
+            "open",
+            "overdue",
+            "dueThisWeek",
+            "onTime",
+            "daysToClose",
+            "extensions"
+          ],
+          "options": [
+            {
+              "value": "open",
+              "label": "Open"
+            },
+            {
+              "value": "overdue",
+              "label": "Overdue"
+            },
+            {
+              "value": "dueThisWeek",
+              "label": "Due this week"
+            },
+            {
+              "value": "onTime",
+              "label": "On-time closure"
+            },
+            {
+              "value": "daysToClose",
+              "label": "Average days to close"
+            },
+            {
+              "value": "extensions",
+              "label": "Extension requests"
+            }
+          ]
+        },
+        {
+          "name": "onTimeTarget",
+          "label": "On-time target (%)",
+          "type": "integer",
+          "min": 0,
+          "max": 100,
+          "default": 80
+        },
+        {
+          "name": "daysTarget",
+          "label": "Days-to-close target",
+          "type": "integer",
+          "min": 1,
+          "max": 365,
+          "default": 14
+        },
+        {
+          "name": "periodDays",
+          "label": "Period (days)",
+          "type": "integer",
+          "min": 7,
+          "max": 730,
+          "default": 90
+        }
+      ]
+    },
+    {
+      "key": "office.actions-tracker",
+      "category": "officeActions",
+      "title": "Office action tracker",
+      "description": "Every office action with filters by status, source, priority and owner, as a table, a read-only board or by owner; New action and Export to Excel.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 3,
+      "settings": [
+        {
+          "name": "view",
+          "label": "Default view",
+          "type": "choice",
+          "default": "table",
+          "options": [
+            {
+              "value": "table",
+              "label": "Table"
+            },
+            {
+              "value": "board",
+              "label": "Board"
+            },
+            {
+              "value": "owner",
+              "label": "By owner"
+            }
+          ]
+        },
+        {
+          "name": "columns",
+          "label": "Columns",
+          "type": "multiChoice",
+          "default": [
+            "id",
+            "department",
+            "owner",
+            "source",
+            "priority",
+            "assigned",
+            "due",
+            "daysOverdue",
+            "status",
+            "lastUpdate",
+            "project"
+          ],
+          "options": [
+            {
+              "value": "id",
+              "label": "ID"
+            },
+            {
+              "value": "department",
+              "label": "Department"
+            },
+            {
+              "value": "owner",
+              "label": "Owner"
+            },
+            {
+              "value": "source",
+              "label": "Source"
+            },
+            {
+              "value": "priority",
+              "label": "Priority"
+            },
+            {
+              "value": "assigned",
+              "label": "Assigned"
+            },
+            {
+              "value": "due",
+              "label": "Planned end"
+            },
+            {
+              "value": "daysOverdue",
+              "label": "Days overdue"
+            },
+            {
+              "value": "status",
+              "label": "Status"
+            },
+            {
+              "value": "lastUpdate",
+              "label": "Last update"
+            },
+            {
+              "value": "project",
+              "label": "Project"
+            }
+          ]
+        },
+        {
+          "name": "pageSize",
+          "label": "Rows per page",
+          "type": "integer",
+          "min": 5,
+          "max": 50,
+          "default": 10
+        },
+        {
+          "name": "showNew",
+          "label": "Show \u0022New action\u0022",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "name": "showExport",
+          "label": "Show \u0022Export to Excel\u0022",
+          "type": "boolean",
+          "default": true
+        }
+      ]
+    },
+    {
+      "key": "office.actions-by-owner",
+      "category": "officeActions",
+      "title": "Office actions by owner",
+      "description": "The owners with the most open office actions: department, open, overdue and a load bar.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 1,
+      "settings": [
+        {
+          "name": "topN",
+          "label": "Rows shown",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 6
+        }
+      ]
+    },
+    {
+      "key": "office.actions-by-source",
+      "category": "officeActions",
+      "title": "Office actions by source",
+      "description": "Office actions by where they came from: meeting, e-mail, manual, project milestone.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 1,
+      "settings": [
+        {
+          "name": "count",
+          "label": "Count",
+          "type": "choice",
+          "default": "open",
+          "options": [
+            {
+              "value": "open",
+              "label": "Open only"
+            },
+            {
+              "value": "period",
+              "label": "All created in the period"
+            }
+          ]
+        },
+        {
+          "name": "periodDays",
+          "label": "Period (days)",
+          "type": "integer",
+          "min": 7,
+          "max": 730,
+          "default": 90
+        }
+      ]
+    },
+    {
+      "key": "office.actions-closed-per-week",
+      "category": "officeActions",
+      "title": "Office actions closed per week",
+      "description": "Office actions closed each week, on time and late; closures before actual dates were reliable are named, not judged.",
+      "requiredPermission": "Dashboard.View",
+      "defaultColSpan": 1,
+      "settings": [
+        {
+          "name": "weeks",
+          "label": "Weeks",
+          "type": "integer",
+          "min": 4,
+          "max": 26,
+          "default": 4
+        }
+      ]
+    },
+    {
+      "key": "roadmap.gantt",
+      "category": "roadmap",
+      "title": "Portfolio roadmap",
+      "description": "Projects by department on a timeline: bars filled to Actions done and coloured by RAG, baseline, gates, dependencies, planning periods and today.",
+      "requiredPermission": "Projects.View",
+      "defaultColSpan": 3,
+      "settings": [
+        {
+          "name": "zoom",
+          "label": "Zoom",
+          "type": "choice",
+          "default": "quarter",
+          "options": [
+            {
+              "value": "month",
+              "label": "Month"
+            },
+            {
+              "value": "quarter",
+              "label": "Quarter"
+            },
+            {
+              "value": "year",
+              "label": "Year"
+            }
+          ]
+        },
+        {
+          "name": "groupBy",
+          "label": "Group by",
+          "type": "choice",
+          "default": "department",
+          "options": [
+            {
+              "value": "department",
+              "label": "Department"
+            },
+            {
+              "value": "type",
+              "label": "Project type"
+            },
+            {
+              "value": "workspace",
+              "label": "Workspace"
+            },
+            {
+              "value": "none",
+              "label": "No grouping"
+            }
+          ]
+        },
+        {
+          "name": "showBaseline",
+          "label": "Show baseline",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "name": "showGates",
+          "label": "Show gates and key milestones",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "name": "showDependencies",
+          "label": "Show dependencies",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "name": "showPeriods",
+          "label": "Show planning periods",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "name": "monthsBack",
+          "label": "Months back",
+          "type": "integer",
+          "min": 0,
+          "max": 12,
+          "default": 2
+        },
+        {
+          "name": "monthsAhead",
+          "label": "Months ahead",
+          "type": "integer",
+          "min": 1,
+          "max": 24,
+          "default": 12
+        }
+      ]
+    },
+    {
+      "key": "roadmap.load-by-month",
+      "category": "roadmap",
+      "title": "Milestone load by month",
+      "description": "Gates and key milestones planned per department and month for six months, with totals; peaks over the threshold marked.",
+      "requiredPermission": "Projects.View",
+      "defaultColSpan": 2,
+      "settings": [
+        {
+          "name": "threshold",
+          "label": "Load threshold (0 = the system\u0027s)",
+          "type": "integer",
+          "min": 0,
+          "max": 50,
+          "default": 0
+        },
+        {
+          "name": "allMilestones",
+          "label": "All milestones",
+          "type": "boolean",
+          "default": false
+        }
+      ]
+    },
+    {
+      "key": "roadmap.watch-list",
+      "category": "roadmap",
+      "title": "Roadmap watch-list",
+      "description": "Findings of fixed rules: peak months, tight dependencies, gates bunched in a fortnight, department load, gates in a freeze.",
+      "requiredPermission": "Projects.View",
+      "defaultColSpan": 1,
+      "settings": [
+        {
+          "name": "rules",
+          "label": "Rules",
+          "type": "multiChoice",
+          "default": [
+            "peakMonth",
+            "tightDependency",
+            "gateCluster",
+            "departmentLoad",
+            "gateInFreeze"
+          ],
+          "options": [
+            {
+              "value": "peakMonth",
+              "label": "Peak month"
+            },
+            {
+              "value": "tightDependency",
+              "label": "Tight dependency"
+            },
+            {
+              "value": "gateCluster",
+              "label": "Gates in one fortnight"
+            },
+            {
+              "value": "departmentLoad",
+              "label": "Department load in a quarter"
+            },
+            {
+              "value": "gateInFreeze",
+              "label": "Gate inside a freeze"
+            }
+          ]
+        },
+        {
+          "name": "slackDays",
+          "label": "Tight below (working days of slack)",
+          "type": "integer",
+          "min": 0,
+          "max": 60,
+          "default": 5
+        },
+        {
+          "name": "maxProjects",
+          "label": "Active projects per department and quarter",
+          "type": "integer",
+          "min": 1,
+          "max": 50,
+          "default": 5
+        },
+        {
+          "name": "threshold",
+          "label": "Load threshold (0 = the system\u0027s)",
+          "type": "integer",
+          "min": 0,
+          "max": 50,
+          "default": 0
+        },
+        {
+          "name": "maxFindings",
+          "label": "Maximum findings",
+          "type": "integer",
+          "min": 1,
+          "max": 20,
+          "default": 6
+        }
+      ]
     }
   ],
   "summaries": [
@@ -895,7 +1959,7 @@
         "category": "strategy",
         "title": "Strategy at a glance",
         "takesYear": true,
-        "workspaceFilter": "partly",
+        "workspaceFilter": "follows",
         "colSpan": 3,
         "settings": {},
         "shown": false,

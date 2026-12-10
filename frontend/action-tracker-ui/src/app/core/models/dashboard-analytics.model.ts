@@ -207,4 +207,10 @@ export interface StrategyDashboard {
   objectiveRows: StrategyObjectiveRow[];
   kpiRows: StrategyKpiRow[];
   projectRows: ProjectRow[];
+  /**
+   * WO-2026-15 DB-2 (Q11): true when the figures are limited to workspaces (a dashboard link or a chosen workspace) and
+   * none of them has a strategy in the viewer's scope — "No strategy is linked to the selected workspaces". Left out
+   * otherwise (an unlinked dashboard answers as before).
+   */
+  noLinkedStrategy?: boolean;
 }

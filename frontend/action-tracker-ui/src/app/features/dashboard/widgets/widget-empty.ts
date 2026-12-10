@@ -30,6 +30,22 @@ export const EMPTY_GROUPS: Readonly<Record<EmptyGroupKey, EmptyGroupMessage>> = 
   portfolio: { icon: 'bi bi-building', text: 'No projects of this office to report on yet.' },
 };
 
+/**
+ * WO-2026-15 DB-2 (Q11): the figures are limited to workspaces and none has a strategy in the viewer's scope — said by
+ * the group's message and by each strategy panel, never everything.
+ */
+export const NO_LINKED_STRATEGY = 'No strategy is linked to the selected workspaces.';
+const NO_LINKED_STRATEGY_GROUP: EmptyGroupMessage = { icon: 'bi bi-bullseye', text: NO_LINKED_STRATEGY };
+
+/** A strategy panel's empty text: Q11's sentence when its workspaces have no strategy, else its own. */
+export function strategyEmptyText(data: { noLinkedStrategy?: boolean } | null | undefined, usual: string): string {
+  return data?.noLinkedStrategy === true ? NO_LINKED_STRATEGY : usual;
+}
+
+function noLinkedStrategy(data: { noLinkedStrategy?: boolean }): boolean {
+  return data.noLinkedStrategy === true;
+}
+
 /** A widget without a rule always speaks for itself (My Actions, Team Activity, Recent Items, the risk panels). */
 interface EmptyRule<T> {
   group: EmptyGroupKey;
@@ -37,6 +53,11 @@ interface EmptyRule<T> {
   empty?: (data: T) => boolean;
   /** The data says there are no records at all — not merely none this panel draws. */
   none?: (data: T) => boolean;
+  /**
+   * A stat row (it has no `empty`: it shows its zeros) that gives way with its group only when this says so — WO-2026-15
+   * DB-2: the strategy row when its workspaces have no strategy (Q11), so the one sentence stands in for the zeros too.
+   */
+  gone?: (data: T) => boolean;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the data type differs per key
@@ -63,11 +84,11 @@ const RULES: Partial<Record<WidgetKey, EmptyRule<any>>> = {
   'projects.by-classification':   { group: 'projects', empty: (d: ProjectsByClassificationData) => d.groups.length === 0 },
   'projects.behind-baseline':     { group: 'projects', empty: (d: BehindBaselineData) => d.projects.length + d.milestones.length === 0 },
 
-  'strategy.stats':               { group: 'strategy', none: (d: StrategyStatsData) => d.plans === 0 },
-  'strategy.kpi-health':          { group: 'strategy', empty: (d: StrategyKpiHealthData) => d.kpiRows.length === 0 },
-  'strategy.objectives-ranked':   { group: 'strategy', empty: (d: StrategyObjectivesData) => d.objectiveRows.length === 0 },
-  'strategy.kpis-weakest':        { group: 'strategy', empty: (d: StrategyKpisData) => d.kpiRows.length === 0 },
-  'strategy.projects':            { group: 'strategy', empty: (d: StrategyProjectsData) => d.projectRows.length === 0 },
+  'strategy.stats':               { group: 'strategy', none: (d: StrategyStatsData) => d.plans === 0, gone: noLinkedStrategy },
+  'strategy.kpi-health':          { group: 'strategy', empty: (d: StrategyKpiHealthData) => d.kpiRows.length === 0, none: noLinkedStrategy },
+  'strategy.objectives-ranked':   { group: 'strategy', empty: (d: StrategyObjectivesData) => d.objectiveRows.length === 0, none: noLinkedStrategy },
+  'strategy.kpis-weakest':        { group: 'strategy', empty: (d: StrategyKpisData) => d.kpiRows.length === 0, none: noLinkedStrategy },
+  'strategy.projects':            { group: 'strategy', empty: (d: StrategyProjectsData) => d.projectRows.length === 0, none: noLinkedStrategy },
   'strategy.plans':               { group: 'strategy', empty: (d: StrategyPlansData) => d.planRows.length === 0, none: (d: StrategyPlansData) => d.planRows.length === 0 },
 
   // WO-2026-12 W-1: only a Ready portfolio can be empty — otherwise each widget shows the office's sentence. The office
@@ -111,6 +132,20 @@ export function isWidgetEmpty(key: WidgetKey, data: unknown): boolean {
 }
 
 /**
+ * The message that stands for a replaced group: its usual one, or — WO-2026-15 DB-2 (Q11) — for the strategy group
+ * "No strategy is linked to the selected workspaces" when a member's data says so.
+ */
+export function emptyGroupMessage(
+  group: EmptyGroupKey,
+  widgets: readonly Pick<DashboardViewWidget, 'id' | 'widgetKey'>[],
+  dataOf: (widgetId: string) => unknown,
+): EmptyGroupMessage {
+  const linkless = group === 'strategy' && widgets.some(w => RULES[w.widgetKey]?.group === 'strategy'
+    && (dataOf(w.id) as { noLinkedStrategy?: boolean } | null | undefined)?.noLinkedStrategy === true);
+  return linkless ? NO_LINKED_STRATEGY_GROUP : EMPTY_GROUPS[group];
+}
+
+/**
  * The widgets that give way to their group's one message, by id: some widget of the group
  * says there are no records at all, and none of its panels has anything to draw.
  */
@@ -128,6 +163,10 @@ export function emptyGroups(
     });
     if (saysNone && panels.every(w => isWidgetEmpty(w.widgetKey, dataOf(w.id)))) {
       panels.forEach(w => replaced.set(w.id, group));
+      members.filter(w => {
+        const data = dataOf(w.id);
+        return data != null && (RULES[w.widgetKey]!.gone?.(data) ?? false);
+      }).forEach(w => replaced.set(w.id, group));
     }
   }
   return replaced;

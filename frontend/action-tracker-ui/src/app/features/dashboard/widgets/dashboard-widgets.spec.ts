@@ -11,6 +11,8 @@ import { DrilldownRequest } from '../shared/drilldown.model';
 import { DashboardWidget } from './dashboard-widget';
 import { WIDGET_REGISTRY } from './widget-registry';
 import { NO_RECORDS, WIDGET_DATA } from './testing/widget-test-data';
+import { NO_LINKED_STRATEGY } from './widget-empty';
+import { db2 } from '../../../shared/testing/db2-fixtures';
 
 // WO-2026-11 D-2: every registered widget draws from a WidgetState, shows loading and
 // failure itself, emits its drill-downs (charts inside Angular's zone), carries its
@@ -238,6 +240,27 @@ describe('Dashboard widgets (WO-2026-11 D-2)', () => {
         `${c.querySelector('.ds__value')!.textContent!.trim()} ${c.querySelector('.ds__label')!.textContent!.trim()}`);
       expect(cards).toEqual(['5 Total workspaces', '10 Total projects', '3 Strategic projects', '7 Operational projects',
         '45% Project completion rate', '70% Project on-time delivery']);
+    });
+  });
+
+  describe('WO-2026-15 DB-2: the chosen workspaces have no strategy (Q11)', () => {
+    const PANELS: WidgetKey[] = ['strategy.kpi-health', 'strategy.objectives-ranked', 'strategy.kpis-weakest', 'strategy.projects', 'strategy.plans'];
+
+    it('each strategy panel says so in one sentence, instead of its usual empty text', () => {
+      const none = db2().noneByKey;
+      for (const key of PANELS) {
+        const f = create(key, { data: none[key], loading: false, failed: false });
+        expect(f.nativeElement.querySelector('canvas, tbody')).withContext(key).toBeNull();
+        expect(f.nativeElement.querySelector('.panel-empty, .rb-empty')?.textContent.trim()).withContext(key).toBe(NO_LINKED_STRATEGY);
+      }
+    });
+
+    it('without the flag a panel keeps its usual empty text', () => {
+      for (const key of PANELS) {
+        if (!(key in NO_RECORDS)) continue;
+        const f = create(key, { data: NO_RECORDS[key], loading: false, failed: false });
+        expect(text(f)).withContext(key).not.toContain(NO_LINKED_STRATEGY);
+      }
     });
   });
 });

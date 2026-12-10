@@ -56,7 +56,8 @@ public interface IDashboardViewerService
     /// <summary>
     /// The workspaces these widgets' figures cover for the caller when none is chosen, by title
     /// (WO-2026-11 D-3): the ones they see, plus those they reach only through a project role —
-    /// always inside the dashboard's links. Empty when no widget follows a workspace.
+    /// always inside the dashboard's links. Empty when no widget is shown (every catalogue widget follows a workspace
+    /// since WO-2026-15 DB-2).
     /// </summary>
     Task<List<DashboardWorkspaceOptionDto>> GetWorkspaceOptionsAsync(IReadOnlyCollection<ShownWidget> widgets, CancellationToken ct = default);
 

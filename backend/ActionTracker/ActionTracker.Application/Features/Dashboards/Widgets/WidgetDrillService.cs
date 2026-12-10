@@ -30,12 +30,13 @@ public interface IWidgetDrillService
 
     /// <summary>
     /// The targets and actuals a KPI row counted (<c>targetCount</c> / <c>actualCount</c>) for
-    /// <paramref name="year"/>. 404 unless the KPI is among the caller's strategy figures; 400 for a
-    /// widget that is not a strategy widget. A list the caller may not open is left out with the reason.
+    /// <paramref name="year"/>. 404 unless the KPI is among the widget's strategy figures — since WO-2026-15 DB-2 the
+    /// plans of its workspaces when it is limited to some, <paramref name="workspaceId"/> narrowing as on the data
+    /// routes; 400 for a widget that is not a strategy widget. A list the caller may not open is left out with the reason.
     /// </summary>
     Task<DrillKpiMeasuresDto> GetKpiMeasuresAsync(
         Guid dashboardId, Guid widgetId, Guid kpiId, int? year, bool canOpenTargets, bool canOpenActuals,
-        CancellationToken ct = default);
+        Guid? workspaceId = null, CancellationToken ct = default);
 }
 
 public sealed class WidgetDrillService : IWidgetDrillService
@@ -122,14 +123,15 @@ public sealed class WidgetDrillService : IWidgetDrillService
 
     public async Task<DrillKpiMeasuresDto> GetKpiMeasuresAsync(
         Guid dashboardId, Guid widgetId, Guid kpiId, int? year, bool canOpenTargets, bool canOpenActuals,
-        CancellationToken ct = default)
+        Guid? workspaceId = null, CancellationToken ct = default)
     {
-        var widget = (await _viewer.GetShownWidgetsAsync(dashboardId, widgetId, null, ct)).Single();
+        var widget = (await _viewer.GetShownWidgetsAsync(dashboardId, widgetId, workspaceId, ct)).Single();
         if (!ListsKpis(widget.WidgetKey))
             throw new DashboardDrillRequestException($"Widget \"{widget.WidgetKey}\" lists no KPIs.");
 
-        // Strategy figures keep their org-unit scope (D-2, decision 3a): the KPI is one of the caller's.
-        var measures = await _analytics.GetKpiMeasuresAsync(kpiId, year, ct)
+        // WO-2026-15 DB-2: the KPI is one of the widget's figures — the same plans in view as its data (the viewer's
+        // strategic scope ∩ the plans linked to the widget's workspaces when it is limited to some).
+        var measures = await _analytics.GetKpiMeasuresAsync(kpiId, year, WidgetDataService.NarrowingOf(widget.Scope), ct)
                        ?? throw new KeyNotFoundException("KPI not found.");
 
         return new DrillKpiMeasuresDto

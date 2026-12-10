@@ -72,10 +72,13 @@ export class DashboardWidgetService {
       .pipe(map(r => r.data));
   }
 
-  /** WO-2026-11 D-5: the targets and actuals a KPI row counted for `year`. */
-  getKpiMeasures(ref: WidgetRef, kpiId: string, year?: number): Observable<DrillKpiMeasures> {
+  /**
+   * WO-2026-11 D-5: the targets and actuals a KPI row counted for `year`. WO-2026-15 DB-2: `workspaceId` narrows the
+   * KPIs as it narrows the data (the plans linked to the chosen workspace), so the level lists what the row counted.
+   */
+  getKpiMeasures(ref: WidgetRef, kpiId: string, year?: number, workspaceId?: string): Observable<DrillKpiMeasures> {
     return this.http.get<ApiResponse<DrillKpiMeasures>>(
-      `${this.apiUrl}/${ref.dashboardId}/widgets/${ref.widgetId}/kpis/${kpiId}/measures`, { params: dataParams({ year }) })
+      `${this.apiUrl}/${ref.dashboardId}/widgets/${ref.widgetId}/kpis/${kpiId}/measures`, { params: dataParams({ year, workspaceId }) })
       .pipe(map(r => r.data));
   }
 }

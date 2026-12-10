@@ -409,11 +409,13 @@ export interface BaselineSlipMilestone {
 export interface BehindBaselineData { projects: BaselineSlipProject[]; milestones: BaselineSlipMilestone[] }
 
 export type StrategyStatsData = StrategyDashboard;
-export interface StrategyKpiHealthData { year: number; avgAchievement: number | null; kpiRows: StrategyKpiRow[] }
-export interface StrategyObjectivesData { year: number; objectiveRows: StrategyObjectiveRow[]; kpiRows: StrategyKpiRow[] }
-export interface StrategyKpisData { year: number; kpiRows: StrategyKpiRow[] }
-export interface StrategyProjectsData { projectRows: ProjectRow[] }
-export interface StrategyPlansData { planRows: StrategyPlanRow[] }
+/** WO-2026-15 DB-2 (Q11): every strategy widget's data says when its workspaces have no strategy (see StrategyDashboard). */
+interface StrategyLinkState { noLinkedStrategy?: boolean }
+export interface StrategyKpiHealthData extends StrategyLinkState { year: number; avgAchievement: number | null; kpiRows: StrategyKpiRow[] }
+export interface StrategyObjectivesData extends StrategyLinkState { year: number; objectiveRows: StrategyObjectiveRow[]; kpiRows: StrategyKpiRow[] }
+export interface StrategyKpisData extends StrategyLinkState { year: number; kpiRows: StrategyKpiRow[] }
+export interface StrategyProjectsData extends StrategyLinkState { projectRows: ProjectRow[] }
+export interface StrategyPlansData extends StrategyLinkState { planRows: StrategyPlanRow[] }
 
 /** An active risk (every status but Closed). `rating` is RiskRating: 0 Critical … 3 Low. */
 export interface DashboardRiskRow {

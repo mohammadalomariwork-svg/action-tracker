@@ -2,6 +2,7 @@ using ActionTracker.Application.Common.Interfaces;
 using ActionTracker.Application.Features.Projects;
 using ActionTracker.Application.Features.Projects.DTOs;
 using ActionTracker.Application.Features.Workspaces.DTOs;
+using ActionTracker.Application.Helpers;
 using ActionTracker.Domain.Entities;
 using ActionTracker.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -67,6 +68,35 @@ public sealed class WorkspaceStrategyLinks
             .ToListAsync(ct);
         return used.GroupBy(objectiveId => objectivePlans[objectiveId])
             .ToDictionary(g => g.Key, g => g.Count());
+    }
+
+    /// <summary>
+    /// WO-2026-15 DB-2: the plans linked to any of <paramref name="workspaceIds"/> — the strategies a dashboard limited to
+    /// those workspaces shows (before the viewer's strategic scope is applied). Only the workspaces the caller sees
+    /// <b>as a workspace</b> count: each is loaded here through its own query filter (soft delete, private workspaces) and
+    /// the workspace-level rule (a project role alone does not show a workspace's links — <c>GET …/strategies</c> answers
+    /// those people 404 too), so a hidden or unknown id adds nothing. A link counts while its plan passes the plan filter
+    /// (not deleted, not a revision copy), whatever the plan's status.
+    /// </summary>
+    public async Task<HashSet<Guid>> PlanIdsLinkedToAsync(IReadOnlyCollection<Guid> workspaceIds, CancellationToken ct = default)
+    {
+        if (workspaceIds.Count == 0) return new HashSet<Guid>();
+        var ids = workspaceIds.Distinct().ToList();
+        var seen = await _db.Workspaces.AsNoTracking()
+            .Where(w => ids.Contains(w.Id))
+            .WhereWorkspaceLevelVisibleTo(_db.CurrentUserId)
+            .Select(w => w.Id)
+            .ToListAsync(ct);
+        if (seen.Count == 0) return new HashSet<Guid>();
+
+        var planIds = await (
+                from l in _db.WorkspaceStrategicPlans.AsNoTracking()
+                where seen.Contains(l.WorkspaceId)
+                join p in _db.StrategicPlans.AsNoTracking() on l.StrategicPlanId equals p.Id
+                select p.Id)
+            .Distinct()
+            .ToListAsync(ct);
+        return planIds.ToHashSet();
     }
 
     /// <summary><c>GET /api/workspaces/{id}/strategies</c> and <see cref="WorkspaceResponseDto.StrategicPlans"/>.</summary>

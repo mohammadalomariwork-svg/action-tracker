@@ -136,8 +136,8 @@ public class DashboardPreviewTests : DashboardTestBase
         var result = await RunAsync(Draft(W("actions.stats"), W("strategy.stats"), W("strategy.kpi-health"), W("retired.widget")));
 
         result.Widgets.Select(w => (w.WidgetKey, w.WorkspaceFilter)).Should().Equal(
-            ("actions.stats", WidgetWorkspaceFilter.Follows), ("strategy.stats", WidgetWorkspaceFilter.Partly),
-            ("strategy.kpi-health", WidgetWorkspaceFilter.None), ("retired.widget", (WidgetWorkspaceFilter?)null));
+            ("actions.stats", WidgetWorkspaceFilter.Follows), ("strategy.stats", WidgetWorkspaceFilter.Follows),
+            ("strategy.kpi-health", WidgetWorkspaceFilter.Follows), ("retired.widget", (WidgetWorkspaceFilter?)null));
     }
 
     [Fact]

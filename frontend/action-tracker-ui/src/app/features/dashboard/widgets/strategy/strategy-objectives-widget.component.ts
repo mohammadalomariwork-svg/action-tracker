@@ -7,6 +7,7 @@ import { pct } from '../../shared/chart-theme';
 import { DashboardWidget } from '../dashboard-widget';
 import { WidgetStatusComponent } from '../widget-status.component';
 import { objectiveDrillRow, objectiveKpisDrill } from '../drill-rows';
+import { strategyEmptyText } from '../widget-empty';
 
 /** `strategy.objectives-ranked` — KPI health per objective with its average achievement; `topN` rows before "Show all". */
 @Component({
@@ -21,7 +22,7 @@ import { objectiveDrillRow, objectiveKpisDrill } from '../drill-rows';
         <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Objectives could not be loaded." (retry)="retry.emit()" />
       } @else {
         <app-ranked-bars [items]="items()" [limit]="topN()" (pick)="openObjective($event)"
-                         emptyText="No objectives in these plans yet." />
+                         [emptyText]="emptyText()" />
       }
     </app-dash-panel>
   `,
@@ -33,6 +34,7 @@ export class StrategyObjectivesWidgetComponent extends DashboardWidget<StrategyO
   readonly topN = computed(() => this.setting('topN'));
   private readonly objectives = computed(() => this.data()?.objectiveRows ?? []);
   private readonly kpis       = computed(() => this.data()?.kpiRows ?? []);
+  readonly emptyText = computed(() => strategyEmptyText(this.data(), 'No objectives in these plans yet.'));
 
   readonly items = computed<RankedItem[]>(() =>
     this.objectives().map(o => ({

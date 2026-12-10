@@ -7,6 +7,7 @@ import { pct } from '../../shared/chart-theme';
 import { DashboardWidget } from '../dashboard-widget';
 import { WidgetStatusComponent } from '../widget-status.component';
 import { healthTone, projectDrillRow } from '../drill-rows';
+import { strategyEmptyText } from '../widget-empty';
 
 /**
  * `strategy.projects` — projects linked to the objectives in scope, with health, Completion (the planned window passed in
@@ -26,7 +27,7 @@ import { healthTone, projectDrillRow } from '../drill-rows';
         <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Strategic projects could not be loaded." (retry)="retry.emit()" />
       } @else if (data(); as d) {
         @if (d.projectRows.length === 0) {
-          <p class="panel-empty">No strategic projects are linked to these objectives yet.</p>
+          <p class="panel-empty">{{ emptyText() }}</p>
         } @else {
           <div class="dash-table-wrap">
             <table class="dash-table">
@@ -68,6 +69,7 @@ import { healthTone, projectDrillRow } from '../drill-rows';
 })
 export class StrategyProjectsWidgetComponent extends DashboardWidget<StrategyProjectsData> {
   readonly key: WidgetKey = 'strategy.projects';
+  readonly emptyText = computed(() => strategyEmptyText(this.data(), 'No strategic projects are linked to these objectives yet.'));
   private readonly router = inject(Router);
   readonly pct = pct;
   readonly healthTone = healthTone;

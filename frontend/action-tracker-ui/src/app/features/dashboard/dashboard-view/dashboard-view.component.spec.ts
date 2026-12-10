@@ -17,17 +17,18 @@ import { WIDGET_DATA } from '../widgets/testing/widget-test-data';
 import { DashboardViewComponent } from './dashboard-view.component';
 import { DASHBOARD_WORKSPACE_MEMORY_KEY } from './dashboard-workspace-memory';
 import { Db1Fixtures, db1 } from '../../../shared/testing/db1-fixtures';
+import { Db2Fixtures, db2 } from '../../../shared/testing/db2-fixtures';
 import { dashboardMatcher } from './dashboard.matcher';
 
 @Component({ standalone: true, template: 'elsewhere' })
 class ElsewhereComponent {}
 
 const id = (n: number) => `d3000000-0000-4000-8000-00000000000${n}`;
-/** How a catalogue widget follows a chosen workspace (WidgetCatalog.cs, WO-2026-15 DB-1). */
-const RELATION: Partial<Record<WidgetKey, WidgetWorkspaceFilter>> = {
-  'strategy.stats': 'partly', 'strategy.objectives-ranked': 'partly',
-  'strategy.kpi-health': 'none', 'strategy.kpis-weakest': 'none', 'strategy.plans': 'none',
-};
+/**
+ * How a catalogue widget follows a chosen workspace (WidgetCatalog.cs, WO-2026-15 DB-1). Since DB-2 every widget drawn
+ * here follows it (the strategy widgets too); only the portfolio widgets take it as the office.
+ */
+const RELATION: Partial<Record<WidgetKey, WidgetWorkspaceFilter>> = {};
 const widget = (key: WidgetKey, colSpan = 3, over: Partial<DashboardViewWidget> = {}): DashboardViewWidget => ({
   id: `w-${key}`, widgetKey: key, title: key, takesYear: key.startsWith('strategy.'), colSpan, sortOrder: 1, settings: {},
   workspaceFilter: RELATION[key] ?? 'follows', ...over });
@@ -305,6 +306,46 @@ describe('DashboardViewComponent (WO-2026-11 D-3)', () => {
     });
   });
 
+  describe('WO-2026-15 DB-2: the strategy widgets follow the workspace', () => {
+    let fx: Db2Fixtures;
+    beforeEach(() => fx = db2());
+    const FIN = 'db200000-0000-4000-8000-000000000001';
+
+    it('the Strategy dashboard offers the workspaces, sends the one chosen and carries no "not filtered" note', async () => {
+      await open(`/dashboard/${fx.viewStrategy.id}`, [fx.viewStrategy]);
+      one(new RegExp(`/dashboards/${fx.viewStrategy.id}/data\\?year=`)).flush({ success: true, data: { ...fx.dataStrategyTwo,
+        widgets: fx.dataStrategyTwo.widgets.map(w => ({ ...w, data: WIDGET_DATA[w.widgetKey] })) } });
+      await render();
+      const picker = el().querySelector<HTMLSelectElement>('app-dashboard-filter-bar #fb-workspace')!;
+      expect([...picker.options].map(o => o.textContent!.trim())).toEqual(['All workspaces', 'Finance Office', 'HR Office']);
+      expect(text('.dp__note, .wh__note')).toEqual([]);
+      await choose('Workspace', 'Finance Office');
+      const r = one(new RegExp(`/dashboards/${fx.viewStrategy.id}/data\\?`));
+      expect(r.request.params.get('workspaceId')).toBe(FIN);
+      r.flush({ success: true, data: fx.dataStrategyNone });
+      await render();
+      // Q11: one sentence for the whole strategy group — the stat row's zeros give way too — never everything.
+      expect(text('.dash-state p')).toEqual(['No strategy is linked to the selected workspaces.']);
+      expect(el().querySelectorAll('app-widget-host').length).toBe(0);
+      expect(el().querySelector('.dash-state a')).withContext('no "Go to Strategy": the link is a workspace setting').toBeNull();
+    });
+
+    it('unlinked and nothing in scope: the usual message, as before', async () => {
+      await open(`/dashboard/${fx.viewStrategy.id}`, [fx.viewStrategy]);
+      const empty = fx.unlinkedEmpty;
+      const slice: Record<string, unknown> = {
+        'strategy.stats': empty, 'strategy.kpi-health': { year: empty.year, avgAchievement: null, kpiRows: [] },
+        'strategy.objectives-ranked': { year: empty.year, objectiveRows: [], kpiRows: [] }, 'strategy.kpis-weakest': { year: empty.year, kpiRows: [] },
+        'strategy.projects': { projectRows: [] }, 'strategy.plans': { planRows: [] },
+      };
+      one(new RegExp(`/dashboards/${fx.viewStrategy.id}/data\\?year=`)).flush({ success: true, data: { ...fx.dataStrategyTwo, workspaces: [],
+        widgets: fx.dataStrategyTwo.widgets.map(w => ({ ...w, data: slice[w.widgetKey] })) } });
+      await render();
+      expect(text('.dash-state p')).toEqual(['There are no strategic plans in your scope yet.']);
+      expect(el().querySelectorAll('app-widget-host').length).withContext('the stat row keeps its zeros').toBe(1);
+    });
+  });
+
   describe('WO-2026-15 DB-1: the workspace in the filter bar, remembered per dashboard', () => {
     let fx: Db1Fixtures;
     let FIN: string, RES: string;
@@ -346,23 +387,22 @@ describe('DashboardViewComponent (WO-2026-11 D-3)', () => {
       expect(remembered()).toBeNull();
     });
 
-    it('none (a dashboard of strategy widgets): no filter bar and no notes', async () => {
+    it('none offered: no filter bar and no notes', async () => {
       await open(`/dashboard/${fx.viewStrategy.id}`, [fx.viewStrategy]);
       await reply(fx.dataStrategy);
       expect(el().querySelector('app-dashboard-filter-bar')).toBeNull();
       expect(relationNotes()).toEqual([]);
     });
 
-    it('a widget that does not follow says so while a workspace is offered — chosen or named', async () => {
+    it('since DB-2 the strategy widgets follow too: a mixed dashboard carries no note — chosen or named', async () => {
       await open(`/dashboard/${fx.viewMixed.id}`, [fx.viewMixed]);
       await reply(fx.dataMixedTwo);
-      expect(relationNotes()).toEqual(['Only project figures are filtered by workspace', 'Not filtered by workspace']);
-      const hosts = [...el().querySelectorAll('app-widget-host')].map(h => h.querySelector('.dp__note, .wh__note') ? 'note' : '-');
-      expect(hosts).withContext('actions.stats, actions.by-priority, strategy.stats, strategy.kpi-health').toEqual(['-', '-', 'note', 'note']);
+      expect(fx.viewMixed.widgets.map(w => w.workspaceFilter)).toEqual(['follows', 'follows', 'follows', 'follows']);
+      expect(relationNotes()).toEqual([]);
       await choose('Workspace', 'Finance Office');
       await reply(fx.dataMixedOne);
       expect(text('#fb-workspace-one')).toEqual(['Workspace Finance Office']);
-      expect(relationNotes().length).toBe(2);
+      expect(relationNotes()).toEqual([]);
     });
 
     it('the choice lives in the address and comes back to its dashboard — another dashboard keeps its own; "All" is a choice too', async () => {

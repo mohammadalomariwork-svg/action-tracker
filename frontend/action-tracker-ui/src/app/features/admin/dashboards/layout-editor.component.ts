@@ -88,6 +88,19 @@ export class LayoutEditorComponent {
     return all.length ? 'Only ' + all.join(', ') : '';
   }
 
+  /**
+   * WO-2026-15 DB-2: a strategy widget limited to workspaces shows the plans linked to them (within each viewer's
+   * strategic scope) — said on the widget, as the preview draws it.
+   */
+  strategyNote(w: DraftWidget): string {
+    if (this.byKey().get(w.widgetKey)?.category !== 'strategy') return '';
+    // A widget's own workspaces narrow within the dashboard's, so they are the ones that count when set.
+    if (w.workspaceIds.length > 0 || w.hiddenWorkspaceCount > 0) return "Shows the strategies linked to this widget's workspaces";
+    const d = this.draft();
+    if (d.workspaceIds.length > 0 || d.hiddenWorkspaceCount > 0) return "Shows the strategies linked to this dashboard's workspaces";
+    return '';
+  }
+
   /** Workspace titles by id, for the summaries (given by the builder). */
   readonly workspaceNames = input<ReadonlyMap<string, string>>(new Map());
 

@@ -8,6 +8,7 @@ import { pct } from '../../shared/chart-theme';
 import { DashboardWidget } from '../dashboard-widget';
 import { WidgetStatusComponent } from '../widget-status.component';
 import { barWidth, kpiDrillRow, kpiTone } from '../drill-rows';
+import { strategyEmptyText } from '../widget-empty';
 
 /** `strategy.kpis-weakest` — KPIs, lowest achievement first; `topN` rows, "View all" lists every one. */
 @Component({
@@ -24,7 +25,7 @@ import { barWidth, kpiDrillRow, kpiTone } from '../drill-rows';
         <app-widget-status [loading]="loading()" [failed]="failed()" failedText="KPIs could not be loaded." (retry)="retry.emit()" />
       } @else if (data(); as d) {
         @if (d.kpiRows.length === 0) {
-          <p class="panel-empty">No KPIs have been defined yet.</p>
+          <p class="panel-empty">{{ emptyText() }}</p>
         } @else {
           <div class="dash-table-wrap">
             <table class="dash-table">
@@ -64,6 +65,7 @@ import { barWidth, kpiDrillRow, kpiTone } from '../drill-rows';
 })
 export class StrategyKpisWidgetComponent extends DashboardWidget<StrategyKpisData> {
   readonly key: WidgetKey = 'strategy.kpis-weakest';
+  readonly emptyText = computed(() => strategyEmptyText(this.data(), 'No KPIs have been defined yet.'));
   private readonly router = inject(Router);
   readonly pct = pct;
   readonly kpiTone = kpiTone;

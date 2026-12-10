@@ -87,9 +87,11 @@ public sealed class ProjectsBehindBaselineProvider : WidgetDataProvider<BehindBa
         c.Sources.BehindBaselineAsync(ct);
 }
 
-// ── Strategy: plans, objectives and KPIs keep their org-unit scope; only the
-//    project parts follow a workspace link (decision 3a). The year is a request
-//    parameter, the current year by default (decision 11).
+// ── Strategy: the plans in view are the viewer's strategic scope ∩ the plans linked to
+//    the widget's workspaces when it is limited to some (WO-2026-15 DB-2, replacing
+//    WO-2026-11 D-2 decision 3a); objectives, KPIs and projects follow them. Each slice
+//    carries NoLinkedStrategy (Q11). The year is a request parameter, the current year by
+//    default (decision 11).
 
 /// <summary>The whole strategy source: the seven cards and every row their drill-downs list.</summary>
 public sealed class StrategyStatsProvider : WidgetDataProvider<StrategyDashboardDto>
@@ -107,7 +109,10 @@ public sealed class StrategyKpiHealthProvider : WidgetDataProvider<StrategyKpiHe
     public override async Task<StrategyKpiHealthData> GetAsync(WidgetDataContext c, CancellationToken ct)
     {
         var d = await c.Sources.StrategyAsync(ct);
-        return new StrategyKpiHealthData { Year = d.Year, AvgAchievement = d.AvgAchievement, KpiRows = d.KpiRows };
+        return new StrategyKpiHealthData
+        {
+            Year = d.Year, AvgAchievement = d.AvgAchievement, KpiRows = d.KpiRows, NoLinkedStrategy = d.NoLinkedStrategy,
+        };
     }
 }
 
@@ -118,7 +123,10 @@ public sealed class StrategyObjectivesRankedProvider : WidgetDataProvider<Strate
     public override async Task<StrategyObjectivesData> GetAsync(WidgetDataContext c, CancellationToken ct)
     {
         var d = await c.Sources.StrategyAsync(ct);
-        return new StrategyObjectivesData { Year = d.Year, ObjectiveRows = d.ObjectiveRows, KpiRows = d.KpiRows };
+        return new StrategyObjectivesData
+        {
+            Year = d.Year, ObjectiveRows = d.ObjectiveRows, KpiRows = d.KpiRows, NoLinkedStrategy = d.NoLinkedStrategy,
+        };
     }
 }
 
@@ -129,7 +137,7 @@ public sealed class StrategyKpisWeakestProvider : WidgetDataProvider<StrategyKpi
     public override async Task<StrategyKpisData> GetAsync(WidgetDataContext c, CancellationToken ct)
     {
         var d = await c.Sources.StrategyAsync(ct);
-        return new StrategyKpisData { Year = d.Year, KpiRows = d.KpiRows };
+        return new StrategyKpisData { Year = d.Year, KpiRows = d.KpiRows, NoLinkedStrategy = d.NoLinkedStrategy };
     }
 }
 
@@ -137,16 +145,22 @@ public sealed class StrategyProjectsProvider : WidgetDataProvider<StrategyProjec
 {
     public override string Key => "strategy.projects";
 
-    public override async Task<StrategyProjectsData> GetAsync(WidgetDataContext c, CancellationToken ct) =>
-        new() { ProjectRows = (await c.Sources.StrategyAsync(ct)).ProjectRows };
+    public override async Task<StrategyProjectsData> GetAsync(WidgetDataContext c, CancellationToken ct)
+    {
+        var d = await c.Sources.StrategyAsync(ct);
+        return new() { ProjectRows = d.ProjectRows, NoLinkedStrategy = d.NoLinkedStrategy };
+    }
 }
 
 public sealed class StrategyPlansProvider : WidgetDataProvider<StrategyPlansData>
 {
     public override string Key => "strategy.plans";
 
-    public override async Task<StrategyPlansData> GetAsync(WidgetDataContext c, CancellationToken ct) =>
-        new() { PlanRows = (await c.Sources.StrategyAsync(ct)).PlanRows };
+    public override async Task<StrategyPlansData> GetAsync(WidgetDataContext c, CancellationToken ct)
+    {
+        var d = await c.Sources.StrategyAsync(ct);
+        return new() { PlanRows = d.PlanRows, NoLinkedStrategy = d.NoLinkedStrategy };
+    }
 }
 
 // ── Risks: "active" = every status but Closed (RiskRules) ────────────────────

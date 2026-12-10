@@ -29,7 +29,7 @@
         "category": "strategy",
         "title": "Strategy at a glance",
         "takesYear": true,
-        "workspaceFilter": "partly",
+        "workspaceFilter": "follows",
         "colSpan": 3,
         "sortOrder": 3,
         "settings": {}
@@ -40,7 +40,7 @@
         "category": "strategy",
         "title": "KPI health",
         "takesYear": true,
-        "workspaceFilter": "none",
+        "workspaceFilter": "follows",
         "colSpan": 2,
         "sortOrder": 4,
         "settings": {}
@@ -93,7 +93,7 @@
         "category": "strategy",
         "title": "Strategy at a glance",
         "takesYear": true,
-        "workspaceFilter": "partly",
+        "workspaceFilter": "follows",
         "colSpan": 3,
         "sortOrder": 1,
         "settings": {}
@@ -104,7 +104,7 @@
         "category": "strategy",
         "title": "KPI health",
         "takesYear": true,
-        "workspaceFilter": "none",
+        "workspaceFilter": "follows",
         "colSpan": 2,
         "sortOrder": 2,
         "settings": {}

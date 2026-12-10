@@ -89,8 +89,9 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
 
     /// <summary>
     /// The table of the DB-1 report: what each kind of viewer is offered on each dashboard. "selector" = two or more
-    /// workspaces ("All workspaces" first); "named" = exactly one, named as text; "nothing" = none to offer. The
-    /// Strategy dashboard offers none to anyone: its plans, objectives and KPIs do not follow a workspace (DB-2).
+    /// workspaces ("All workspaces" first); "named" = exactly one, named as text; "nothing" = none to offer. Since
+    /// WO-2026-15 DB-2 the Strategy dashboard offers them like the others: its widgets follow the workspace (before, it
+    /// offered none to anyone).
     /// </summary>
     [Fact]
     public async Task Each_kind_of_viewer_is_offered_the_recorded_workspace_choice_on_each_dashboard()
@@ -106,7 +107,7 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
         var expected = new Dictionary<string, string>();
         foreach (var d in dashboards)
             foreach (var (kind, _) in viewers)
-                expected[$"{d}/{kind}"] = d == "strategy" || kind == "none" ? "nothing" : kind == "many" ? "selector" : "named";
+                expected[$"{d}/{kind}"] = kind == "none" ? "nothing" : kind == "many" ? "selector" : "named";
 
         var recorded = new Dictionary<string, string>();
         foreach (var (kind, s) in viewers)
@@ -148,8 +149,8 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
                 WidgetWorkspaceFilter.Follows => "follows", WidgetWorkspaceFilter.Partly => "partly",
                 WidgetWorkspaceFilter.Office => "office", _ => "none",
             }, d.Key);
-        said.Count(x => x.Value != "follows").Should().Be(29,
-            "strategy.stats and objectives-ranked partly; kpi-health, kpis-weakest, plans not; the six W-1, three W-2, seven W-3, five W-4 and three W-5 widgets take it as the office");
+        said.Count(x => x.Value != "follows").Should().Be(24,
+            "the six W-1, three W-2, seven W-3, five W-4 and three W-5 widgets take it as the office; since DB-2 the strategy widgets follow it");
         said.Where(x => x.Value == "office").Select(x => x.Key).Should().BeEquivalentTo(
             PortfolioFigureChecks.Keys.Concat(DepartmentViewFigureChecks.Keys).Concat(ProjectFigureChecks.Keys)
                 .Concat(OfficeTrackerFigureChecks.Keys).Concat(RoadmapFigureChecks.Keys));
@@ -193,7 +194,8 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
         var n = 0;
         foreach (var k in kpis)
         {
-            var measures = await GetAsync($"/api/dashboards/{c.Dashboard}/widgets/{c.Ids[key]}/kpis/{k!["id"]}/measures?year={c.Year}", c.S);
+            // WO-2026-15 DB-2: the KPI level takes the chosen workspace as the data routes do (the drawer sends it).
+            var measures = await GetAsync($"/api/dashboards/{c.Dashboard}/widgets/{c.Ids[key]}/kpis/{k!["id"]}/measures?year={c.Year}&workspaceId={c.Ws}", c.S);
             if (measures["targets"] is JsonArray targets) { targets.Count.Should().Be(Int(k, "targetCount"), $"{key}: targets of {k["name"]}"); n++; }
             if (measures["actuals"] is JsonArray actuals) { actuals.Count.Should().Be(Int(k, "actualCount"), $"{key}: actuals of {k["name"]}"); n++; }
         }
@@ -522,11 +524,13 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
             foreach (var (a, b) in Arr(JsonNode.Parse(asHidden)!["data"], "widgets").Zip(Arr(JsonNode.Parse(asMadeUp)!["data"], "widgets")))
                 a!.ToJsonString().Should().Be(b!.ToJsonString(), a["widgetKey"]!.GetValue<string>());
             asHidden.Should().Be(asMadeUp, "a hidden workspace is answered like one that does not exist");
-            asHidden.Should().NotContain(hidden.ToString()).And.NotContain($"Vault {w.Suffix}");
+            asHidden.Should().NotContain(hidden.ToString()).And.NotContain($"Vault {w.Suffix}")
+                .And.NotContain(w.PlanZName, "WO-2026-15 DB-2: the private workspace's plan is never named through it");
             Options(JsonNode.Parse(asHidden)!["data"]!).Should().NotContain(hidden);
             Int(DataOf(JsonNode.Parse(asHidden)!["data"]!, "actions.stats"), "total").Should().Be(0);
 
-            foreach (var key in new[] { "actions.stats", "projects.stats", "strategy.projects", "staff.scorecard" }
+            foreach (var key in new[] { "actions.stats", "projects.stats", "strategy.projects", "staff.scorecard",
+                         "strategy.stats", "strategy.kpi-health", "strategy.objectives-ranked", "strategy.kpis-weakest", "strategy.plans" }
                          .Concat(PortfolioFigureChecks.Keys).Concat(DepartmentViewFigureChecks.Keys).Concat(ProjectFigureChecks.Keys)
                          .Concat(OfficeTrackerFigureChecks.Keys).Concat(RoadmapFigureChecks.Keys))
             {

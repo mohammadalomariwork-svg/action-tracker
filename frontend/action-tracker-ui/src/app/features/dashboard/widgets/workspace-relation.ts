@@ -1,5 +1,7 @@
 // WO-2026-15 DB-1: what a widget says about the dashboard's workspace filter. The relation itself is the server's
-// (`WidgetCatalog.WorkspaceFilter`, sent on every widget of /dashboards/mine); this is only its wording.
+// (`WidgetCatalog.WorkspaceFilter`, sent on every widget of /dashboards/mine); this is only its wording. Since WO-2026-15
+// DB-2 no catalogue widget is 'none' or 'partly' (the strategy widgets follow the workspace); the wording stays for a
+// later widget that does not.
 
 import { WidgetWorkspaceFilter } from '../../../models/dashboard-widget.model';
 

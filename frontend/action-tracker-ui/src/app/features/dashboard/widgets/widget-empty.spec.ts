@@ -1,5 +1,6 @@
 import { WidgetKey } from '../../../models/dashboard-widget.model';
-import { emptyGroups, isWidgetEmpty } from './widget-empty';
+import { EMPTY_GROUPS, NO_LINKED_STRATEGY, emptyGroupMessage, emptyGroups, isWidgetEmpty, strategyEmptyText } from './widget-empty';
+import { db2 } from '../../../shared/testing/db2-fixtures';
 import { WIDGET_REGISTRY } from './widget-registry';
 import { NO_RECORDS as NONE, WIDGET_DATA } from './testing/widget-test-data';
 
@@ -47,5 +48,37 @@ describe('Empty dashboards', () => {
 
   it('a widget with sample data is never empty', () => {
     for (const key of WIDGET_REGISTRY.keys()) expect(isWidgetEmpty(key, WIDGET_DATA[key])).withContext(key).toBeFalse();
+  });
+});
+
+// WO-2026-15 DB-2 (Q11): workspaces without a strategy are said so — once for the group, in each panel otherwise.
+describe('No strategy linked to the selected workspaces', () => {
+  const NONE_LINKED = db2().noneByKey;
+  const keys = PAGES['strategy'];
+
+  it('the whole strategy group, its stat row too, gives way to the Q11 sentence (no "Go to Strategy")', () => {
+    const replaced = emptyGroups(board(keys), id => NONE_LINKED[id as WidgetKey]);
+    expect([...replaced.keys()].sort()).toEqual([...keys].sort());
+    const message = emptyGroupMessage('strategy', board(keys), id => NONE_LINKED[id as WidgetKey]);
+    expect(message.text).toBe(NO_LINKED_STRATEGY);
+    expect(message.link).toBeUndefined();
+  });
+
+  it('any one strategy widget alone gives way too, the stat row included', () => {
+    for (const key of keys) {
+      expect([...emptyGroups(board([key]), id => NONE_LINKED[id as WidgetKey]).keys()]).withContext(key).toEqual([key]);
+    }
+  });
+
+  it('nothing in scope on an unlinked dashboard: the usual message, the stat row keeps its zeros', () => {
+    expect([...emptyGroups(board(keys), id => NONE[id]).keys()]).toEqual(keys.slice(1));
+    expect(emptyGroupMessage('strategy', board(keys), id => NONE[id])).toBe(EMPTY_GROUPS.strategy);
+    expect(emptyGroupMessage('actions', board(PAGES['actions']), id => NONE[id])).toBe(EMPTY_GROUPS.actions);
+  });
+
+  it('each panel names the reason in its own text; otherwise it keeps its usual one', () => {
+    expect(strategyEmptyText({ noLinkedStrategy: true }, 'usual')).toBe(NO_LINKED_STRATEGY);
+    expect(strategyEmptyText({}, 'usual')).toBe('usual');
+    expect(strategyEmptyText(null, 'usual')).toBe('usual');
   });
 });

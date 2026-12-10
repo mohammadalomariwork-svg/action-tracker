@@ -450,10 +450,9 @@ public sealed class DashboardViewerService : IDashboardViewerService
         IReadOnlyCollection<ShownWidget> widgets, CancellationToken ct = default)
     {
         var userId = _db.CurrentUserId;
-        var scopes = widgets
-            .Where(w => WidgetCatalog.Find(w.WidgetKey) is { OffersWorkspaceChoice: true })
-            .Select(w => w.Covered)
-            .ToList();
+        // Every shown widget follows a chosen workspace — since WO-2026-15 DB-2 the strategy widgets too (before, they
+        // were left out here, so a strategy-only dashboard offered no workspace).
+        var scopes = widgets.Select(w => w.Covered).ToList();
         if (scopes.Count == 0 || string.IsNullOrEmpty(userId)) return new List<DashboardWorkspaceOptionDto>();
 
         // Reached through a project role only: the workspace of each such project (its title is on the project already).

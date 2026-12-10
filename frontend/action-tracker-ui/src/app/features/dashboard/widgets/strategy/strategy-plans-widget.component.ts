@@ -9,6 +9,7 @@ import { BRAND, TONE, pct } from '../../shared/chart-theme';
 import { DashboardWidget } from '../dashboard-widget';
 import { WidgetStatusComponent } from '../widget-status.component';
 import { barWidth, planDrillRow, planTone } from '../drill-rows';
+import { strategyEmptyText } from '../widget-empty';
 
 /** Keyed by StrategicPlanStatus value. */
 const PLAN_STATUS_COLOR: Record<string, string> = { '0': TONE.neutral, '1': TONE.warn, '2': TONE.good };
@@ -26,7 +27,7 @@ const PLAN_STATUS_COLOR: Record<string, string> = { '0': TONE.neutral, '1': TONE
       </div>
       @if (blank()) {
         <app-widget-status [loading]="loading()" [failed]="failed()" failedText="Plans could not be loaded."
-                           emptyText="There are no strategic plans in your scope yet." (retry)="retry.emit()" />
+                           [emptyText]="emptyText()" (retry)="retry.emit()" />
       } @else {
         <div class="dash-table-wrap">
           <table class="dash-table">
@@ -77,6 +78,7 @@ export class StrategyPlansWidgetComponent extends DashboardWidget<StrategyPlansD
   readonly barWidth = barWidth;
 
   readonly plans = computed(() => this.data()?.planRows ?? []);
+  readonly emptyText = computed(() => strategyEmptyText(this.data(), 'There are no strategic plans in your scope yet.'));
 
   readonly legend = computed<LegendItem[]>(() => {
     const map = new Map<string, LegendItem>();

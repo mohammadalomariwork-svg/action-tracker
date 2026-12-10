@@ -64,16 +64,16 @@ describe('BuilderPreviewComponent (WO-2026-11 D-4)', () => {
     flush();
   }));
 
-  it('each widget says how it follows a workspace, as on the dashboard (WO-2026-15 DB-1)', fakeAsync(() => {
+  it('each widget says how it follows a workspace, as on the dashboard (WO-2026-15 DB-1) — strategy follows it since DB-2', fakeAsync(() => {
     render();
-    // The generated answer with its strategy widget switched on: it follows a chosen workspace only in its project figures.
+    // The generated answer with its strategy widget switched on: since WO-2026-15 DB-2 it follows a chosen workspace whole.
     const { as: _as, getsThisDashboard: _g, notShownReason: _n, ...rest } = api.fixtures.preview;
     api.answers.set('POST /admin/dashboards/preview', () => ({ data: { ...rest, tabs: [], widgets: rest.widgets.map(w => w.widgetKey === 'strategy.stats'
       ? { ...w, shown: true, hiddenReason: undefined, dataShown: true, data: null } : w) } }));
     tick(300);
     fixture.detectChanges();
-    expect(fixture.componentInstance.widgets().map(w => [w.widgetKey, w.workspaceFilter])).toContain(['strategy.stats', 'partly']);
-    expect(text()).toContain('Only project figures are filtered by workspace');
+    expect(fixture.componentInstance.widgets().map(w => [w.widgetKey, w.workspaceFilter])).toContain(['strategy.stats', 'follows']);
+    expect(text()).not.toContain('Only project figures are filtered by workspace');
     expect(text()).not.toContain('Not filtered by workspace');
     flush();
   }));

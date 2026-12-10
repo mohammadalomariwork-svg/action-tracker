@@ -253,14 +253,18 @@ public class SystemDashboardsIntegrationTests : DashboardWidgetTestBase, IClassF
         Int((await DataAsync($"/api/dashboards/{open}/widgets/{openIds["actions.stats"]}/data?workspaceId={w.P}", w.Admin))!["data"], "total").Should().Be(0);
     }
 
+    /// <summary>
+    /// WO-2026-15 DB-2: a dashboard of strategy widgets only offers the workspaces like any other — its figures follow
+    /// the plans linked to the workspace chosen (before DB-2 it offered none).
+    /// </summary>
     [Fact]
-    public async Task A_dashboard_of_strategy_widgets_only_offers_no_workspace()
+    public async Task A_dashboard_of_strategy_widgets_only_offers_the_workspaces_like_any_other()
     {
         var w = await BuildWorldAsync();
         var (strategy, _) = await DashboardForAsync(w.Admin.UserId, WidgetCatalog.All.Where(x => x.TakesYear).Select(x => x.Key));
         var (mixed, _) = await DashboardForAsync(w.Admin.UserId, ["strategy.stats", "projects.stats"]);
 
-        Options(await DataAsync($"/api/dashboards/{strategy}/data", w.Admin)).Should().BeEmpty("its figures do not follow a workspace");
+        Options(await DataAsync($"/api/dashboards/{strategy}/data", w.Admin)).Should().Contain([w.A, w.B]).And.NotContain(w.P, "Vault is private");
         Options(await DataAsync($"/api/dashboards/{mixed}/data", w.Admin)).Should().Contain([w.A, w.B]);
     }
 }

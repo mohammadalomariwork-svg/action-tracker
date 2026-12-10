@@ -106,21 +106,15 @@ public class WidgetCatalogTests
     }
 
     /// <summary>
-    /// WO-2026-15 DB-1: how each widget relates to a chosen workspace — what <c>GetStrategyAsync</c> narrows (the
-    /// strategic projects: rows, counts, the objectives' project figures) and what it leaves on the org-unit scope.
-    /// Only the non-strategy widgets are a reason to offer the selector (WO-2026-11 D-3).
+    /// WO-2026-15 DB-1: how each widget relates to a chosen workspace. Since WO-2026-15 DB-2 (replacing WO-2026-11 D-2
+    /// decision 3a) the strategy widgets follow it whole — the plans linked to the workspace — so no catalogue widget is
+    /// <see cref="WidgetWorkspaceFilter.Partly"/> or <see cref="WidgetWorkspaceFilter.None"/> any more.
     /// </summary>
     [Fact]
-    public void Each_widget_says_how_it_follows_a_chosen_workspace_and_only_non_strategy_widgets_offer_the_choice()
+    public void Each_widget_says_how_it_follows_a_chosen_workspace()
     {
         var expected = new Dictionary<string, WidgetWorkspaceFilter>
         {
-            ["strategy.stats"]             = WidgetWorkspaceFilter.Partly,
-            ["strategy.kpi-health"]        = WidgetWorkspaceFilter.None,
-            ["strategy.objectives-ranked"] = WidgetWorkspaceFilter.Partly,
-            ["strategy.kpis-weakest"]      = WidgetWorkspaceFilter.None,
-            ["strategy.projects"]          = WidgetWorkspaceFilter.Follows,
-            ["strategy.plans"]             = WidgetWorkspaceFilter.None,
             // WO-2026-12 W-1: the chosen workspace is the office (AM-1), not one workspace.
             ["portfolio.stats"]               = WidgetWorkspaceFilter.Office,
             ["portfolio.department-health"]   = WidgetWorkspaceFilter.Office,
@@ -152,10 +146,9 @@ public class WidgetCatalogTests
             ["roadmap.watch-list"]            = WidgetWorkspaceFilter.Office,
         };
         foreach (var w in WidgetCatalog.All)
-        {
             w.WorkspaceFilter.Should().Be(expected.GetValueOrDefault(w.Key, WidgetWorkspaceFilter.Follows), w.Key);
-            w.OffersWorkspaceChoice.Should().Be(w.Category != WidgetCategory.Strategy, w.Key);
-        }
+        WidgetCatalog.All.Where(w => w.Category == WidgetCategory.Strategy)
+            .Should().OnlyContain(w => w.WorkspaceFilter == WidgetWorkspaceFilter.Follows, "WO-2026-15 DB-2");
     }
 
     [Fact]

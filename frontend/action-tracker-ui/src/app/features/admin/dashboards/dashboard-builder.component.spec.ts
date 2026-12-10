@@ -494,3 +494,46 @@ describe('DashboardBuilderComponent â€” context settings (WO-2026-12 F-8)', () =
       .toEqual({ department: D2, project: 'f8000000-0000-4000-8000-0000000000d3', tracker: D4, roadmap: D5 });
   });
 });
+
+
+describe('DashboardBuilderComponent — strategy widgets follow the workspaces (WO-2026-15 DB-2)', () => {
+  let host: HTMLElement;
+  let widgetKeys: string[];
+  const digital = { workspaceId: 'aaaaaaaa-1111-4222-8333-444444444444', title: 'Digital Services', isActive: true };
+
+  function render(before: (a: FakeApi) => void = () => {}): void {
+    const api = fakeDashboardsApi([...ALL_DM, ...LOOKUPS]);
+    before(api);
+    widgetKeys = api.fixtures.detail.widgets.map(w => w.widgetKey);
+    TestBed.configureTestingModule({ imports: [DashboardBuilderComponent], providers: api.providers });
+    TestBed.overrideComponent(DashboardBuilderComponent, { remove: { imports: [ConfirmDialogComponent] }, add: { imports: [ConfirmDialogStub] } });
+    const fixture = TestBed.createComponent(DashboardBuilderComponent);
+    host = fixture.nativeElement;
+    fixture.detectChanges();
+    fixture.detectChanges();
+  }
+  /** Each widget's chips in the layout, by its key (the layout keeps the fixture's order). */
+  const chips = () => {
+    const rows = [...host.querySelectorAll('.le-item .le-item__chips')].map(c => c.textContent!.replace(/\s+/g, ' '));
+    expect(rows.length).toBe(widgetKeys.length);
+    return new Map(widgetKeys.map((k, i) => [k, rows[i]]));
+  };
+  const unlink = (a: FakeApi) => Object.assign(a.fixtures.detail, { workspaces: [], workspaceCount: 0, hiddenWorkspaceCount: 0 });
+
+  it('a linked dashboard: its strategy widget says it shows the strategies linked to the workspaces; no other widget does', () => {
+    render();
+    const all = chips();
+    expect(all.get('strategy.stats')).toContain("Shows the strategies linked to this dashboard's workspaces");
+    [...all].filter(([k]) => k !== 'strategy.stats').forEach(([k, c]) => expect(c).withContext(k).not.toContain('strategies linked'));
+  });
+
+  it('a strategy widget with workspaces of its own names the widget\'s', () => {
+    render(a => { unlink(a); a.fixtures.detail.widgets.find(w => w.widgetKey === 'strategy.stats')!.workspaces = [digital]; });
+    expect(chips().get('strategy.stats')).toContain("Shows the strategies linked to this widget's workspaces");
+  });
+
+  it('an unlinked dashboard: no note — the widget shows every plan in the viewer\'s scope, as before', () => {
+    render(unlink);
+    expect(chips().get('strategy.stats')).not.toContain('strategies linked');
+  });
+});

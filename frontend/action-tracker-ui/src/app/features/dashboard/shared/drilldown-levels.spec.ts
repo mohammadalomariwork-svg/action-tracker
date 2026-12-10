@@ -170,6 +170,7 @@ describe('DrilldownPanelComponent — levels (WO-2026-11 D-5)', () => {
     await settle();
     const req: TestRequest = http.expectOne(r => r.url.endsWith('/dashboards/D1/widgets/W9/kpis/K1/measures'));
     expect(req.request.params.get('year')).toBe('2025');
+    expect(req.request.params.has('workspaceId')).withContext('no workspace chosen').toBeFalse();
     req.flush(ok(D5.kpiMeasures));
     await settle();
     expect(text('.dd-group')).toEqual(['Targets 2', 'Actuals 1']);
@@ -186,6 +187,19 @@ describe('DrilldownPanelComponent — levels (WO-2026-11 D-5)', () => {
     await settle();
     expect(text('.dd-note')).toEqual([D5.kpiMeasuresNoTargets.targetsNote!]);
     expect(count()).toBe('1');
+  });
+
+  it('WO-2026-15 DB-2: the KPI level goes with the chosen workspace, as the KPI row was counted', async () => {
+    const kpi: DrillRow = { title: 'Service availability', link: ['/strategy', 'objectives', 'O1'], next: kpiMeasuresNext('K1', 'Service availability', 2, 1) };
+    await open({ kind: 'rows', title: 'KPIs', rows: [kpi], widget }, { year: 2025, workspaceId: 'WS-A' });
+    el.querySelector<HTMLButtonElement>('.dd-next')!.click();
+    await settle();
+    const req: TestRequest = http.expectOne(r => r.url.endsWith('/dashboards/D1/widgets/W9/kpis/K1/measures'));
+    expect(req.request.params.get('workspaceId')).toBe('WS-A');
+    expect(req.request.params.get('year')).toBe('2025');
+    req.flush(ok(D5.kpiMeasures));
+    await settle();
+    expect(count()).toBe('3');
   });
 
   it('without a stored widget the levels that need one are not offered — the row stays a link', async () => {

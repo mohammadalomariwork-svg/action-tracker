@@ -33,7 +33,13 @@ public interface IDashboardAnalyticsService
 
     Task<ProjectsDashboardDto> GetProjectsAsync(DashboardNarrowing? narrowing, CancellationToken ct);
 
-    /// <summary>Plans, objectives and KPIs keep their org-unit scope; only the project parts narrow.</summary>
+    /// <summary>
+    /// WO-2026-15 DB-2 (replaces WO-2026-11 D-2 decision 3a, which narrowed only the project parts): with a narrowing,
+    /// the plans in view are the viewer's strategic scope <b>∩</b> the plans linked (ST-1) to the narrowing's workspaces —
+    /// objectives, KPIs, targets, actuals and strategic projects follow those plans; none = an empty answer with
+    /// <see cref="StrategyDashboardDto.NoLinkedStrategy"/>, never everything. It only narrows: a link never adds a plan
+    /// outside the viewer's scope. A null narrowing is exactly <see cref="GetStrategyAsync(int?, CancellationToken)"/>.
+    /// </summary>
     Task<StrategyDashboardDto> GetStrategyAsync(int? year, DashboardNarrowing? narrowing, CancellationToken ct);
 
     // ── WO-2026-11 D-5 ───────────────────────────────────────────────────────
@@ -52,4 +58,11 @@ public interface IDashboardAnalyticsService
     /// (<see cref="KpiCountRules"/>): null when the KPI is not among the caller's strategy figures.
     /// </summary>
     Task<StrategyKpiMeasuresDto?> GetKpiMeasuresAsync(Guid kpiId, int? year, CancellationToken ct);
+
+    /// <summary>
+    /// WO-2026-15 DB-2: the same, for a KPI row of <see cref="GetStrategyAsync(int?, DashboardNarrowing?, CancellationToken)"/>
+    /// with that narrowing — the plans in view are the same set, so the level lists exactly what the row counted; null
+    /// when the KPI is not among them.
+    /// </summary>
+    Task<StrategyKpiMeasuresDto?> GetKpiMeasuresAsync(Guid kpiId, int? year, DashboardNarrowing? narrowing, CancellationToken ct);
 }

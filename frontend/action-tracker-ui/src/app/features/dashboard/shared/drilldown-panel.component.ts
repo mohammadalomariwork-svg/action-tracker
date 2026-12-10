@@ -268,7 +268,7 @@ export class DrilldownPanelComponent {
     const token = ++level.token;
     level.loading.set(true);
     level.failed.set(false);
-    this.widgetSvc.getKpiMeasures(req.widget, req.kpiId, this.year()).subscribe({
+    this.widgetSvc.getKpiMeasures(req.widget, req.kpiId, this.year(), this.workspaceId()).subscribe({
       next: data => {
         if (token !== level.token) return;
         level.kpi.set(data);

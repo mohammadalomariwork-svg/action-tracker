@@ -196,6 +196,14 @@ public class StrategyDashboardDto
     public List<StrategyKpiRowDto>       KpiRows       { get; set; } = new();
     /// <summary>Strategic projects linked to the objectives above.</summary>
     public List<ProjectRowDto>           ProjectRows   { get; set; } = new();
+
+    /// <summary>
+    /// WO-2026-15 DB-2 (Q11): true when the figures are limited to workspaces (a dashboard link or a chosen workspace)
+    /// and none of them has a strategy in the viewer's scope — the widgets say "No strategy is linked to the selected
+    /// workspaces", never everything. Null otherwise (left out of the JSON, so an unlimited answer is as before). A
+    /// workspace the viewer cannot see, or one that does not exist, is answered alike.
+    /// </summary>
+    public bool? NoLinkedStrategy { get; set; }
 }
 
 public class StrategyPlanRowDto

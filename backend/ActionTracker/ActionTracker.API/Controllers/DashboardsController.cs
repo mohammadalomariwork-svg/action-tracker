@@ -230,7 +230,8 @@ public class DashboardsController : ControllerBase
     /// <summary>
     /// WO-2026-11 D-5: the targets and actuals a KPI row counted for <c>year</c> (default: the current year).
     /// Targets need <c>KPIs.View</c>, actuals <c>KpiActuals.View</c> — a list the caller may not open is null
-    /// with the reason, neither is 403. 404 unless the KPI is among the caller's strategy figures.
+    /// with the reason, neither is 403. 404 unless the KPI is among the widget's strategy figures — WO-2026-15 DB-2:
+    /// <c>workspaceId</c> narrows as on the data routes (the plans linked to the widget's workspaces).
     /// </summary>
     [HttpGet("{id:guid}/widgets/{widgetId:guid}/kpis/{kpiId:guid}/measures")]
     [Authorize(Policy = PermissionPolicies.DashboardView)]
@@ -239,7 +240,7 @@ public class DashboardsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetKpiMeasures(
-        Guid id, Guid widgetId, Guid kpiId, [FromQuery] int? year, CancellationToken ct)
+        Guid id, Guid widgetId, Guid kpiId, [FromQuery] int? year, [FromQuery] Guid? workspaceId, CancellationToken ct)
     {
         var targets = (await _authorization.AuthorizeAsync(User, PermissionPolicies.KPIsView)).Succeeded;
         var actuals = (await _authorization.AuthorizeAsync(User, PermissionPolicies.KpiActualsView)).Succeeded;
@@ -248,7 +249,7 @@ public class DashboardsController : ControllerBase
                 ApiResponse<string>.Fail("You need the KPIs.View or KpiActuals.View permission to see a KPI's targets and actuals."));
 
         return await Run(async () => Ok(ApiResponse<DrillKpiMeasuresDto>.Ok(
-            await _drill.GetKpiMeasuresAsync(id, widgetId, kpiId, year, targets, actuals, ct))));
+            await _drill.GetKpiMeasuresAsync(id, widgetId, kpiId, year, targets, actuals, workspaceId, ct))));
     }
 
     /// <summary>The same rule as the action-item list (WO-2026-11 A-5): the tag filter needs ActionItems.View.</summary>

@@ -363,6 +363,8 @@ public class StrategyKpiHealthData
     public int Year { get; set; }
     public decimal? AvgAchievement { get; set; }
     public List<StrategyKpiRowDto> KpiRows { get; set; } = new();
+    /// <summary>WO-2026-15 DB-2: see <see cref="Dashboard.DTOs.StrategyDashboardDto.NoLinkedStrategy"/>.</summary>
+    public bool? NoLinkedStrategy { get; set; }
 }
 
 /// <summary><c>strategy.objectives-ranked</c>: objectives, with the KPI rows an objective's drill-down lists.</summary>
@@ -371,22 +373,30 @@ public class StrategyObjectivesData
     public int Year { get; set; }
     public List<StrategyObjectiveRowDto> ObjectiveRows { get; set; } = new();
     public List<StrategyKpiRowDto> KpiRows { get; set; } = new();
+    /// <summary>WO-2026-15 DB-2: see <see cref="Dashboard.DTOs.StrategyDashboardDto.NoLinkedStrategy"/>.</summary>
+    public bool? NoLinkedStrategy { get; set; }
 }
 
 public class StrategyKpisData
 {
     public int Year { get; set; }
     public List<StrategyKpiRowDto> KpiRows { get; set; } = new();
+    /// <summary>WO-2026-15 DB-2: see <see cref="Dashboard.DTOs.StrategyDashboardDto.NoLinkedStrategy"/>.</summary>
+    public bool? NoLinkedStrategy { get; set; }
 }
 
 public class StrategyProjectsData
 {
     public List<ProjectRowDto> ProjectRows { get; set; } = new();
+    /// <summary>WO-2026-15 DB-2: see <see cref="Dashboard.DTOs.StrategyDashboardDto.NoLinkedStrategy"/>.</summary>
+    public bool? NoLinkedStrategy { get; set; }
 }
 
 public class StrategyPlansData
 {
     public List<StrategyPlanRowDto> PlanRows { get; set; } = new();
+    /// <summary>WO-2026-15 DB-2: see <see cref="Dashboard.DTOs.StrategyDashboardDto.NoLinkedStrategy"/>.</summary>
+    public bool? NoLinkedStrategy { get; set; }
 }
 
 // ── Risks ────────────────────────────────────────────────────────────────────

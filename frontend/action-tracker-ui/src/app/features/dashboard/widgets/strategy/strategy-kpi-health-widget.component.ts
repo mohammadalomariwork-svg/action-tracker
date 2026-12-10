@@ -9,6 +9,7 @@ import { HEALTH_COLOR, doughnutOptions, pct } from '../../shared/chart-theme';
 import { DashboardWidget } from '../dashboard-widget';
 import { WidgetStatusComponent } from '../widget-status.component';
 import { kpiDrillRow } from '../drill-rows';
+import { strategyEmptyText } from '../widget-empty';
 
 const KPI_HEALTH_ORDER = ['OnTrack', 'AtRisk', 'OffTrack', 'NoData'];
 export const KPI_HEALTH_LABEL: Record<string, string> = {
@@ -26,7 +27,7 @@ export const KPI_HEALTH_LABEL: Record<string, string> = {
     <app-dash-panel title="KPI health" [subtitle]="'Approved actuals against targets, ' + (data()?.year ?? '')" icon="bi bi-heart-pulse">
       @if (blank()) {
         <app-widget-status [loading]="loading()" [failed]="failed()" failedText="KPIs could not be loaded."
-                           emptyText="No KPIs have been defined yet." (retry)="retry.emit()" />
+                           [emptyText]="emptyText()" (retry)="retry.emit()" />
       } @else if (data(); as d) {
         <div class="donut">
           <div class="donut__chart">
@@ -50,6 +51,7 @@ export class StrategyKpiHealthWidgetComponent extends DashboardWidget<StrategyKp
   readonly pct = pct;
 
   private readonly kpis = computed(() => this.data()?.kpiRows ?? []);
+  readonly emptyText = computed(() => strategyEmptyText(this.data(), 'No KPIs have been defined yet.'));
 
   readonly legend = computed<LegendItem[]>(() =>
     KPI_HEALTH_ORDER.map(key => ({

@@ -1,0 +1,280 @@
+{
+  "viewStrategy": {
+    "widgets": [
+      {
+        "id": "db200000-0000-4000-8000-000000000a01",
+        "widgetKey": "strategy.stats",
+        "category": "strategy",
+        "title": "Strategy at a glance",
+        "takesYear": true,
+        "workspaceFilter": "follows",
+        "colSpan": 3,
+        "sortOrder": 1,
+        "settings": {}
+      },
+      {
+        "id": "db200000-0000-4000-8000-000000000a02",
+        "widgetKey": "strategy.kpi-health",
+        "category": "strategy",
+        "title": "KPI health",
+        "takesYear": true,
+        "workspaceFilter": "follows",
+        "colSpan": 1,
+        "sortOrder": 2,
+        "settings": {}
+      },
+      {
+        "id": "db200000-0000-4000-8000-000000000a03",
+        "widgetKey": "strategy.objectives-ranked",
+        "category": "strategy",
+        "title": "Objectives by KPI health",
+        "takesYear": true,
+        "workspaceFilter": "follows",
+        "colSpan": 1,
+        "sortOrder": 3,
+        "settings": {}
+      },
+      {
+        "id": "db200000-0000-4000-8000-000000000a04",
+        "widgetKey": "strategy.kpis-weakest",
+        "category": "strategy",
+        "title": "Weakest KPIs",
+        "takesYear": true,
+        "workspaceFilter": "follows",
+        "colSpan": 2,
+        "sortOrder": 4,
+        "settings": {}
+      },
+      {
+        "id": "db200000-0000-4000-8000-000000000a05",
+        "widgetKey": "strategy.projects",
+        "category": "strategy",
+        "title": "Strategic project delivery",
+        "takesYear": true,
+        "workspaceFilter": "follows",
+        "colSpan": 2,
+        "sortOrder": 5,
+        "settings": {}
+      },
+      {
+        "id": "db200000-0000-4000-8000-000000000a06",
+        "widgetKey": "strategy.plans",
+        "category": "strategy",
+        "title": "Strategic plans",
+        "takesYear": true,
+        "workspaceFilter": "follows",
+        "colSpan": 3,
+        "sortOrder": 6,
+        "settings": {}
+      }
+    ],
+    "id": "db200000-0000-4000-8000-0000000000d1",
+    "name": "Strategy",
+    "description": "About Strategy",
+    "isSystem": true,
+    "systemKey": "strategy",
+    "sortOrder": 4,
+    "assignedVia": "everyone"
+  },
+  "dataStrategyTwo": {
+    "dashboardId": "db200000-0000-4000-8000-0000000000d1",
+    "year": 2026,
+    "widgets": [
+      {
+        "widgetId": "db200000-0000-4000-8000-000000000a01",
+        "widgetKey": "strategy.stats",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db200000-0000-4000-8000-000000000a02",
+        "widgetKey": "strategy.kpi-health",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db200000-0000-4000-8000-000000000a03",
+        "widgetKey": "strategy.objectives-ranked",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db200000-0000-4000-8000-000000000a04",
+        "widgetKey": "strategy.kpis-weakest",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db200000-0000-4000-8000-000000000a05",
+        "widgetKey": "strategy.projects",
+        "settings": {},
+        "failed": false
+      },
+      {
+        "widgetId": "db200000-0000-4000-8000-000000000a06",
+        "widgetKey": "strategy.plans",
+        "settings": {},
+        "failed": false
+      }
+    ],
+    "workspaces": [
+      {
+        "id": "db200000-0000-4000-8000-000000000001",
+        "title": "Finance Office"
+      },
+      {
+        "id": "db200000-0000-4000-8000-000000000002",
+        "title": "HR Office"
+      }
+    ]
+  },
+  "dataStrategyNone": {
+    "dashboardId": "db200000-0000-4000-8000-0000000000d1",
+    "year": 2026,
+    "widgets": [
+      {
+        "widgetId": "db200000-0000-4000-8000-000000000a01",
+        "widgetKey": "strategy.stats",
+        "settings": {},
+        "failed": false,
+        "data": {
+          "year": 2026,
+          "plans": 0,
+          "objectives": 0,
+          "kpis": 0,
+          "kpisWithData": 0,
+          "strategicProjects": 0,
+          "strategicProjectsCompleted": 0,
+          "actualsPendingApproval": 0,
+          "actualsByStatus": [],
+          "planRows": [],
+          "objectiveRows": [],
+          "kpiRows": [],
+          "projectRows": [],
+          "noLinkedStrategy": true
+        }
+      },
+      {
+        "widgetId": "db200000-0000-4000-8000-000000000a02",
+        "widgetKey": "strategy.kpi-health",
+        "settings": {},
+        "failed": false,
+        "data": {
+          "year": 2026,
+          "kpiRows": [],
+          "noLinkedStrategy": true
+        }
+      },
+      {
+        "widgetId": "db200000-0000-4000-8000-000000000a03",
+        "widgetKey": "strategy.objectives-ranked",
+        "settings": {},
+        "failed": false,
+        "data": {
+          "year": 2026,
+          "objectiveRows": [],
+          "kpiRows": [],
+          "noLinkedStrategy": true
+        }
+      },
+      {
+        "widgetId": "db200000-0000-4000-8000-000000000a04",
+        "widgetKey": "strategy.kpis-weakest",
+        "settings": {},
+        "failed": false,
+        "data": {
+          "year": 2026,
+          "kpiRows": [],
+          "noLinkedStrategy": true
+        }
+      },
+      {
+        "widgetId": "db200000-0000-4000-8000-000000000a05",
+        "widgetKey": "strategy.projects",
+        "settings": {},
+        "failed": false,
+        "data": {
+          "projectRows": [],
+          "noLinkedStrategy": true
+        }
+      },
+      {
+        "widgetId": "db200000-0000-4000-8000-000000000a06",
+        "widgetKey": "strategy.plans",
+        "settings": {},
+        "failed": false,
+        "data": {
+          "planRows": [],
+          "noLinkedStrategy": true
+        }
+      }
+    ],
+    "workspaces": [
+      {
+        "id": "db200000-0000-4000-8000-000000000001",
+        "title": "Finance Office"
+      },
+      {
+        "id": "db200000-0000-4000-8000-000000000002",
+        "title": "HR Office"
+      }
+    ]
+  },
+  "noneByKey": {
+    "strategy.stats": {
+      "year": 2026,
+      "plans": 0,
+      "objectives": 0,
+      "kpis": 0,
+      "kpisWithData": 0,
+      "strategicProjects": 0,
+      "strategicProjectsCompleted": 0,
+      "actualsPendingApproval": 0,
+      "actualsByStatus": [],
+      "planRows": [],
+      "objectiveRows": [],
+      "kpiRows": [],
+      "projectRows": [],
+      "noLinkedStrategy": true
+    },
+    "strategy.kpi-health": {
+      "year": 2026,
+      "kpiRows": [],
+      "noLinkedStrategy": true
+    },
+    "strategy.objectives-ranked": {
+      "year": 2026,
+      "objectiveRows": [],
+      "kpiRows": [],
+      "noLinkedStrategy": true
+    },
+    "strategy.kpis-weakest": {
+      "year": 2026,
+      "kpiRows": [],
+      "noLinkedStrategy": true
+    },
+    "strategy.projects": {
+      "projectRows": [],
+      "noLinkedStrategy": true
+    },
+    "strategy.plans": {
+      "planRows": [],
+      "noLinkedStrategy": true
+    }
+  },
+  "unlinkedEmpty": {
+    "year": 2026,
+    "plans": 0,
+    "objectives": 0,
+    "kpis": 0,
+    "kpisWithData": 0,
+    "strategicProjects": 0,
+    "strategicProjectsCompleted": 0,
+    "actualsPendingApproval": 0,
+    "actualsByStatus": [],
+    "planRows": [],
+    "objectiveRows": [],
+    "kpiRows": [],
+    "projectRows": []
+  }
+}

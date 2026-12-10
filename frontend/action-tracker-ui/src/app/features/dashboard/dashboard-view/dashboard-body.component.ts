@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { DashboardViewWidget, WidgetState } from '../../../models/dashboard-widget.model';
 import { dashboardRows } from '../shared/dashboard-rows.util';
 import { WidgetDrill } from '../shared/drilldown.model';
-import { EMPTY_GROUPS, EmptyGroupMessage, emptyGroups } from '../widgets/widget-empty';
+import { EmptyGroupMessage, emptyGroupMessage, emptyGroups } from '../widgets/widget-empty';
 import { WidgetHostComponent } from './widget-host.component';
 
 /** What is laid out: a widget, or the one message its whole group gives way to. */
@@ -71,7 +71,8 @@ export class DashboardBodyComponent {
 
   readonly rows = computed(() => {
     const widgets  = this.widgets();
-    const replaced = emptyGroups(widgets, id => this.states().get(id)?.data);
+    const dataOf   = (id: string) => this.states().get(id)?.data;
+    const replaced = emptyGroups(widgets, dataOf);
     const said     = new Set<string>();
     const blocks: Block[] = [];
     for (const widget of widgets) {
@@ -79,7 +80,7 @@ export class DashboardBodyComponent {
       if (!group) blocks.push({ id: widget.id, colSpan: widget.colSpan, widget });
       else if (!said.has(group)) {
         said.add(group);
-        blocks.push({ id: group, colSpan: 3, message: EMPTY_GROUPS[group] });
+        blocks.push({ id: group, colSpan: 3, message: emptyGroupMessage(group, widgets, dataOf) });
       }
     }
     return dashboardRows(blocks).map(row => ({ id: row.items.map(b => b.id).join(), cssClass: ROW_CLASS[row.layout], blocks: row.items }));

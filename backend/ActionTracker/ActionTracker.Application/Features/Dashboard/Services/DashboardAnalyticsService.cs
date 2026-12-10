@@ -4,6 +4,7 @@ using ActionTracker.Application.Features.Calendars.Interfaces;
 using ActionTracker.Application.Features.Dashboard.DTOs;
 using ActionTracker.Application.Features.Dashboard.Interfaces;
 using ActionTracker.Application.Features.Projects;
+using ActionTracker.Application.Features.Workspaces.Services;
 using ActionTracker.Application.Helpers;
 using ActionTracker.Domain.Entities;
 using ActionTracker.Domain.Enums;
@@ -587,22 +588,48 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
     public Task<StrategyDashboardDto> GetStrategyAsync(int? year, CancellationToken ct) =>
         GetStrategyAsync(year, narrowing: null, ct);
 
+    /// <summary>
+    /// The plans the strategy figures cover — one place for <see cref="GetStrategyAsync(int?, DashboardNarrowing?, CancellationToken)"/>
+    /// and its KPI level (<see cref="GetKpiMeasuresAsync(Guid, int?, DashboardNarrowing?, CancellationToken)"/>): the viewer's
+    /// strategic scope (<see cref="IStrategicScopeService"/>; null = every org unit), still in play (archived cycles are
+    /// history) and — WO-2026-15 DB-2, replacing WO-2026-11 D-2 decision 3a — with a narrowing, only the plans linked to its
+    /// workspaces (<see cref="WorkspaceStrategyLinks.PlanIdsLinkedToAsync"/>: those the viewer sees as a workspace). Each
+    /// condition only removes plans, so a link never shows a plan outside the scope. Null = nothing in scope.
+    /// </summary>
+    private async Task<IQueryable<StrategicPlan>?> PlansInViewAsync(string userId, DashboardNarrowing? narrowing, CancellationToken ct)
+    {
+        var orgUnitIds = await _strategicScope.GetVisibleOrgUnitIdsAsync(userId, ct);
+        if (orgUnitIds is { Count: 0 }) return null;
+
+        var planQuery = _db.StrategicPlans.AsNoTracking()
+            .Where(p => p.Status != StrategicPlanStatus.Archived);
+        if (orgUnitIds != null) planQuery = planQuery.Where(p => orgUnitIds.Contains(p.OrgUnitId));
+        if (narrowing is not null)
+        {
+            var linked = (await new WorkspaceStrategyLinks(_db).PlanIdsLinkedToAsync(narrowing.WorkspaceIds, ct)).ToList();
+            planQuery = planQuery.Where(p => linked.Contains(p.Id));
+        }
+        return planQuery;
+    }
+
     /// <inheritdoc />
     public async Task<StrategyDashboardDto> GetStrategyAsync(int? year, DashboardNarrowing? narrowing, CancellationToken ct)
     {
         var targetYear = year ?? UtcNow.Year;
         var dto        = new StrategyDashboardDto { Year = targetYear };
 
+        // Q11: limited to workspaces and nothing there — said, never everything (null without a narrowing: as before).
+        StrategyDashboardDto Empty()
+        {
+            if (narrowing is not null) dto.NoLinkedStrategy = true;
+            return dto;
+        }
+
         var userId = _currentUser.UserId;
-        if (string.IsNullOrEmpty(userId)) return dto;
+        if (string.IsNullOrEmpty(userId)) return Empty();
 
-        var orgUnitIds = await _strategicScope.GetVisibleOrgUnitIdsAsync(userId, ct);
-        if (orgUnitIds is { Count: 0 }) return dto;
-
-        // Plans in scope that are still in play (archived cycles are history).
-        var planQuery = _db.StrategicPlans.AsNoTracking()
-            .Where(p => p.Status != StrategicPlanStatus.Archived);
-        if (orgUnitIds != null) planQuery = planQuery.Where(p => orgUnitIds.Contains(p.OrgUnitId));
+        var planQuery = await PlansInViewAsync(userId, narrowing, ct);
+        if (planQuery is null) return Empty();
 
         var plans = await planQuery
             .Select(p => new
@@ -612,7 +639,7 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
             })
             .ToListAsync(ct);
 
-        if (plans.Count == 0) return dto;
+        if (plans.Count == 0) return Empty();
 
         var planIds  = plans.Select(p => p.Id).ToList();
         var planById = plans.ToDictionary(p => p.Id);
@@ -701,8 +728,8 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
         .ThenBy(r => r.ObjectiveCode).ThenBy(r => r.KpiNumber)
         .ToList();
 
-        // WO-2026-11 D-2 (decision 3a): plans, objectives and KPIs stay on their org-unit
-        // scope; only the project parts follow a dashboard's workspace link.
+        // Strategic projects: those of the objectives above (so of the plans in view — WO-2026-15 DB-2), in the
+        // dashboard's scope and, with a narrowing, in its workspaces (WO-2026-11 D-2).
         var (projectRows, _) = await BuildProjectRowsAsync(objectiveIds, narrowing, ct);
         var projectsByObjective = projectRows
             .Where(p => p.StrategicObjectiveId.HasValue)
@@ -793,16 +820,21 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
     }
 
     /// <inheritdoc />
-    public async Task<StrategyKpiMeasuresDto?> GetKpiMeasuresAsync(Guid kpiId, int? year, CancellationToken ct)
+    public Task<StrategyKpiMeasuresDto?> GetKpiMeasuresAsync(Guid kpiId, int? year, CancellationToken ct) =>
+        GetKpiMeasuresAsync(kpiId, year, narrowing: null, ct);
+
+    /// <inheritdoc />
+    public async Task<StrategyKpiMeasuresDto?> GetKpiMeasuresAsync(
+        Guid kpiId, int? year, DashboardNarrowing? narrowing, CancellationToken ct)
     {
         var targetYear = year ?? UtcNow.Year;
         var userId = _currentUser.UserId;
         if (string.IsNullOrEmpty(userId)) return null;
 
-        var orgUnitIds = await _strategicScope.GetVisibleOrgUnitIdsAsync(userId, ct);
-        if (orgUnitIds is { Count: 0 }) return null;
+        var plansInView = await PlansInViewAsync(userId, narrowing, ct);
+        if (plansInView is null) return null;
 
-        // The chain GetStrategyAsync lists: a KPI of an objective of a plan in scope that is not archived.
+        // The chain GetStrategyAsync lists: a KPI of an objective of a plan in view (the same set).
         var kpi = await _db.Kpis.AsNoTracking()
             .Where(k => k.Id == kpiId)
             .Select(k => new { k.Id, k.KpiNumber, k.Name, k.Unit, k.StrategicObjectiveId })
@@ -815,10 +847,7 @@ public class DashboardAnalyticsService : IDashboardAnalyticsService
             .SingleOrDefaultAsync(ct);
         if (objective is null) return null;
 
-        var planQuery = _db.StrategicPlans.AsNoTracking()
-            .Where(p => p.Id == objective.PlanId && p.Status != StrategicPlanStatus.Archived);
-        if (orgUnitIds != null) planQuery = planQuery.Where(p => orgUnitIds.Contains(p.OrgUnitId));
-        if (!await planQuery.AnyAsync(ct)) return null;
+        if (!await plansInView.AnyAsync(p => p.Id == objective.PlanId, ct)) return null;
 
         var targets = await _db.KpiTargets.AsNoTracking()
             .Where(t => t.Year == targetYear && t.KpiId == kpi.Id)

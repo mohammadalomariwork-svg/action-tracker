@@ -55,6 +55,7 @@
             @if (!w.inCatalog) { <span class="le-badge le-badge--bad">No longer in the catalogue — remove it</span> }
             @if (audienceSummary(w); as a) { <span class="le-badge le-badge--who"><i class="bi bi-people" aria-hidden="true"></i> {{ a }}</span> }
             @if (narrowingSummary(w, workspaceNames()); as n) { <span class="le-badge le-badge--who"><i class="bi bi-funnel" aria-hidden="true"></i> {{ n }}</span> }
+            @if (strategyNote(w); as s) { <span class="le-badge le-badge--who"><i class="bi bi-bullseye" aria-hidden="true"></i> {{ s }}</span> }
             @if (w.title.trim()) { <span class="le-badge">Own title</span> }
             @if (permissionOf(w); as p) { <span class="le-badge le-badge--perm" [title]="'Shown only to people who hold ' + p">Needs {{ p }}</span> }
           </div>

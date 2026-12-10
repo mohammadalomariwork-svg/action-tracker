@@ -15,6 +15,8 @@ namespace ActionTracker.Tests.Integration;
 /// Admin, a workspace admin, a plain member, a lead PM of a project in a workspace they do not
 /// belong to, a project-only person in a private workspace, and Strategy Editors inside and
 /// outside a plan's subtree. Every name carries a per-world suffix so worlds never collide.
+/// <para>WO-2026-15 DB-2: the workspaces' strategic plans (ST-1 links) — A → Plan X, B → Plan Y, the private P → Plan Z
+/// (an org unit of its own, so only a viewer whose strategic scope holds it could ever see it).</para>
 /// </summary>
 public abstract class DashboardWidgetTestBase : DashboardsIntegrationTestBase
 {
@@ -25,7 +27,9 @@ public abstract class DashboardWidgetTestBase : DashboardsIntegrationTestBase
         public string Suffix = "";
         public Guid A, B, P;                         // A public (members), B public (nobody), P private
         public Guid ProjA, ProjA2, ProjB, ProjP;
-        public Guid TagA, PlanX, PlanY, OrgX1, OrgY;
+        public Guid TagA, PlanX, PlanY, PlanZ, OrgX1, OrgY;
+        public string PlanZName = "";                 // the plan linked to the private workspace P only (DB-2)
+        public Guid KpiX, KpiY, KpiZ;
         public Session Admin = null!, WsAdmin = null!, Member = null!, LeadPm = null!, ProjectOnly = null!;
         public Session SeIn = null!, SeOut = null!, RefA = null!, PMember = null!;
         public string SiblingTitle = "";              // an item of the private workspace P
@@ -80,19 +84,25 @@ public abstract class DashboardWidgetTestBase : DashboardsIntegrationTestBase
         var x    = new OrgUnit { Id = Guid.NewGuid(), Name = $"X {n}", Level = 2, ParentId = root.Id, CreatedAt = DateTime.UtcNow };
         var x1   = new OrgUnit { Id = Guid.NewGuid(), Name = $"X1 {n}", Level = 3, ParentId = x.Id, CreatedAt = DateTime.UtcNow };
         var y    = new OrgUnit { Id = Guid.NewGuid(), Name = $"Y {n}", Level = 2, ParentId = root.Id, CreatedAt = DateTime.UtcNow };
-        db.OrgUnits.AddRange(root, x, x1, y);
+        // A unit of its own, outside the world's tree (the tree's shape is what other tests build on).
+        var z    = new OrgUnit { Id = Guid.NewGuid(), Name = $"Z {n}", Level = 1, CreatedAt = DateTime.UtcNow };
+        db.OrgUnits.AddRange(root, x, x1, y, z);
         w.OrgX1 = x1.Id; w.OrgY = y.Id;
 
         var planX = new StrategicPlan { Id = Guid.NewGuid(), Name = $"Plan X {n}", OrgUnitId = x.Id, Status = StrategicPlanStatus.Approved, StartYear = year, DurationYears = 3 };
         var planY = new StrategicPlan { Id = Guid.NewGuid(), Name = $"Plan Y {n}", OrgUnitId = y.Id, Status = StrategicPlanStatus.Approved, StartYear = year, DurationYears = 3 };
-        db.StrategicPlans.AddRange(planX, planY);
-        w.PlanX = planX.Id; w.PlanY = planY.Id;
+        var planZ = new StrategicPlan { Id = Guid.NewGuid(), Name = $"Plan Zeta {n}", OrgUnitId = z.Id, Status = StrategicPlanStatus.Approved, StartYear = year, DurationYears = 3 };
+        db.StrategicPlans.AddRange(planX, planY, planZ);
+        w.PlanX = planX.Id; w.PlanY = planY.Id; w.PlanZ = planZ.Id; w.PlanZName = planZ.Name;
         var objX = new StrategicObjective { Id = Guid.NewGuid(), ObjectiveCode = $"SO-X-{n}", Statement = $"Grow {n}", OrgUnitId = x1.Id, StrategicPlanId = planX.Id };
         var objY = new StrategicObjective { Id = Guid.NewGuid(), ObjectiveCode = $"SO-Y-{n}", Statement = $"Keep {n}", OrgUnitId = y.Id, StrategicPlanId = planY.Id };
-        db.StrategicObjectives.AddRange(objX, objY);
+        var objZ = new StrategicObjective { Id = Guid.NewGuid(), ObjectiveCode = $"SO-Z-{n}", Statement = $"Hide {n}", OrgUnitId = z.Id, StrategicPlanId = planZ.Id };
+        db.StrategicObjectives.AddRange(objX, objY, objZ);
         var kpiX = new Kpi { Id = Guid.NewGuid(), KpiNumber = 1, Name = $"KPI X {n}", StrategicObjectiveId = objX.Id, Period = MeasurementPeriod.Quarterly };
         var kpiY = new Kpi { Id = Guid.NewGuid(), KpiNumber = 1, Name = $"KPI Y {n}", StrategicObjectiveId = objY.Id, Period = MeasurementPeriod.Yearly };
-        db.Kpis.AddRange(kpiX, kpiY);
+        var kpiZ = new Kpi { Id = Guid.NewGuid(), KpiNumber = 1, Name = $"KPI Z {n}", StrategicObjectiveId = objZ.Id, Period = MeasurementPeriod.Yearly };
+        db.Kpis.AddRange(kpiX, kpiY, kpiZ);
+        w.KpiX = kpiX.Id; w.KpiY = kpiY.Id; w.KpiZ = kpiZ.Id;
         var targetX = new KpiTarget { Id = Guid.NewGuid(), KpiId = kpiX.Id, Year = year, Month = 3, Target = 100, Direction = KpiDirection.HigherIsBetter };
         db.KpiTargets.Add(targetX);
         db.KpiActuals.Add(new KpiActual { Id = Guid.NewGuid(), KpiTargetId = targetX.Id, Year = year, ActualValue = 80, Status = KpiActualStatus.Approved });
@@ -112,6 +122,10 @@ public abstract class DashboardWidgetTestBase : DashboardsIntegrationTestBase
         w.A = Ws("Alpha", false, [w.WsAdmin.UserId], [w.Member.UserId, w.RefA.UserId]).Id;
         w.B = Ws("Beta", false, [], []).Id;
         w.P = Ws("Vault", true, [], [w.PMember.UserId]).Id;
+
+        // WO-2026-15 ST-1 links, read by DB-2 only through WorkspaceStrategyLinks.
+        foreach (var (ws, plan) in new[] { (w.A, planX.Id), (w.B, planY.Id), (w.P, planZ.Id) })
+            db.WorkspaceStrategicPlans.Add(new WorkspaceStrategicPlan { WorkspaceId = ws, StrategicPlanId = plan, LinkedAt = DateTime.UtcNow });
 
         var capital = new WorkspaceProjectClassification
         {

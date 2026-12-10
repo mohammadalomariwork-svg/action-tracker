@@ -314,6 +314,9 @@ public class DashboardWidgetDataIntegrationTests : DashboardWidgetTestBase, ICla
         var (reference, _) = await DashboardForAsync(w.RefA.UserId, AllKeys);   // RefA sees workspace A and nothing else
         var actual = await DataAsync($"/api/dashboards/{linked}/data", w.Admin);
         var expected = await DataAsync($"/api/dashboards/{reference}/data", w.RefA);
+        // WO-2026-15 DB-2: the strategy widgets follow the link to its plans, so RefA's reference for them is the same
+        // dashboard with A chosen (unlinked, RefA's strategy is every plan of their strategic scope).
+        var expectedStrategy = await DataAsync($"/api/dashboards/{reference}/data?workspaceId={w.A}", w.RefA);
 
         var compared = new List<string>();
         foreach (var key in ProviderKeys.Where(k => Has(expected, k)))
@@ -325,6 +328,8 @@ public class DashboardWidgetDataIntegrationTests : DashboardWidgetTestBase, ICla
                 DataOf(actual, key)!["items"]!.AsArray().Select(i => i!["id"]!.GetValue<Guid>()).Should()
                     .Equal(DataOf(expected, key)!["items"]!.AsArray().Select(i => i!["id"]!.GetValue<Guid>()));
             }
+            else if (key.StartsWith("strategy."))
+                Same(DataOf(actual, key), DataOf(expectedStrategy, key), $"{key} linked to A (RefA with A chosen)");
             else
                 Same(DataOf(actual, key), DataOf(expected, key), $"{key} linked to A");
             compared.Add(key);
@@ -334,43 +339,8 @@ public class DashboardWidgetDataIntegrationTests : DashboardWidgetTestBase, ICla
         Int(DataOf(actual, "actions.stats"), "total").Should().Be(7, "the seven items of workspace A");
     }
 
-    [Fact]
-    public async Task Strategy_keeps_plans_objectives_and_KPIs_on_their_org_unit_scope_and_narrows_only_its_projects()
-    {
-        var w = await BuildWorldAsync();
-        var keys = new[] { "strategy.stats" };
-        var (none, _) = await DashboardForAsync(w.Admin.UserId, keys);
-        var (toA, _) = await DashboardForAsync(w.Admin.UserId, keys, links: [w.A]);
-        var (toB, _) = await DashboardForAsync(w.Admin.UserId, keys, links: [w.B]);
-        var all = DataOf(await DataAsync($"/api/dashboards/{none}/data", w.Admin), "strategy.stats")!;
-        var a = DataOf(await DataAsync($"/api/dashboards/{toA}/data", w.Admin), "strategy.stats")!;
-        var b = DataOf(await DataAsync($"/api/dashboards/{toB}/data", w.Admin), "strategy.stats")!;
-
-        foreach (var property in new[] { "plans", "objectives", "kpis", "kpisWithData", "planRows", "kpiRows", "avgAchievement", "actualsPendingApproval", "actualsByStatus" })
-        {
-            Same(a[property], all[property], $"{property} linked to A");
-            Same(b[property], all[property], $"{property} linked to B");
-        }
-
-        // Objective rows: the objective and its KPIs as today; their project figures count the linked projects only.
-        string[] projectParts = ["projectCount", "projectsCompleted", "avgProjectProgress"];
-        JsonArray WithoutProjects(JsonNode node) => new(node["objectiveRows"]!.AsArray()
-            .Select(r => { var o = r!.DeepClone().AsObject(); foreach (var p in projectParts) o.Remove(p); return (JsonNode?)o; }).ToArray());
-        Same(WithoutProjects(a), WithoutProjects(all), "objective rows without their project figures (A)");
-        Same(WithoutProjects(b), WithoutProjects(all), "objective rows without their project figures (B)");
-        foreach (var (node, link) in new[] { (a, "A"), (b, "B"), (all, "none") })
-            foreach (var row in node["objectiveRows"]!.AsArray())
-            {
-                var objective = row!["id"]!.GetValue<Guid>();
-                Int(row, "projectCount").Should().Be(node["projectRows"]!.AsArray()
-                    .Count(p => p!["strategicObjectiveId"]?.GetValue<Guid>() == objective), $"objective {objective}, link {link}");
-            }
-        Int(a, "strategicProjects").Should().Be(a["projectRows"]!.AsArray().Count);
-
-        a["projectRows"]!.AsArray().Select(p => p!["id"]!.GetValue<Guid>()).Should().Equal(w.ProjA);
-        b["projectRows"]!.AsArray().Should().BeEmpty();
-        all["projectRows"]!.AsArray().Select(p => p!["id"]!.GetValue<Guid>()).Should().Contain(w.ProjA);
-    }
+    // WO-2026-11 D-2 decision 3a (strategy narrowed in its projects only) was replaced by WO-2026-15 DB-2: the strategy
+    // widgets follow the workspaces whole — StrategyFollowsWorkspacesIntegrationTests.
 
     [Fact]
     public async Task A_linked_private_workspace_the_viewer_cannot_see_contributes_nothing()
@@ -397,7 +367,11 @@ public class DashboardWidgetDataIntegrationTests : DashboardWidgetTestBase, ICla
         DataOf(p, "staff.scorecard")!["people"]!.AsArray().Should().BeEmpty();
         DataOf(p, "actions.by-tag")!["tags"]!.AsArray().Should().BeEmpty();
         DataOf(p, "strategy.projects")!["projectRows"]!.AsArray().Should().BeEmpty();
-        Same(DataOf(p, "strategy.plans"), DataOf(all, "strategy.plans"), "plans are not narrowed");
+        // WO-2026-15 DB-2: P's plan is not shown through P, and no plan of the viewer's own scope stands in for it.
+        DataOf(p, "strategy.plans")!["planRows"]!.AsArray().Should().BeEmpty();
+        DataOf(p, "strategy.plans")!["noLinkedStrategy"]!.GetValue<bool>().Should().BeTrue();
+        DataOf(all, "strategy.plans")!["noLinkedStrategy"].Should().BeNull("unlinked: as before");
+        p!.ToJsonString().Should().NotContain(w.PlanZName);
     }
 
     [Fact]
