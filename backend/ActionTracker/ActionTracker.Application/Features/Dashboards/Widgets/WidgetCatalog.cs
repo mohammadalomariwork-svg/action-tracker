@@ -591,7 +591,7 @@ public static class WidgetCatalog
           "Office actions closed each week, on time and late; closures before actual dates were reliable are named, not judged.",
           Dash, 1, OfficeTrackerWidgetSettings.ClosedWeeks) with { WorkspaceFilter = AsOffice },
 
-        // WO-2026-12 W-5 — the portfolio roadmap (Appendix A "Roadmap", slide 3); on no system dashboard (W-6).
+        // WO-2026-12 W-5 — the portfolio roadmap (Appendix A "Roadmap", slide 3); on the "Portfolio roadmap" system dashboard (W-6).
         W("roadmap.gantt",          Roadmap, "Portfolio roadmap",
           "Projects by department on a timeline: bars filled to Actions done and coloured by RAG, baseline, gates, dependencies, planning periods and today.",
           Proj, 3, RoadmapZoom, RoadmapGroupBy, RoadmapShowBaseline, RoadmapShowGates, RoadmapShowDependencies,

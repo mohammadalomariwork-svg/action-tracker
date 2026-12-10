@@ -18,7 +18,9 @@ namespace ActionTracker.Tests.Unit.Dashboards;
 /// <summary>
 /// WO-2026-11 D-3 — the standard dashboards are inserted once: a second run inserts nothing, an
 /// assignment an administrator removed is not re-added, an existing dashboard is never changed, and
-/// the seeder is skipped while its tables are missing.
+/// the seeder is skipped while its tables are missing. WO-2026-12 W-6 — the five executive dashboards:
+/// assigned to the VP role, seeded with their context and drill targets, exactly the rows production's
+/// next start inserts.
 /// </summary>
 public class SystemDashboardSeederTests : DashboardTestBase
 {
@@ -27,7 +29,10 @@ public class SystemDashboardSeederTests : DashboardTestBase
     public SystemDashboardSeederTests()
     {
         User(Me, AppRoles.Admin);
+        Role(AppRoles.VP);   // WO-2026-12 W-6: the executive dashboards are assigned to it
     }
+
+    private static readonly string[] ExecKeys = ["exec-overview", "exec-department", "exec-project", "exec-actions", "exec-roadmap"];
 
     private async Task SeedAsync()
     {
@@ -51,7 +56,7 @@ public class SystemDashboardSeederTests : DashboardTestBase
         await Db.Dashboards.IgnoreQueryFilters().AsNoTracking().SingleAsync(d => d.SystemKey == key);
 
     [Fact]
-    public async Task The_first_run_inserts_the_five_dashboards_with_their_widgets_and_one_assignment_to_everyone()
+    public async Task The_first_run_inserts_the_ten_dashboards_with_their_widgets_and_their_one_assignment()
     {
         await SeedAsync();
 
@@ -59,16 +64,23 @@ public class SystemDashboardSeederTests : DashboardTestBase
         dashboards.Select(d => (d.SystemKey, d.Name, d.SortOrder, d.IsSystem, d.IsActive)).Should().Equal(
             ("overview", "Overview", 1, true, true), ("actions", "Action Items", 2, true, true),
             ("projects", "Projects", 3, true, true), ("strategy", "Strategy", 4, true, true),
-            ("staff", "Staff performance", 5, true, true));   // WO-2026-11 D-5
+            ("staff", "Staff performance", 5, true, true),   // WO-2026-11 D-5
+            ("exec-overview", "Portfolio overview", 6, true, true), ("exec-department", "Department view", 7, true, true),
+            ("exec-project", "Project view", 8, true, true), ("exec-actions", "Office action tracker", 9, true, true),
+            ("exec-roadmap", "Portfolio roadmap", 10, true, true));   // WO-2026-12 W-6
 
-        // The rows a new database's first start inserts (D-3's 27 widgets + D-5's 3).
-        (await Db.DashboardWidgets.CountAsync()).Should().Be(30);
-        (await Db.DashboardAssignments.CountAsync()).Should().Be(5);
+        // The rows a new database's first start inserts (D-3's 27 widgets + D-5's 3 + W-6's 25).
+        (await Db.DashboardWidgets.CountAsync()).Should().Be(55);
+        (await Db.DashboardAssignments.CountAsync()).Should().Be(10);
         (await Db.DashboardWidgetAudiences.CountAsync()).Should().Be(1);
         (await Db.DashboardWorkspaces.CountAsync()).Should().Be(0);
 
-        (await Db.DashboardAssignments.AsNoTracking().ToListAsync())
-            .Should().OnlyContain(a => a.TargetType == DashboardTargetType.Everyone && a.TargetId == "*");
+        // One assignment each: everyone for D-3 / D-5, the VP role for W-6 (AM-5).
+        var assignments = await Db.DashboardAssignments.AsNoTracking().ToListAsync();
+        foreach (var dashboard in dashboards)
+            assignments.Where(a => a.DashboardId == dashboard.Id).Select(a => (a.TargetType, a.TargetId)).Should().ContainSingle()
+                .Which.Should().Be(ExecKeys.Contains(dashboard.SystemKey!) ? (DashboardTargetType.Role, Role(AppRoles.VP)) : (DashboardTargetType.Everyone, "*"),
+                    dashboard.SystemKey);
 
         foreach (var dashboard in dashboards)
         {
@@ -138,8 +150,8 @@ public class SystemDashboardSeederTests : DashboardTestBase
         (await BySystemKeyAsync("actions")).SortOrder.Should().Be(2);
         (await Db.Dashboards.AsNoTracking().Where(d => d.SystemKey != "actions").OrderBy(d => d.SortOrder).Select(d => d.Id).ToListAsync())
             .Should().Equal(others);
-        (await Db.DashboardWidgets.CountAsync()).Should().Be(30);
-        (await Db.DashboardAssignments.CountAsync()).Should().Be(5);
+        (await Db.DashboardWidgets.CountAsync()).Should().Be(55);
+        (await Db.DashboardAssignments.CountAsync()).Should().Be(10);
     }
 
     /// <summary>
@@ -211,6 +223,209 @@ public class SystemDashboardSeederTests : DashboardTestBase
         Role(AppRoles.Admin);
         await SeedAsync();
         (await BySystemKeyAsync("overview")).SortOrder.Should().Be(1);
+    }
+
+    // ── WO-2026-12 W-6: the executive dashboards ─────────────────────────────
+
+    /// <summary>A dashboard's context columns and drill targets as stored.</summary>
+    private static object ContextOf(Dashboard d) => new
+    {
+        d.FilterDepartments, d.FilterProjectType, d.FilterRag, d.FilterPeriod, d.RequiredParameter, d.PrintPaperSize,
+        d.DepartmentDashboardId, d.ProjectDashboardId, d.TrackerDashboardId, d.RoadmapDashboardId, d.OfficeWorkspaceId,
+    };
+
+    /// <summary>
+    /// Production on 2026-12-10 (read-only): the five D-3 / D-5 dashboards (sort orders 1–5, assigned to everyone),
+    /// a live "test" dashboard of an administrator (sort order 6, assigned to the Admin role, an office pin), deleted
+    /// ones, and the VP role with nobody in it. The next start inserts exactly the five executive dashboards — 5
+    /// <c>Dashboards</c>, 25 <c>DashboardWidgets</c> with <c>{}</c>, 5 <c>DashboardAssignments</c> to the VP role, no
+    /// audience, no link — with their context and drill targets, and changes nothing else. The expected rows are
+    /// written out here, not read from the definitions.
+    /// </summary>
+    [Fact]
+    public async Task On_productions_five_the_next_start_inserts_exactly_the_five_executive_dashboards_and_changes_nothing_else()
+    {
+        await SeedAsync();
+        await RemoveExecutiveDashboardsAsync();
+        var test = Dashboard("test", sortOrder: 6);
+        AssignRole(test, AppRoles.Admin);
+        Widget(test, "projects.status", 1); Widget(test, "portfolio.stats", 2);
+        (await Db.Dashboards.FindAsync(test))!.OfficeWorkspaceId = Guid.NewGuid();
+        await Db.SaveChangesAsync();
+        Dashboard("AI-VP-Dashboard", sortOrder: 6, deleted: true);
+        Db.ChangeTracker.Clear();
+        var before = await SnapshotAsync();
+        var rowsBefore = (Dashboards: await Db.Dashboards.IgnoreQueryFilters().CountAsync(), Widgets: await Db.DashboardWidgets.CountAsync(),
+            Assignments: await Db.DashboardAssignments.CountAsync(), Audiences: await Db.DashboardWidgetAudiences.CountAsync(),
+            Links: await Db.DashboardWorkspaces.CountAsync(), WidgetLinks: await Db.DashboardWidgetWorkspaces.CountAsync());
+
+        await SeedAsync();
+
+        var inserted = await Db.Dashboards.AsNoTracking().Where(d => d.SystemKey != null && ExecKeys.Contains(d.SystemKey))
+            .OrderBy(d => d.SortOrder).ToListAsync();
+        Guid Id(string key) => inserted.Single(d => d.SystemKey == key).Id;
+        inserted.Select(d => new { d.SystemKey, d.Name, d.SortOrder, d.IsSystem, d.IsActive, d.IsDeleted, d.UpdatedAt, d.Description })
+            .Should().Equal(
+                new { SystemKey = (string?)"exec-overview", Name = "Portfolio overview", SortOrder = 6, IsSystem = true, IsActive = true, IsDeleted = false, UpdatedAt = (DateTime?)null,
+                      Description = (string?)"The office's projects by department: figures, department health, projects needing attention, office actions, project types and the gates ahead" },
+                new { SystemKey = (string?)"exec-department", Name = "Department view", SortOrder = 7, IsSystem = true, IsActive = true, IsDeleted = false, UpdatedAt = (DateTime?)null,
+                      Description = (string?)"One department of the office: its figures, its projects, baseline against forecast and its most urgent office actions" },
+                new { SystemKey = (string?)"exec-project", Name = "Project view", SortOrder = 8, IsSystem = true, IsActive = true, IsDeleted = false, UpdatedAt = (DateTime?)null,
+                      Description = (string?)"One project of the office: header, figures, milestones, progress history, decisions, risks and issues, and its latest status" },
+                new { SystemKey = (string?)"exec-actions", Name = "Office action tracker", SortOrder = 9, IsSystem = true, IsActive = true, IsDeleted = false, UpdatedAt = (DateTime?)null,
+                      Description = (string?)"The action items the office created: figures against their targets, the tracker, owners, sources and closures per week" },
+                new { SystemKey = (string?)"exec-roadmap", Name = "Portfolio roadmap", SortOrder = 10, IsSystem = true, IsActive = true, IsDeleted = false, UpdatedAt = (DateTime?)null,
+                      Description = (string?)"The office's projects on a timeline with gates, dependencies and planning periods, the milestone load by month and the watch-list" });
+
+        // The context (F-8): filter bar, required parameter, paper; every one leads to the department view, the project
+        // view, the tracker and the roadmap (a dashboard of that kind leads to itself).
+        var (dept, proj, act, road) = (Id("exec-department"), Id("exec-project"), Id("exec-actions"), Id("exec-roadmap"));
+        inserted.Select(ContextOf).Should().Equal(
+            new { FilterDepartments = true, FilterProjectType = true, FilterRag = true, FilterPeriod = true, RequiredParameter = DashboardParameter.None, PrintPaperSize = DashboardPaperSize.A4Landscape,
+                  DepartmentDashboardId = (Guid?)dept, ProjectDashboardId = (Guid?)proj, TrackerDashboardId = (Guid?)act, RoadmapDashboardId = (Guid?)road, OfficeWorkspaceId = (Guid?)null },
+            new { FilterDepartments = true, FilterProjectType = true, FilterRag = true, FilterPeriod = true, RequiredParameter = DashboardParameter.Department, PrintPaperSize = DashboardPaperSize.A4Landscape,
+                  DepartmentDashboardId = (Guid?)dept, ProjectDashboardId = (Guid?)proj, TrackerDashboardId = (Guid?)act, RoadmapDashboardId = (Guid?)road, OfficeWorkspaceId = (Guid?)null },
+            new { FilterDepartments = false, FilterProjectType = false, FilterRag = false, FilterPeriod = false, RequiredParameter = DashboardParameter.Project, PrintPaperSize = DashboardPaperSize.A4Landscape,
+                  DepartmentDashboardId = (Guid?)dept, ProjectDashboardId = (Guid?)proj, TrackerDashboardId = (Guid?)act, RoadmapDashboardId = (Guid?)road, OfficeWorkspaceId = (Guid?)null },
+            new { FilterDepartments = true, FilterProjectType = false, FilterRag = false, FilterPeriod = false, RequiredParameter = DashboardParameter.None, PrintPaperSize = DashboardPaperSize.A4Landscape,
+                  DepartmentDashboardId = (Guid?)dept, ProjectDashboardId = (Guid?)proj, TrackerDashboardId = (Guid?)act, RoadmapDashboardId = (Guid?)road, OfficeWorkspaceId = (Guid?)null },
+            new { FilterDepartments = true, FilterProjectType = false, FilterRag = true, FilterPeriod = false, RequiredParameter = DashboardParameter.None, PrintPaperSize = DashboardPaperSize.A3Landscape,
+                  DepartmentDashboardId = (Guid?)dept, ProjectDashboardId = (Guid?)proj, TrackerDashboardId = (Guid?)act, RoadmapDashboardId = (Guid?)road, OfficeWorkspaceId = (Guid?)null });
+
+        // 25 widgets, in order, each with "{}", visible and its catalogue title.
+        async Task<List<(string, int, int)>> WidgetsOf(string key)
+        {
+            var id = Id(key);
+            return (await Db.DashboardWidgets.AsNoTracking().Where(w => w.DashboardId == id).OrderBy(w => w.SortOrder).ToListAsync())
+                .Select(w => { (w.ConfigJson, w.IsVisible, w.Title).Should().Be(("{}", true, (string?)null)); return (w.WidgetKey, w.ColSpan, w.SortOrder); })
+                .ToList();
+        }
+        (await WidgetsOf("exec-overview")).Should().Equal(("portfolio.stats", 3, 1), ("portfolio.department-health", 3, 2),
+            ("portfolio.attention", 2, 3), ("office.actions-by-department", 1, 4), ("portfolio.type-split", 1, 5), ("portfolio.upcoming-gates", 2, 6));
+        (await WidgetsOf("exec-department")).Should().Equal(("portfolio.stats", 3, 1), ("portfolio.project-table", 3, 2),
+            ("portfolio.baseline-vs-forecast", 2, 3), ("office.actions-list", 1, 4));
+        (await WidgetsOf("exec-project")).Should().Equal(("project.header", 3, 1), ("project.stats", 3, 2), ("project.milestones", 2, 3),
+            ("project.progress-history", 1, 4), ("project.decisions", 1, 5), ("project.risks-issues", 1, 6), ("project.latest-status", 1, 7));
+        (await WidgetsOf("exec-actions")).Should().Equal(("office.actions-stats", 3, 1), ("office.actions-tracker", 3, 2),
+            ("office.actions-by-owner", 1, 3), ("office.actions-by-source", 1, 4), ("office.actions-closed-per-week", 1, 5));
+        (await WidgetsOf("exec-roadmap")).Should().Equal(("roadmap.gantt", 3, 1), ("roadmap.load-by-month", 2, 2), ("roadmap.watch-list", 1, 3));
+
+        var vp = Role(AppRoles.VP);
+        (await Db.DashboardAssignments.AsNoTracking().Where(a => inserted.Select(d => d.Id).Contains(a.DashboardId))
+                .Select(a => new { a.TargetType, a.TargetId }).ToListAsync())
+            .Should().HaveCount(5).And.OnlyContain(a => a.TargetType == DashboardTargetType.Role && a.TargetId == vp);
+        (await Db.Dashboards.IgnoreQueryFilters().CountAsync(), await Db.DashboardWidgets.CountAsync(), await Db.DashboardAssignments.CountAsync(),
+                await Db.DashboardWidgetAudiences.CountAsync(), await Db.DashboardWorkspaces.CountAsync(), await Db.DashboardWidgetWorkspaces.CountAsync())
+            .Should().Be((rowsBefore.Dashboards + 5, rowsBefore.Widgets + 25, rowsBefore.Assignments + 5, rowsBefore.Audiences,
+                rowsBefore.Links, rowsBefore.WidgetLinks));
+
+        // Everything that was there is as it was.
+        await RemoveExecutiveDashboardsAsync();
+        (await SnapshotAsync()).Should().Be(before);
+    }
+
+    /// <summary>Removes the five executive dashboards' rows (their targets on one another first).</summary>
+    private async Task RemoveExecutiveDashboardsAsync()
+    {
+        var exec = await Db.Dashboards.Include(d => d.Widgets).Include(d => d.Assignments)
+            .Where(d => d.SystemKey != null && ExecKeys.Contains(d.SystemKey)).ToListAsync();
+        foreach (var d in exec)
+            (d.DepartmentDashboardId, d.ProjectDashboardId, d.TrackerDashboardId, d.RoadmapDashboardId) = (null, null, null, null);
+        await Db.SaveChangesAsync();
+        Db.Dashboards.RemoveRange(exec);
+        await Db.SaveChangesAsync();
+        Db.ChangeTracker.Clear();
+    }
+
+    [Fact]
+    public async Task The_standard_dashboards_keep_no_context_and_the_executive_ones_take_theirs_from_the_definitions()
+    {
+        await SeedAsync();
+
+        foreach (var definition in SystemDashboards.All)
+        {
+            var d = await BySystemKeyAsync(definition.SystemKey);
+            var c = definition.Context;
+            Guid? IdOf(string? key) => key is null ? null : Db.Dashboards.AsNoTracking().Single(x => x.SystemKey == key).Id;
+            ContextOf(d).Should().BeEquivalentTo(new
+            {
+                FilterDepartments = c.Departments, FilterProjectType = c.ProjectType, FilterRag = c.Rag, FilterPeriod = c.Period,
+                RequiredParameter = c.Requires, PrintPaperSize = c.Paper,
+                DepartmentDashboardId = IdOf(c.DepartmentTarget), ProjectDashboardId = IdOf(c.ProjectTarget),
+                TrackerDashboardId = IdOf(c.TrackerTarget), RoadmapDashboardId = IdOf(c.RoadmapTarget), OfficeWorkspaceId = (Guid?)null,
+            }, o => o.WithStrictOrdering(), definition.SystemKey);
+            if (!ExecKeys.Contains(definition.SystemKey))
+                (c, definition.ForRole).Should().Be((new SystemDashboardContext(), (string?)null), "the D-3 / D-5 dashboards are unchanged");
+            else
+                definition.ForRole.Should().Be(AppRoles.VP);
+        }
+    }
+
+    /// <summary>The names never say "VP"; every widget is in the catalogue and its seeded settings (none) are valid.</summary>
+    [Fact]
+    public void The_executive_definitions_are_neutral_known_and_valid()
+    {
+        var exec = SystemDashboards.All.Where(d => ExecKeys.Contains(d.SystemKey)).ToList();
+        exec.Select(d => d.SystemKey).Should().Equal(ExecKeys);
+        exec.Should().OnlyContain(d => !System.Text.RegularExpressions.Regex.IsMatch(d.Name + " " + d.Description, @"\bVP\b|vice", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+        foreach (var widget in exec.SelectMany(d => d.Widgets))
+        {
+            var entry = WidgetCatalog.Find(widget.Key);
+            entry.Should().NotBeNull(widget.Key);
+            widget.ColSpan.Should().BeInRange(1, 3);
+            widget.OnlyForRole.Should().BeNull();
+            WidgetSettings.Normalize(entry!, JsonDocument.Parse("{}").RootElement).Should().Be("{}", widget.Key);
+        }
+        SystemDashboards.All.Select(d => d.Name).Should().OnlyHaveUniqueItems();
+    }
+
+    [Fact]
+    public async Task Without_the_VP_role_the_executive_dashboards_wait_and_a_later_start_inserts_them_wired()
+    {
+        Db.Roles.Remove(await Db.Roles.SingleAsync(r => r.Name == AppRoles.VP));
+        await Db.SaveChangesAsync();
+
+        await SeedAsync();
+        (await Db.Dashboards.AsNoTracking().OrderBy(d => d.SortOrder).Select(d => d.SystemKey).ToListAsync())
+            .Should().Equal("overview", "actions", "projects", "strategy", "staff");
+
+        Role(AppRoles.VP);
+        await SeedAsync();
+        var exec = await Db.Dashboards.AsNoTracking().Where(d => d.SystemKey != null && ExecKeys.Contains(d.SystemKey)).ToListAsync();
+        exec.Should().HaveCount(5);
+        var (department, roadmap) = (exec.Single(x => x.SystemKey == "exec-department").Id, exec.Single(x => x.SystemKey == "exec-roadmap").Id);
+        exec.Should().OnlyContain(d => d.DepartmentDashboardId == department && d.RoadmapDashboardId == roadmap);
+    }
+
+    /// <summary>
+    /// A missing executive dashboard is inserted with its targets to the ones already there; those keep exactly what
+    /// they had — the seeder never writes a target on a dashboard it did not insert in the same run.
+    /// </summary>
+    [Fact]
+    public async Task A_missing_executive_dashboard_is_inserted_wired_and_the_others_are_not_rewired()
+    {
+        await SeedAsync();
+        var department = await Db.Dashboards.Include(d => d.Widgets).Include(d => d.Assignments).SingleAsync(d => d.SystemKey == "exec-department");
+        foreach (var d in await Db.Dashboards.Where(d => d.DepartmentDashboardId == department.Id).ToListAsync())
+            d.DepartmentDashboardId = null;   // the targets the others had on it go with it
+        await Db.SaveChangesAsync();
+        Db.Dashboards.Remove(department);
+        await Db.SaveChangesAsync();
+        Db.ChangeTracker.Clear();
+        var others = await Db.Dashboards.AsNoTracking().Where(d => d.SystemKey != null && ExecKeys.Contains(d.SystemKey))
+            .OrderBy(d => d.SortOrder).Select(d => new { d.Id, d.DepartmentDashboardId, d.ProjectDashboardId, d.TrackerDashboardId, d.RoadmapDashboardId })
+            .ToListAsync();
+
+        await SeedAsync();
+
+        var inserted = await BySystemKeyAsync("exec-department");
+        (inserted.SortOrder, inserted.RequiredParameter).Should().Be((7, DashboardParameter.Department));
+        var project = (await BySystemKeyAsync("exec-project")).Id;
+        (inserted.DepartmentDashboardId, inserted.ProjectDashboardId).Should().Be((inserted.Id, project));
+        (await Db.Dashboards.AsNoTracking().Where(d => d.SystemKey != null && ExecKeys.Contains(d.SystemKey) && d.SystemKey != "exec-department")
+                .OrderBy(d => d.SortOrder).Select(d => new { d.Id, d.DepartmentDashboardId, d.ProjectDashboardId, d.TrackerDashboardId, d.RoadmapDashboardId })
+                .ToListAsync())
+            .Should().Equal(others, "an existing dashboard is never changed");
     }
 
     // ── Missing tables ───────────────────────────────────────────────────────

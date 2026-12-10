@@ -144,8 +144,12 @@ export interface DashboardViewWidget {
   settings: WidgetSettingValues;
 }
 
-/** The standard dashboards' keys (SystemDashboards.cs; `staff` since WO-2026-11 D-5). */
-export type SystemDashboardKey = 'overview' | 'actions' | 'projects' | 'strategy' | 'staff';
+/**
+ * The system dashboards' keys (SystemDashboards.cs; `staff` since WO-2026-11 D-5; the five `exec-` dashboards — for the
+ * VP role — since WO-2026-12 W-6).
+ */
+export type SystemDashboardKey = 'overview' | 'actions' | 'projects' | 'strategy' | 'staff'
+  | 'exec-overview' | 'exec-department' | 'exec-project' | 'exec-actions' | 'exec-roadmap';
 
 /**
  * A dashboard assigned to the caller, with the widgets shown to them. No widgets = nothing

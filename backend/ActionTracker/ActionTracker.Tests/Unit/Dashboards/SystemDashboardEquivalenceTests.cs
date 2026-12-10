@@ -1,8 +1,11 @@
+using System.Text.Json;
 using ActionTracker.Application.Features.Dashboards.DTOs;
 using ActionTracker.Application.Features.Dashboards.Widgets;
+using ActionTracker.Domain.Constants;
 using ActionTracker.Domain.Enums;
 using ActionTracker.Infrastructure.Data.Seeders;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ActionTracker.Tests.Unit.Dashboards;
@@ -13,6 +16,12 @@ namespace ActionTracker.Tests.Unit.Dashboards;
 /// people), the dashboards and widgets served from the records are the pages and blocks that person
 /// saw before. What they saw before is <see cref="TodaysPages"/>: the conditions written in the old
 /// routes, tab bar and pages — not the new resolution.
+/// <para>
+/// WO-2026-12 W-6 — the five executive dashboards are assigned to the VP role: for every role combination of
+/// production's active users (read-only snapshot of 2026-12-10: 9 combinations, 1,690 people, nobody holds VP,
+/// no live permission override) the answer of "my dashboards" is the same, byte for byte, with and without them;
+/// whoever is given the VP role gets the five after the tabs they had, and loses them with the role.
+/// </para>
 /// </summary>
 public class SystemDashboardEquivalenceTests : DashboardTestBase
 {
@@ -28,6 +37,7 @@ public class SystemDashboardEquivalenceTests : DashboardTestBase
         ["Project Coordinator"] = ["Dashboard", "Projects"],
         ["Project Sponsor"]     = ["Dashboard", "Projects"],
         ["Team Member"]         = ["Dashboard", "Projects"],
+        ["VP"]                  = ["Dashboard", "StrategicPlans", "Workspaces", "Projects"],   // WO-2026-12 F-5 (AM-4), checked 2026-12-10
         ["SVP"] = [], ["test"] = [], ["Viewer"] = [],
     };
 
@@ -81,23 +91,136 @@ public class SystemDashboardEquivalenceTests : DashboardTestBase
             now.Single(p => p.Page == page).Blocks.Should().Equal(blocks, $"{who}, {page}");
     }
 
-    /// <summary>Every combination held by an active user in production, with how many people hold it (1,690 in all).</summary>
+    /// <summary>
+    /// Every combination held by an active user in production, with how many people hold it (1,690 in all) — read-only
+    /// snapshot of 2026-12-10 (WO-2026-12 W-6; D-3's of 2026-12-03 had 8: one of the two Admin + Project Manager +
+    /// Workspace Admin holders is now Admin + Workspace Admin).
+    /// </summary>
+    public static TheoryData<int, string[]> ProductionCombinations => new()
+    {
+        { 1672, ["Team Member"] },
+        { 6, ["Admin", "Team Member"] },
+        { 4, ["Admin"] },
+        { 3, ["Project Manager", "Team Member"] },
+        { 1, ["SVP", "Team Member"] },
+        { 1, ["Admin", "Project Manager"] },
+        { 1, ["Admin", "Project Manager", "Workspace Admin"] },
+        { 1, ["Admin", "Workspace Admin"] },
+        { 1, ["Project Manager"] },
+    };
+
+    [Fact]
+    public void The_combinations_cover_every_active_user_in_production() =>
+        ProductionCombinations.Sum(row => (int)row[0]).Should().Be(1690);
+
     [Theory]
-    [InlineData(1672, "Team Member")]
-    [InlineData(6, "Admin", "Team Member")]
-    [InlineData(4, "Admin")]
-    [InlineData(3, "Project Manager", "Team Member")]
-    [InlineData(2, "Admin", "Project Manager", "Workspace Admin")]
-    [InlineData(1, "SVP", "Team Member")]
-    [InlineData(1, "Admin", "Project Manager")]
-    [InlineData(1, "Project Manager")]
-    public async Task Everyone_in_production_gets_the_dashboards_and_widgets_they_had_as_pages_and_blocks(int people, params string[] roles)
+    [MemberData(nameof(ProductionCombinations))]
+    public async Task Everyone_in_production_gets_the_dashboards_and_widgets_they_had_as_pages_and_blocks(int people, string[] roles)
     {
         User("u-someone", roles);
         var before = TodaysPages(roles);
         before.Should().NotBeEmpty();
 
         ShouldBeTheSame(await TabsAsync("u-someone"), before, $"{people} × {string.Join(" + ", roles)}");
+    }
+
+    // ── WO-2026-12 W-6: the executive dashboards reach the VP role only ──────
+
+    private static readonly string[] ExecKeys = ["exec-overview", "exec-department", "exec-project", "exec-actions", "exec-roadmap"];
+    private static readonly string[] ExecTabs = ["Portfolio overview", "Department view", "Project view", "Office action tracker", "Portfolio roadmap"];
+
+    /// <summary>"My dashboards" exactly as the route answers it (ids, names, order, widgets, assignment, context).</summary>
+    private async Task<string> MineJsonAsync(string user) =>
+        JsonSerializer.Serialize(await As(user, () => Viewer().GetMineAsync()));
+
+    /// <summary>Production before W-6: the rows of the five executive dashboards removed.</summary>
+    private async Task RemoveExecutiveDashboardsAsync()
+    {
+        var exec = await Db.Dashboards.Include(d => d.Widgets).Include(d => d.Assignments)
+            .Where(d => d.SystemKey != null && ExecKeys.Contains(d.SystemKey)).ToListAsync();
+        foreach (var d in exec)
+            (d.DepartmentDashboardId, d.ProjectDashboardId, d.TrackerDashboardId, d.RoadmapDashboardId) = (null, null, null, null);
+        await Db.SaveChangesAsync();
+        Db.Dashboards.RemoveRange(exec);
+        await Db.SaveChangesAsync();
+        Db.ChangeTracker.Clear();
+    }
+
+    /// <summary>
+    /// The upgrade proof: per production role combination, "my dashboards" after W-6's dashboards were inserted is
+    /// the answer before, byte for byte — the same tabs, in the same order, with the same widgets and settings.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ProductionCombinations))]
+    public async Task After_the_upgrade_every_production_combination_has_exactly_the_tabs_it_had(int people, string[] roles)
+    {
+        User("u-someone", roles);
+        var after = await MineJsonAsync("u-someone");
+
+        await RemoveExecutiveDashboardsAsync();
+        var before = await MineJsonAsync("u-someone");
+
+        after.Should().Be(before, $"{people} × {string.Join(" + ", roles)}");
+        after.Should().NotContain("exec-");
+    }
+
+    /// <summary>
+    /// AM-5: a holder of the VP role gets the five after the standard tabs, every widget on them. The standard tabs are
+    /// what the old pages showed for the roles plus VP — the role's own grants (StrategicPlans.View) add Strategy where
+    /// the other roles did not have it.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ProductionCombinations))]
+    public async Task Given_the_VP_role_a_production_combination_gets_the_five_after_its_own_tabs(int people, string[] roles)
+    {
+        User("u-someone", roles);
+        AddToRole("u-someone", AppRoles.VP);
+        var tabs = await TabsAsync("u-someone");
+
+        var standard = TodaysPages([.. roles, AppRoles.VP]);
+        tabs.Select(t => t.Page).Should().Equal(standard.Select(p => p.Page).Concat(ExecTabs), $"{people} × {string.Join(" + ", roles)} + VP");
+        ShouldBeTheSame(tabs.Take(standard.Count).ToList(), standard, $"{string.Join(" + ", roles)} + VP");
+        tabs.TakeLast(5).Select(t => t.Blocks.Length).Should().Equal(6, 4, 7, 5, 3);
+    }
+
+    [Fact]
+    public async Task A_VP_gets_the_five_after_the_standard_tabs_and_loses_them_with_the_role()
+    {
+        User("u-vp", AppRoles.VP, "Team Member");
+        var tabs = await TabsAsync("u-vp");
+        tabs.Select(t => t.Page).Should().Equal(new[] { "Overview", "Action Items", "Projects", "Strategy" }.Concat(ExecTabs));
+        tabs.Single(t => t.Page == "Portfolio overview").Blocks.Should().Equal("portfolio.stats", "portfolio.department-health",
+            "portfolio.attention", "office.actions-by-department", "portfolio.type-split", "portfolio.upcoming-gates");
+        tabs.Single(t => t.Page == "Project view").Blocks.Should().Equal("project.header", "project.stats", "project.milestones",
+            "project.progress-history", "project.decisions", "project.risks-issues", "project.latest-status");
+
+        var vp = Role(AppRoles.VP);
+        Db.UserRoles.RemoveRange(Db.UserRoles.Where(r => r.UserId == "u-vp" && r.RoleId == vp));
+        await Db.SaveChangesAsync();
+        Db.ChangeTracker.Clear();
+        (await TabsAsync("u-vp")).Select(t => t.Page).Should().Equal("Overview", "Action Items", "Projects");
+        (await As("u-vp", () => Viewer().GetMineAsync())).Should().NotContain(d => ExecKeys.Contains(d.SystemKey ?? ""), "the role is the assignment");
+    }
+
+    /// <summary>A VP's five carry their context: the filter bar, the parameter and the four drill targets, all openable.</summary>
+    [Fact]
+    public async Task A_VPs_five_carry_their_filter_bar_parameter_and_drill_targets()
+    {
+        User("u-vp", AppRoles.VP, "Team Member");
+        var mine = await As("u-vp", () => Viewer().GetMineAsync());
+        var exec = ExecKeys.Select(k => mine.Single(d => d.SystemKey == k)).ToList();
+        var (dept, proj, act, road) = (exec[1].Id, exec[2].Id, exec[3].Id, exec[4].Id);
+
+        exec.Should().OnlyContain(d => d.Context != null
+            && d.Context.DrillTargets.Department == dept && d.Context.DrillTargets.Project == proj
+            && d.Context.DrillTargets.Tracker == act && d.Context.DrillTargets.Roadmap == road);
+        exec.Select(d => d.Context!.Requires).Should().Equal(
+            DashboardParameter.None, DashboardParameter.Department, DashboardParameter.Project, DashboardParameter.None, DashboardParameter.None);
+        exec.Select(d => (d.Context!.FilterBar.Departments, d.Context.FilterBar.ProjectType, d.Context.FilterBar.Rag, d.Context.FilterBar.Period))
+            .Should().Equal((true, true, true, true), (true, true, true, true), (false, false, false, false), (true, false, false, false), (true, false, true, false));
+        exec.Select(d => d.Context!.PaperSize).Should().Equal(
+            DashboardPaperSize.A4Landscape, DashboardPaperSize.A4Landscape, DashboardPaperSize.A4Landscape, DashboardPaperSize.A4Landscape, DashboardPaperSize.A3Landscape);
+        mine.Where(d => !ExecKeys.Contains(d.SystemKey ?? "")).Should().OnlyContain(d => d.Context == null, "the standard dashboards keep no context");
     }
 
     /// <summary>Roles nobody holds alone today: whoever gets one sees what the old pages would have shown them.</summary>
@@ -109,7 +232,13 @@ public class SystemDashboardEquivalenceTests : DashboardTestBase
             var user = User("u-" + role.ToLowerInvariant().Replace(' ', '-'), role);
             var before = TodaysPages([role]);
             if (before.Count == 0) continue;   // the viewer routes answer 403 (Dashboard.View), as the page guard refused them
-            ShouldBeTheSame(await TabsAsync(user), before, role);
+            var now = await TabsAsync(user);
+            if (role == AppRoles.VP)   // WO-2026-12 W-6: and the five executive dashboards after them
+            {
+                now.Skip(before.Count).Select(t => t.Page).Should().Equal(ExecTabs);
+                now = now.Take(before.Count).ToList();
+            }
+            ShouldBeTheSame(now, before, role);
         }
     }
 

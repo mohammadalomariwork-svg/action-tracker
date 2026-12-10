@@ -20,7 +20,7 @@ namespace ActionTracker.Tests.Integration;
 /// <item>a project in a private workspace the viewer is not in — and one outside the office — is answered exactly like a
 /// made-up id on the batch, the single routes and the list route; its decisions, risks and history count nowhere;</item>
 /// <item>the header's flags equal what the request route answers; the settings of Appendix A; history with and without
-/// snapshots; on no system dashboard (W-6).</item>
+/// snapshots; since W-6 on the "Project view" system dashboard only (VP role).</item>
 /// </list>
 /// </summary>
 public class ProjectDrilldownWidgetsIntegrationTests : DashboardWidgetTestBase, IClassFixture<ActionTrackerWebApplicationFactory>
@@ -379,13 +379,12 @@ public class ProjectDrilldownWidgetsIntegrationTests : DashboardWidgetTestBase, 
             SnapshotRules.WeekEnding(DateTime.UtcNow.Date).ToString("yyyy-MM-dd"), "no week recorded: the history starts this week");
     }
 
+    /// <summary>WO-2026-12 W-6: on the five executive dashboards (VP role) only, never on a standard one.</summary>
     [Fact]
-    public async Task The_W3_widgets_are_on_no_system_dashboard()
+    public async Task The_W3_widgets_are_only_on_the_executive_system_dashboards()
     {
         using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        (await db.DashboardWidgets.AsNoTracking().Where(w => Keys.Contains(w.WidgetKey) && w.Dashboard.IsSystem).CountAsync())
-            .Should().Be(0, "W-6 places them");
-        SystemDashboards.All.SelectMany(d => d.Widgets).Select(w => w.Key).Should().NotIntersectWith(Keys);
+        await ExecutiveDashboardPlacement.ShouldBeOnlyOnTheExecutiveDashboardsAsync(db, Keys.ToList());
     }
 }

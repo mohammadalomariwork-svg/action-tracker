@@ -394,14 +394,12 @@ public class DepartmentViewWidgetsIntegrationTests : DashboardWidgetTestBase, IC
         (Flag(o.P4, "forecastInRange"), Flag(o.P4, "baselineInRange")).Should().Be((true, false), "no baseline, nothing to draw");
     }
 
+    /// <summary>WO-2026-12 W-6: on the five executive dashboards (VP role) only, never on a standard one.</summary>
     [Fact]
-    public async Task The_W2_widgets_are_on_no_system_dashboard()
+    public async Task The_W2_widgets_are_only_on_the_executive_system_dashboards()
     {
         using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        (await db.DashboardWidgets.AsNoTracking()
-                .Where(w => DepartmentViewFigureChecks.Keys.Contains(w.WidgetKey) && w.Dashboard.IsSystem).CountAsync())
-            .Should().Be(0, "W-6 places them");
-        SystemDashboards.All.SelectMany(d => d.Widgets).Select(w => w.Key).Should().NotIntersectWith(DepartmentViewFigureChecks.Keys);
+        await ExecutiveDashboardPlacement.ShouldBeOnlyOnTheExecutiveDashboardsAsync(db, DepartmentViewFigureChecks.Keys.ToList());
     }
 }

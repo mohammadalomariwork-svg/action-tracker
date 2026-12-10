@@ -66,12 +66,12 @@ Status at 9 December 2026. "Runs alongside" names the lanes whose packages may b
 | 2 | DB-1 | Workspace filter on every dashboard | 15 | A | 6 | No | F-8 step 2 | B, C | Done 2026-12-09 — committed `8b29c39` (`2026-12-09-1600-DB-1-01`), accepted (no migration) |
 | 3 | PC-1 | Project completion by working days | 15 | A | 10 | No | – (before W-1) | B, C — not ST-2, not MM-4 | Done 2026-12-09 — committed (`2026-12-09-1741-PC-1-01`), accepted; step 2 "Actions done" aligned on the project page committed (`2026-12-09-1821-PC-1-02`); no migration |
 | 4 | DB-2 | Strategy widgets follow the dashboard's workspaces | 15 | A | 8 | No | ST-1, DB-1 | B, C | Queued |
-| 5 | W-1 | Portfolio overview widgets (6) | 12 | A | 12 | None expected | F-6, F-8, PC-1 (trend: F-7) | B, C | Done 2026-12-09 — committed (`2026-12-09-2057-W-1-01`); on no system dashboard (W-6); no migration |
-| 6 | W-2 | Department view widgets (3) | 12 | A | 8 | None expected | W-1 | B, C | Done 2026-12-10 — committed (`2026-12-10-0033-W-2-01`); on no system dashboard (W-6); no migration |
-| 7 | W-3 | Project drill-down widgets (7) | 12 | A | 12 | None expected | F-7, F-8 | B, C | Done 2026-12-10 — committed (`2026-12-10-0014-W-3-01`); on no system dashboard (W-6); no migration |
-| 8 | W-4 | Office action tracker widgets (5) | 12 | A | 12 | None expected | F-5, F-8 | B, C | Done 2026-12-10 — committed (`2026-12-10-0929-W-4-01`); on no system dashboard (W-6); no migration; 84 of 84 rule-removal mutations caught |
-| 9 | W-5 | Roadmap widgets (3) | 12 | A | 12 | None expected | F-4, F-8 | B, C | Done 2026-12-10 — committed (`2026-12-10-0919-W-5-01`); on no system dashboard (W-6); no migration |
-| 10 | W-6 | Five system dashboards; office dashboard set | 12 | A | 8 | Seeder rows | W-1 to W-5 | B, C | Queued |
+| 5 | W-1 | Portfolio overview widgets (6) | 12 | A | 12 | None expected | F-6, F-8, PC-1 (trend: F-7) | B, C | Done 2026-12-09 — committed (`2026-12-09-2057-W-1-01`); on `exec-overview` since W-6; no migration |
+| 6 | W-2 | Department view widgets (3) | 12 | A | 8 | None expected | W-1 | B, C | Done 2026-12-10 — committed (`2026-12-10-0033-W-2-01`); on `exec-department` since W-6; no migration |
+| 7 | W-3 | Project drill-down widgets (7) | 12 | A | 12 | None expected | F-7, F-8 | B, C | Done 2026-12-10 — committed (`2026-12-10-0014-W-3-01`); on `exec-project` since W-6; no migration |
+| 8 | W-4 | Office action tracker widgets (5) | 12 | A | 12 | None expected | F-5, F-8 | B, C | Done 2026-12-10 — committed (`2026-12-10-0929-W-4-01`); on `exec-actions` since W-6; no migration; 84 of 84 rule-removal mutations caught |
+| 9 | W-5 | Roadmap widgets (3) | 12 | A | 12 | None expected | F-4, F-8 | B, C | Done 2026-12-10 — committed (`2026-12-10-0919-W-5-01`); on `exec-roadmap` since W-6; no migration |
+| 10 | W-6 | Five system dashboards (the office dashboard set removed by AM-5) | 12 | A | 8 | Seeder rows | W-1 to W-5 | B, C | Done 2026-12-10 — committed (`2026-12-10-1156-W-6-01`); assigned to the VP role, every existing user's tabs unchanged; rows in ActionsCenter since 06:49:41 UTC (5 / 25 / 5); `Docs/Executive-Dashboards-Setup-Guide.md`; `.dash-table-wrap` fix (375 px); no migration |
 | 11 | DB-3 | Drag and drop: each user's widget order; draggable lists | 15 | A | 12 | `Add_DashboardUserLayouts` | F-8 step 2 | B, C | Queued |
 | 12 | W-7 | Roadmap scenario mode (optional) | 12 | A | 12 | To be decided in its plan | W-5 | B, C | Optional |
 | 13 | ST-1 | Several strategic plans per workspace; archived rule — backend | 15 | B | 10 | `Add_WorkspaceStrategicPlans` | – | A, C | Queued — can start now |
