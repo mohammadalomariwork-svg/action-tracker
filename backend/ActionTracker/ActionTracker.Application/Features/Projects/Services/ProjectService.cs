@@ -19,6 +19,8 @@ using ActionTracker.Application.Features.ProjectRisks;
 using ActionTracker.Application.Features.Projects;
 using ActionTracker.Application.Features.Projects.DTOs;
 using ActionTracker.Application.Features.Projects.Interfaces;
+using ActionTracker.Application.Features.Workspaces;
+using ActionTracker.Application.Features.Workspaces.Services;
 using ActionTracker.Application.Helpers;
 using ActionTracker.Domain.Entities;
 using ActionTracker.Domain.Enums;
@@ -209,6 +211,7 @@ public class ProjectService : IProjectService
         var page = await PagedResult<ProjectResponseDto>.CreateAsync(projected, filter.PageNumber, filter.PageSize, ct);
         await FillMyAccessAsync(page.Items);
         await FillTimeCompletionAsync(page.Items, ct);   // WO-2026-15 PC-1
+        await FillObjectivePlanAsync(page.Items, ct);    // WO-2026-15 ST-1
         return page;
     }
 
@@ -279,6 +282,32 @@ public class ProjectService : IProjectService
             item.TimeCompletion = completion.Of(item.WorkspaceId, item.Status, item.PlannedStartDate, item.PlannedEndDate);
     }
 
+    /// <summary>
+    /// WO-2026-15 ST-1: the plan (strategy) of each project's objective, through the objective and plan
+    /// filters (a deleted objective or plan shows none) — one query for the whole list.
+    /// </summary>
+    private async Task FillObjectivePlanAsync(IReadOnlyCollection<ProjectResponseDto> items, CancellationToken ct)
+    {
+        var objectiveIds = items.Where(i => i.StrategicObjectiveId.HasValue)
+            .Select(i => i.StrategicObjectiveId!.Value).Distinct().ToList();
+        if (objectiveIds.Count == 0) return;
+
+        var plans = await (
+                from o in _db.StrategicObjectives.AsNoTracking()
+                where objectiveIds.Contains(o.Id) && o.StrategicPlanId != null
+                join p in _db.StrategicPlans.AsNoTracking() on o.StrategicPlanId equals p.Id
+                select new { ObjectiveId = o.Id, PlanId = p.Id, p.Name, p.Status })
+            .ToDictionaryAsync(x => x.ObjectiveId, ct);
+
+        foreach (var item in items)
+        {
+            if (item.StrategicObjectiveId is not { } objectiveId || !plans.TryGetValue(objectiveId, out var plan)) continue;
+            item.StrategicObjectivePlanId       = plan.PlanId;
+            item.StrategicObjectivePlanName     = plan.Name;
+            item.StrategicObjectivePlanArchived = WorkspaceStrategyRules.IsArchived(plan.Status);
+        }
+    }
+
     public async Task<ProjectResponseDto?> GetByIdAsync(Guid id, CancellationToken ct)
     {
         var project = await _db.Projects
@@ -295,6 +324,7 @@ public class ProjectService : IProjectService
         dto.ActionItemCount = await _db.ActionItems.CountAsync(a => a.ProjectId == id, ct);
         await FillMyAccessAsync(new[] { dto });
         await FillTimeCompletionAsync(new[] { dto }, ct);   // WO-2026-15 PC-1
+        await FillObjectivePlanAsync(new[] { dto }, ct);    // WO-2026-15 ST-1
         return dto;
     }
 
@@ -313,6 +343,11 @@ public class ProjectService : IProjectService
         // P-2b (B2): and only by its admins, members, people on its Project
         // Managers list, or the Admin / PMO roles (403 otherwise).
         await _access.EnsureCanCreateInWorkspaceAsync(dto.WorkspaceId, project: true);
+
+        // WO-2026-15 ST-1: the objective must belong to a plan linked to this workspace that is not
+        // archived (400) — the strategic-project precondition "the workspace has a linked plan".
+        if (WorkspaceStrategyRules.ObjectiveNeedsCheck(dto.ProjectType, dto.StrategicObjectiveId, null))
+            await new WorkspaceStrategyLinks(_db).EnsureObjectiveAllowedAsync(dto.WorkspaceId, dto.StrategicObjectiveId!.Value, ct);
 
         // Gate: PM must be on the workspace's project-manager list.
         if (string.IsNullOrWhiteSpace(dto.ProjectManagerUserId))
@@ -478,6 +513,11 @@ public class ProjectService : IProjectService
 
         if (dto.ProjectType == ProjectType.Strategic && !dto.StrategicObjectiveId.HasValue)
             throw new ArgumentException("Strategic objective is required for strategic projects.");
+
+        // WO-2026-15 ST-1: only a set or changed objective is checked — an unchanged one is kept even
+        // when its plan was archived or unlinked since ("archived strategy").
+        if (WorkspaceStrategyRules.ObjectiveNeedsCheck(dto.ProjectType, dto.StrategicObjectiveId, project.StrategicObjectiveId))
+            await new WorkspaceStrategyLinks(_db).EnsureObjectiveAllowedAsync(project.WorkspaceId, dto.StrategicObjectiveId!.Value, ct);
 
         if (dto.SponsorUserIds.Count == 0)
             throw new ArgumentException("At least one sponsor is required.");
@@ -807,22 +847,9 @@ public class ProjectService : IProjectService
         var workspace = await _db.Workspaces.WhereWorkspaceLevelVisibleTo(_db.CurrentUserId).FirstOrDefaultAsync(w => w.Id == workspaceId, ct)
             ?? throw new KeyNotFoundException($"Workspace {workspaceId} not found.");
 
-        // Workspace must be explicitly linked to a strategic plan for its
-        // projects to surface strategic objectives. Workspaces with no plan
-        // return an empty list.
-        if (!workspace.StrategicPlanId.HasValue)
-            return new List<StrategicObjectiveOptionDto>();
-
-        return await _db.StrategicObjectives
-            .Where(so => so.StrategicPlanId == workspace.StrategicPlanId.Value)
-            .OrderBy(so => so.ObjectiveCode)
-            .Select(so => new StrategicObjectiveOptionDto
-            {
-                Id            = so.Id,
-                ObjectiveCode = so.ObjectiveCode,
-                Statement     = so.Statement,
-            })
-            .ToListAsync(ct);
+        // WO-2026-15 ST-1: the objectives of every linked plan that is not archived, grouped by plan.
+        // A workspace with no such plan returns an empty list (no strategic project can be created).
+        return await new WorkspaceStrategyLinks(_db).ObjectiveOptionsAsync(workspace.Id, ct);
     }
 
     /// <inheritdoc />

@@ -344,14 +344,7 @@ public class WorkspaceService : IWorkspaceService
             await EnrichMemberDtosAsync(dto.Members);
             await EnrichProjectManagerDtosAsync(dto.ProjectManagers);
             await EnrichStrategicApproverDtosAsync(dto.StrategicProjectApprovers);
-
-            if (workspace.StrategicPlanId.HasValue)
-            {
-                dto.StrategicPlanName = await _db.StrategicPlans
-                    .Where(p => p.Id == workspace.StrategicPlanId.Value)
-                    .Select(p => p.Name)
-                    .FirstOrDefaultAsync();
-            }
+            await new WorkspaceStrategyLinks(_db).FillAsync(dto);   // WO-2026-15 ST-1
 
             await FillCanManageSettingsAsync(dto);
             return dto;
@@ -433,13 +426,19 @@ public class WorkspaceService : IWorkspaceService
     {
         try
         {
+            // WO-2026-15 ST-1: a sent plan becomes the first link, under the rules of any new
+            // link (unknown / deleted 404, Archived 409) — checked before anything is written.
+            // The old column Workspace.StrategicPlanId is no longer written.
+            var strategyLinks = new WorkspaceStrategyLinks(_db);
+            if (dto.StrategicPlanId is { } firstPlanId)
+                await strategyLinks.EnsureCanLinkNewAsync(firstPlanId);
+
             var workspace = new Workspace
             {
                 Id               = Guid.NewGuid(),
                 Title            = dto.Title,
                 OrganizationUnit = dto.OrganizationUnit,
                 OrgUnitId        = dto.OrgUnitId,
-                StrategicPlanId  = dto.StrategicPlanId,
                 CreatedAt        = DateTime.UtcNow,
                 IsActive         = true,
                 IsPrivate        = dto.IsPrivate
@@ -455,6 +454,8 @@ public class WorkspaceService : IWorkspaceService
             }
 
             _db.Workspaces.Add(workspace);
+            if (dto.StrategicPlanId is { } linkPlanId)
+                strategyLinks.AddNew(workspace.Id, linkPlanId, _db.CurrentUserId);
             await _db.SaveChangesAsync();
 
             _logger.LogInformation("Workspace {WorkspaceId} created with {AdminCount} admin(s)",
@@ -524,6 +525,7 @@ public class WorkspaceService : IWorkspaceService
 
             var responseDto = ToResponseDto(workspace);
             await EnrichAdminDtosAsync(responseDto.Admins);
+            await strategyLinks.FillAsync(responseDto);
             return responseDto;
         }
         catch (Exception ex)
@@ -556,7 +558,8 @@ public class WorkspaceService : IWorkspaceService
             workspace.Title            = dto.Title;
             workspace.OrganizationUnit = dto.OrganizationUnit;
             workspace.OrgUnitId        = dto.OrgUnitId;
-            workspace.StrategicPlanId  = dto.StrategicPlanId;
+            // WO-2026-15 ST-1: dto.StrategicPlanId is ignored — links change only through
+            // PUT …/strategies (or …/strategy); screens send back the value they read.
             workspace.IsActive         = dto.IsActive;
             workspace.IsPrivate        = dto.IsPrivate ?? workspace.IsPrivate;
             workspace.UpdatedAt        = DateTime.UtcNow;
@@ -582,6 +585,7 @@ public class WorkspaceService : IWorkspaceService
 
             var responseDto = ToResponseDto(workspace);
             await EnrichAdminDtosAsync(responseDto.Admins);
+            await new WorkspaceStrategyLinks(_db).FillAsync(responseDto);   // WO-2026-15 ST-1
             return responseDto;
         }
         catch (Exception ex)
@@ -856,7 +860,7 @@ public class WorkspaceService : IWorkspaceService
         Title            = w.Title,
         OrganizationUnit = w.OrganizationUnit,
         OrgUnitId        = w.OrgUnitId,
-        StrategicPlanId  = w.StrategicPlanId,
+        // StrategicPlanId / StrategicPlanName / StrategicPlans: WorkspaceStrategyLinks.FillAsync (ST-1).
         Admins           = w.Admins
                             .Select(a => new WorkspaceAdminDto { UserId = a.AdminUserId, UserName = a.AdminUserName })
                             .ToList(),
@@ -1116,41 +1120,37 @@ public class WorkspaceService : IWorkspaceService
     /// <inheritdoc />
     public async Task<WorkspaceResponseDto?> SetStrategyAsync(Guid workspaceId, Guid? strategicPlanId)
     {
-        var workspace = await _db.Workspaces
-            .Include(w => w.Admins)
-            .Include(w => w.Members)
-            .Include(w => w.ProjectManagers)
-            .Include(w => w.StrategicProjectApprovers)
-            .FirstOrDefaultAsync(w => w.Id == workspaceId);
-        if (workspace is null) return null;
+        // WO-2026-15 ST-1: kept for one release as "replace the list with this one plan or none".
+        if (await SetStrategiesAsync(workspaceId, strategicPlanId is { } planId ? new[] { planId } : Array.Empty<Guid>()) is null)
+            return null;
 
-        if (strategicPlanId.HasValue)
-        {
-            var planExists = await _db.StrategicPlans.AnyAsync(p => p.Id == strategicPlanId.Value);
-            if (!planExists)
-                throw new KeyNotFoundException($"Strategic plan '{strategicPlanId}' not found.");
-        }
-
-        workspace.StrategicPlanId = strategicPlanId;
-        workspace.UpdatedAt       = DateTime.UtcNow;
-        await _db.SaveChangesAsync();
-
-        _logger.LogInformation("Workspace {WorkspaceId} strategic plan set to {StrategicPlanId}",
+        _logger.LogInformation("Workspace {WorkspaceId} strategic plans set to {StrategicPlanId} (single-plan route)",
             workspaceId, strategicPlanId);
+        return await GetWorkspaceByIdAsync(workspaceId);
+    }
 
-        var dto = ToResponseDto(workspace);
-        await EnrichAdminDtosAsync(dto.Admins);
-        await EnrichMemberDtosAsync(dto.Members);
-        await EnrichProjectManagerDtosAsync(dto.ProjectManagers);
-        await EnrichStrategicApproverDtosAsync(dto.StrategicProjectApprovers);
-        if (workspace.StrategicPlanId.HasValue)
-        {
-            dto.StrategicPlanName = await _db.StrategicPlans
-                .Where(p => p.Id == workspace.StrategicPlanId.Value)
-                .Select(p => p.Name)
-                .FirstOrDefaultAsync();
-        }
-        return dto;
+    /// <inheritdoc />
+    public async Task<List<WorkspaceStrategicPlanDto>?> GetStrategiesAsync(Guid workspaceId, CancellationToken ct = default)
+    {
+        // The link table has no query filter: the workspace first, at workspace level (P-2).
+        var visible = await _db.Workspaces.WhereWorkspaceLevelVisibleTo(_db.CurrentUserId)
+            .AnyAsync(w => w.Id == workspaceId, ct);
+        if (!visible) return null;
+        return await new WorkspaceStrategyLinks(_db).GetAsync(workspaceId, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<List<WorkspaceStrategicPlanDto>?> SetStrategiesAsync(
+        Guid workspaceId, IReadOnlyCollection<Guid> strategicPlanIds, CancellationToken ct = default)
+    {
+        var visible = await _db.Workspaces.WhereWorkspaceLevelVisibleTo(_db.CurrentUserId)
+            .AnyAsync(w => w.Id == workspaceId, ct);
+        if (!visible) return null;
+
+        var links = new WorkspaceStrategyLinks(_db);
+        await links.ReplaceAsync(workspaceId, strategicPlanIds, _db.CurrentUserId, ct);
+        _logger.LogInformation("Workspace {WorkspaceId} strategic plans set ({Count})", workspaceId, strategicPlanIds.Count);
+        return await links.GetAsync(workspaceId, ct);
     }
 
     /// <inheritdoc />

@@ -20,11 +20,18 @@ public class WorkspaceResponseDto
     /// <summary>ID of the organisational unit (for access scoping).</summary>
     public Guid? OrgUnitId { get; set; }
 
-    /// <summary>Optional strategic plan linked to this workspace.</summary>
+    /// <summary>
+    /// Deprecated (WO-2026-15 ST-1): the first active link of <see cref="StrategicPlans"/>
+    /// (earliest linked, then name), or null when no linked plan is active. Kept for the
+    /// screens that know only one plan.
+    /// </summary>
     public Guid? StrategicPlanId { get; set; }
 
-    /// <summary>Display name of the linked strategic plan (when one is set).</summary>
+    /// <summary>Deprecated (WO-2026-15 ST-1): the name of <see cref="StrategicPlanId"/>'s plan.</summary>
     public string? StrategicPlanName { get; set; }
+
+    /// <summary>WO-2026-15 ST-1: every plan linked to this workspace (active and archived).</summary>
+    public List<WorkspaceStrategicPlanDto> StrategicPlans { get; set; } = new();
 
     /// <summary>All admin users assigned to this workspace.</summary>
     public List<WorkspaceAdminDto> Admins { get; set; } = new();

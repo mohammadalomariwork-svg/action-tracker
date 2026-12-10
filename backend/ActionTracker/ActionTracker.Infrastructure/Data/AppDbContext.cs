@@ -148,6 +148,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
     public DbSet<WorkspaceStrategicProjectApprover> WorkspaceStrategicProjectApprovers => Set<WorkspaceStrategicProjectApprover>();
     public DbSet<WorkspaceProjectClassification>    WorkspaceProjectClassifications    => Set<WorkspaceProjectClassification>();   // WO-2026-11 P-1
     public DbSet<WorkspaceOfficeStaff>              WorkspaceOfficeStaff               => Set<WorkspaceOfficeStaff>();             // WO-2026-12 F-6
+    public DbSet<WorkspaceStrategicPlan>            WorkspaceStrategicPlans            => Set<WorkspaceStrategicPlan>();           // WO-2026-15 ST-1
 
     // ── Permissions feature sets ──────────────────────────────────────────────
     public DbSet<RolePermission>         RolePermissions         => Set<RolePermission>();
@@ -603,6 +604,36 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
 
             entity.HasIndex(e => e.UserId);
             entity.HasIndex(e => new { e.WorkspaceId, e.UserId }).IsUnique();
+        });
+
+        // WO-2026-15 ST-1: the strategic plans linked to a workspace. Key = the pair; no query
+        // filter, no soft delete, no navigation (read only after the workspace was loaded through
+        // its own filter). Plans are only soft-deleted, so Restrict never blocks a delete; the
+        // revision drafts that are hard-deleted can never be linked (the plan filter hides them).
+        modelBuilder.Entity<WorkspaceStrategicPlan>(entity =>
+        {
+            entity.ToTable("WorkspaceStrategicPlans");
+
+            entity.HasKey(e => new { e.WorkspaceId, e.StrategicPlanId });
+
+            entity.Property(e => e.LinkedAt)
+                  .IsRequired()
+                  .HasDefaultValueSql("GETUTCDATE()");
+
+            entity.Property(e => e.LinkedByUserId)
+                  .HasMaxLength(450);
+
+            entity.HasOne<Workspace>()
+                  .WithMany()
+                  .HasForeignKey(e => e.WorkspaceId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne<StrategicPlan>()
+                  .WithMany()
+                  .HasForeignKey(e => e.StrategicPlanId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(e => e.StrategicPlanId);
         });
 
         modelBuilder.Entity<WorkspaceProjectManager>(entity =>

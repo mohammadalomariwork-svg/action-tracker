@@ -321,7 +321,8 @@ public class OutlookAddinConversionIntegrationTests : ProjectPeopleIntegrationTe
             db.OrgUnits.Add(unit);
             db.StrategicPlans.Add(plan);
             db.StrategicObjectives.Add(objective);
-            (await db.Workspaces.FindAsync(w.W1))!.StrategicPlanId = plan.Id;
+            // WO-2026-15 ST-1: the workspace's plans are links (the old column is no longer read).
+            db.WorkspaceStrategicPlans.Add(new WorkspaceStrategicPlan { WorkspaceId = w.W1, StrategicPlanId = plan.Id, LinkedAt = DateTime.UtcNow });
             db.WorkspaceStrategicProjectApprovers.Add(new WorkspaceStrategicProjectApprover
                 { WorkspaceId = w.W1, UserId = approver.UserId, UserName = approver.UserId, Order = 1 });
             await db.SaveChangesAsync();

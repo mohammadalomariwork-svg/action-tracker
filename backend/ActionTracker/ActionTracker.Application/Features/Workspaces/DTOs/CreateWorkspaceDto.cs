@@ -30,6 +30,8 @@ public class CreateWorkspaceDto
     /// <summary>
     /// Optional strategic plan to attach to the workspace at creation time.
     /// Pass <c>null</c> for workspaces with no strategy.
+    /// WO-2026-15 ST-1: becomes the new workspace's first link, under the rules of any new link
+    /// (an unknown or deleted plan 404, an Archived one 409). More plans: <c>PUT …/strategies</c>.
     /// </summary>
     public Guid? StrategicPlanId { get; set; }
 

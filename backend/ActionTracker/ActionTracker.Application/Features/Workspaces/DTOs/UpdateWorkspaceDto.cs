@@ -35,7 +35,9 @@ public class UpdateWorkspaceDto
     public Guid? OrgUnitId { get; set; }
 
     /// <summary>
-    /// Optional strategic plan linked to the workspace. Pass <c>null</c> to clear.
+    /// Deprecated, <b>ignored</b> since WO-2026-15 ST-1: the links are changed only through
+    /// <c>PUT /api/workspaces/{id}/strategies</c> (or the old <c>…/strategy</c>). Screens send back
+    /// the value they read, which would cut a workspace with several plans down to one.
     /// </summary>
     public Guid? StrategicPlanId { get; set; }
 

@@ -4121,6 +4121,30 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                     b.ToTable("WorkspaceProjectManagers", (string)null);
                 });
 
+            modelBuilder.Entity("ActionTracker.Domain.Entities.WorkspaceStrategicPlan", b =>
+                {
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("StrategicPlanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("LinkedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("LinkedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("WorkspaceId", "StrategicPlanId");
+
+                    b.HasIndex("StrategicPlanId");
+
+                    b.ToTable("WorkspaceStrategicPlans", (string)null);
+                });
+
             modelBuilder.Entity("ActionTracker.Domain.Entities.WorkspaceStrategicProjectApprover", b =>
                 {
                     b.Property<int>("Id")
@@ -5134,6 +5158,21 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Workspace");
+                });
+
+            modelBuilder.Entity("ActionTracker.Domain.Entities.WorkspaceStrategicPlan", b =>
+                {
+                    b.HasOne("ActionTracker.Domain.Entities.StrategicPlan", null)
+                        .WithMany()
+                        .HasForeignKey("StrategicPlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ActionTracker.Domain.Entities.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ActionTracker.Domain.Entities.WorkspaceStrategicProjectApprover", b =>

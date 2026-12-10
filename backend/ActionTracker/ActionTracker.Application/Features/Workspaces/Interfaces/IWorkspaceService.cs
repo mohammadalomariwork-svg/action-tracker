@@ -126,10 +126,26 @@ public interface IWorkspaceService
         Guid workspaceId, Guid orgUnitId, string? addedByUserId);
 
     /// <summary>
-    /// Links or unlinks the strategic plan attached to a workspace.
+    /// The old single-plan route (WO-2026-15 ST-1: kept for one release): replaces the workspace's
+    /// links with this one plan, or none, under the rules of <see cref="SetStrategiesAsync"/>.
     /// Returns the updated workspace, or <c>null</c> if not found.
     /// </summary>
     Task<WorkspaceResponseDto?> SetStrategyAsync(Guid workspaceId, Guid? strategicPlanId);
+
+    /// <summary>
+    /// WO-2026-15 ST-1: the strategic plans linked to the workspace, or <c>null</c> when the caller
+    /// does not see it at workspace level.
+    /// </summary>
+    Task<List<WorkspaceStrategicPlanDto>?> GetStrategiesAsync(Guid workspaceId, CancellationToken ct = default);
+
+    /// <summary>
+    /// WO-2026-15 ST-1: the workspace's links become exactly these plans (<c>WorkspaceStrategyRules</c>:
+    /// an unknown or deleted plan → <see cref="KeyNotFoundException"/>; a new Archived one, or removing
+    /// one a live project uses → <c>WorkspaceStrategyConflictException</c>, 409). Returns the links,
+    /// or <c>null</c> when the caller does not see the workspace.
+    /// </summary>
+    Task<List<WorkspaceStrategicPlanDto>?> SetStrategiesAsync(
+        Guid workspaceId, IReadOnlyCollection<Guid> strategicPlanIds, CancellationToken ct = default);
 
     // ── Project Managers (gating list for project create/edit) ───────────────
 

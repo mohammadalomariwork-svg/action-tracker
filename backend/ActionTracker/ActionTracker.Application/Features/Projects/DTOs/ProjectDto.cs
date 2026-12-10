@@ -32,6 +32,14 @@ public class ProjectResponseDto
     public Guid? StrategicObjectiveId { get; set; }
     public string? StrategicObjectiveStatement { get; set; }
 
+    /// <summary>WO-2026-15 ST-1: the plan (strategy) of the project's objective — null when there is
+    /// none or it is not shown (soft-deleted).</summary>
+    public Guid? StrategicObjectivePlanId { get; set; }
+    public string? StrategicObjectivePlanName { get; set; }
+    /// <summary>WO-2026-15 ST-1: the objective's plan is Archived ("archived strategy"): kept on the
+    /// project while unchanged, never newly chosen. Null when there is no plan.</summary>
+    public bool? StrategicObjectivePlanArchived { get; set; }
+
     public string ProjectManagerUserId { get; set; } = string.Empty;
     public string ProjectManagerName { get; set; } = string.Empty;
 
@@ -248,6 +256,10 @@ public class StrategicObjectiveOptionDto
     public Guid Id { get; set; }
     public string ObjectiveCode { get; set; } = string.Empty;
     public string Statement { get; set; } = string.Empty;
+
+    /// <summary>WO-2026-15 ST-1: the objective's plan, so a form can group the objectives of several plans.</summary>
+    public Guid StrategicPlanId { get; set; }
+    public string StrategicPlanName { get; set; } = string.Empty;
 }
 
 public class ProjectStatsDto

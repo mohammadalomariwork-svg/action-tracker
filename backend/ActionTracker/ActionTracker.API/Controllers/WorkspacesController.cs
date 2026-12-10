@@ -5,6 +5,7 @@ using ActionTracker.API.Models;
 using ActionTracker.Application.Features.ActionItems.DTOs;
 using ActionTracker.Application.Features.Calendars.DTOs;
 using ActionTracker.Application.Features.Calendars.Interfaces;
+using ActionTracker.Application.Features.Workspaces;
 using ActionTracker.Application.Features.Workspaces.DTOs;
 using ActionTracker.Application.Features.Workspaces.Interfaces;
 using ActionTracker.Application.Helpers;
@@ -173,6 +174,8 @@ public class WorkspacesController : ControllerBase
     [Authorize(Policy = PermissionPolicies.WorkspacesCreate)]
     [ProducesResponseType(typeof(ApiResponse<WorkspaceResponseDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<string>),               StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<string>),               StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<string>),               StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Create([FromBody] CreateWorkspaceDto dto)
     {
         _logger.LogInformation("POST /api/workspaces title={Title}", dto.Title);
@@ -180,7 +183,20 @@ public class WorkspacesController : ControllerBase
         if (!ModelState.IsValid)
             return BadRequest(ApiResponse<string>.Fail("Invalid request data."));
 
-        var created = await _workspaceService.CreateWorkspaceAsync(dto);
+        WorkspaceResponseDto created;
+        try
+        {
+            created = await _workspaceService.CreateWorkspaceAsync(dto);
+        }
+        // WO-2026-15 ST-1: a sent strategicPlanId is the first link, under the rules of any new link.
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ApiResponse<string>.Fail(ex.Message));
+        }
+        catch (WorkspaceStrategyConflictException ex)
+        {
+            return Conflict(ApiResponse<string>.Fail(ex.Message));
+        }
 
         return CreatedAtAction(
             nameof(GetById),
@@ -394,12 +410,16 @@ public class WorkspacesController : ControllerBase
         return Ok(ApiResponse<IEnumerable<StrategicPlanDropdownItemDto>>.Ok(items));
     }
 
-    /// <summary>Links or unlinks the strategic plan attached to a workspace.</summary>
+    /// <summary>
+    /// Deprecated (WO-2026-15 ST-1, kept for one release): replaces the workspace's strategic plans
+    /// with this one plan, or none — the rules of <c>PUT …/strategies</c> apply.
+    /// </summary>
     [HttpPut("{id:guid}/strategy")]
     [WorkspaceSettingsAccess("id")]   // WO-2026-11 P-2b: this workspace's admins or an Admin
     [Authorize(Policy = PermissionPolicies.WorkspacesEdit)]
     [ProducesResponseType(typeof(ApiResponse<WorkspaceResponseDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<string>),               StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<string>),               StatusCodes.Status409Conflict)]
     public async Task<IActionResult> SetStrategy(Guid id, [FromBody] SetWorkspaceStrategyDto dto)
     {
         try
@@ -412,6 +432,59 @@ public class WorkspacesController : ControllerBase
         catch (KeyNotFoundException ex)
         {
             return NotFound(ApiResponse<string>.Fail(ex.Message));
+        }
+        catch (WorkspaceStrategyConflictException ex)
+        {
+            return Conflict(ApiResponse<string>.Fail(ex.Message));
+        }
+    }
+
+    /// <summary>
+    /// WO-2026-15 ST-1: the strategic plans linked to the workspace — name, org unit, period, status,
+    /// <c>isArchived</c> and how many of the workspace's projects use objectives of each.
+    /// </summary>
+    [HttpGet("{id:guid}/strategies")]
+    [Authorize(Policy = PermissionPolicies.WorkspacesView)]
+    [ProducesResponseType(typeof(ApiResponse<List<WorkspaceStrategicPlanDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<string>),                          StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetStrategies(Guid id, CancellationToken ct)
+    {
+        var links = await _workspaceService.GetStrategiesAsync(id, ct);
+        if (links is null)
+            return NotFound(ApiResponse<string>.Fail($"Workspace '{id}' not found."));
+        return Ok(ApiResponse<List<WorkspaceStrategicPlanDto>>.Ok(links));
+    }
+
+    /// <summary>
+    /// WO-2026-15 ST-1: the workspace's strategic plans become exactly this list. 404 for an unknown or
+    /// deleted plan; 409 for a new link to an Archived plan, or for removing a plan whose objectives a
+    /// live project of the workspace uses (naming how many).
+    /// </summary>
+    [HttpPut("{id:guid}/strategies")]
+    [WorkspaceSettingsAccess("id")]   // this workspace's admins or an Admin (IProjectAccessService)
+    [Authorize(Policy = PermissionPolicies.WorkspacesEdit)]
+    [ProducesResponseType(typeof(ApiResponse<List<WorkspaceStrategicPlanDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<string>),                          StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<string>),                          StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<string>),                          StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> SetStrategies(Guid id, [FromBody] SetWorkspaceStrategiesDto dto, CancellationToken ct)
+    {
+        if (!ModelState.IsValid || dto.StrategicPlanIds is null)
+            return BadRequest(ApiResponse<string>.Fail("strategicPlanIds is required (an empty list removes every link)."));
+        try
+        {
+            var links = await _workspaceService.SetStrategiesAsync(id, dto.StrategicPlanIds, ct);
+            if (links is null)
+                return NotFound(ApiResponse<string>.Fail($"Workspace '{id}' not found."));
+            return Ok(ApiResponse<List<WorkspaceStrategicPlanDto>>.Ok(links));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ApiResponse<string>.Fail(ex.Message));
+        }
+        catch (WorkspaceStrategyConflictException ex)
+        {
+            return Conflict(ApiResponse<string>.Fail(ex.Message));
         }
     }
 

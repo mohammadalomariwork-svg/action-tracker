@@ -31,7 +31,11 @@ public class Workspace
     /// <summary>Foreign key to the OrgUnit this workspace belongs to (for access scoping).</summary>
     public Guid? OrgUnitId { get; set; }
 
-    /// <summary>Optional strategic plan whose objectives this workspace's projects may pull from.</summary>
+    /// <summary>
+    /// The single linked plan before WO-2026-15 ST-1. <b>No longer read or written</b>: the links
+    /// are in <see cref="WorkspaceStrategicPlan"/> (migration <c>Add_WorkspaceStrategicPlans</c>
+    /// copied every value). Kept mapped so the column and its data are not dropped.
+    /// </summary>
     public Guid? StrategicPlanId { get; set; }
 
     /// <summary>
