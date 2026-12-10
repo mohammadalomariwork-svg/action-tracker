@@ -180,6 +180,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
     public DbSet<EmailTemplate>     EmailTemplates       => Set<EmailTemplate>();
     public DbSet<EmailLog>          EmailLogs            => Set<EmailLog>();
     public DbSet<MailServerConfig>  MailServerConfigs    => Set<MailServerConfig>();
+    public DbSet<DocumentAiConfig>  DocumentAiConfigs    => Set<DocumentAiConfig>();   // WO-2026-14 MM-1
 
     // ── Data sync ─────────────────────────────────────────────────────────────
     public DbSet<DataSyncJob>       DataSyncJobs         => Set<DataSyncJob>();

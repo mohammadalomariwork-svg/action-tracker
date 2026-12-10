@@ -143,4 +143,9 @@ public static class PermissionPolicies
     // Opens the add-in's routes (/api/outlook-addin). What a person can do inside it is still
     // decided by the existing permissions and the ownership rule.
     public const string OutlookAddinUse = "OutlookAddin.Use";
+
+    // ── AI document parsing (WO-2026-14 MM-1, Q4; Admin only by default) ──────
+    // The ConverterAPI connection settings, the stored key and the connection test.
+    public const string DocumentAiView = "DocumentAi.View";
+    public const string DocumentAiEdit = "DocumentAi.Edit";
 }

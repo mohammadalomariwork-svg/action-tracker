@@ -77,6 +77,8 @@ public interface IAppDbContext
     DbSet<EmailTemplate>     EmailTemplates       { get; }
     DbSet<EmailLog>          EmailLogs            { get; }
     DbSet<MailServerConfig>  MailServerConfigs    { get; }
+    /// <summary>WO-2026-14 MM-1: the AI document parsing settings (one row).</summary>
+    DbSet<DocumentAiConfig>  DocumentAiConfigs    { get; }
 
     // ── Data sync feature sets ───────────────────────────────────────────────
     DbSet<DataSyncJob>       DataSyncJobs         { get; }

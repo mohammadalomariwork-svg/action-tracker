@@ -1,6 +1,6 @@
 # KU Action Tracker - Backend Overview
 
-> Last updated: 2026-12-10 (WO-2026-15 CM-1 — the committee inbox, backend: `CommitteeInboxController` (`/api/committee-inbox` list, count, places, convert, dismiss; `/api/action-items/{id}/committee-origin`), entity `CommitteeInboxRow` over the committees system's `dbo.CMT_ActionsInbox` (excluded from migrations; `ICommitteeInboxWriter` the only writes, `ICommitteeInboxSchemaState`), `ICreateTargetsService`'s opt-in `CreateTargetAssignee`; no migration. WO-2026-15 ST-2 (frontend) — `PUT /api/workspaces/{id}/strategy` and the workspace's `strategicPlanId` / `strategicPlanName` have no caller in the web app any more; to be dropped as a housekeeping item (status.md section 21), nothing removed. WO-2026-15 DB-2 — strategy widgets follow the dashboard's workspaces: a strategy widget's plans = the viewer's strategic scope ∩ the plans linked (ST-1) to the widget's workspaces when it is limited to some (replaces WO-2026-11 D-2's decision 3a), `noLinkedStrategy` on the strategy data, every strategy key `Follows`, `workspaceId` on the KPI drill level, `WorkspaceStrategyLinks.PlanIdsLinkedToAsync`; no migration. WO-2026-15 ST-1 — several strategic plans per workspace: entity / table `WorkspaceStrategicPlans` (`WorkspaceStrategicPlan`), `GET` / `PUT /api/workspaces/{id}/strategies`, rules `WorkspaceStrategyRules` (new link refused for an Archived plan, removal refused while a project uses its objectives, a set or changed objective must be of a linked plan that is not archived), `PUT …/strategy` and `strategicPlanId` kept for the current screens, `Workspaces.StrategicPlanId` no longer read or written; migration `Add_WorkspaceStrategicPlans` applied to ActionsCenter 2026-12-10 08:23 UTC (12:23 UTC+4). Earlier entries: git history)
+> Last updated: 2026-12-10 (WO-2026-14 MM-1 — the ConverterAPI connection: `DocumentAiConfigController` (`GET` / `PUT /api/document-ai-config`, `POST …/test`) and `DocumentAiStatusController` (`GET /api/document-ai/status`), entity / table `DocumentAiConfigs`, area DocumentAi (24), `IDocumentAiConfigService`, `IDocumentExtractionClient` / `ConverterApiClient`, `ConfiguredKeySecretProtector` and the config keys `SecretProtection:*`, a new section "Deployment notes — AI document parsing" (production needs `SecretProtection:Key` before this code is deployed); migration `Add_DocumentAiConfig` applied to ActionsCenter 2026-12-10 12:10 UTC (16:10 UTC+4). WO-2026-15 CM-1 — the committee inbox, backend: `CommitteeInboxController` (`/api/committee-inbox` list, count, places, convert, dismiss; `/api/action-items/{id}/committee-origin`), entity `CommitteeInboxRow` over the committees system's `dbo.CMT_ActionsInbox` (excluded from migrations; `ICommitteeInboxWriter` the only writes, `ICommitteeInboxSchemaState`), `ICreateTargetsService`'s opt-in `CreateTargetAssignee`; no migration. WO-2026-15 ST-2 (frontend) — `PUT /api/workspaces/{id}/strategy` and the workspace's `strategicPlanId` / `strategicPlanName` have no caller in the web app any more; to be dropped as a housekeeping item (status.md section 21), nothing removed. WO-2026-15 DB-2 — strategy widgets follow the dashboard's workspaces: a strategy widget's plans = the viewer's strategic scope ∩ the plans linked (ST-1) to the widget's workspaces when it is limited to some (replaces WO-2026-11 D-2's decision 3a), `noLinkedStrategy` on the strategy data, every strategy key `Follows`, `workspaceId` on the KPI drill level, `WorkspaceStrategyLinks.PlanIdsLinkedToAsync`; no migration. WO-2026-15 ST-1 — several strategic plans per workspace: entity / table `WorkspaceStrategicPlans` (`WorkspaceStrategicPlan`), `GET` / `PUT /api/workspaces/{id}/strategies`, rules `WorkspaceStrategyRules` (new link refused for an Archived plan, removal refused while a project uses its objectives, a set or changed objective must be of a linked plan that is not archived), `PUT …/strategy` and `strategicPlanId` kept for the current screens, `Workspaces.StrategicPlanId` no longer read or written; migration `Add_WorkspaceStrategicPlans` applied to ActionsCenter 2026-12-10 08:23 UTC (12:23 UTC+4). Earlier entries: git history)
 
 ## Tech Stack
 
@@ -57,7 +57,7 @@ ActionTracker.Domain/         -> Entities, Enums, Constants
 
 **Fine-Grained Permissions (RBAC + ABAC Hybrid)**
 - Permissions defined as Area.Action pairs (e.g., `Projects.View`, `ActionItems.Delete`)
-- **23 Areas:** Dashboard, Workspaces, Projects, Milestones, ActionItems, StrategicObjectives, KPIs, Reports, OrgChart, UserManagement, PermissionsManagement, Roles, EmailTemplates, Notifications, Risks, **StrategicPlans**, **KpiActuals**, **MailServerConfig**, **DataSync**, **Calendars** (View / Create / Edit / Delete — Admin: all, Workspace Admin: View), **ManagementDashboard** (View — granted to nobody by default), **DashboardManagement** (View / Create / Edit / Delete / Assign — Admin only; WO-2026-11 D-1), **OutlookAddin** (Use — area `1000001d`, action `Use` `20000009`; granted by the seeder to every role it gives ActionItems.Create: Admin, PMO Head, PMO Analyst, Project Manager, Project Coordinator, Team Member, VP; WO-2026-13 O-1)
+- **24 Areas:** Dashboard, Workspaces, Projects, Milestones, ActionItems, StrategicObjectives, KPIs, Reports, OrgChart, UserManagement, PermissionsManagement, Roles, EmailTemplates, Notifications, Risks, **StrategicPlans**, **KpiActuals**, **MailServerConfig**, **DataSync**, **Calendars** (View / Create / Edit / Delete — Admin: all, Workspace Admin: View), **ManagementDashboard** (View — granted to nobody by default), **DashboardManagement** (View / Create / Edit / Delete / Assign — Admin only; WO-2026-11 D-1), **OutlookAddin** (Use — area `1000001d`, action `Use` `20000009`; granted by the seeder to every role it gives ActionItems.Create: Admin, PMO Head, PMO Analyst, Project Manager, Project Coordinator, Team Member, VP; WO-2026-13 O-1), **DocumentAi** (View / Edit — area `1000001e`, mappings `30002401` / `30002403`; Admin only; WO-2026-14 MM-1)
 - **7 Actions:** View, Create, Edit, Delete, Approve, Export, Assign
 - Stored in `RolePermission` (role-level) and `UserPermissionOverride` (user-level) tables
 - **Effective Permissions** = Role Permissions + User Overrides (denials take precedence)
@@ -90,7 +90,7 @@ ActionTracker.Domain/         -> Entities, Enums, Constants
 
 ---
 
-## API Controllers & Endpoints (43 Controllers)
+## API Controllers & Endpoints (45 Controllers)
 
 ### AuthController (`/api/auth`)
 | Method | Endpoint | Description |
@@ -1014,6 +1014,16 @@ active configuration through `IMailServerConfigService.GetActiveSmtpSettingsAsyn
 at send time and falls back to the bound `Smtp` section of `appsettings.json` when
 no row exists.
 
+### DocumentAiConfigController (`/api/document-ai-config`) and DocumentAiStatusController (`/api/document-ai`) — WO-2026-14 MM-1
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/document-ai-config` | The settings (the defaults while none are saved) with `isActive`, `canEnable` and `problems` (why it cannot be on, in the order to fix them) — never the key, only `hasApiKey` (`DocumentAi.View`) |
+| PUT | `/api/document-ai-config` | Saves; missing fields keep their value, a missing or blank `apiKey` keeps the saved key. 400 a field outside its rule; 422 a new key while this server cannot protect it, or switched on while it cannot work (the reason); 409 two first saves at once (`DocumentAi.Edit`) |
+| POST | `/api/document-ai-config/test` | GetServerTime (no key), then GetCapabilities with the saved key — no document is sent: `reachable`, `serverTime`, `keyAccepted`, `documentExtensions`, `maxPdfSizeMB`, `maxPagesLimit`, `readsPdfAndDocx`, or `failure` {`step`, `kind`, `statusCode`, `message`, `serviceMessage`} (`DocumentAi.Edit`) |
+| GET | `/api/document-ai/status` | `{ enabled }` — switched on and usable; any signed-in user |
+
+Service `IDocumentAiConfigService` / `DocumentAiConfigService` (`Features/DocumentAi`), rules `DocumentAiRules`, validator `UpdateDocumentAiConfigValidator`, client `IDocumentExtractionClient` / `ConverterApiClient` (Infrastructure `DocumentAi`; contracts `ConverterContracts.cs`), protector `ConfiguredKeySecretProtector` (Infrastructure `Security`), registration `AddDocumentAiServices()` (`DocumentAiServiceCollectionExtensions`). **The key leaves the service only in the `X-API-Key` header**: never in a response, an exception, a log line or an address; the HttpClient factory's loggers are removed for the named client (`RemoveAllLoggers`). Saves and tests are logged with the user id only. Tests: `ConfiguredKeySecretProtectorTests`, `DocumentAiRulesTests`, `ConverterApiClientTests`, `DocumentAiConfigServiceTests`, `DocumentAiPermissionSeedTests`, `DocumentAiConfigIntegrationTests` (with hosts without a protection key and with a short one).
+
 ### DataSyncController (`/api/data-sync`)
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -1553,7 +1563,7 @@ CR-001-F. The actual itself is the workflow record — no separate request entit
 
 ---
 
-## Database Entities (46 Entities)
+## Database Entities (47 Entities)
 
 ### Core Entities
 
@@ -2308,6 +2318,17 @@ Period-aware measured value. Acts as its own workflow record (Status / Submitted
 | IsActive | bool | Only one row with IsActive=true (filtered unique index) |
 | CreatedAt / CreatedBy / UpdatedAt / UpdatedBy | audit | Standard audit columns |
 
+#### DocumentAiConfig (`DocumentAiConfigs`) — WO-2026-14 MM-1
+| Field | Type | Description |
+|-------|------|-------------|
+| Id | Guid (PK) | Always `DocumentAiConfig.SingletonId` — check constraint `CK_DocumentAiConfigs_SingleRow` (one row) |
+| BaseUrl | string(500) | The ConverterAPI's address (https; default empty) |
+| EncryptedApiKey | string(2000) | The API key protected by `ConfiguredKeySecretProtector` (`v<key version>:…`); nullable; never returned |
+| IsEnabled | bool | Switched on (default false); refused while the address, the key or the protection key is missing |
+| MaxWaitMinutes | int | 5–120, default 30 (check constraint) — for MM-2's jobs |
+| ImportsPerUserPerHour | int | 1–100, default 10 (check constraint) — for MM-2 |
+| CreatedAt / CreatedBy / UpdatedAt / UpdatedBy | audit | Standard audit columns |
+
 #### DataSyncJob (`DataSyncJobs`)
 | Field | Type | Description |
 |-------|------|-------------|
@@ -2631,6 +2652,9 @@ Read-only views for an external chatbot, created by the migration `Add_ChatbotVi
 | `IEmailTemplateService` | CRUD templates, delivery logging |
 | `IMailServerConfigService` | Read / upsert the active mail-server configuration; encrypts the password on save (via `ISecretProtector`) and decrypts at send time. `EmailSender` calls `GetActiveSmtpSettingsAsync()` and falls back to bound `SmtpSettings` from `appsettings.json` when no row exists. |
 | `ISecretProtector` | Symmetric-encryption wrapper over `IDataProtectionProvider` (purpose `ActionTracker.MailServerConfig.Password.v1`) used to protect SMTP passwords (and any future secrets at rest). |
+| `ISecretProtector` keyed `SecretPurposes.DocumentAiApiKey` → `ConfiguredKeySecretProtector` | WO-2026-14 MM-1 (owner decision 1, option B). AES-256-GCM with the server's `SecretProtection:Key`; a sub-key per purpose (HKDF-SHA256); values `v<version>:` + Base64 of nonce, tag and cipher text, the version and the purpose bound in as associated data; older keys read from `SecretProtection:PreviousKeys:<version>`. `UnavailableReason` (a new default member of `ISecretProtector`, null for the Data Protection one) says why it cannot protect — the key missing, not 256 bits, a bad version. It never logs a key |
+| `IDocumentAiConfigService` | WO-2026-14 MM-1. The settings row: `GetAsync` (defaults, `problems`), `UpdateAsync` (missing keeps; the key protected, never answered), `TestAsync`, `IsActiveAsync`, `EnsureAvailableAsync` — the only way MM-2 gets the connection (503 while off or unusable) |
+| `IDocumentExtractionClient` → `ConverterApiClient` | WO-2026-14 MM-1. The ConverterAPI's six calls over the named HttpClient `ConverterApi`; the key only in the `X-API-Key` header; each failure a `ConverterFailureKind` with the application's sentence; reads retried once on a connection failure, a file never sent twice |
 | `IDataSyncService` | Admin Data Sync operations: list jobs (with Hangfire next-run + running flag), update schedule (validates cron/time zone, re-registers), trigger immediate run (409 if already running), probe, run history, and `EnsureJobsRegisteredAsync()` at startup. |
 | `IDataSyncJobHandler` | One per sync job (`JobKey`, defaults incl. `DefaultTimeZoneId` / `DefaultEnabled` (F-7), `ExecuteAsync`, `ProbeAsync`). Implementations: `EmployeeInfoSyncJobHandler` (`employee-info-sync`), `PortfolioSnapshotJobHandler` (`portfolio-snapshot`, WO-2026-12 F-7 — see DataSyncController). |
 | `IDataSyncJobRunner` | Invoked by Hangfire via `DataSyncHangfireJob`; writes the `DataSyncJobRuns` row, resolves the handler, records outcome and updates the job's last-run summary. |
@@ -2778,4 +2802,43 @@ Read-only views for an external chatbot, created by the migration `Add_ChatbotVi
 | `Portfolio:MilestoneLoadThreshold` | WO-2026-12 F-6 (`PortfolioOptions`). More than this many milestones due in one department in one month is a load peak (the roadmap widgets, W-5). Missing or below 1 = 8 |
 | `Hangfire:SchemaName` | 2026-12-09 (`HangfireStorageSchema`). The SQL Server schema of the API's Hangfire storage; missing or blank = `HangFireKUmmand`. Letters, digits and underscores, starting with a letter or an underscore, at most 128 characters; `HangFire` (any case — the schema KU.AlumniAwards uses) is refused at start-up. Changing it moves the API to an empty storage: the next start registers the recurring jobs again from `DataSyncJobs`; anything queued or scheduled in the old storage stays there. The local `appsettings.json` sets `HangFireKUmmand` |
 | `Database:MigrateOnStartup` | WO-2026-11 A-3. `true` (default when missing) applies pending EF migrations at startup; `false` applies nothing and logs a warning naming the pending migrations. The local (git-ignored) `appsettings.json` sets `false` |
+| `SecretProtection:Key` | WO-2026-14 MM-1 (`ConfiguredKeySecretProtector`). 32 random bytes in Base64 (44 characters); protects the ConverterAPI key saved in `DocumentAiConfigs`. **The same value on every server that shares the database; never in the repository or a log.** Missing or not 256 bits: the API starts, the AI document parsing settings say why and cannot be switched on. As an environment variable `SecretProtection__Key`. See "Deployment notes — AI document parsing" |
+| `SecretProtection:KeyVersion` | The version written into new values (`v<version>:…`); a whole number 1–999999, default 1 |
+| `SecretProtection:PreviousKeys:<version>` | Older keys, used only to read values saved with them — kept while rotating |
 | `Serilog` | Structured logging configuration (Console + File with daily rolling) |
+
+---
+
+## Deployment notes — AI document parsing (WO-2026-14)
+
+MM-1 starts these notes; MM-6 completes them (the settings to enter, the outbound HTTPS rule to the ConverterAPI host, request-size limits, what users see while the feature is off).
+
+### The protection key `SecretProtection:Key` (MM-1)
+
+**Production needs the key before this code is deployed.** Without it the API starts, but the AI document parsing settings say the protection key is missing: no ConverterAPI key can be saved and the feature cannot be switched on.
+
+- **One key for every server that uses the same database.** A saved ConverterAPI key can be read only with the key it was protected with. The row in ActionsCenter was saved on 2026-12-10 with the key made on the owner's PC (its User environment variable `SecretProtection__Key`), so production needs that same value. With another key the settings say "The saved API key cannot be read on this server: … Enter the API key again."
+- 32 random bytes in Base64, 44 characters. Never in the repository, a ticket, a chat, an e-mail or a log. Keep one copy in the team's password vault; if every copy is lost, set a new key and enter the ConverterAPI key again.
+
+**Make a key** (once, only where none exists yet) — PowerShell; it prints only the length:
+
+```powershell
+$b = [byte[]]::new(32); $r = [Security.Cryptography.RandomNumberGenerator]::Create(); $r.GetBytes($b); $r.Dispose()
+[Environment]::SetEnvironmentVariable('SecretProtection__Key', [Convert]::ToBase64String($b), 'User'); [Array]::Clear($b, 0, 32)
+([Environment]::GetEnvironmentVariable('SecretProtection__Key', 'User')).Length   # 44
+```
+
+**Put it on a server** without showing it:
+
+1. **Windows clipboard history keeps copies.** Before copying, on the PC and on the server: Settings → System → Clipboard → turn **Clipboard history** off (Win + V otherwise keeps every copied text until it is cleared) and **Sync across devices** off (it sends copied text to the account's other devices). In a Remote Desktop session the clipboard is shared with the server, so the server's clipboard and its history get the key too.
+2. On the PC that holds the key: `[Environment]::GetEnvironmentVariable('SecretProtection__Key', 'User') | Set-Clipboard`
+3. On the server, paste it where the API reads it: the server's git-ignored `appsettings.json` (beside the connection string) as `"SecretProtection": { "Key": "<paste>" }`, or the application pool's environment variable `SecretProtection__Key`. The file stays readable only by the pool's identity and the administrators, as for the connection string.
+4. Clear the clipboard on both machines: `cmd /c "type nul | clip"` — and, if clipboard history was on, Win + V → **Clear all**.
+5. Restart the application pool. `GET /api/document-ai-config` (Admin) then lists no `SecretProtection` problem and no "cannot be read on this server" problem.
+
+**Rotate** (a new key, e.g. after someone who had it leaves):
+
+1. Make a new key (above, on one PC).
+2. On every server at the same time: `SecretProtection:PreviousKeys:1` = the current key, `SecretProtection:Key` = the new key, `SecretProtection:KeyVersion` = `2`; restart.
+3. Enter the ConverterAPI key again in the settings — it is saved as `v2:…`.
+4. Remove `PreviousKeys:1` from every server and the old key from the vault.

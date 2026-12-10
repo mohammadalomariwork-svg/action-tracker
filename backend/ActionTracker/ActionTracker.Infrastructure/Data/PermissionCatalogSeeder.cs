@@ -36,6 +36,7 @@ public static class PermissionCatalogSeeder
     public static readonly Guid AreaCalendars                = new("1000001b-0000-0000-0000-000000000000");
     public static readonly Guid AreaDashboardManagement      = new("1000001c-0000-0000-0000-000000000000");   // WO-2026-11 D-1
     public static readonly Guid AreaOutlookAddin             = new("1000001d-0000-0000-0000-000000000000");   // WO-2026-13 O-1
+    public static readonly Guid AreaDocumentAi               = new("1000001e-0000-0000-0000-000000000000");   // WO-2026-14 MM-1
 
     // ── Action IDs (stable across re-runs) ───────────────────────────────────
 
@@ -100,6 +101,7 @@ public static class PermissionCatalogSeeder
             Area(AreaCalendars,             "Calendars",             "Calendars",             21),
             Area(AreaDashboardManagement,   "DashboardManagement",   "Dashboards Management", 22),
             Area(AreaOutlookAddin,          "OutlookAddin",          "Outlook Add-in",        23),
+            Area(AreaDocumentAi,            "DocumentAi",            "AI Document Parsing",   24),
         };
 
         var toInsert = areas.Where(a => !existingIds.Contains(a.Id)).ToList();
@@ -300,6 +302,11 @@ public static class PermissionCatalogSeeder
 
             // Outlook add-in (WO-2026-13 O-1, Q2): Use only — opens the add-in's routes.
             (AreaOutlookAddin, "OutlookAddin", 23, ActionUse, "Use", 9),
+
+            // AI document parsing (WO-2026-14 MM-1, Q4): View, Edit (Edit also covers the
+            // connection test). Admin only by default.
+            (AreaDocumentAi, "DocumentAi", 24, ActionView, "View", 1),
+            (AreaDocumentAi, "DocumentAi", 24, ActionEdit, "Edit", 3),
         };
 
         var toInsert = desiredMappings

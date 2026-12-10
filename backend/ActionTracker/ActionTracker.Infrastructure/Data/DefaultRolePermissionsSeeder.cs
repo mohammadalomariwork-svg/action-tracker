@@ -324,6 +324,14 @@ public static class DefaultRolePermissionsSeeder
         var use     = (PermissionCatalogSeeder.ActionUse,        "Use");
         foreach (var role in OutlookAddinRoles)
             yield return P(role, outlook, use);
+
+        // ══════════════════════════════════════════════════════════════════════
+        // AI document parsing (WO-2026-14 MM-1, Q4) — View and Edit, Admin only.
+        // Importing minutes needs no new permission (Projects.Edit / ActionItems.Create).
+        // ══════════════════════════════════════════════════════════════════════
+        var documentAi = (PermissionCatalogSeeder.AreaDocumentAi, "DocumentAi");
+        yield return P(AppRoles.Admin, documentAi, view);
+        yield return P(AppRoles.Admin, documentAi, edit);
     }
 
     /// <summary>The roles granted <c>OutlookAddin.Use</c> by default: those holding <c>ActionItems.Create</c> in this seeder.</summary>

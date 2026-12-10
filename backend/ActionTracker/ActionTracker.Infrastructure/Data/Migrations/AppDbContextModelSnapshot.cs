@@ -1462,6 +1462,65 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                     b.ToTable("Documents", (string)null);
                 });
 
+            modelBuilder.Entity("ActionTracker.Domain.Entities.DocumentAiConfig", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BaseUrl")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasDefaultValue("");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("EncryptedApiKey")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("ImportsPerUserPerHour")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(10);
+
+                    b.Property<bool>("IsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("MaxWaitMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(30);
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DocumentAiConfigs", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DocumentAiConfigs_ImportsPerUserPerHour", "[ImportsPerUserPerHour] BETWEEN 1 AND 100");
+
+                            t.HasCheckConstraint("CK_DocumentAiConfigs_MaxWaitMinutes", "[MaxWaitMinutes] BETWEEN 5 AND 120");
+
+                            t.HasCheckConstraint("CK_DocumentAiConfigs_SingleRow", "[Id] = '6d0c7a10-0000-4000-8000-000000000001'");
+                        });
+                });
+
             modelBuilder.Entity("ActionTracker.Domain.Entities.EmailLink", b =>
                 {
                     b.Property<Guid>("Id")
