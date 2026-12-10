@@ -107,6 +107,9 @@
   --err:   #EF4444;  --errr:   239, 68, 68;
   --info:  #3B82F6;  --infor:  59, 130, 246;
   --teal:  #0D9488;  --tealr:  13, 148, 136;
+  // WO-2026-13 O-6: a filled red control with white (`--on-fill`) text — the shared confirm dialog's
+  // danger button. White on --err is 3.8:1; on this 4.8:1.
+  --err-fill: #DC2626;
 
   // Text on a light tint of its own tone (dashboard chips, table header
   // rows). A tint lifts a dark card and dims a white one, so the plain
@@ -227,6 +230,7 @@
   --err:   #A91B1B;  --errr:   220, 38, 38;
   --info:  #234ED8;  --infor:  42, 92, 240;
   --teal:  #0F766E;  --tealr:  13, 148, 136;
+  --err-fill: var(--err);   // O-6: white on it 7.4:1 — the light button as it was
 
   // Figures: lowest on any page or drawer, row at rest / hovered, measured in
   // the browser on 2026-12-08 with the values above.

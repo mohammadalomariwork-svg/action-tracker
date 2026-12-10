@@ -117,6 +117,13 @@ class StubOwnerOrgUnitSelectComponent implements ControlValueAccessor {
   choose(v: string | null): void { this.value = v; this.onChange(v); }
 }
 
+/** WO-2026-13 O-6: the "Created from e-mail" line has its own spec; here only what the page hands it. */
+@Component({ selector: 'app-email-origin', standalone: true, template: '' })
+class StubEmailOriginComponent {
+  readonly entityType = input('');
+  readonly entityId = input<string | null | undefined>(null);
+}
+
 const decisionStatsSvc = () => ({ stats: () => of({ success: true, data: F3.stats }) });
 
 const riskStats = (openRisks: number): ProjectRiskStats => ({
@@ -180,7 +187,7 @@ describe('ProjectDetailComponent — Risks view (WO-2026-11 P-5)', () => {
     })
       .overrideComponent(ProjectDetailComponent, {
         set: {
-          imports: [CommonModule, FormsModule, HasPermissionDirective, StubRiskRegisterSectionComponent, StubProjectStatusUpdatesComponent, StubProjectDecisionsComponent],
+          imports: [CommonModule, FormsModule, HasPermissionDirective, StubRiskRegisterSectionComponent, StubProjectStatusUpdatesComponent, StubProjectDecisionsComponent, StubEmailOriginComponent],
           schemas: [NO_ERRORS_SCHEMA],
         },
       })
@@ -257,6 +264,16 @@ describe('ProjectDetailComponent — Risks view (WO-2026-11 P-5)', () => {
     fixture.detectChanges();
     expect(pressed()).toEqual(['pd-view-list']);
     expect(sections().length).toBe(0);
+  });
+
+  it('O-6: hands the "Created from e-mail" line its type and the project id, inside the header card', async () => {
+    await render();
+    const lines = fixture.debugElement.queryAll(d => d.componentInstance instanceof StubEmailOriginComponent);
+    expect(lines.length).toBe(1);
+    const line = lines[0].componentInstance as StubEmailOriginComponent;
+    expect(line.entityType()).toBe('Project');
+    expect(line.entityId()).toBe('P1');
+    expect(lines[0].nativeElement.closest('.wd-merged-header')).not.toBeNull();
   });
 
   it('reloads the stats when the register reports a change, and the button follows', async () => {

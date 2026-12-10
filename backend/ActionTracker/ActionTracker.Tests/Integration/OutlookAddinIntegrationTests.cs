@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using ActionTracker.API.Controllers;
 using ActionTracker.Application.Common;
@@ -182,11 +183,17 @@ public class OutlookAddinIntegrationTests : ProjectPeopleIntegrationTestBase, IC
             .ToList();
     }
 
-    /// <summary>A GET as it is, a POST (O-2's convert routes) with an empty multipart form — the content type they consume.</summary>
+    /// <summary>
+    /// A GET as it is; a POST with the content type it consumes — O-2's convert routes an empty multipart
+    /// form, O-6's links a JSON body.
+    /// </summary>
     private async Task<HttpStatusCode> RouteStatusAsync(HttpMethod method, string route, Session? as_)
     {
         var request = new HttpRequestMessage(method, route);
-        if (method == HttpMethod.Post) request.Content = new MultipartFormDataContent();
+        if (method == HttpMethod.Post)
+            request.Content = route.Contains("/links")
+                ? JsonContent.Create(new { internetMessageId = "x" })
+                : new MultipartFormDataContent();
         if (as_ is not null)
             request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", as_.Token);
         return (await Client.SendAsync(request)).StatusCode;
@@ -198,7 +205,7 @@ public class OutlookAddinIntegrationTests : ProjectPeopleIntegrationTestBase, IC
         var routes = AddinRoutes();
         routes.Should().HaveCount(8,
             "context, three target lists, the milestones of a project target, the links and O-2's two convert routes");
-        routes.Count(r => r.Method == HttpMethod.Post).Should().Be(2);
+        routes.Count(r => r.Method == HttpMethod.Post).Should().Be(3, "the two convert routes and, since O-6, the links");
 
         var n = Guid.NewGuid().ToString("N")[..8];
         var viewer = await SignInAsync($"o1.viewer.{n}", AppRoles.Viewer);
@@ -509,15 +516,16 @@ public class OutlookAddinIntegrationTests : ProjectPeopleIntegrationTestBase, IC
             await db.SaveChangesAsync();
         }
 
+        // O-6 (owner decision 1): the message id travels in the body of a POST, never in the address.
         async Task<string> RawLinks(Session s, string id)
         {
-            var r = await SendAsync(HttpMethod.Get, "/api/outlook-addin/links?internetMessageId=" + Uri.EscapeDataString(id), s);
+            var r = await SendAsync(HttpMethod.Post, "/api/outlook-addin/links", s, new { internetMessageId = id });
             r.StatusCode.Should().Be(HttpStatusCode.OK);
             return await r.Content.ReadAsStringAsync();
         }
         async Task<List<EmailLinkRecordDto>> Links(Session s)
         {
-            var r = await SendAsync(HttpMethod.Get, "/api/outlook-addin/links?internetMessageId=" + Uri.EscapeDataString(messageId), s);
+            var r = await SendAsync(HttpMethod.Post, "/api/outlook-addin/links", s, new { internetMessageId = messageId });
             r.StatusCode.Should().Be(HttpStatusCode.OK);
             return await ReadAsync<List<EmailLinkRecordDto>>(r);
         }
@@ -574,16 +582,22 @@ public class OutlookAddinIntegrationTests : ProjectPeopleIntegrationTestBase, IC
         (readerContext.CanCreateActionItem, readerContext.CanCreateProject, readerContext.CanAddToProject).Should().Be((false, false, false));
 
         // 400s.
-        async Task<string?> BadRequest(string query)
+        async Task<string?> BadRequest(object? body, string query = "")
         {
-            var r = await SendAsync(HttpMethod.Get, "/api/outlook-addin/links" + query, w.Member);
-            r.StatusCode.Should().Be(HttpStatusCode.BadRequest, query);
+            var r = await SendAsync(HttpMethod.Post, "/api/outlook-addin/links" + query, w.Member, body);
+            r.StatusCode.Should().Be(HttpStatusCode.BadRequest, JsonSerializer.Serialize(body) + query);
             return await MessageAsync(r);
         }
-        (await BadRequest("")).Should().Be(OutlookAddinService.MessageIdRequired);
-        (await BadRequest("?internetMessageId=%20")).Should().Be(OutlookAddinService.MessageIdRequired);
-        (await BadRequest("?internetMessageId=" + new string('a', EmailLinkEntityTypes.InternetMessageIdMaxLength + 1)))
+        (await BadRequest(null)).Should().Be(OutlookAddinService.MessageIdRequired);
+        (await BadRequest(new { })).Should().Be(OutlookAddinService.MessageIdRequired);
+        (await BadRequest(new { internetMessageId = " " })).Should().Be(OutlookAddinService.MessageIdRequired);
+        (await BadRequest(new { internetMessageId = new string('a', EmailLinkEntityTypes.InternetMessageIdMaxLength + 1) }))
             .Should().Be(OutlookAddinService.MessageIdTooLong);
+
+        // O-6: the address is never read for the message id — a query value finds nothing, and GET is gone.
+        (await BadRequest(new { }, "?internetMessageId=" + Uri.EscapeDataString(messageId))).Should().Be(OutlookAddinService.MessageIdRequired);
+        (await SendAsync(HttpMethod.Get, "/api/outlook-addin/links?internetMessageId=" + Uri.EscapeDataString(messageId), w.PrivMember))
+            .StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
     }
 
     // ── Other 400s and paging ────────────────────────────────────────────────

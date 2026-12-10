@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using ActionTracker.API.Extensions;
 using ActionTracker.API.Models;
 using ActionTracker.Application.Features.ActionItems;
 using ActionTracker.Application.Features.ActionItems.DTOs;
@@ -16,6 +17,8 @@ using ActionTracker.Application.Features.Tags;
 using ActionTracker.Infrastructure.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 
 namespace ActionTracker.API.Controllers;
@@ -39,6 +42,12 @@ namespace ActionTracker.API.Controllers;
 /// the same validation and the same service, and answers a refusal with the web route's status and
 /// message. The record and its <c>EmailLink</c> are one save; files follow, each through
 /// <c>DocumentService</c>, and a refused file never cancels the record (AM-3: a project takes none).
+/// </para>
+/// <para>
+/// WO-2026-13 O-6: <c>links</c> is a POST with the message id in the body (owner decision 1 — kept out of
+/// addresses and so out of server and proxy logs); the convert routes are rate limited
+/// (<see cref="OutlookAddinRateLimiting"/>: 30 per user per 10 minutes, 429) and each conversion writes
+/// one structured log line without any e-mail content (<see cref="ConversionLogRules"/>).
 /// </para>
 /// </summary>
 [ApiController]
@@ -207,17 +216,21 @@ public class OutlookAddinController : ControllerBase
     /// <summary>
     /// The records created from this e-mail that the caller may see (each through its own query
     /// filters and read permission): type, code, title, status and address; newest first.
+    /// O-6: a read sent as a POST — the body <c>{ "internetMessageId": "…" }</c> carries the e-mail's
+    /// message id, so it never appears in an address (owner decision 1). Writes nothing.
     /// </summary>
-    [HttpGet("links")]
+    [HttpPost("links")]
+    [Consumes("application/json")]
     [ProducesResponseType(typeof(ApiResponse<List<EmailLinkRecordDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> Links([FromQuery] string? internetMessageId, CancellationToken ct)
+    public async Task<IActionResult> Links(
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] EmailLinksQueryDto? query, CancellationToken ct)
     {
         try
         {
             return Ok(ApiResponse<List<EmailLinkRecordDto>>.Ok(
-                await _addin.GetLinksAsync(internetMessageId, await ReadPermissionsAsync(), ct)));
+                await _addin.GetLinksAsync(query?.InternetMessageId, await ReadPermissionsAsync(), ct)));
         }
         catch (ArgumentException ex)
         {
@@ -235,10 +248,11 @@ public class OutlookAddinController : ControllerBase
     /// file parts (any name). The item gets source Email, "&lt;sender&gt;, &lt;received day&gt;" and the
     /// received day; the description is cleaned and cut at its limit; the e-mail's text is kept on the
     /// link. 201 with the item as the web route answers it, the link id and each file attached or
-    /// skipped with the reason.
+    /// skipped with the reason. Rate limited with the project route: 429 after 30 in 10 minutes (O-6).
     /// </summary>
     [HttpPost("action-items")]
     [Authorize(Policy = PermissionPolicies.ActionItemsCreate)]
+    [EnableRateLimiting(OutlookAddinRateLimiting.ConvertPolicy)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxConvertRequestBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = MaxConvertRequestBytes)]
@@ -246,9 +260,10 @@ public class OutlookAddinController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> ConvertToActionItem([FromForm] string? payload, CancellationToken ct)
     {
-        if (ReadPayload<ActionItemCreateDto>(payload, out var dto, out var email) is { } refused)
+        if (ReadPayload<ActionItemCreateDto>(payload, out var dto, out var email, out var client) is { } refused)
             return refused;
 
         var (description, descriptionCut) = _conversion.PrepareDescription(dto!.Description, EmailLinkEntityTypes.ActionItem);
@@ -281,7 +296,7 @@ public class OutlookAddinController : ControllerBase
             return StatusCode(StatusCodes.Status503ServiceUnavailable, ApiResponse<EmailActionItemResultDto>.Fail(ex.Message));
         }
 
-        _logger.LogInformation("ActionItem {ActionId} created from an e-mail", result.ActionItem.ActionId);
+        LogConversion(EmailLinkEntityTypes.ActionItem, result.ActionItem.Id, result.Files, client);
         return CreatedAtRoute(
             nameof(ActionItemsController.GetById),
             new { id = result.ActionItem.Id },
@@ -293,19 +308,21 @@ public class OutlookAddinController : ControllerBase
     /// create body (<c>POST /api/projects</c>) with the same <c>email</c> block. The description is
     /// cleaned and cut at its limit; the e-mail's text is kept on the link; the project-created
     /// notifications go out as on the web route. A project takes no files (AM-3): any file part is
-    /// reported skipped with the upload route's reason.
+    /// reported skipped with the upload route's reason. Rate limited with the action-item route (O-6).
     /// </summary>
     [HttpPost("projects")]
     [Authorize(Policy = PermissionPolicies.ProjectsCreate)]
+    [EnableRateLimiting(OutlookAddinRateLimiting.ConvertPolicy)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxConvertRequestBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = MaxConvertRequestBytes)]
     [ProducesResponseType(typeof(ApiResponse<EmailProjectResultDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> ConvertToProject([FromForm] string? payload, CancellationToken ct)
     {
-        if (ReadPayload<ProjectCreateDto>(payload, out var dto, out var email) is { } refused)
+        if (ReadPayload<ProjectCreateDto>(payload, out var dto, out var email, out var client) is { } refused)
             return refused;
 
         var (description, descriptionCut) = _conversion.PrepareDescription(dto!.Description, EmailLinkEntityTypes.Project);
@@ -317,7 +334,7 @@ public class OutlookAddinController : ControllerBase
         {
             var result = await _conversion.CreateProjectAsync(
                 dto, email!, descriptionCut, Request.Form.Files.ToList(), await DocumentCallerAsync(), ct);
-            _logger.LogInformation("Project {ProjectCode} created from an e-mail", result.Project.ProjectCode);
+            LogConversion(EmailLinkEntityTypes.Project, result.Project.Id, result.Files, client);
             return Created($"/api/projects/{result.Project.Id}", ApiResponse<EmailProjectResultDto>.Ok(result));
         }
         // The web route's own answer (ProjectsController.Create).
@@ -328,14 +345,28 @@ public class OutlookAddinController : ControllerBase
     }
 
     /// <summary>
-    /// Reads the payload into the web route's create DTO and the <c>email</c> block (unknown fields are
-    /// ignored, as on the web route); null when both are usable, else the 400 to answer.
+    /// O-6: the one log line of a conversion — the six values of <see cref="ConversionLogRules.Template"/>
+    /// and nothing of the e-mail (no subject, text, address, message id or file name).
     /// </summary>
-    private IActionResult? ReadPayload<T>(string? payload, out T? dto, out EmailConversionRules.EmailOrigin? email)
+    private void LogConversion(string entityType, Guid entityId, IEnumerable<ConvertedFileDto> files, string? client)
+    {
+        var (attached, skipped) = ConversionLogRules.Files(files);
+        _logger.LogInformation(ConversionLogRules.Template,
+            CurrentUserId, entityType, entityId, attached, skipped, ConversionLogRules.Client(client));
+    }
+
+    /// <summary>
+    /// Reads the payload into the web route's create DTO, the <c>email</c> block and the pane's
+    /// <c>client</c> (the Office platform, for the log line only; unknown fields are ignored, as on the
+    /// web route); null when both are usable, else the 400 to answer.
+    /// </summary>
+    private IActionResult? ReadPayload<T>(
+        string? payload, out T? dto, out EmailConversionRules.EmailOrigin? email, out string? client)
         where T : class
     {
         dto = null;
         email = null;
+        client = null;
         if (string.IsNullOrWhiteSpace(payload))
             return BadRequest(ApiResponse<object>.Fail(PayloadRequired));
 
@@ -353,6 +384,7 @@ public class OutlookAddinController : ControllerBase
         }
         if (dto is null)
             return BadRequest(ApiResponse<object>.Fail(PayloadRequired));
+        client = envelope?.Client;
 
         try
         {
@@ -375,5 +407,8 @@ public class OutlookAddinController : ControllerBase
     private sealed class EmailEnvelope
     {
         public EmailMessageDto? Email { get; set; }
+
+        /// <summary>O-6: the Office platform the pane runs in (<c>Office.context.diagnostics.platform</c>), for the log line.</summary>
+        public string? Client { get; set; }
     }
 }

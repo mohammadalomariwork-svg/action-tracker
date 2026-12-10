@@ -1,0 +1,49 @@
+{
+  "itemId": "d1000000-0000-4000-8000-000000000001",
+  "projectId": "d2000000-0000-4000-8000-000000000001",
+  "emailLinksItem": {
+    "success": true,
+    "data": [
+      {
+        "id": "e6000000-0000-4000-8000-000000000001",
+        "entityType": "ActionItem",
+        "entityId": "d1000000-0000-4000-8000-000000000001",
+        "subject": "RE: Library wing refit \u003Cphase 2\u003E",
+        "senderName": "Sara Facilities",
+        "senderEmail": "sara.facilities@ku-sample.invalid",
+        "receivedAt": "2026-12-08T06:15:00.000Z",
+        "bodyText": "Dear team,\n\nPlease \u003Cb\u003Ereview\u003C/b\u003E the floor plan by Thursday.\n\u003Cscript\u003Ealert(1)\u003C/script\u003E\n\nRegards,\nSara",
+        "createdByUserId": "u-pane",
+        "createdByName": "Mariam Pane",
+        "createdAt": "2026-12-09T10:30:00.000Z"
+      }
+    ]
+  },
+  "emailLinksProject": {
+    "success": true,
+    "data": [
+      {
+        "id": "e6000000-0000-4000-8000-000000000002",
+        "entityType": "Project",
+        "entityId": "d2000000-0000-4000-8000-000000000001",
+        "subject": "Committee minutes",
+        "senderEmail": "omar.planning@ku-sample.invalid",
+        "createdByUserId": "u-omar",
+        "createdByName": "Omar Planning",
+        "createdAt": "2026-12-09T11:45:00.000Z"
+      }
+    ]
+  },
+  "emailLinksNone": {
+    "success": true,
+    "data": []
+  },
+  "notFound": {
+    "success": false,
+    "message": "The record was not found."
+  },
+  "tooMany": {
+    "success": false,
+    "message": "Too many records created from Outlook: at most 30 in 10 minutes. Wait a few minutes, then try again."
+  }
+}

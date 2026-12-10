@@ -17,11 +17,15 @@ import {
   WorkspaceTarget,
   WorkspaceTargetFor,
 } from '../models/outlook-addin.models';
+import { OfficeHostService } from './office-host.service';
 
 /** Where an action item would go: a workspace (standalone) or a project. */
 export type AssigneePlace = { workspaceId: string } | { projectId: string };
 
-/** The web app's create body with the e-mail beside its fields — the `payload` part of a conversion (O-2). */
+/**
+ * The web app's create body with the e-mail beside its fields — the `payload` part of a conversion (O-2). Since O-6
+ * the service adds `client`, the Office platform, for the server's log line ({@link OfficeHostService.platform}).
+ */
 export type ActionItemConversion = ActionItemCreate & { email: EmailMessagePayload };
 export type ProjectConversion = ProjectCreate & { email: EmailMessagePayload };
 
@@ -29,6 +33,7 @@ export type ProjectConversion = ProjectCreate & { email: EmailMessagePayload };
 @Injectable({ providedIn: 'root' })
 export class OutlookAddinApiService {
   private readonly http = inject(HttpClient);
+  private readonly host = inject(OfficeHostService);
   private readonly baseUrl = `${environment.apiUrl}/outlook-addin`;
 
   /** Who is signed in, which of the three paths the pane may offer, and the upload rules. 403 without the permission. */
@@ -38,12 +43,12 @@ export class OutlookAddinApiService {
 
   /**
    * O-4: the records created from this e-mail that the caller may see, newest first. The message id is the only part
-   * of the e-mail the pane sends before Create.
+   * of the e-mail the pane sends before Create — since O-6 (owner decision 1) in the request body of a POST, never in
+   * the address, so it stays out of the server's and any proxy's request logs.
    */
   links(internetMessageId: string): Observable<EmailLinkRecord[]> {
-    const params = new HttpParams().set('internetMessageId', internetMessageId);
     return this.http
-      .get<ApiResponse<EmailLinkRecord[]>>(`${this.baseUrl}/links`, { params })
+      .post<ApiResponse<EmailLinkRecord[]>>(`${this.baseUrl}/links`, { internetMessageId })
       .pipe(map(res => res.data ?? []));
   }
 
@@ -88,15 +93,21 @@ export class OutlookAddinApiService {
   /** O-5: creates an action item from the e-mail — the web create body + `email` as the part `payload`, the ticked files. */
   convertActionItem(payload: ActionItemConversion, files: readonly File[]): Observable<EmailActionItemResult> {
     return this.http
-      .post<ApiResponse<EmailActionItemResult>>(`${this.baseUrl}/action-items`, conversionForm(payload, files))
+      .post<ApiResponse<EmailActionItemResult>>(`${this.baseUrl}/action-items`, conversionForm(this.withClient(payload), files))
       .pipe(map(res => res.data));
   }
 
   /** O-5: creates a Draft project from the e-mail. A project takes no files (AM-3), so none are sent. */
   convertProject(payload: ProjectConversion): Observable<EmailProjectResult> {
     return this.http
-      .post<ApiResponse<EmailProjectResult>>(`${this.baseUrl}/projects`, conversionForm(payload, []))
+      .post<ApiResponse<EmailProjectResult>>(`${this.baseUrl}/projects`, conversionForm(this.withClient(payload), []))
       .pipe(map(res => res.data));
+  }
+
+  /** O-6: the payload with `client` = the Office platform, when Office reported one. */
+  private withClient<T extends object>(payload: T): T & { client?: string } {
+    const client = this.host.platform();
+    return client ? { ...payload, client } : payload;
   }
 }
 

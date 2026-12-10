@@ -1,8 +1,12 @@
 # KUmmand Center — Outlook add-in: sign-in, framing and deployment
 
-> WO-2026-13 O-3 (task-pane shell, manifest, sign-in), O-4 (reading the e-mail). Last updated: 2026-12-09.
-> Written for the owner and Digital Services IT. Nothing in this file has been done on Entra ID or IIS by the
-> developers: each step names who does it.
+> WO-2026-13 O-3 (task-pane shell, manifest, sign-in), O-4 (reading the e-mail), O-6 (production roll-out, pilot,
+> versioning, roll-back, operations). Last updated: 2026-12-10.
+> Written for the owner, Digital Services IT and the Microsoft 365 administrator. Nothing in this file has been done
+> on Entra ID, IIS or the Microsoft 365 admin center by the developers: each step names who does it.
+>
+> **Order for the first production roll-out:** section 6.1 (before the upload) → 6.2 (the manifest) → 6.3 (upload to
+> the pilot group) → 6.4 (pilot checks) → 6.5 (widening). Sections 6.6 and 6.7 are for later versions and for undoing.
 
 ## 1. What is installed
 
@@ -136,9 +140,113 @@ e-mails (a picker above the pane; each choice acts like selecting another e-mail
 account. The tab remembers it; `?mock=0` ends it. A production build ignores it, and inside Outlook the real e-mail is
 always read.
 
-## 6. Production (O-6)
+## 6. Production roll-out (O-6)
 
-The production manifest points at `https://apps.ku.ac.ae/actiontracker`. It is uploaded by a Microsoft 365
-administrator (Integrated apps → Upload custom apps → Office Add-in → the manifest file) to the pilot users — part of
-O-6. Before that: the production registration's two addresses (section 3) and a deployment of the web app with the
-`web.config` above (section 4).
+### 6.1 Before the upload — the owner and IT
+
+| # | Step | Who | Done when |
+|---|---|---|---|
+| 1 | Deploy the API and the web app **together** from the same commit (O-6 or later). Since O-6 the pane asks for an e-mail's records with `POST /api/outlook-addin/links` (the message id in the body, no longer in the address): an O-5 pane against an O-6 API, or the other way round, cannot list "Already in KUmmand Center" | Owner / IT | The web app's footer build and the API's build are the same commit |
+| 2 | Database: migrations `Add_EmailLinks` and `Add_EmailLinkBodyText` applied (ActionsCenter: both applied on 9 December 2026). O-6 has no migration | Owner | `__EFMigrationsHistory` lists both |
+| 3 | The production registration's two redirect addresses (section 3) | IT (Entra ID) | Both listed under *Single-page application* |
+| 4 | The `web.config` with the three outbound rules (section 4), and the two `curl` checks of section 4 | IT (IIS) | The first `curl` shows `frame-ancestors`, the second `X-Frame-Options: SAMEORIGIN` |
+| 5 | Who may use it: `OutlookAddin.Use` is held by every role that may create action items (the WO-2026-13 Q2 default — all 1,690 active users on 9 December). The Microsoft 365 assignment (6.3) decides who **sees** the button; the permission decides who may **use** it. To keep the pilot strictly to the pilot group, either leave the permission as it is (people outside the group have no button) or remove it from roles and grant it to the pilot users only: **Role Permissions** (`/admin/permissions/roles`) — the row **OutlookAddin**, the switch in the column **Use**, per role; **User Permission Overrides** (`/admin/permissions/users`) — search the person → new override: Area **OutlookAddin**, Action **Use**, Type **Granted** (or **Revoked** to keep one person out) | Owner | Decided |
+| 6 | A pilot group: a Microsoft 365 group or a mail-enabled security group, e.g. "KUmmand Center Outlook pilot", with the pilot users (suggested: 5–15 people across Outlook on the web, new Outlook, classic Outlook and Outlook for Mac). Microsoft recommends assigning add-ins to groups: people added to the group later get the add-in, people removed lose it | Owner / IT | The group exists |
+
+### 6.2 The production manifest — the developers or the owner
+
+1. In `frontend/outlook-addin-manifest/generate.mjs`, `VERSION` is the manifest's version (four numbers, today
+   `1.0.0.0`). For the **first** upload leave it. For every later upload raise it (section 6.6).
+2. `node generate.mjs` writes `manifest.production.xml` (id `b5deba01-cca7-4a44-96a0-a08dfa9d9cd5`, name "KUmmand
+   Center", pages under `https://apps.ku.ac.ae/actiontracker`). `node generate.mjs --check` must print nothing and exit
+   0 — the committed file is then exactly what the template gives.
+3. Optional: `npx office-addin-manifest validate manifest.production.xml` (here with `NODE_OPTIONS=--use-system-ca`) —
+   0 errors, 0 warnings on 9 December 2026.
+4. Hand the file `manifest.production.xml` to the Microsoft 365 administrator. Never upload `manifest.localhost.xml`
+   to the tenant: it points at `https://localhost:4200`.
+
+### 6.3 Upload to the pilot group — the Microsoft 365 administrator
+
+Needs an administrator who may deploy add-ins (Microsoft: Exchange admins can assign add-ins; Global admins can too).
+Microsoft's page: *Deploy Office Add-ins in the Microsoft 365 admin center*
+(`learn.microsoft.com/microsoft-365/admin/manage/manage-deployment-of-add-ins`). The admin center's labels change
+from time to time; the steps below follow that page as read on 10 December 2026.
+
+1. Sign in to the **Microsoft 365 admin center** → **Show all** → **Settings** → **Integrated apps**.
+2. **Upload custom apps**. If asked for an app type, choose **Office Add-in** (not *Teams app*: this add-in has an
+   add-in-only XML manifest). Microsoft also offers the older route **Add-ins** (link near the top of Integrated apps)
+   → **Deploy Add-in** → **Next** → the custom / line-of-business option; either works for an XML manifest.
+3. Choose **upload the manifest file from this device**, pick `manifest.production.xml`, **Upload**. The admin center
+   shows the add-in's name "KUmmand Center" and the permission it asks for: *read the item* (`ReadItem`).
+4. Users: **Specific users/groups** → search for the pilot group → add it. (Not *Everyone*; *Just me* only for a
+   first look by the administrator.)
+5. Accept the permission request and **Deploy** / **Finish deployment**. A green check means it is deployed.
+6. Tell the pilot users that **it can take 24 to 72 hours** for the button to appear (Microsoft's figure), and that
+   they may need to close and reopen Outlook. In Outlook on the web and new Outlook it is under **Apps** on a read
+   e-mail; in classic Outlook on the ribbon of a read e-mail. They can pin the pane (the pin icon in the pane's title
+   bar).
+7. Give the pilot users `Docs/Outlook-Addin-User-Guide.md` (one page).
+
+### 6.4 Pilot checks — the owner with the pilot users
+
+Use `Docs/Outlook-Addin-Test-Record.md`: each case per client (sign-in paths, the three conversions, pinned pane,
+protected message, shared / delegated mailbox) is marked passed, failed or not supported, with the reason, on the
+day it is run. Errors the pilot users see in the pane are shown with the server's reason; an "Open this from Outlook"
+page or an empty pane is a framing problem (section 4, fall-back).
+
+### 6.5 Widening
+
+Integrated apps → **KUmmand Center** → **Users** → under *Assigned users* add groups (or **Everyone**) → **Update**.
+The same 24–72 hours apply. Nothing changes on the server.
+
+### 6.6 Versions — what needs a new upload
+
+| Change | New upload? |
+|---|---|
+| The pane's screens, rules, texts (anything under the web app's `/outlook-addin`), the API | **No.** The pane is a page of the web app: deploying the web app and the API (together — 6.1 step 1) updates every user at the next pane opening |
+| The manifest: button label, icons, permission, host address, requirement sets, a new surface | **Yes.** Raise `VERSION` in `generate.mjs` (e.g. `1.0.0.0` → `1.0.1.0`; never lower, never reuse), `node generate.mjs`, commit the two manifests, then Integrated apps → **KUmmand Center** → **Update** (bottom right of the properties pane) → upload the new file. Microsoft: users get it the next time they start Outlook |
+
+Record each upload: date, `VERSION`, the commit of the manifest, who uploaded it.
+
+### 6.7 Roll-back
+
+Pick the smallest step that removes the problem:
+
+| Problem | Step | Effect |
+|---|---|---|
+| A fault in the pane or the API | Redeploy the previous web app **and** API (the same earlier commit for both — 6.1 step 1) | Every user, at the next pane opening; no Microsoft 365 change |
+| Stop all use at once, keep the add-in installed | **Role Permissions**: switch off **OutlookAddin → Use** for every role (for one person: a **User Permission Overrides** entry with Type **Revoked**) | At the next request: every add-in route answers 403 and the pane shows "You do not have access to the Outlook add-in"; the web app is unaffected |
+| A faulty manifest upload | Take the previous manifest file from git, raise `VERSION` above the faulty one (Microsoft 365 does not accept a lower one) and **Update** as in 6.6 | At the next Outlook start |
+| Take the add-in away from people | Integrated apps → **KUmmand Center** → **Users** → remove the groups → **Update**; or remove the add-in: **Overview** → **Remove app** → confirm | The button goes away within Microsoft's propagation time (24–72 hours); use the permission step above meanwhile |
+
+Nothing is deleted on the server by any of these: records created from e-mails and their `EmailLinks` rows stay, and
+the "Created from e-mail" line keeps showing on their pages. No database roll-back is needed (O-6 has no migration).
+
+## 7. Operating it — for IT and the owner
+
+**Rate limit (owner decision, O-6).** The two convert routes (`POST /api/outlook-addin/action-items` and
+`/projects`) accept **30 requests per user in any 10 minutes, the two routes together** (ASP.NET Core's built-in
+sliding-window limiter, ten one-minute segments). The 31st answers **429** with `Retry-After` and "Too many records
+created from Outlook: at most 30 in 10 minutes. Wait a few minutes, then try again." — the pane shows that text on the
+form and keeps what was typed. Reads (context, targets, links) are not limited; requests refused for a missing
+permission are not counted. The count is kept in the memory of the API process: an application-pool recycle starts it
+again, and if the API ever runs on more than one server each counts its own.
+
+**Log line (O-6).** Each conversion writes one Information line through the API's Serilog configuration:
+
+```
+Outlook add-in conversion: user {UserId} created {EntityType} {EntityId}; files attached {FilesAttached}, skipped {FilesSkipped}; client {Client}
+```
+
+`Client` is the Office platform the pane reports (`PC`, `OfficeOnline`, `Mac`, `Universal`, `iOS`, `Android`), else
+`unknown`. **No subject, body, address or file name is ever logged**, and a refused conversion writes no such line.
+A request refused by the rate limit writes one Warning line with the user id only.
+
+**What reaches the server before Create.** The e-mail's message id (in the body of `POST …/links`) and the addresses of
+its sender and recipients (for the assignee suggestions, `GET …/targets/assignees?emails=`, at most 50). Everything
+else of the e-mail — subject, text, the ticked files — is sent only when the user presses Create.
+
+**What is kept.** An action item or project created from an e-mail keeps one `EmailLinks` row: subject, sender name and
+address, received time, the e-mail's plain text (up to 100,000 characters), who created it and when. It is shown on
+the record's page ("Created from e-mail — sender, date" and "Show the e-mail text") to anyone who can see the record,
+and to nobody else.

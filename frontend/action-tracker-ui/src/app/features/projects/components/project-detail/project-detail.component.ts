@@ -85,6 +85,7 @@ import { ProjectGanttComponent } from '../project-gantt/project-gantt.component'
 import { ProjectStatusUpdatesComponent } from '../project-status-updates/project-status-updates.component';
 import { ProjectDecisionsComponent } from '../project-decisions/project-decisions.component';
 import { ProjectDependenciesComponent } from '../project-dependencies/project-dependencies.component';
+import { EmailOriginComponent } from '../../../../shared/components/email-origin/email-origin.component';
 import { ProjectDecisionService } from '../../../../services/project-decision.service';
 import { ProjectDecisionStats } from '../../../../models/project-decision.model';
 import { ProjectStatusUpdateState } from '../../../../models/project-status-update.model';
@@ -99,7 +100,7 @@ import {
   standalone: true,
   imports: [
     CommonModule, RouterLink, FormsModule,
-    CommentsSectionComponent, DocumentsSectionComponent,
+    CommentsSectionComponent, DocumentsSectionComponent, EmailOriginComponent,
     MilestoneSectionComponent, RiskRegisterSectionComponent, BreadcrumbComponent, HasPermissionDirective,
     WorkingDayHintComponent, WorkingDaysComponent, ProjectClassificationSelectComponent, OwnerOrgUnitSelectComponent,
     ProjectPeoplePanelComponent, ProjectPeopleFieldsComponent, ProjectDateConflictsComponent,

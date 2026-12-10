@@ -27,6 +27,8 @@ export enum PermissionArea {
   EmailTemplates        = 13,
   Notifications         = 14,
   StrategicPlans        = 15,
+  /** WO-2026-13 O-6: the Outlook add-in (`OutlookAddin.Use`), so it can be granted or withheld per user too. */
+  OutlookAddin          = 16,
 }
 
 export const PERMISSION_AREA_LABELS: Record<PermissionArea, string> = {
@@ -46,6 +48,7 @@ export const PERMISSION_AREA_LABELS: Record<PermissionArea, string> = {
   [PermissionArea.EmailTemplates]:        'EmailTemplates',
   [PermissionArea.Notifications]:         'Notifications',
   [PermissionArea.StrategicPlans]:        'StrategicPlans',
+  [PermissionArea.OutlookAddin]:          'OutlookAddin',
 };
 
 // ── Permission Actions ───────────────────────────────────────────────────────
@@ -59,6 +62,8 @@ export enum PermissionAction {
   Export  = 5,
   Assign  = 6,
   AssignHead = 7,
+  /** WO-2026-13 O-1: the one action of the OutlookAddin area. */
+  Use        = 8,
 }
 
 export const PERMISSION_ACTION_LABELS: Record<PermissionAction, string> = {
@@ -70,6 +75,7 @@ export const PERMISSION_ACTION_LABELS: Record<PermissionAction, string> = {
   [PermissionAction.Export]:  'Export',
   [PermissionAction.Assign]:  'Assign',
   [PermissionAction.AssignHead]: 'AssignHead',
+  [PermissionAction.Use]:     'Use',
 };
 
 // ── Org Unit Scope ───────────────────────────────────────────────────────────

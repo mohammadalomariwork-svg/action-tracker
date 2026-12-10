@@ -76,6 +76,13 @@ export class OfficeHostService {
   /** Where the pane runs; null until {@link ready} has finished. */
   readonly state = signal<OfficeHostState | null>(null);
 
+  /**
+   * O-6: the Office platform `Office.onReady` reports (`PC`, `OfficeOnline`, `Mac`, `Universal`, `iOS`, `Android`), or
+   * null outside Office. Sent with a conversion as `client` for the server's log line — the server keeps only a value
+   * it knows (`ConversionLogRules.Client`).
+   */
+  readonly platform = signal<string | null>(null);
+
   /** Loads Office.js once and resolves with where the pane runs. Never rejects. */
   ready(): Promise<OfficeHostState> {
     return (this.loading ??= this.load());
@@ -187,6 +194,7 @@ export class OfficeHostService {
       if (!office) throw new Error('Office.js is missing.');
       const info = await withTimeout(office.onReady(), OFFICE_READY_TIMEOUT_MS);
       state = info?.host === 'Outlook' ? 'outlook' : info?.host ? 'other-host' : 'outside';
+      this.platform.set(info?.host && typeof info.platform === 'string' && info.platform ? info.platform : null);
     } catch {
       state = 'unavailable';
     }

@@ -59,6 +59,16 @@ public class RecordFileRulesDto
 }
 
 /// <summary>
+/// WO-2026-13 O-6 (owner decision 1): the body of <c>POST /api/outlook-addin/links</c>. The e-mail's
+/// message id travels in the body, never in an address, so it is kept out of server and proxy logs.
+/// </summary>
+public class EmailLinksQueryDto
+{
+    /// <summary>The e-mail's <c>Message-ID</c> header; required, at most 500 characters.</summary>
+    public string? InternetMessageId { get; set; }
+}
+
+/// <summary>
 /// A record created from the e-mail that the caller may see: its type (<c>ActionItem</c> /
 /// <c>Project</c>), code, title, status (the API's camelCase name and its label) and its address
 /// in the web app.

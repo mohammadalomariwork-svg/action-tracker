@@ -18,7 +18,7 @@ import { o4 } from '../testing/o4-fixtures';
 import { o5 } from '../testing/o5-fixtures';
 import { AddinConvertComponent } from './addin-convert.component';
 
-const LINKS = route('GET', '/outlook-addin/links');
+const LINKS = route('POST', '/outlook-addin/links');
 const CONVERT_ITEM = route('POST', '/outlook-addin/action-items');
 
 async function setup(kind: ConvertKind = 'action-item') {

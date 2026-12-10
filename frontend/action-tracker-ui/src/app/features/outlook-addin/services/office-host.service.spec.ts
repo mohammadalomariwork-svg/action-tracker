@@ -48,6 +48,23 @@ describe('OfficeHostService (WO-2026-13 O-3)', () => {
     expect(service.state()).toBe('outlook');
   });
 
+  it('O-6: keeps the platform Office reports, and none outside Office', async () => {
+    const service = setup(fakeOffice({ platform: 'PC' }).office);
+    expect(service.platform()).withContext('before Office is ready').toBeNull();
+    await service.ready();
+    expect(service.platform()).toBe('PC');
+    TestBed.resetTestingModule();
+    delete win.Office;
+    const outside = setup(fakeOffice({ host: null, platform: 'OfficeOnline' }).office);
+    await outside.ready();
+    expect(outside.platform()).withContext('a plain browser tab').toBeNull();
+    TestBed.resetTestingModule();
+    delete win.Office;
+    const none = setup(fakeOffice({ platform: null }).office);
+    await none.ready();
+    expect(none.platform()).toBeNull();
+  });
+
   it('reports a plain browser tab as "outside" and another Office application as "other-host"', async () => {
     expect(await setup(fakeOffice({ host: null }).office).ready()).toBe('outside');
     TestBed.resetTestingModule();

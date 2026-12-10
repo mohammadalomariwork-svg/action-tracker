@@ -27,6 +27,7 @@ const APPLICABLE_ACTIONS = new Map<PermissionArea, Set<PermissionAction>>([
   [PermissionArea.OrgChart,              new Set([PermissionAction.View, PermissionAction.Create, PermissionAction.Edit, PermissionAction.Delete])],
   [PermissionArea.UserManagement,        new Set([PermissionAction.View, PermissionAction.Create, PermissionAction.Edit, PermissionAction.Delete])],
   [PermissionArea.PermissionsManagement, new Set([PermissionAction.View, PermissionAction.Create, PermissionAction.Edit, PermissionAction.Delete])],
+  [PermissionArea.OutlookAddin,          new Set([PermissionAction.Use])],
 ]);
 
 @Component({

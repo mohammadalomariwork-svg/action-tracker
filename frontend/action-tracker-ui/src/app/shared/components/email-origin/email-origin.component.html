@@ -1,0 +1,27 @@
+@for (link of links(); track link.id) {
+  <div class="eo" [attr.data-entity-type]="link.entityType">
+    <div class="eo__line">
+      <span class="eo__summary"><i class="bi bi-envelope" aria-hidden="true"></i>Created from e-mail — {{ sender(link) }}, {{ (link.receivedAt ?? link.createdAt) | date:'mediumDate' }}</span>
+      <button type="button" class="eo__toggle" [attr.aria-expanded]="isOpen(link)" [attr.aria-controls]="textId(link)"
+              (click)="toggle(link)">
+        <i class="bi" [class.bi-chevron-down]="!isOpen(link)" [class.bi-chevron-up]="isOpen(link)" aria-hidden="true"></i>
+        {{ isOpen(link) ? 'Hide the e-mail text' : 'Show the e-mail text' }}
+      </button>
+    </div>
+    @if (isOpen(link)) {
+      <div class="eo__mail" [id]="textId(link)">
+        <dl class="eo__meta">
+          <div><dt>Subject</dt><dd>{{ link.subject?.trim() || '(no subject)' }}</dd></div>
+          <div><dt>From</dt><dd>{{ from(link) }}</dd></div>
+          <div><dt>Received</dt><dd>{{ link.receivedAt ? (link.receivedAt | date:'MMM d, y, h:mm a') : 'Not known' }}</dd></div>
+          <div><dt>Added by</dt><dd>{{ link.createdByName || 'Not known' }}, {{ link.createdAt | date:'MMM d, y, h:mm a' }}</dd></div>
+        </dl>
+        @if (link.bodyText) {
+          <div class="eo__text" tabindex="0" role="region" aria-label="The e-mail's text">{{ link.bodyText }}</div>
+        } @else {
+          <p class="eo__no-text">No text was kept for this e-mail.</p>
+        }
+      </div>
+    }
+  </div>
+}

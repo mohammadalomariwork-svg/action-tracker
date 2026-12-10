@@ -285,6 +285,9 @@ try
     builder.Services.AddSignalR();
     builder.Services.AddSwaggerWithJwt();
 
+    // WO-2026-13 O-6: the Outlook add-in's convert routes — 30 per user per 10 minutes (Q11).
+    builder.Services.AddOutlookAddinRateLimiting();
+
     // -----------------------------------------------------------------------
     // Controllers — JSON: camelCase + string enums
     // -----------------------------------------------------------------------
@@ -331,7 +334,9 @@ try
     //   4. CORS            — must come before auth so preflight requests pass
     //   5. Authentication  — must come before Authorization
     //   6. Authorization
-    //   7. Swagger / Controllers
+    //   7. Rate limiter    — after Authorization, so only signed-in, permitted
+    //                        requests count (WO-2026-13 O-6: the add-in's convert routes)
+    //   8. Swagger / Controllers
     // -----------------------------------------------------------------------
     app.UseMiddleware<RequestLoggingMiddleware>();
     app.UseMiddleware<ExceptionMiddleware>();
@@ -347,6 +352,7 @@ try
     app.UseAuthentication();
     app.UseAuthorization();
     app.UsePermissionEnforcement();
+    app.UseRateLimiter();
 
     app.UseSwagger();
     app.UseSwaggerUI(options =>

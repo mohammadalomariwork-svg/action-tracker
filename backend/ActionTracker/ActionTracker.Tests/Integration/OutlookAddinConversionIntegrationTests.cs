@@ -606,8 +606,7 @@ public class OutlookAddinConversionIntegrationTests : ProjectPeopleIntegrationTe
         second.StatusCode.Should().Be(HttpStatusCode.Created);
 
         (await LinksOfMessageAsync(messageId)).Should().HaveCount(2);
-        var listed = await SendAsync(HttpMethod.Get,
-            "/api/outlook-addin/links?internetMessageId=" + Uri.EscapeDataString(messageId), w.WsAdmin);
+        var listed = await SendAsync(HttpMethod.Post, "/api/outlook-addin/links", w.WsAdmin, new { internetMessageId = messageId });
         listed.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ReadAsync<List<EmailLinkRecordDto>>(listed)).Select(r => r.EntityType)
             .Should().BeEquivalentTo([EmailLinkEntityTypes.ActionItem, EmailLinkEntityTypes.Project]);

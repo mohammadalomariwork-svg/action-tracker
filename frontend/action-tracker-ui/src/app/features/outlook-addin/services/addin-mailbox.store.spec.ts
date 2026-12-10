@@ -59,10 +59,11 @@ describe('AddinMailboxStore (WO-2026-13 O-4)', () => {
     settle();
     expect(store.email()?.internetMessageId).toBe(STANDARD_ID);
     const req = http.expectOne(r => r.url === LINKS);
-    expect(req.request.method).toBe('GET');
-    expect(req.request.params.keys()).toEqual(['internetMessageId']);
-    expect(req.request.params.get('internetMessageId')).toBe(STANDARD_ID);
-    expect(req.request.body).toBeNull();
+    // O-6 (owner decision 1): a POST with the message id in the body — nothing of the e-mail in the address.
+    expect(req.request.method).toBe('POST');
+    expect(req.request.params.keys()).toEqual([]);
+    expect(req.request.urlWithParams).toBe(LINKS);
+    expect(req.request.body).toEqual({ internetMessageId: STANDARD_ID });
     req.flush(o4().linksSome);
     expect(store.links()).toEqual({ kind: 'ready', records: o4().linksSome.data });
 
@@ -98,7 +99,7 @@ describe('AddinMailboxStore (WO-2026-13 O-4)', () => {
     expect(store.email()?.internetMessageId).toBe(SECOND_ID);
     expect(store.announcement()).toBe('Now showing the e-mail “Committee minutes — follow-up items”.');
     const second = http.expectOne(r => r.url === LINKS);
-    expect(second.request.params.get('internetMessageId')).toBe(SECOND_ID);
+    expect(second.request.body).toEqual({ internetMessageId: SECOND_ID });
     second.flush(o4().linksNone);
     expect(store.links()).toEqual({ kind: 'ready', records: [] });
   }));
@@ -116,7 +117,7 @@ describe('AddinMailboxStore (WO-2026-13 O-4)', () => {
     tick(50);
     flushMicrotasks();
     expect(store.email()?.internetMessageId).toBe(SECOND_ID);
-    http.expectOne(r => r.url === LINKS && r.params.get('internetMessageId') === SECOND_ID).flush(o4().linksNone);
+    http.expectOne(r => r.url === LINKS && (r.body as { internetMessageId?: string } | null)?.internetMessageId === SECOND_ID).flush(o4().linksNone);
   }));
 
   it('an untouched form is discarded: the pane goes home quietly and reads the new e-mail there', fakeAsync(() => {

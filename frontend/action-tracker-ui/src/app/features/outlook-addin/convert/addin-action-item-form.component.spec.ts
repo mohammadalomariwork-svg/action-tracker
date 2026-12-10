@@ -24,7 +24,7 @@ const DESIGN = o5().milestones.data.milestones.find(m => !m.isGeneral)!;
 const BASE = o3().contextAll.data.webAppBaseUrl;
 const REMEMBER_KEY = (kind: string) => `ku-addin-workspace:${kind}:u-pane`;
 
-const LINKS = route('GET', '/outlook-addin/links');
+const LINKS = route('POST', '/outlook-addin/links');
 const CONVERT = route('POST', '/outlook-addin/action-items');
 const ASSIGNEES = route('GET', '/outlook-addin/targets/assignees');
 
@@ -233,7 +233,8 @@ describe('AddinActionItemFormComponent — Create action item (WO-2026-13 O-5)',
     await create(f, backend);
 
     const [links] = backend.sent(LINKS, from);
-    expect(links.params.get('internetMessageId')).toBe(email.internetMessageId);
+    expect(links.body).withContext('O-6: the message id goes in the body').toEqual({ internetMessageId: email.internetMessageId });
+    expect(links.urlWithParams).not.toContain('internetMessageId');
     const [post] = backend.sent(CONVERT, from);
     expect(backend.log.indexOf(links)).toBeLessThan(backend.log.indexOf(post));
     expect(payloadOf(post)).toEqual({

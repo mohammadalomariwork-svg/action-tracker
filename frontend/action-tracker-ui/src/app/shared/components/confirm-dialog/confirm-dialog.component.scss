@@ -113,10 +113,10 @@
   &:hover { box-shadow: var(--neon-intense); }
 }
 
-// Confirm — neon danger
+// Confirm — neon danger. The fill is --err-fill (O-6): white text on it ≥ 4.5:1 in both themes.
 .btn-danger {
-  background: var(--err);
-  color: #fff;
+  background: var(--err-fill);
+  color: var(--on-fill);
   font-weight: 700;
   box-shadow: 0 0 12px rgba(var(--errr), 0.3);
 

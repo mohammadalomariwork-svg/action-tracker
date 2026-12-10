@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpRequest, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -15,6 +15,8 @@ import { o4 } from '../testing/o4-fixtures';
 import { AddinHomeComponent } from './addin-home.component';
 
 const LINKS = `${environment.apiUrl}/outlook-addin/links`;
+/** The message id a links request asks about — in the POST body since O-6. */
+const messageIdOf = (r: HttpRequest<unknown>) => (r.body as { internetMessageId?: string } | null)?.internetMessageId;
 
 interface Setup {
   context?: OutlookAddinContext;
@@ -222,7 +224,7 @@ describe('Outlook add-in home (WO-2026-13 O-4)', () => {
     expect(text(q(f, '#addin-mail-subject'))).toBe('Committee minutes — follow-up items');
     expect(text(q(f, '#addin-mail-attachments'))).toBe('No attachments');
     expect(q(f, '#addin-links-loading')).not.toBeNull();
-    http.expectOne(r => r.url === LINKS && r.params.get('internetMessageId') === '<sample-second-0002@ku-sample.invalid>')
+    http.expectOne(r => r.url === LINKS && messageIdOf(r) === '<sample-second-0002@ku-sample.invalid>')
       .flush(o4().linksNone);
     f.detectChanges();
     expect(text(q(f, '#addin-links-none'))).toContain('Nothing has been created');
@@ -247,7 +249,7 @@ describe('Outlook add-in home (WO-2026-13 O-4)', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/outlook-addin', 'home'], { replaceUrl: true });
     forms.leave();
     f = await render();
-    http.expectOne(r => r.url === LINKS && r.params.get('internetMessageId') === '<sample-second-0002@ku-sample.invalid>')
+    http.expectOne(r => r.url === LINKS && messageIdOf(r) === '<sample-second-0002@ku-sample.invalid>')
       .flush(o4().linksNone);
     f.detectChanges();
     expect(text(q(f, '#addin-home-announce'))).toBe('Now showing the e-mail “Committee minutes — follow-up items”.');

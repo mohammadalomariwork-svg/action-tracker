@@ -26,7 +26,7 @@ const OBJECTIVE = o5().objectives.data[0];
 const BASE = o3().contextAll.data.webAppBaseUrl;
 const SPONSOR = o5().peopleLookup.data[0];
 
-const LINKS = route('GET', '/outlook-addin/links');
+const LINKS = route('POST', '/outlook-addin/links');
 const CONVERT = route('POST', '/outlook-addin/projects');
 const PMS = route('GET', /\/workspaces\/[^/]+\/project-managers$/);
 

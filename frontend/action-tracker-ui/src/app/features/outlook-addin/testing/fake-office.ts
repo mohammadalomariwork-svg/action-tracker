@@ -13,6 +13,8 @@ export interface FakeOfficeOptions {
   openError?: number;
   /** `Office.context.officeTheme.bodyBackgroundColor`. */
   theme?: string;
+  /** `Office.onReady`'s platform; default "OfficeOnline". */
+  platform?: string | null;
 }
 
 export function fakeOffice(opts: FakeOfficeOptions = {}) {
@@ -29,7 +31,7 @@ export function fakeOffice(opts: FakeOfficeOptions = {}) {
     addEventHandler: (type: string, handler: Handler) => { handlers[type] = handler; },
   };
   const office: OfficeGlobal = {
-    onReady: () => Promise.resolve({ host: opts.host === undefined ? 'Outlook' : opts.host, platform: 'OfficeOnline' }),
+    onReady: () => Promise.resolve({ host: opts.host === undefined ? 'Outlook' : opts.host, platform: opts.platform === undefined ? 'OfficeOnline' : opts.platform }),
     EventType: { DialogMessageReceived: 'dialogMessageReceived', DialogEventReceived: 'dialogEventReceived' },
     AsyncResultStatus: { Succeeded: 'succeeded', Failed: 'failed' },
     context: {
