@@ -7,7 +7,7 @@ For the chatbot's developers and the DBA who creates its login.
 ## In short
 
 - Nine read-only views in the schema **`chatbot`** of ActionsCenter: projects, the people of each project, milestones, action items, their assignees and sub-items, users, the strategies linked to each workspace, and the names of every code.
-- They are created by the application's migration **`Add_ChatbotViews`**. It adds views only: no table, column, login, user or grant.
+- They are created by the application's migration **`Add_ChatbotViews`**, applied to ActionsCenter on 10 December 2026 at 11:47 UTC. It adds views only: no table, column, login, user or grant.
 - **Left out everywhere, also through joins:**
   - every record of a **private workspace**;
   - every **soft-deleted** record.

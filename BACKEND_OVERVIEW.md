@@ -2443,7 +2443,7 @@ Read-only views for an external chatbot, created by the migration `Add_ChatbotVi
   - The views are not schema-bound.
   - SQL Server 2016: lists are built with `FOR XML PATH('')` and decoded with `REPLACE`. No XML method is used, so sessions with `QUOTED_IDENTIFIER OFF` read them too.
   - `vw_Users` has two shapes, chosen when the migration runs (with or without `ku_employee_info`), with the same columns and types.
-- **Migration `Add_ChatbotViews`:** Down drops the nine views, then the schema, but only while it holds nothing else. **Not yet applied to ActionsCenter.** While it is pending, nothing in the API changes.
+- **Migration `Add_ChatbotViews`:** Down drops the nine views, then the schema, but only while it holds nothing else. **Applied to ActionsCenter 2026-12-10 11:47 UTC (15:47 UTC+4).** On a database where it is pending, nothing in the API changes.
 - **Tests (LocalDB, compatibility level 130):**
   - `ChatbotViewsTests`, on a seed of public, private and deleted records:
     - no hidden id or name in any column;
