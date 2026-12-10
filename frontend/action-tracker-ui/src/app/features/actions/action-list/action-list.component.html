@@ -121,6 +121,9 @@
 
     </div>
 
+    <!-- WO-2026-15 CM-2: committee actions sent to me — drawn only when there are some; not in the cards above -->
+    <app-committee-inbox-section *appHasPermission="'ActionItems'; action: 'Create'" (converted)="onCommitteeConverted()" />
+
     <!-- ── Section header (workspace-style) ─────────────── -->
     <div class="al-section-header">
       <h5 class="mb-0">

@@ -51,6 +51,7 @@ import {
 } from '../../../shared/utils/action-source.util';
 import { html } from '../../../shared/utils/html-escape.util';
 import { ActionItemTagService } from '../../../services/action-item-tag.service';
+import { CommitteeInboxSectionComponent } from './committee-inbox/committee-inbox-section.component';
 import { TagFilterOption } from '../../../models/action-item-tag.model';
 
 export const STATUS_OPTIONS: { value: ActionStatus; label: string }[] = [
@@ -95,7 +96,7 @@ import { plannedDatesChanged, scheduleReasonValue } from '../../../shared/utils/
     ConfirmDialogComponent, PageHeaderComponent, BreadcrumbComponent,
     HasPermissionDirective, WorkingDayHintComponent, WorkingDaysComponent, ActualDatesFieldsComponent,
     SubItemCountComponent, TagChipsComponent, TagInputComponent, TagFilterComponent, ScheduleReasonComponent,
-    ActionSourceFieldsComponent,
+    ActionSourceFieldsComponent, CommitteeInboxSectionComponent,
   ],
   templateUrl: './action-list.component.html',
   styleUrl:    './action-list.component.scss',
@@ -770,6 +771,17 @@ export class ActionListComponent implements OnInit, OnDestroy {
         this.cdr.markForCheck();
       },
     });
+  }
+
+  /**
+   * WO-2026-15 CM-2: an action item was created from a committee action — it is assigned to me and created by me,
+   * so the lists and the cards are read again (the section itself is not part of the cards).
+   */
+  onCommitteeConverted(): void {
+    this.load();
+    this.loadStats();
+    this.loadCreatedByMe();
+    this.loadTagOptions();
   }
 
   // ── Delete ────────────────────────────────────────────

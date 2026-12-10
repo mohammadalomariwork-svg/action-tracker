@@ -26,6 +26,7 @@ import {
 
 import { DocumentsSectionComponent } from '../../../shared/components/documents-section/documents-section.component';
 import { EmailOriginComponent } from '../../../shared/components/email-origin/email-origin.component';
+import { CommitteeOriginComponent } from '../../../shared/components/committee-origin/committee-origin.component';
 import { BreadcrumbComponent }       from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { WorkflowReviewDialogComponent } from '../../../shared/components/workflow-review-dialog/workflow-review-dialog.component';
 import { WorkingDayHintComponent } from '../../../shared/components/working-day-hint/working-day-hint.component';
@@ -76,7 +77,7 @@ interface EditFormData {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule, RouterLink, FormsModule,
-    DocumentsSectionComponent, EmailOriginComponent,
+    DocumentsSectionComponent, EmailOriginComponent, CommitteeOriginComponent,
     BreadcrumbComponent, WorkflowReviewDialogComponent,
     WorkingDayHintComponent, WorkingDaysComponent, HasPermissionDirective, ActualDatesFieldsComponent,
     SubItemsSectionComponent, ActionUpdatesSectionComponent, TagChipsComponent, TagInputComponent,

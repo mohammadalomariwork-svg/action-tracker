@@ -4,6 +4,7 @@ import { ActionItem } from '../../../core/models/action-item.model';
 import { API_ACTION_ITEMS, API_STATUS_CHANGE_REQUEST } from '../../../shared/testing/api-fixtures';
 import { provideApi, texts } from '../../../shared/testing/api-responder';
 import { o6 } from '../../../shared/testing/o6-fixtures';
+import { cm2 } from '../../../shared/testing/cm2-fixtures';
 import { ActionDetailComponent } from './action-detail.component';
 
 describe('ActionDetailComponent — reads the statuses and priorities the API sends', () => {
@@ -54,6 +55,38 @@ describe('ActionDetailComponent — reads the statuses and priorities the API se
     expect(asked[0].params.get('entityType')).toBe('ActionItem');
     expect(asked[0].params.get('entityId')).toBe(id);
     expect(texts(host, '.wd-merged-header app-email-origin .eo__summary')).toEqual(['Created from e-mail — Sara Facilities, Dec 8, 2026']);
+    f.destroy();
+  });
+
+  it('CM-2: an item made from a committee action names its committee in the header card, under the e-mail line', () => {
+    const item = cm2().converted.data.actionItem as unknown as Record<string, unknown>;
+    const id = item['id'] as string;
+    const api = provideApi({ [`/action-items/${id}`]: item, [`/action-items/${id}/committee-origin`]: cm2().origin.data }, { id });
+    TestBed.configureTestingModule({ providers: api.providers });
+    const f = TestBed.createComponent(ActionDetailComponent);
+    f.detectChanges();
+    f.detectChanges();
+    const host = f.nativeElement as HTMLElement;
+    expect(api.requests.filter(r => r.url.endsWith('/committee-origin')).length).toBe(1);
+    expect(texts(host, '.wd-merged-header app-committee-origin .co')).toEqual(
+      ['From committee — IT Steering Committee (ITC), Meeting 12, Dec 8, 2026, Action 3']);
+    const card = host.querySelector('.wd-merged-header')!;
+    const origins = [...card.children].map(c => c.tagName.toLowerCase()).filter(t => t.startsWith('app-'));
+    expect(origins).toEqual(['app-email-origin', 'app-committee-origin']);
+    f.destroy();
+  });
+
+  it('CM-2: an item of another source asks for no committee origin', () => {
+    const item = API_ACTION_ITEMS[1];   // Manual
+    const id = item['id'] as string;
+    const api = provideApi({ [`/action-items/${id}`]: item }, { id });
+    TestBed.configureTestingModule({ providers: api.providers });
+    const f = TestBed.createComponent(ActionDetailComponent);
+    f.detectChanges();
+    f.detectChanges();
+    expect(item['source']).toBe('manual');
+    expect(api.requests.filter(r => r.url.endsWith('/committee-origin'))).toEqual([]);
+    expect((f.nativeElement as HTMLElement).querySelector('app-committee-origin .co')).toBeNull();
     f.destroy();
   });
 

@@ -1,0 +1,238 @@
+<!-- WO-2026-15 CM-2: Create action from a committee action — the action drawer pattern of My Actions -->
+<div class="offcanvas offcanvas-end cm-drawer" [class.show]="opened()" style="visibility: visible" role="dialog" aria-modal="true"
+     aria-labelledby="cm-convert-heading" (keydown)="onKeydown($event)">
+  <div class="offcanvas-header border-bottom">
+    <h5 class="offcanvas-title" id="cm-convert-heading" tabindex="-1">
+      <i class="bi bi-people-fill me-2 cm-drawer__icon" aria-hidden="true"></i>Create action from committee
+    </h5>
+    <button type="button" class="btn-close" aria-label="Close" [disabled]="saving()" (click)="close()"></button>
+  </div>
+
+  <div class="offcanvas-body">
+    <!-- What it came from: their texts, shown as text -->
+    <section class="cm-from" aria-labelledby="cm-convert-from-label">
+      <h6 class="cm-from__label" id="cm-convert-from-label">From the committee</h6>
+      <p class="cm-from__committee"><span dir="auto">{{ item().committeeName }}</span><span class="cm-from__code"> (<span dir="auto">{{ item().committeeCode }}</span>)</span></p>
+      <p class="cm-from__meta">
+        @if (meetingLabel(item()); as m) {<span dir="auto">{{ m }}</span> · }{{ item().meetingDate | date:'MMM d, y':'UTC' }}@if (actionLabel(item()); as a) { · <span dir="auto">{{ a }}</span>}
+      </p>
+    </section>
+
+    <form id="cm-convert-form" [formGroup]="form" (ngSubmit)="save()" novalidate [attr.aria-busy]="saving()">
+
+      <!-- Where: only the inbox's own targets -->
+      @switch (placesState()) {
+        @case ('loading') {
+          <p class="cm-hint mb-3" role="status" id="cm-convert-places-loading">Loading the places where you can create the action…</p>
+        }
+        @case ('failed') {
+          <div class="cm-alert mb-2" role="alert" id="cm-convert-places-failed">{{ placesError() }}</div>
+          <button type="button" class="cm-link mb-3" id="cm-convert-places-retry" (click)="retryPlaces()">Try again</button>
+        }
+        @default {
+          @if (noPlace()) {
+            <div class="cm-alert mb-3" role="alert" id="cm-convert-no-place">
+              There is no workspace or project where you can create an action item and be its assignee.
+              You can dismiss this committee action, or ask a workspace admin to add you as a member.
+            </div>
+          } @else {
+            <fieldset class="cm-fieldset mb-3" [disabled]="saving()">
+              <legend class="form-label">Where</legend>
+              <div class="cm-kinds">
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="cm-convert-kind" id="cm-convert-kind-workspace"
+                         [checked]="kind() === 'workspace'" [disabled]="!workspaces().length" (change)="chooseKind('workspace')" />
+                  <label class="form-check-label" for="cm-convert-kind-workspace">A workspace (standalone action)</label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="cm-convert-kind" id="cm-convert-kind-project"
+                         [checked]="kind() === 'project'" [disabled]="!hasProjects()" (change)="chooseKind('project')" />
+                  <label class="form-check-label" for="cm-convert-kind-project">A project</label>
+                </div>
+              </div>
+
+              @if (kind() === 'workspace') {
+                <label class="form-label mt-2" for="cm-convert-workspace">Workspace</label>
+                <select id="cm-convert-workspace" class="form-select" formControlName="workspaceId"
+                        [attr.aria-invalid]="tried() && !form.controls.workspaceId.value"
+                        [attr.aria-describedby]="tried() && !form.controls.workspaceId.value ? 'cm-convert-workspace-error' : null">
+                  <option value="" disabled>Choose a workspace</option>
+                  @for (w of workspaces(); track w.workspaceId) {
+                    <option [value]="w.workspaceId">{{ w.title }}{{ w.isPrivate ? ' (private)' : '' }}</option>
+                  }
+                </select>
+                @if (tried() && !form.controls.workspaceId.value) {
+                  <div class="cm-field-error" id="cm-convert-workspace-error">Choose a workspace.</div>
+                }
+              } @else {
+                @if (project(); as p) {
+                  <div class="cm-choice mt-2" id="cm-convert-project-chosen" tabindex="-1">
+                    <span class="cm-choice__title"><span class="cm-choice__code">{{ p.projectCode }}</span> {{ p.name }}</span>
+                    <span class="cm-choice__meta">{{ p.workspaceTitle }} · {{ p.statusLabel }}</span>
+                    <button type="button" class="cm-link" id="cm-convert-project-change" (click)="changeProject()">Choose another project</button>
+                  </div>
+                  <label class="form-label mt-2" for="cm-convert-milestone">Milestone</label>
+                  <select id="cm-convert-milestone" class="form-select" formControlName="milestoneId" aria-describedby="cm-convert-window">
+                    <option value="">General{{ milestones() && !milestones()!.hasGeneralMilestone ? ' (made when the action is saved)' : '' }}</option>
+                    @for (m of namedMilestones(); track m.milestoneId) {
+                      <option [value]="m.milestoneId">{{ m.name }} ({{ m.milestoneCode }}) · {{ m.statusLabel }}</option>
+                    }
+                  </select>
+                  @if (window(); as w) {
+                    <div class="cm-hint" id="cm-convert-window">
+                      Planned dates between {{ w.fromIso | date:'MMM d, y':'UTC' }} and {{ w.toIso | date:'MMM d, y':'UTC' }} ({{ w.of }}'s planned dates).
+                    </div>
+                  }
+                  @if (milestonesError(); as message) {
+                    <div class="cm-field-error" id="cm-convert-milestones-failed">{{ message }}</div>
+                  }
+                } @else {
+                  <label class="form-label mt-2" for="cm-convert-project-search">Search your projects by code or name</label>
+                  <input id="cm-convert-project-search" type="search" class="form-control" autocomplete="off" [value]="search()"
+                         (input)="onSearch($event)"
+                         [attr.aria-describedby]="'cm-convert-project-status' + (tried() ? ' cm-convert-project-error' : '')" />
+                  <div class="cm-hint" id="cm-convert-project-status" aria-live="polite">{{ resultsStatus() }}</div>
+                  @if (resultsState() === 'failed') {
+                    <div class="cm-alert" role="alert" id="cm-convert-projects-failed">{{ resultsError() }}</div>
+                    <button type="button" class="cm-link" id="cm-convert-projects-retry" (click)="retryProjects()">Try again</button>
+                  }
+                  @if (results().length) {
+                    <ul class="cm-options" id="cm-convert-project-list">
+                      @for (p of results(); track p.projectId) {
+                        <li>
+                          <button type="button" class="cm-option" (click)="chooseProject(p)">
+                            <span class="cm-option__title"><span class="cm-choice__code">{{ p.projectCode }}</span> {{ p.name }}</span>
+                            <span class="cm-option__meta">{{ p.workspaceTitle }} · {{ p.statusLabel }}</span>
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                    @if (results().length < resultsTotal()) {
+                      <button type="button" class="cm-link" id="cm-convert-project-more" [disabled]="resultsState() === 'loading'"
+                              (click)="moreProjects()">Show more projects</button>
+                    }
+                  }
+                  @if (tried()) {
+                    <div class="cm-field-error" id="cm-convert-project-error">Choose a project.</div>
+                  }
+                }
+              }
+            </fieldset>
+          }
+        }
+      }
+
+      <!-- Title -->
+      <div class="mb-3">
+        <label class="form-label" for="cm-convert-title">Title</label>
+        <input id="cm-convert-title" type="text" class="form-control" dir="auto" autocomplete="off" formControlName="title"
+               [attr.maxlength]="titleMax" [attr.aria-invalid]="invalid('title')"
+               [attr.aria-describedby]="invalid('title') ? 'cm-convert-title-error' : null" />
+        @if (invalid('title')) {
+          <div class="cm-field-error" id="cm-convert-title-error">
+            {{ form.controls.title.hasError('maxlength') ? 'At most ' + titleMax + ' characters (now ' + titleLength() + ').' : 'Enter a title.' }}
+          </div>
+        }
+      </div>
+
+      <!-- Description -->
+      <div class="mb-3">
+        <label class="form-label" for="cm-convert-description">Description <span class="cm-optional">(optional)</span></label>
+        <textarea id="cm-convert-description" class="form-control" dir="auto" rows="5" formControlName="description"
+                  [attr.maxlength]="descriptionMax" aria-describedby="cm-convert-description-count"></textarea>
+        <div class="cm-hint" id="cm-convert-description-count">
+          {{ descriptionLength().toLocaleString('en-US') }} / {{ descriptionMax.toLocaleString('en-US') }} characters.
+          @if (item().descriptionCut) { The committee's text is longer; the rest stays in the committees system. }
+        </div>
+      </div>
+
+      <!-- Priority -->
+      <div class="mb-3">
+        <label class="form-label" for="cm-convert-priority">Priority</label>
+        <select id="cm-convert-priority" class="form-select" formControlName="priority"
+                [attr.aria-describedby]="item().priority ? 'cm-convert-their-priority' : null">
+          @for (p of priorities; track p.value) {
+            <option [ngValue]="p.value">{{ p.label }}</option>
+          }
+        </select>
+        @if (item().priority; as theirs) {
+          <div class="cm-hint" id="cm-convert-their-priority">The committee's priority: <span dir="auto">{{ theirs }}</span></div>
+        }
+      </div>
+
+      <!-- Planned start & planned end, working days of the place's calendar -->
+      <div class="row g-2 mb-1">
+        <div class="col-12 col-sm-6">
+          <label class="form-label" for="cm-convert-start">Planned start <span class="cm-optional">(optional)</span></label>
+          <input id="cm-convert-start" type="date" class="form-control" formControlName="startDate"
+                 [attr.min]="window()?.from ?? null" [attr.max]="window()?.to ?? null" />
+          <app-working-day-hint field="Planned start" [calendar]="calendar()" [date]="form.controls.startDate.value"
+                                (useDate)="form.controls.startDate.setValue($event)" />
+        </div>
+        <div class="col-12 col-sm-6">
+          <label class="form-label" for="cm-convert-end">Planned end</label>
+          <input id="cm-convert-end" type="date" class="form-control" formControlName="dueDate"
+                 [attr.min]="window()?.from ?? null" [attr.max]="window()?.to ?? null"
+                 [attr.aria-invalid]="invalid('dueDate') || datesReversed()"
+                 [attr.aria-describedby]="invalid('dueDate') || datesReversed() ? 'cm-convert-end-error' : null" />
+          <app-working-day-hint field="Planned end" [calendar]="calendar()" [date]="form.controls.dueDate.value"
+                                (useDate)="form.controls.dueDate.setValue($event)" />
+          @if (invalid('dueDate') && form.controls.dueDate.hasError('required')) {
+            <div class="cm-field-error" id="cm-convert-end-error">Choose the planned end.</div>
+          } @else if (datesReversed()) {
+            <div class="cm-field-error" id="cm-convert-end-error">Planned end must be the same as or after planned start.</div>
+          }
+        </div>
+      </div>
+      <div class="mb-3">
+        <app-working-days [calendar]="calendar()" [start]="form.controls.startDate.value" [end]="form.controls.dueDate.value" />
+      </div>
+
+      <!-- Assignees: the caller always, others from the place's pool -->
+      <div class="mb-3">
+        <span class="form-label d-block" id="cm-convert-me-label">Assigned to you</span>
+        <span class="cm-me" id="cm-convert-me" aria-describedby="cm-convert-me-hint">
+          <i class="bi bi-person-check" aria-hidden="true"></i>{{ myName() }}
+        </span>
+        <div class="cm-hint" id="cm-convert-me-hint">You are always an assignee of an action you create from the committee inbox.</div>
+      </div>
+      <div class="mb-3">
+        <app-person-picker inputId="cm-convert-others" label="Other assignees (optional)" [options]="pool() ?? []"
+                           [exclude]="excludeMe()" [disabled]="!workspaceId() || poolState() !== 'ready' || saving()"
+                           [hint]="!workspaceId() ? 'Choose where the action goes first.' : poolState() === 'loading' ? 'Loading the people who can be assigned…' : 'People who can be assigned here.'"
+                           noOptionsText="No one else can be assigned here." noneLeftText="Everyone who can be assigned here is chosen."
+                           [(selected)]="others" />
+        @if (poolNote(); as note) {
+          <div class="cm-field-error" id="cm-convert-pool-note" role="status">{{ note }}</div>
+        }
+      </div>
+
+      <!-- Tags: suggestions from the workspace -->
+      <div class="mb-3">
+        <app-tag-input inputId="cm-convert-tags" [workspaceId]="tagWorkspace()" [disabled]="saving()" [(tags)]="tags" />
+      </div>
+
+      <!-- Source: set by the server from the committee action (read-only) -->
+      <app-action-source-fields idPrefix="cm-convert-source" [source]="ActionSource.Meeting" [reference]="item().sourceReference"
+                                [date]="sourceDate()" [today]="today()" [disabled]="true" />
+      <p class="cm-hint cm-source-note" id="cm-convert-source-note">The source is taken from the committee action and cannot be changed here.</p>
+
+      @if (error(); as message) {
+        <div class="cm-alert mb-3" role="alert" id="cm-convert-error" tabindex="-1">{{ message }}</div>
+      }
+
+      <div class="d-flex gap-2 justify-content-end border-top pt-3">
+        <button type="button" class="btn btn-outline-secondary" id="cm-convert-cancel" [disabled]="saving()" (click)="close()">Cancel</button>
+        <button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-2" id="cm-convert-save"
+                [disabled]="saving() || placesState() !== 'ready' || noPlace()">
+          @if (saving()) {
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Creating…
+          } @else {
+            <i class="bi bi-plus-circle" aria-hidden="true"></i>Create action
+          }
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+<div class="offcanvas-backdrop fade" [class.show]="opened()" (click)="close()"></div>

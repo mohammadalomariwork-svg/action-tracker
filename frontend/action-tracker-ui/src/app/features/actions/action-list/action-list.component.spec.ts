@@ -4,6 +4,9 @@ import { ActionItem } from '../../../core/models/action-item.model';
 import { API_ACTION_ITEMS } from '../../../shared/testing/api-fixtures';
 import { apiPage, provideApi, texts } from '../../../shared/testing/api-responder';
 import { ActionListComponent } from './action-list.component';
+import { By } from '@angular/platform-browser';
+import { cm2 } from '../../../shared/testing/cm2-fixtures';
+import { CommitteeInboxSectionComponent } from './committee-inbox/committee-inbox-section.component';
 
 const ITEMS = API_ACTION_ITEMS as unknown as ActionItem[];
 
@@ -139,5 +142,65 @@ describe('ActionListComponent — Print to PDF writes data as text', () => {
     // The page's own script (print, then close) is the only one.
     expect(doc.querySelectorAll('script').length).toBe(1);
     expect(doc.querySelector('script')!.textContent).toContain('window.print()');
+  });
+});
+
+
+describe('ActionListComponent — From committees (WO-2026-15 CM-2)', () => {
+  const inboxRequests = (api: ReturnType<typeof provideApi>) => api.requests.filter(r => r.url.includes('/committee-inbox'));
+
+  function render(routes: Record<string, unknown>, granted?: readonly string[]) {
+    const api = provideApi({ '/action-items/my-actions': apiPage(ITEMS), '/action-items/my-stats': { totalCount: 7 }, ...routes }, {}, granted);
+    TestBed.configureTestingModule({ providers: api.providers });
+    const fixture = TestBed.createComponent(ActionListComponent);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    return { api, fixture, host: fixture.nativeElement as HTMLElement };
+  }
+  /** The page's own blocks, without the inbox's (empty) host. */
+  const blocks = (host: HTMLElement) => [...host.querySelector('.al-body')!.children]
+    .filter(c => c.tagName !== 'APP-COMMITTEE-INBOX-SECTION').map(c => c.className);
+
+  it('nothing in the inbox: one extra request (the count) and the page as it was', () => {
+    const empty = render({ '/committee-inbox/count': cm2().countZero.data });
+    expect(inboxRequests(empty.api).map(r => r.url.replace(/^.*\/api/, ''))).toEqual(['/committee-inbox/count']);
+    const section = empty.host.querySelector<HTMLElement>('app-committee-inbox-section')!;
+    expect(section.children.length).toBe(0);
+    expect(getComputedStyle(section).display).toBe('contents');
+    const withInbox = blocks(empty.host);
+    empty.fixture.destroy();
+    TestBed.resetTestingModule();
+
+    const without = render({}, ['ActionItems.View', 'ActionItems.Edit']);
+    expect(blocks(without.host)).toEqual(withInbox);
+    without.fixture.destroy();
+  });
+
+  it('without ActionItems.Create: no inbox request and no section', () => {
+    const { api, host, fixture } = render({ '/committee-inbox/count': cm2().countThree.data }, ['ActionItems.View', 'ActionItems.Edit']);
+    expect(inboxRequests(api)).toEqual([]);
+    expect(host.querySelector('app-committee-inbox-section')).toBeNull();
+    fixture.destroy();
+  });
+
+  it('shows the section above the lists, and an item created from it reloads the lists and the cards', () => {
+    const { api, host, fixture } = render({
+      '/committee-inbox/count': cm2().countThree.data,
+      '/committee-inbox': cm2().pageThree.data,
+    });
+    const section = host.querySelector('#cmi-section')!;
+    expect(section).not.toBeNull();
+    // Above the lists: after the cards, before the first list's header.
+    const follows = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(host.querySelector('.stats-bar')!, section)).toBeTrue();
+    expect(follows(section, host.querySelector('.al-section-header')!)).toBeTrue();
+    expect(host.querySelectorAll('.cmi-row').length).toBe(3);
+
+    const count = (path: string) => api.requests.filter(r => r.url.endsWith(path)).length;
+    const before = ['/my-actions', '/my-stats', '/created-by-me'].map(count);
+    fixture.debugElement.query(By.directive(CommitteeInboxSectionComponent)).componentInstance.converted.emit(cm2().converted.data);
+    fixture.detectChanges();
+    expect(['/my-actions', '/my-stats', '/created-by-me'].map(count)).toEqual(before.map(n => n + 1));
+    fixture.destroy();
   });
 });

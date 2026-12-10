@@ -9,6 +9,8 @@
 
       <div class="dialog-body">
         <p class="dialog-message">{{ message() }}</p>
+        <!-- Optional extra content (e.g. a reason field — WO-2026-15 CM-2); nothing when a caller projects none. -->
+        <ng-content />
       </div>
 
       <div class="dialog-footer">

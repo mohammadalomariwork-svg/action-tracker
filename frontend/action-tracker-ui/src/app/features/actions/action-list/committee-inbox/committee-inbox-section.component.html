@@ -1,0 +1,121 @@
+<!-- WO-2026-15 CM-2: From committees — drawn only when the inbox holds something (or a row was handled here) -->
+@if (shown()) {
+  <section class="cmi" id="cmi-section" aria-labelledby="cmi-heading">
+    <div class="cmi__head">
+      <h5 class="cmi__title" id="cmi-heading" tabindex="-1">
+        <i class="bi bi-people me-2 cmi__icon" aria-hidden="true"></i>From committees <span class="cmi__count">({{ total() }})</span>
+      </h5>
+      @if (expanded() && total() > expandedUpTo) {
+        <button type="button" class="cmi-link" id="cmi-hide" aria-controls="cmi-list" aria-expanded="true" (click)="collapse()">Hide</button>
+      }
+    </div>
+
+    @if (bannerOnly()) {
+      <p class="cmi__banner" id="cmi-banner">
+        <span>{{ total() }} committee actions sent to you are waiting for an action item.</span>
+        <button type="button" class="cmi-link" id="cmi-show" aria-controls="cmi-list" aria-expanded="false" (click)="expand()">Show them</button>
+      </p>
+    } @else {
+      @if (total() > 0) {
+        <p class="cmi__note">Sent to you by the committees management system. Create an action item from each one, or dismiss it. They are not counted in the cards above.</p>
+      }
+      @if (listState() === 'loading' && !items().length) {
+        <p class="cmi__note" role="status" id="cmi-loading">Loading the committee actions…</p>
+      }
+      @if (listState() === 'failed') {
+        <div class="cmi-alert" role="alert" id="cmi-list-failed">{{ listError() }}</div>
+        <button type="button" class="cmi-link" id="cmi-retry" (click)="retry()">Try again</button>
+      }
+      @if (!available()) {
+        <p class="cmi__note" id="cmi-unavailable">The committee inbox cannot be read right now. Try again later.</p>
+      }
+      @if (rowError(); as message) {
+        <div class="cmi-alert" role="alert" id="cmi-row-error">{{ message }}</div>
+      }
+
+      @if (items().length) {
+        <ul class="cmi__list" id="cmi-list">
+          @for (row of items(); track row.inboxId) {
+            <li class="cmi-row" [attr.aria-labelledby]="'cmi-title-' + row.inboxId">
+              <div class="cmi-row__main">
+                <h6 class="cmi-row__title" [id]="'cmi-title-' + row.inboxId" dir="auto">{{ row.suggestedTitle }}</h6>
+                <p class="cmi-row__from">
+                  <span dir="auto">{{ row.committeeName }}</span><span class="cmi-row__code"> (<span dir="auto">{{ row.committeeCode }}</span>)</span>
+                  · @if (meetingLabel(row); as m) {<span dir="auto">{{ m }}</span>, }{{ row.meetingDate | date:'MMM d, y':'UTC' }}@if (actionLabel(row); as a) { · <span dir="auto">{{ a }}</span>}
+                </p>
+                <dl class="cmi-row__facts">
+                  <div><dt>Received</dt><dd>{{ row.receivedDate | date:'MMM d, y':'UTC' }}</dd></div>
+                  <div><dt>Due</dt><dd>{{ row.dueDate ? (row.dueDate | date:'MMM d, y':'UTC') : 'No due date' }}</dd></div>
+                  @if (row.actionOwner) {
+                    <div><dt>Owner</dt><dd dir="auto">{{ row.actionOwner }}</dd></div>
+                  }
+                  @if (row.priority) {
+                    <div><dt>Priority</dt><dd dir="auto">{{ row.priority }}</dd></div>
+                  }
+                  @if (row.statusName) {
+                    <div><dt>Their status</dt><dd dir="auto">{{ row.statusName }}</dd></div>
+                  }
+                </dl>
+                <button type="button" class="cmi-link cmi-row__toggle" [id]="'cmi-toggle-' + row.inboxId"
+                        [attr.aria-expanded]="isOpen(row)" [attr.aria-controls]="'cmi-text-' + row.inboxId" (click)="toggleText(row)">
+                  <i class="bi" [class.bi-chevron-down]="!isOpen(row)" [class.bi-chevron-up]="isOpen(row)" aria-hidden="true"></i>
+                  {{ isOpen(row) ? 'Hide the text' : 'Show the text' }}
+                </button>
+                @if (isOpen(row)) {
+                  <div class="cmi-row__text" [id]="'cmi-text-' + row.inboxId" dir="auto" tabindex="0" role="region"
+                       aria-label="The committee action's text">{{ row.text }}</div>
+                }
+              </div>
+              <div class="cmi-row__actions">
+                <button type="button" class="btn btn-primary btn-sm" [id]="'cmi-create-' + row.inboxId"
+                        [disabled]="busyRow() === row.inboxId" [attr.aria-describedby]="'cmi-title-' + row.inboxId"
+                        (click)="openConvert(row)">
+                  <i class="bi bi-plus-circle" aria-hidden="true"></i>Create action
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" [id]="'cmi-dismiss-' + row.inboxId"
+                        [disabled]="busyRow() === row.inboxId" [attr.aria-describedby]="'cmi-title-' + row.inboxId"
+                        (click)="askDismiss(row)">
+                  @if (busyRow() === row.inboxId) {
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Dismissing…
+                  } @else {
+                    Dismiss
+                  }
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+        @if (items().length < total()) {
+          <button type="button" class="cmi-link" id="cmi-more" [disabled]="listState() === 'loading'" (click)="more()">
+            Show more ({{ items().length }} of {{ total() }} shown)
+          </button>
+        }
+      }
+    }
+
+    <div class="cmi__status" id="cmi-status" role="status" aria-live="polite">
+      @if (note(); as n) {
+        <i class="bi bi-check-circle cmi__status-icon" aria-hidden="true"></i><span>{{ n.text }}</span>
+        @if (n.link; as link) {
+          <a class="cmi-link" id="cmi-status-link" [routerLink]="['/actions', link.id, 'view']">Open {{ link.code }}</a>
+        }
+      }
+    </div>
+  </section>
+
+  <app-confirm-dialog #dismissDialog title="Dismiss committee action" [message]="dismissMessage"
+                      confirmLabel="Dismiss" cancelLabel="Keep it" (confirmed)="onDismissConfirmed($event)">
+    @if (dismissShown(); as row) {
+      <p class="cmi-dismiss-what" id="cmi-dismiss-what" dir="auto">{{ row.suggestedTitle }}</p>
+    }
+    <label class="form-label" for="cmi-dismiss-reason">Reason <span class="cmi-optional">(optional)</span></label>
+    <input id="cmi-dismiss-reason" type="text" class="form-control" dir="auto" autocomplete="off"
+           [attr.maxlength]="reasonMax" [value]="dismissReason()" (input)="onReasonInput($event)"
+           aria-describedby="cmi-dismiss-reason-hint" />
+    <div class="cmi-hint" id="cmi-dismiss-reason-hint">For example "Not for me" or "Already done". At most {{ reasonMax }} characters.</div>
+  </app-confirm-dialog>
+}
+
+@if (converting(); as row) {
+  <app-committee-convert-drawer [item]="row" (closed)="closeConvert()" (converted)="onConverted($event)" (gone)="onGone($event)" />
+}
