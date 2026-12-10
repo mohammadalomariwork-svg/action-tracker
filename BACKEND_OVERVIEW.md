@@ -2419,6 +2419,50 @@ workspace from being hard-deleted (the application only archives workspaces): a 
 
 ---
 
+## Reporting views for the chatbot (schema `chatbot`) — WO-2026-15 RV-1
+
+Read-only views for an external chatbot, created by the migration `Add_ChatbotViews`; nothing in the API reads them. Every column, the rules, sample queries and the DBA's steps: `Docs/Chatbot-Views.md`.
+
+| View | One row per | Content |
+|---|---|---|
+| `chatbot.vw_Projects` | project | status, priority, global and internal classification, workspace, owner org unit, planned / baseline / actual dates, lead PM (person columns), objective and its plan (`StrategicPlanIsArchived`), milestone and action-item counts (total, done, open, overdue) |
+| `chatbot.vw_ProjectPeople` | project, person and role | lead PM, sponsors, `ProjectMembers` (additional PM, viewer, team member) |
+| `chatbot.vw_Milestones` | milestone | phase, status, planned / baseline dates, completion, gate / key / General flags |
+| `chatbot.vw_ActionItems` | action item | status, priority, `IsOpen`, `IsOverdue`, project and milestone or standalone, dates, progress, escalated, source fields, creator, tags (one text), sub-item and assignee counts |
+| `chatbot.vw_ActionItemAssignees` | action item and assignee | person columns |
+| `chatbot.vw_ActionItemSubItems` | sub-item | done by, assignees as one text |
+| `chatbot.vw_Users` | account (`AspNetUsers`) | display name, org unit, employee number / name / position / department from `ku_employee_info` (by e-mail, ignoring case; one row: not terminated, latest `EffectiveEndDate`, lowest `EmpNo`), `HrMatchCount` |
+| `chatbot.vw_WorkspaceStrategies` | workspace and linked plan | from `WorkspaceStrategicPlans` (ST-1), never `Workspaces.StrategicPlanId`; `IsArchived` |
+| `chatbot.vw_CodeNames` | code | `CodeSet` (= the C# enum's name), `Code`, `Name` (= the screens' text: the member's `[Description]`; `StrategicPlanStatus`, which has none, in sentence case) |
+
+- **Left out everywhere, also through joins:** rows of private workspaces and soft-deleted rows. A linked record that is soft-deleted (org unit, objective, plan, classification, milestone), or belongs to another project or workspace, shows empty, its id included. Every count equals the rows of the view it counts.
+- **Rules:** open = `ActionItemRules.IsOpen`; overdue = `ActionItemRules.OverduePredicate` with today's UTC date (`SYSUTCDATETIME()`). Completion by working days (PC-1) is not in SQL.
+- **Ownership:** `CREATE SCHEMA [chatbot] AUTHORIZATION [dbo]`. ActionsCenter's migrator is a `db_owner` member that is not dbo. Without `AUTHORIZATION [dbo]` the schema would be the migrator's, and a user holding only `SELECT ON SCHEMA::chatbot` would be refused every table. The migration creates no login or user and grants nothing.
+- **Form:**
+  - Each view goes through `EXEC(N'…')`: `dotnet ef migrations script` puts a migration into one batch, and `CREATE VIEW` must start one.
+  - The views are not schema-bound.
+  - SQL Server 2016: lists are built with `FOR XML PATH('')` and decoded with `REPLACE`. No XML method is used, so sessions with `QUOTED_IDENTIFIER OFF` read them too.
+  - `vw_Users` has two shapes, chosen when the migration runs (with or without `ku_employee_info`), with the same columns and types.
+- **Migration `Add_ChatbotViews`:** Down drops the nine views, then the schema, but only while it holds nothing else. **Not yet applied to ActionsCenter.** While it is pending, nothing in the API changes.
+- **Tests (LocalDB, compatibility level 130):**
+  - `ChatbotViewsTests`, on a seed of public, private and deleted records:
+    - no hidden id or name in any column;
+    - each public record once;
+    - counts = rows;
+    - open / overdue = `ActionItemRules`;
+    - the HR row chosen;
+    - the lists under both `QUOTED_IDENTIFIER` settings;
+    - `vw_CodeNames` = the enums in both directions, with a probe enum.
+  - `ChatbotViewsMigrationTests`:
+    - EF's script run as a `db_owner` that is not dbo;
+    - the schema's owner is dbo;
+    - a schema-only user reads every view and is refused the `dbo` tables (229);
+    - Down restores objects, schemas, principals and permissions;
+    - the idempotent script runs twice;
+    - without the HR mirror, `vw_Users` has the same columns;
+    - Down keeps a schema that holds something else.
+  - `ChatbotViewsMigrationTextTests`: views only; no login, user, role, grant, table or data change; nothing newer than SQL Server 2016; no `SELECT *`.
+
 ## Enums
 
 | Enum | Values |

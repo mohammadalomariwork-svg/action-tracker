@@ -78,7 +78,7 @@ Status at 9 December 2026. "Runs alongside" names the lanes whose packages may b
 | 14 | CM-1 | Committee inbox — backend | 15 | B | 10 | Decided in its plan | Q1 of WO-2026-15 (the table's columns) | A — not O-1 | Queued |
 | 15 | CM-2 | Committee inbox in My Actions | 15 | B | 8 | No | CM-1 | A, C | Queued |
 | 16 | ST-2 | Several strategic plans per workspace — frontend | 15 | B | 8 | No | ST-1 | A (not PC-1), C | Queued |
-| 17 | RV-1 | Reporting views for the chatbot | 15 | B | 6 | Views only | ST-1 | A, C | Queued |
+| 17 | RV-1 | Reporting views for the chatbot | 15 | B | 6 | Views only (`Add_ChatbotViews`, not yet applied) | ST-1 | A, C | Done 2026-12-10 — committed (`2026-12-10-1530-RV-1-01`); migration waits for the owner's yes, then the DBA's read-only login (go-live); 27 of 27 rule-removal mutations caught |
 | 18 | MM-1 | ConverterAPI connection: settings, encrypted key, client | 14 | B | 6 | `Add_DocumentAiConfig` | – | A, C | Queued |
 | 19 | MM-2 | Meeting record and the import pipeline | 14 | B | 12 | `Add_ProjectMeetings` | MM-1; the sample file in the reference folder | A, C | Queued |
 | 20 | MM-3 | Review and convert API | 14 | B | 8 | No | MM-2 | A, C | Queued |

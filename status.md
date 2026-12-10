@@ -1234,6 +1234,16 @@ The bugs the old mocks hid, and every other place with the same cause: a value t
 
 ---
 
+## 20b. Reporting views for the chatbot (WO-2026-15 RV-1)
+
+- [x] **Nine read-only views in the schema `chatbot`** (migration `Add_ChatbotViews`, views and the schema only): `vw_Projects`, `vw_ProjectPeople`, `vw_Milestones`, `vw_ActionItems`, `vw_ActionItemAssignees`, `vw_ActionItemSubItems`, `vw_Users` (HR columns from `ku_employee_info`, one row chosen, `HrMatchCount`), `vw_WorkspaceStrategies` (from `WorkspaceStrategicPlans`), `vw_CodeNames`. Private workspaces and soft-deleted records are left out everywhere, also through joins; names = the screens' texts; Overdue = the application's rule. Owner decisions of 2026-12-10: no budget, no `ProjectSnapshots` view, one HR row + `HrMatchCount`, both extra views. Every column, sample queries and the DBA's steps: `Docs/Chatbot-Views.md`
+- [x] The application creates no login and grants nothing. The schema is owned by dbo, so the DBA's single `GRANT SELECT ON SCHEMA::chatbot` is enough
+- [ ] Applied to ActionsCenter — waits for the owner's yes; then the DBA creates the chatbot's login (go-live)
+- **Found while building:** (1) EF 9's `migrations script` puts a whole migration into one batch, where `CREATE VIEW` fails, so each view goes through `EXEC`; (2) the XML `.value()` method fails in a session with `QUOTED_IDENTIFIER OFF` (sqlcmd without `-I`), so the lists use `FOR XML PATH('')` decoded with `REPLACE`; (3) ActionsCenter's HR match on 2026-12-10: of 1,698 accounts, 1,394 match one HR row, 303 none (290 ku.ac.ae, 6 other domains, 7 test accounts), 1 two rows of the same person
+- **Checks (2026-12-10):** backend **2,187 / 0** on HEAD + RV-1 (RV-1's own 19: `ChatbotViewsTests` 12 on LocalDB at compatibility level 130 over a seed of public, private and deleted records, some hidden only through a join; `ChatbotViewsMigrationTests` 3 — EF's script run as a db_owner that is not dbo, a schema-only reader reads every view and is refused the tables, Down restores the database, the idempotent script twice, no HR mirror; `ChatbotViewsMigrationTextTests` 4); build warnings unchanged (6, none from RV-1's files). **Rule-removal run:** 27 mutations of the view SQL, all caught — the private and deleted filters of every view and join, the schema owner, open / overdue, the HR choice, a missing or mis-named code, the list decoding, the HR-less column types
+
+---
+
 ## 21. Not Yet Implemented
 
 - [ ] Audit trail / activity log
