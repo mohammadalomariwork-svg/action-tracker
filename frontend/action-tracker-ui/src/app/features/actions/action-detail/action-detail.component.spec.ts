@@ -5,6 +5,7 @@ import { API_ACTION_ITEMS, API_STATUS_CHANGE_REQUEST } from '../../../shared/tes
 import { provideApi, texts } from '../../../shared/testing/api-responder';
 import { o6 } from '../../../shared/testing/o6-fixtures';
 import { cm2 } from '../../../shared/testing/cm2-fixtures';
+import { mm5 } from '../../../shared/testing/mm5-fixtures';
 import { ActionDetailComponent } from './action-detail.component';
 
 describe('ActionDetailComponent — reads the statuses and priorities the API sends', () => {
@@ -61,7 +62,9 @@ describe('ActionDetailComponent — reads the statuses and priorities the API se
   it('CM-2: an item made from a committee action names its committee in the header card, under the e-mail line', () => {
     const item = cm2().converted.data.actionItem as unknown as Record<string, unknown>;
     const id = item['id'] as string;
-    const api = provideApi({ [`/action-items/${id}`]: item, [`/action-items/${id}/committee-origin`]: cm2().origin.data }, { id });
+    // MM-5: a Meeting item asks for its minutes too; here it has none (the API's 404 = no data), so no line
+    const api = provideApi({ [`/action-items/${id}`]: item, [`/action-items/${id}/committee-origin`]: cm2().origin.data,
+      [`/action-items/${id}/meeting`]: null }, { id });
     TestBed.configureTestingModule({ providers: api.providers });
     const f = TestBed.createComponent(ActionDetailComponent);
     f.detectChanges();
@@ -72,7 +75,27 @@ describe('ActionDetailComponent — reads the statuses and priorities the API se
       ['From committee — IT Steering Committee (ITC), Meeting 12, Dec 8, 2026, Action 3']);
     const card = host.querySelector('.wd-merged-header')!;
     const origins = [...card.children].map(c => c.tagName.toLowerCase()).filter(t => t.startsWith('app-'));
-    expect(origins).toEqual(['app-email-origin', 'app-committee-origin']);
+    expect(origins).toEqual(['app-email-origin', 'app-committee-origin', 'app-meeting-origin']);
+    expect(host.querySelector('app-meeting-origin .mo')).toBeNull();
+    f.destroy();
+  });
+
+  it('MM-5: an item made from minutes names its meeting in the header card, under the committee line, with a link to the meeting', () => {
+    const item = cm2().converted.data.actionItem as unknown as Record<string, unknown>;   // a Meeting item
+    const id = item['id'] as string;
+    const F = mm5();
+    const api = provideApi({ [`/action-items/${id}`]: item, [`/action-items/${id}/committee-origin`]: null,
+      [`/action-items/${id}/meeting`]: F.itemMeeting.data }, { id });
+    TestBed.configureTestingModule({ providers: api.providers });
+    const f = TestBed.createComponent(ActionDetailComponent);
+    f.detectChanges();
+    f.detectChanges();
+    const host = f.nativeElement as HTMLElement;
+    expect(api.requests.filter(r => r.url.endsWith(`/action-items/${id}/meeting`)).length).toBe(1);
+    expect(host.querySelector('app-committee-origin .co')).toBeNull();
+    expect(texts(host, '.wd-merged-header app-meeting-origin .mo')).toEqual(
+      ['From meeting — Steering committee 12, Meeting no. 12/2026, 1 Dec 2026, Action 5']);
+    expect(host.querySelector('app-meeting-origin a')!.getAttribute('href')).toBe(`/projects/${F.ids.project}/meetings/${F.ids.meeting}`);
     f.destroy();
   });
 
@@ -86,6 +109,7 @@ describe('ActionDetailComponent — reads the statuses and priorities the API se
     f.detectChanges();
     expect(item['source']).toBe('manual');
     expect(api.requests.filter(r => r.url.endsWith('/committee-origin'))).toEqual([]);
+    expect(api.requests.filter(r => r.url.endsWith('/meeting'))).toEqual([]);   // MM-5: nor its minutes
     expect((f.nativeElement as HTMLElement).querySelector('app-committee-origin .co')).toBeNull();
     f.destroy();
   });

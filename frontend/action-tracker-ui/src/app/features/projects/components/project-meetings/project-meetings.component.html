@@ -109,6 +109,13 @@
             }
 
             <div class="mtg-card__actions">
+              @if (m.status === 'readyForReview' || m.status === 'completed') {
+                <!-- WO-2026-14 MM-5: the meeting's review page (read-only for whoever does not manage the project). -->
+                <a class="btn btn-sm mtg-btn mtg-btn--primary" [id]="'mtg-open-' + m.id"
+                   [routerLink]="['/projects', projectId(), 'meetings', m.id]">
+                  <i class="bi bi-list-check" aria-hidden="true"></i>{{ m.status === 'readyForReview' && l.canImport ? 'Review' : 'Open' }}<span class="visually-hidden"> {{ m.title }}</span>
+                </a>
+              }
               @if (m.documentId) {
                 <button *appHasPermission="'Projects'; action: 'View'" type="button" class="btn btn-sm mtg-btn mtg-btn--file"
                         [id]="'mtg-file-' + m.id" (click)="download(m)">

@@ -172,12 +172,13 @@ export class ProjectDetailComponent implements OnInit {
 
   /**
    * WO-2026-14 MM-4: the Meetings view. AI document parsing on or off (`GET /api/document-ai/status`,
-   * once per page load; null until it answers or when it could not be read); while it is off the
-   * page asks once whether the project has meetings. The view is offered while the feature is on
-   * or the project has meetings — with the feature off and no meetings the page looks as before.
+   * once per page load; null until it answers or when it could not be read). Whether the project has
+   * meetings comes with the project itself (MM-5: `meetingCount` on `GET /api/projects/{id}` — no
+   * meeting-list request of the page's own). The view is offered while the feature is on or the
+   * project has meetings — with the feature off and no meetings the page looks as before.
    */
   readonly meetingImportEnabled = signal<boolean | null>(null);
-  /** The project's meetings (from the page's probe, then from the view); null = not known. */
+  /** The project's meetings (from the project's `meetingCount`, then from the view); null = not known. */
   readonly meetingCount = signal<number | null>(null);
   readonly meetingsOffered = computed(() =>
     this.meetingImportEnabled() === true || (this.meetingCount() ?? 0) > 0 || this.view() === 'meetings');
@@ -272,6 +273,11 @@ export class ProjectDetailComponent implements OnInit {
       .subscribe({
         next: (res) => {
           this.project = res.data ?? null;
+          // WO-2026-14 MM-5: the project's live meetings the caller sees, counted by the server.
+          if (this.project?.meetingCount != null) {
+            this.meetingCount.set(this.project.meetingCount);
+            this.leaveMeetingsIfNotOffered();
+          }
           this.calendarWorkspaceId.set(this.project?.workspaceId ?? null);
           this.calendarViaProject.set(this.project && !this.project.canOpenWorkspace ? this.project.id : null);
           this.isLoading = false;
@@ -318,39 +324,21 @@ export class ProjectDetailComponent implements OnInit {
   }
 
   /**
-   * WO-2026-14 MM-4: whether importing minutes is on; when it is off, whether the project has
-   * meetings. A failure of either counts as "off" / "none" and is not toasted — the view is then
-   * simply not offered (opened through a link, it shows its own failure).
+   * WO-2026-14 MM-4: whether importing minutes is on. A failure counts as "off" and is not toasted —
+   * the view is then offered only while the project has meetings (MM-5: the project's
+   * `meetingCount`; opened through a link, it shows its own failure).
    */
   private loadMeetingState(): void {
     this.meetingService.featureStatus()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: res => {
-          const on = !!res.data?.enabled;
-          this.meetingImportEnabled.set(on);
-          if (on) return;
-          this.loadMeetingCount();
-        },
-        error: err => {
-          showErrorHere(err);
-          this.meetingImportEnabled.set(false);
-          this.loadMeetingCount();
-        },
-      });
-  }
-
-  private loadMeetingCount(): void {
-    this.meetingService.list(this.projectId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: res => {
-          this.meetingCount.update(n => n ?? (res.data?.items?.length ?? 0));
+          this.meetingImportEnabled.set(!!res.data?.enabled);
           this.leaveMeetingsIfNotOffered();
         },
         error: err => {
           showErrorHere(err);
-          this.meetingCount.update(n => n ?? 0);
+          this.meetingImportEnabled.set(false);
           this.leaveMeetingsIfNotOffered();
         },
       });

@@ -63,7 +63,8 @@ public class ProjectsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<ProjectResponseDto>), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse<ProjectResponseDto>>> GetById(Guid id, CancellationToken ct)
     {
-        var project = await _service.GetByIdAsync(id, ct);
+        // WO-2026-14 MM-5: this answer alone carries meetingCount (the project page's Meetings button).
+        var project = await _service.GetByIdWithMeetingCountAsync(id, ct);
         if (project is null)
             return NotFound(ApiResponse<ProjectResponseDto>.Fail($"Project {id} not found."));
 

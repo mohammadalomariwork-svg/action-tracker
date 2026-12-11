@@ -40,6 +40,7 @@ import { ProjectMeetingService } from '../../../../services/project-meeting.serv
 import { isShownHere } from '../../../../core/http/server-reason';
 // WO-2026-14 MM-4: AI document parsing status and meeting lists generated from the DTOs (apishape-mm4).
 import { mm4 } from '../../../../shared/testing/mm4-fixtures';
+import { mm5 } from '../../../../shared/testing/mm5-fixtures';
 
 /** The register itself is covered by its own spec; here only what the page hands it. */
 @Component({ selector: 'app-risk-register-section', standalone: true, template: '' })
@@ -522,30 +523,29 @@ class StubProjectMeetingsComponent {
 }
 
 // WO-2026-14 MM-4: the Meetings view, last on the switch — offered while AI document parsing is on or
-// the project has meetings; with the feature off and no meetings the page is as before.
-describe('ProjectDetailComponent — Meetings view (WO-2026-14 MM-4)', () => {
+// the project has meetings; with the feature off and no meetings the page is as before. MM-5: whether the
+// project has meetings is the project's own `meetingCount` (GET /api/projects/{id}) — no list request.
+describe('ProjectDetailComponent — Meetings view (WO-2026-14 MM-4, MM-5)', () => {
   let fixture: ComponentFixture<ProjectDetailComponent>;
   let meetingSvc: jasmine.SpyObj<ProjectMeetingService>;
   let router: jasmine.SpyObj<Router>;
   let host: HTMLElement;
   const F = mm4();
   let statusErr: HttpErrorResponse;
-  let listErr: HttpErrorResponse;
 
   async function render(opts: {
-    query?: Record<string, string>; enabled?: boolean | 'fail'; meetings?: 'none' | 'some' | 'fail'; stored?: string;
+    query?: Record<string, string>; enabled?: boolean | 'fail'; meetings?: 'none' | 'some'; stored?: string;
   } = {}): Promise<void> {
     localStorage.removeItem(PROJECT_VIEW_STORAGE_KEY);
     if (opts.stored) localStorage.setItem(PROJECT_VIEW_STORAGE_KEY, opts.stored);
     meetingSvc = jasmine.createSpyObj<ProjectMeetingService>('ProjectMeetingService', ['featureStatus', 'list']);
     statusErr = new HttpErrorResponse({ status: 500 });
-    listErr = new HttpErrorResponse({ status: 500 });
     meetingSvc.featureStatus.and.returnValue(opts.enabled === 'fail'
       ? throwError(() => statusErr)
       : of((opts.enabled ? F.statusOn : F.statusOff) as any));
-    meetingSvc.list.and.returnValue(opts.meetings === 'fail'
-      ? throwError(() => listErr)
-      : of((opts.meetings === 'some' ? F.listViewer : F.listEmptyViewer) as any));
+    meetingSvc.list.and.returnValue(of(F.listViewer as any));
+    // MM-5: the count as GET /api/projects/{id} carries it (generated: mm5().projectLead's meetingCount).
+    const withCount = { ...project, meetingCount: opts.meetings === 'some' ? mm5().projectLead.data!.meetingCount : 0 };
     router = jasmine.createSpyObj<Router>('Router', ['navigate']);
     router.navigate.and.returnValue(Promise.resolve(true));
     await TestBed.configureTestingModule({
@@ -557,7 +557,7 @@ describe('ProjectDetailComponent — Meetings view (WO-2026-14 MM-4)', () => {
         } },
         { provide: Router, useValue: router },
         { provide: ProjectService, useValue: {
-          getById: () => of({ success: true, data: project }),
+          getById: () => of({ success: true, data: withCount }),
           getStats: () => of({ success: true, data: null }),
         } },
         { provide: ActionItemService, useValue: {} },
@@ -601,7 +601,7 @@ describe('ProjectDetailComponent — Meetings view (WO-2026-14 MM-4)', () => {
     expect(btn()).toBeNull();
     expect(ids()).toEqual(['pd-view-gantt', 'pd-view-list', 'pd-view-details', 'pd-view-people', 'pd-view-risks', 'pd-view-updates', 'pd-view-decisions']);
     expect(meetingSvc.featureStatus).toHaveBeenCalledTimes(1);
-    expect(meetingSvc.list).toHaveBeenCalledOnceWith('P1');
+    expect(meetingSvc.list).not.toHaveBeenCalled();
     expect(view()).toBeUndefined();
   });
 
@@ -613,21 +613,22 @@ describe('ProjectDetailComponent — Meetings view (WO-2026-14 MM-4)', () => {
     expect(view()).toBeUndefined();
   });
 
-  it('offers it while the feature is off when the project has meetings (imported before)', async () => {
+  it('offers it while the feature is off when the project has meetings — from the project\'s meetingCount (MM-5)', async () => {
     await render({ meetings: 'some' });
     expect(btn()).not.toBeNull();
+    expect(meetingSvc.list).not.toHaveBeenCalled();
   });
 
-  it('offers nothing new when the status or the list cannot be read, and toasts neither failure', async () => {
-    await render({ enabled: 'fail', meetings: 'fail' });
+  it('offers nothing new when the status cannot be read, and does not toast it', async () => {
+    await render({ enabled: 'fail' });
     expect(btn()).toBeNull();
     expect(isShownHere(statusErr)).toBeTrue();
-    expect(isShownHere(listErr)).toBeTrue();
+    expect(meetingSvc.list).not.toHaveBeenCalled();
   });
 
-  it('still reads the list when the status cannot be read: a project with meetings keeps the view', async () => {
+  it('keeps the view for a project with meetings when the status cannot be read, without a list request (MM-5)', async () => {
     await render({ enabled: 'fail', meetings: 'some' });
-    expect(meetingSvc.list).toHaveBeenCalledOnceWith('P1');
+    expect(meetingSvc.list).not.toHaveBeenCalled();
     expect(btn()).not.toBeNull();
   });
 

@@ -134,6 +134,11 @@ export interface ProjectResponse {
   projectTypeLabel: string;
   statusLabel: string;
   priorityLabel: string;
+  /**
+   * WO-2026-14 MM-5: the project's live meetings the caller sees — only on `GET /api/projects/{id}`
+   * (missing on the lists and on the POST / PUT answers).
+   */
+  meetingCount?: number;
 }
 
 /**

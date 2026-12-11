@@ -152,6 +152,14 @@ public class ProjectResponseDto
     public string ProjectTypeLabel => ProjectType.GetDescription();
     public string StatusLabel      => Status.GetDescription();
     public string PriorityLabel    => Priority.GetDescription();
+
+    /// <summary>
+    /// WO-2026-14 MM-5: the project's live meetings the caller sees (through the meeting's own query filter) —
+    /// only on <c>GET /api/projects/{id}</c>, so the project page knows whether to offer the Meetings view without
+    /// reading the meeting list. Left out (null) on every other answer: the lists and the POST / PUT answers. Kept
+    /// last, so every other field of the answer is written exactly as before.
+    /// </summary>
+    public int? MeetingCount { get; set; }
 }
 
 public class SponsorDto

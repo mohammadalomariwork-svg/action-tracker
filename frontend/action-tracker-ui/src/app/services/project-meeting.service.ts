@@ -4,7 +4,10 @@ import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { ApiResponse } from '../core/models/api-response.model';
 import { DocumentAiStatus } from '../models/document-ai.model';
-import { ProjectMeetingDetail, ProjectMeetingList } from '../models/project-meeting.model';
+import {
+  ActionItemMeeting, MeetingConvertResult, MeetingReview, MeetingReviewActionUpdate, MeetingReviewMeetingUpdate,
+  ProjectMeetingDetail, ProjectMeetingList,
+} from '../models/project-meeting.model';
 import { meetingUploadFile } from '../shared/utils/project-meeting-rules.util';
 
 /**
@@ -17,6 +20,11 @@ import { meetingUploadFile } from '../shared/utils/project-meeting-rules.util';
  * `message`); 409 = closed project, an import already running, the same file imported before
  * (`data` = who and when — send `confirmDuplicate`), a retry of an import that did not fail;
  * 429 = the hourly limit (`Retry-After`); 503 = AI document parsing is off or not set up.
+ *
+ * MM-5 (the MM-3 API): the review and its writes need `Projects.Edit` and the manage right (a
+ * reader gets 403; a meeting not read yet 409); every write answers the whole review. Convert also
+ * needs `ActionItems.Create` and answers 200 with one result per row — a refused row carries the
+ * web create route's status and reason. Nothing here talks to the ConverterAPI.
  */
 @Injectable({ providedIn: 'root' })
 export class ProjectMeetingService {
@@ -55,5 +63,45 @@ export class ProjectMeetingService {
 
   delete(projectId: string, meetingId: string): Observable<void> {
     return this.http.delete<void>(this.url(projectId, `/${meetingId}`));
+  }
+
+  // ── MM-5: review and convert ───────────────────────────────────────────────────────────────────
+
+  review(projectId: string, meetingId: string): Observable<ApiResponse<MeetingReview>> {
+    return this.http.get<ApiResponse<MeetingReview>>(this.url(projectId, `/${meetingId}/review`));
+  }
+
+  updateMeeting(projectId: string, meetingId: string, body: MeetingReviewMeetingUpdate): Observable<ApiResponse<MeetingReview>> {
+    return this.http.put<ApiResponse<MeetingReview>>(this.url(projectId, `/${meetingId}`), body);
+  }
+
+  updateAction(projectId: string, meetingId: string, actionId: string, body: MeetingReviewActionUpdate): Observable<ApiResponse<MeetingReview>> {
+    return this.http.put<ApiResponse<MeetingReview>>(this.url(projectId, `/${meetingId}/actions/${actionId}`), body);
+  }
+
+  skip(projectId: string, meetingId: string, actionId: string): Observable<ApiResponse<MeetingReview>> {
+    return this.http.patch<ApiResponse<MeetingReview>>(this.url(projectId, `/${meetingId}/actions/${actionId}/skip`), {});
+  }
+
+  unskip(projectId: string, meetingId: string, actionId: string): Observable<ApiResponse<MeetingReview>> {
+    return this.http.patch<ApiResponse<MeetingReview>>(this.url(projectId, `/${meetingId}/actions/${actionId}/unskip`), {});
+  }
+
+  complete(projectId: string, meetingId: string): Observable<ApiResponse<MeetingReview>> {
+    return this.http.post<ApiResponse<MeetingReview>>(this.url(projectId, `/${meetingId}/complete`), {});
+  }
+
+  reopen(projectId: string, meetingId: string): Observable<ApiResponse<MeetingReview>> {
+    return this.http.post<ApiResponse<MeetingReview>>(this.url(projectId, `/${meetingId}/reopen`), {});
+  }
+
+  /** Creates the chosen rows' action items as the caller — only rows the reviewer ticked and confirmed. */
+  convert(projectId: string, meetingId: string, actionIds: readonly string[]): Observable<ApiResponse<MeetingConvertResult>> {
+    return this.http.post<ApiResponse<MeetingConvertResult>>(this.url(projectId, `/${meetingId}/convert`), { actionIds: [...actionIds] });
+  }
+
+  /** `GET /api/action-items/{id}/meeting` (`ActionItems.View`) — one 404 for every item without a meeting the caller sees. */
+  itemMeeting(actionItemId: string): Observable<ApiResponse<ActionItemMeeting>> {
+    return this.http.get<ApiResponse<ActionItemMeeting>>(`${environment.apiBaseUrl}/action-items/${actionItemId}/meeting`);
   }
 }

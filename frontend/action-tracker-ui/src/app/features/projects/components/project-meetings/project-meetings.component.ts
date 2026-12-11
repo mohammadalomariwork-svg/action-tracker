@@ -3,6 +3,7 @@ import {
   afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChild,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Observable, Subscription, catchError, forkJoin, map, of } from 'rxjs';
@@ -57,12 +58,16 @@ interface PollResult {
  *
  * Text from the minutes (title, number, file and uploader names) is bound as text only, with
  * `dir="auto"` — never as HTML.
+ *
+ * MM-5: a meeting whose minutes have been read links to its review page
+ * (`/projects/:projectId/meetings/:meetingId`) — "Review" while it waits for review and the list's
+ * `canImport` says the caller may work on it, "Open" otherwise (the page is read-only then).
  */
 @Component({
   selector: 'app-project-meetings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, HasPermissionDirective, ConfirmDialogComponent],
+  imports: [DatePipe, RouterLink, HasPermissionDirective, ConfirmDialogComponent],
   templateUrl: './project-meetings.component.html',
   styleUrl: './project-meetings.component.scss',
   host: {

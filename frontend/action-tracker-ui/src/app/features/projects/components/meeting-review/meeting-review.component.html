@@ -1,0 +1,557 @@
+<div class="mr-page">
+  <!-- Said after a save, a skip, a convert … -->
+  <p class="visually-hidden" role="status" aria-live="polite">{{ announcement() }}</p>
+
+  @switch (state()) {
+    @case ('loading') {
+      <p class="mr-muted py-4" role="status">
+        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading the meeting…
+      </p>
+    }
+    @case ('notFound') {
+      <div class="mr-card mr-card--plain">
+        <h1 id="mr-heading" class="mr-title" tabindex="-1">Meeting not available</h1>
+        <p class="mb-2">This meeting is not available to you. It may have been removed.</p>
+        <a routerLink="/projects/my" class="mr-link">Go to My Projects</a>
+      </div>
+    }
+    @case ('failed') {
+      <div class="mr-callout" role="alert">
+        The meeting could not be loaded.
+        <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="load()">Try again</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (detail(); as d) {
+        <app-breadcrumb [items]="breadcrumbs()" class="d-block mb-3" />
+
+        <!-- ── The meeting ───────────────────────────────────────── -->
+        <header class="mr-card mr-head" aria-labelledby="mr-heading">
+          <div class="mr-head__top">
+            <h1 id="mr-heading" class="mr-title" tabindex="-1" dir="auto">{{ d.title }}</h1>
+            <span [class]="'mr-badge mr-badge--' + d.status">{{ statusLabel() }}</span>
+          </div>
+
+          <dl class="mr-facts">
+            <div><dt>Date</dt><dd>{{ dayLabel(d.meetingDate) ?? 'Not read' }}</dd></div>
+            @if (d.meetingNumber) { <div><dt>Meeting no.</dt><dd dir="auto">{{ d.meetingNumber }}</dd></div> }
+            @if (d.meetingTime) { <div><dt>Time</dt><dd dir="auto">{{ d.meetingTime }}</dd></div> }
+            @if (d.duration) { <div><dt>Duration</dt><dd dir="auto">{{ d.duration }}</dd></div> }
+            @if (d.location) { <div><dt>Location</dt><dd dir="auto">{{ d.location }}</dd></div> }
+            @if (d.nextMeetingDate) { <div><dt>Next meeting</dt><dd>{{ dayLabel(d.nextMeetingDate) }}</dd></div> }
+            <div>
+              <dt>Imported by</dt>
+              <dd><span dir="auto">{{ d.uploadedByName }}</span>,
+                <time [attr.datetime]="d.createdAt">{{ d.createdAt | date:'d MMM y, HH:mm' }}</time></dd>
+            </div>
+          </dl>
+
+          @if (d.isConfidentialInDocument) {
+            <p class="mr-note" role="note"><i class="bi bi-shield-lock" aria-hidden="true"></i>
+              <span>The minutes are marked confidential.</span></p>
+          }
+          @if (d.warning) {
+            <p class="mr-note" role="note"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+              <span dir="auto">{{ d.warning }}</span></p>
+          }
+
+          <div class="mr-head__actions">
+            @if (d.documentId) {
+              <button *appHasPermission="'Projects'; action: 'View'" type="button" id="mr-file" class="btn btn-sm mr-btn"
+                      (click)="download()">
+                <i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i>
+                <span class="visually-hidden">Download the minutes file </span>
+                <span class="mr-file-name" dir="auto">{{ d.fileName || 'Minutes file' }}</span>
+              </button>
+            }
+            @if (review()?.canEdit && !meetingDraft()) {
+              <button *appHasPermission="'Projects'; action: 'Edit'" type="button" id="mr-edit-meeting" class="btn btn-sm mr-btn"
+                      (click)="editMeeting()">
+                <i class="bi bi-pencil" aria-hidden="true"></i>Edit meeting details
+              </button>
+            }
+          </div>
+          @if (fileError(); as e) { <div class="mr-callout mt-2" role="alert">{{ e }}</div> }
+
+          @if (meetingDraft(); as md) {
+            <form class="mr-meeting-form" novalidate aria-label="Meeting details" (submit)="$event.preventDefault(); saveMeeting()">
+              <div class="mr-field mr-field--wide">
+                <label class="form-label mr-label" for="mr-m-title">Title</label>
+                <input id="mr-m-title" type="text" class="form-control form-control-sm" dir="auto" [value]="md.title"
+                       [disabled]="meetingSaving()" (input)="patchMeeting({ title: $any($event.target).value })" />
+              </div>
+              <div class="mr-field">
+                <label class="form-label mr-label" for="mr-m-number">Meeting no.</label>
+                <input id="mr-m-number" type="text" class="form-control form-control-sm" dir="auto" [value]="md.meetingNumber"
+                       [disabled]="meetingSaving()" (input)="patchMeeting({ meetingNumber: $any($event.target).value })" />
+              </div>
+              <div class="mr-field">
+                <label class="form-label mr-label" for="mr-m-date">Date</label>
+                <input id="mr-m-date" type="date" class="form-control form-control-sm" [value]="md.meetingDate"
+                       aria-describedby="mr-m-date-help"
+                       [disabled]="meetingSaving()" (input)="patchMeeting({ meetingDate: $any($event.target).value })" />
+                <p id="mr-m-date-help" class="mr-help">Each action item created carries it as its source date.</p>
+              </div>
+              @if (meetingError(); as e) {
+                <div id="mr-meeting-error" class="mr-callout mr-field--wide" role="alert" tabindex="-1">{{ e }}</div>
+              }
+              <div class="mr-buttons mr-field--wide">
+                <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="meetingSaving()" (click)="cancelMeeting()">Cancel</button>
+                <button type="submit" id="mr-m-save" class="btn btn-sm btn-primary" [disabled]="meetingSaving()">Save meeting details</button>
+              </div>
+            </form>
+          }
+        </header>
+
+        @switch (d.status) {
+          @case ('processing') {
+            <div class="mr-card mr-card--plain">
+              <p class="mb-2">The minutes are still being read. Their actions are proposed here once they have been read.</p>
+              <a class="mr-link" [routerLink]="['/projects', projectId()]" [queryParams]="{ view: 'meetings', meeting: meetingId() }">Back to the meetings</a>
+            </div>
+          }
+          @case ('failed') {
+            <div class="mr-card mr-card--plain">
+              <p class="mb-2">{{ d.failureMessage || 'The minutes could not be read.' }}</p>
+              <a class="mr-link" [routerLink]="['/projects', projectId()]" [queryParams]="{ view: 'meetings', meeting: meetingId() }">Back to the meetings</a>
+            </div>
+          }
+          @default {
+            <!-- ── What was read: collapsed, opened on demand ───────── -->
+            <div class="mr-panels">
+              @if (d.summary) {
+                <details class="mr-panel">
+                  <summary>Summary</summary>
+                  <p class="mr-pre" dir="auto">{{ d.summary }}</p>
+                </details>
+              }
+              @if (d.attendees.length) {
+                <details class="mr-panel">
+                  <summary>Attendees ({{ d.statistics.present }} present, {{ d.statistics.absent }} absent)</summary>
+                  <ul class="mr-plain-list">
+                    @for (p of d.attendees; track $index) {
+                      <li>
+                        <span dir="auto">{{ p.name || 'Name not read' }}</span>
+                        @if (p.title || p.department) { <span class="mr-muted"> — <span dir="auto">{{ p.title }}</span>@if (p.title && p.department) {, }<span dir="auto">{{ p.department }}</span></span> }
+                        @if (p.role) { <span class="mr-muted"> · <span dir="auto">{{ p.role }}</span></span> }
+                        <span class="mr-muted"> · {{ p.isPresent ? 'present' : 'absent' }}{{ p.isGuest ? ', guest' : '' }}</span>
+                      </li>
+                    }
+                  </ul>
+                </details>
+              }
+              @if (d.agendaItems.length) {
+                <details class="mr-panel">
+                  <summary>Agenda ({{ d.agendaItems.length }})</summary>
+                  <ol class="mr-plain-list">
+                    @for (g of d.agendaItems; track $index) {
+                      <li>
+                        <span dir="auto">{{ g.title || 'Untitled item' }}</span>
+                        @if (g.presenter) { <span class="mr-muted"> · <span dir="auto">{{ g.presenter }}</span></span> }
+                        @if (!g.wasDiscussed) { <span class="mr-muted"> · not discussed</span> }
+                        @if (g.description) { <p class="mr-pre mr-muted mb-0" dir="auto">{{ g.description }}</p> }
+                      </li>
+                    }
+                  </ol>
+                </details>
+              }
+              @if (d.discussionItems.length) {
+                <details class="mr-panel">
+                  <summary>Discussion and decisions ({{ d.discussionItems.length }})</summary>
+                  <ol class="mr-plain-list">
+                    @for (x of d.discussionItems; track $index) {
+                      <li>
+                        <span class="mr-item-no">{{ x.itemNumber }}</span>
+                        <span dir="auto">{{ x.title || 'Untitled item' }}</span>
+                        <span class="mr-decision">{{ x.decisionLabel }}</span>
+                        @if (x.discussionSummary) { <p class="mr-pre mb-0" dir="auto">{{ x.discussionSummary }}</p> }
+                        @if (x.decisionDetails) { <p class="mr-pre mr-muted mb-0" dir="auto">{{ x.decisionDetails }}</p> }
+                      </li>
+                    }
+                  </ol>
+                </details>
+              }
+            </div>
+
+            @if (review(); as r) {
+              <!-- ── Review: the manager's view ─────────────────────── -->
+              <section class="mr-card mr-actions" aria-labelledby="mr-actions-heading">
+                <div class="mr-actions__head">
+                  <h2 id="mr-actions-heading" class="mr-h2">Proposed actions</h2>
+                  <p id="mr-summary" class="mr-counts" tabindex="-1">
+                    {{ r.proposedCount }} proposed · {{ r.createdCount }} created · {{ r.skippedCount }} skipped
+                  </p>
+                </div>
+
+                @if (r.closedReason) {
+                  <p class="mr-note" role="note"><i class="bi bi-lock" aria-hidden="true"></i><span>{{ r.closedReason }}</span></p>
+                }
+                @if (r.status === 'completed') {
+                  <div class="mr-note mr-note--ok" role="note">
+                    <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                    <span>The review of this meeting is finished.</span>
+                    @if (r.canReopen) {
+                      <button *appHasPermission="'Projects'; action: 'Edit'" type="button" id="mr-reopen"
+                              class="btn btn-sm mr-btn ms-auto" [disabled]="finishing()" (click)="reopen()">
+                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Re-open the review
+                      </button>
+                    }
+                  </div>
+                  @if (finishError(); as e) { <div id="mr-finish-error" class="mr-callout" role="alert" tabindex="-1">{{ e }}</div> }
+                }
+                @if (r.canEdit) {
+                  <p class="mr-help mb-2">
+                    Suggested assignees come from the names in the minutes. A row is assigned only once you save it —
+                    with <strong>Confirm</strong> or in <strong>Edit</strong>. Only ticked rows are created, after you confirm.
+                  </p>
+                }
+
+                <div class="mr-toolbar">
+                  <label class="mr-label" for="mr-filter">Show</label>
+                  <select id="mr-filter" class="form-select form-select-sm mr-filter" [value]="filter()"
+                          (change)="setFilter($any($event.target).value)">
+                    <option value="all">All ({{ reviewRows().length }})</option>
+                    <option value="proposed">Proposed ({{ r.proposedCount }})</option>
+                    <option value="attention">Needs attention</option>
+                    <option value="created">Created ({{ r.createdCount }})</option>
+                    <option value="skipped">Skipped ({{ r.skippedCount }})</option>
+                  </select>
+                  @if (r.canConvert && canCreatePerm() && canEditPerm()) {
+                    <button type="button" id="mr-tick-all" class="btn btn-sm mr-btn" (click)="tickAllReady()">Tick all that can be ticked</button>
+                    <button type="button" id="mr-untick-all" class="btn btn-sm mr-btn" (click)="untickAll()">Untick all</button>
+                  }
+                </div>
+
+                @if (!shownRows().length) {
+                  <p class="mr-muted mb-0">No proposed actions to show.</p>
+                }
+
+                <ol class="mr-rows" aria-label="Proposed actions">
+                  @for (a of shownRows(); track a.id) {
+                    @let draft = draftFor(a.id);
+                    @let reason = reasonFor(a);
+                    @let needs = needsText(a);
+                    <li class="mr-row" [id]="'mr-row-' + a.id"
+                        [class.mr-row--created]="a.state === 'created'" [class.mr-row--skipped]="a.state === 'skipped'"
+                        [class.mr-row--refused]="!!reason" [attr.aria-busy]="busyRow() === a.id"
+                        [attr.aria-labelledby]="'mr-name-' + a.id">
+                      <div class="mr-row__tick">
+                        @if (r.canConvert && a.state === 'proposed' && canCreatePerm() && canEditPerm()) {
+                          <input type="checkbox" class="form-check-input" [id]="'mr-tick-' + a.id"
+                                 [checked]="isTicked(a.id) && canTick(a)" [disabled]="!canTick(a) || converting()"
+                                 [attr.aria-label]="'Create an action item from ' + rowName(a)"
+                                 [attr.aria-describedby]="needs ? 'mr-needs-' + a.id : (isDirty(a.id) ? 'mr-unsaved-' + a.id : null)"
+                                 (change)="toggleTick(a, $any($event.target).checked)" />
+                        }
+                      </div>
+                      <div class="mr-row__body">
+                        <div class="mr-row__top">
+                          <span class="mr-num">{{ a.extractedNumber || a.sortOrder }}</span>
+                          <span class="mr-row__title" [id]="'mr-name-' + a.id">
+                            <span class="visually-hidden">Proposed action {{ a.extractedNumber || a.sortOrder }}: </span>
+                            @if (a.title) { <span dir="auto">{{ a.title }}</span> } @else { <em class="mr-muted">No title</em> }
+                          </span>
+                          @switch (a.state) {
+                            @case ('created') {
+                              <span class="mr-state mr-state--created">Created
+                                @if (a.createdActionItemId) {
+                                  <a class="mr-link" [routerLink]="['/actions', a.createdActionItemId, 'view']">{{ a.createdActionItemCode || 'Open' }}</a>
+                                }
+                              </span>
+                            }
+                            @case ('skipped') { <span class="mr-state">Skipped</span> }
+                          }
+                        </div>
+
+                        <p class="mr-row__facts">
+                          @if (a.extractedOwner) { <span>Owner in the minutes: <span dir="auto">{{ a.extractedOwner }}</span></span> }
+                          <span>Planned end: {{ dayLabel(a.plannedEnd) ?? 'none' }}</span>
+                          @if (a.plannedStart) { <span>Planned start: {{ dayLabel(a.plannedStart) }}</span> }
+                          <app-priority-badge [priority]="a.priority" />
+                          @if (milestoneLabel(a.milestoneId); as ms) { <span>Milestone: <span dir="auto">{{ ms }}</span></span> }
+                        </p>
+
+                        <p class="mr-row__assigned">
+                          Assigned:
+                          @if (a.assigneeIds.length) {
+                            @for (id of a.assigneeIds; track id; let last = $last) { <span dir="auto">{{ nameOf(id) }}</span>@if (!last) {, } }
+                          } @else { <span class="mr-muted">nobody yet</span> }
+                        </p>
+
+                        @if (a.state === 'proposed') {
+                          @for (s of a.ownerSuggestions; track $index) {
+                            @switch (s.kind) {
+                              @case ('candidates') {
+                                <p class="mr-hint">Several people fit “<span dir="auto">{{ s.text }}</span>” — choose in Edit.</p>
+                              }
+                              @case ('department') {
+                                <p class="mr-hint">“<span dir="auto">{{ s.text }}</span>” is a unit, not a person — choose someone in Edit.</p>
+                              }
+                              @case ('none') {
+                                <p class="mr-hint">Nobody who can be assigned in this project matches “<span dir="auto">{{ s.text }}</span>”.</p>
+                              }
+                            }
+                          }
+                          @if (hasOpenSuggestion(a) && !draft) {
+                            <div class="mr-suggest">
+                              <span>Suggested: <span dir="auto">{{ suggestionNames(a) }}</span> — not assigned until confirmed.</span>
+                              @if (r.canEdit) {
+                                <button *appHasPermission="'Projects'; action: 'Edit'" type="button" class="btn btn-sm mr-btn mr-btn--primary"
+                                        [id]="'mr-confirm-' + a.id" [disabled]="busyRow() === a.id"
+                                        [attr.aria-label]="'Confirm ' + suggestionNames(a) + ' as assignee of ' + rowName(a)"
+                                        (click)="confirmSuggestion(a)">Confirm</button>
+                              }
+                            </div>
+                          }
+
+                          @if (a.flags.nonWorkingDate) { <p class="mr-flag">{{ a.flags.nonWorkingDate }}</p> }
+                          @if (a.flags.outsideMilestone) { <p class="mr-flag">{{ a.flags.outsideMilestone }}</p> }
+                          @if (a.flags.milestoneUnavailable) { <p class="mr-flag">{{ a.flags.milestoneUnavailable }}</p> }
+                          @if (a.flags.assigneeNotInPool) { <p class="mr-flag">Someone on this row cannot be assigned in this project.</p> }
+                          @if (a.flags.pastDate) { <p class="mr-flag mr-flag--soft">The planned end is in the past.</p> }
+                          @if (a.flags.completedInMinutes) { <p class="mr-flag mr-flag--soft">Completed in the minutes — not ticked; tick it to track it anyway.</p> }
+                          @if (a.flags.possiblyTracked; as t) {
+                            <p class="mr-flag mr-flag--soft">Possibly tracked already as
+                              <a class="mr-link" [routerLink]="['/actions', t.actionItemId, 'view']">{{ t.actionItemCode }}</a>
+                              “<span dir="auto">{{ t.title }}</span>” — not ticked.</p>
+                          }
+                          @if (needs) { <p class="mr-needs" [id]="'mr-needs-' + a.id">{{ needs }}</p> }
+                          @if (!needs && isDirty(a.id)) { <p class="mr-help" [id]="'mr-unsaved-' + a.id">Save or cancel the changes to tick this row.</p> }
+                        }
+
+                        @if (reason) {
+                          <div class="mr-reason" [id]="'mr-reason-' + a.id" tabindex="-1">
+                            <i class="bi bi-x-octagon" aria-hidden="true"></i>
+                            <span>Not created: <span dir="auto">{{ reason }}</span></span>
+                          </div>
+                        }
+                        @if (!draft && rowError(a.id); as e) {
+                          <div class="mr-callout mr-callout--row" [id]="'mr-row-error-' + a.id" role="alert" tabindex="-1">{{ e }}</div>
+                        }
+
+                        @if (r.canEdit && !draft) {
+                          <div class="mr-row__buttons">
+                            @if (a.state === 'proposed') {
+                              <button *appHasPermission="'Projects'; action: 'Edit'" type="button" class="btn btn-sm mr-btn"
+                                      [id]="'mr-edit-' + a.id" [disabled]="busyRow() === a.id"
+                                      [attr.aria-label]="'Edit ' + rowName(a)" (click)="openEditor(a)">
+                                <i class="bi bi-pencil" aria-hidden="true"></i>Edit
+                              </button>
+                              <button *appHasPermission="'Projects'; action: 'Edit'" type="button" class="btn btn-sm mr-btn"
+                                      [id]="'mr-skip-' + a.id" [disabled]="busyRow() === a.id"
+                                      [attr.aria-label]="'Skip ' + rowName(a)" (click)="skip(a)">
+                                <i class="bi bi-slash-circle" aria-hidden="true"></i>Skip
+                              </button>
+                            }
+                            @if (a.state === 'skipped') {
+                              <button *appHasPermission="'Projects'; action: 'Edit'" type="button" class="btn btn-sm mr-btn"
+                                      [id]="'mr-restore-' + a.id" [disabled]="busyRow() === a.id"
+                                      [attr.aria-label]="'Restore ' + rowName(a)" (click)="restore(a)">
+                                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Restore
+                              </button>
+                            }
+                          </div>
+                        }
+
+                        <!-- ── Row editor ── -->
+                        @if (draft) {
+                          <form class="mr-editor" novalidate [attr.aria-label]="'Edit ' + rowName(a)"
+                                (submit)="$event.preventDefault(); saveRow(a)">
+                            <div class="mr-minutes mr-field--wide">
+                              <p class="mr-minutes__label">In the minutes</p>
+                              @if (a.extractedDescription) { <p class="mr-pre mb-1" dir="auto">{{ a.extractedDescription }}</p> }
+                              <p class="mr-muted mb-0">
+                                @if (a.extractedOwner) { Owner: <span dir="auto">{{ a.extractedOwner }}</span> · }
+                                Due: {{ dayLabel(a.extractedDueDate) ?? 'not given' }} · Status: {{ a.extractedStatusLabel }}
+                                @if (a.extractedPriority) { · Priority: <span dir="auto">{{ a.extractedPriority }}</span> }
+                              </p>
+                              @if (a.extractedNotes) { <p class="mr-pre mr-muted mb-0" dir="auto">{{ a.extractedNotes }}</p> }
+                            </div>
+
+                            <div class="mr-field mr-field--wide">
+                              <label class="form-label mr-label" [for]="'mr-title-' + a.id">Title</label>
+                              <input [id]="'mr-title-' + a.id" type="text" class="form-control form-control-sm" dir="auto"
+                                     [value]="draft.title" [disabled]="busyRow() === a.id"
+                                     (input)="patchDraft(a.id, { title: $any($event.target).value })" />
+                            </div>
+                            <div class="mr-field mr-field--wide">
+                              <label class="form-label mr-label" [for]="'mr-desc-' + a.id">Description</label>
+                              <textarea [id]="'mr-desc-' + a.id" rows="3" class="form-control form-control-sm" dir="auto"
+                                        [value]="draft.description" [disabled]="busyRow() === a.id"
+                                        (input)="patchDraft(a.id, { description: $any($event.target).value })"></textarea>
+                            </div>
+
+                            <div class="mr-field mr-field--wide">
+                              <app-person-picker [inputId]="'mr-assignees-' + a.id" label="Assignees"
+                                                 [options]="optionsFor(a)" [selected]="draft.assignees"
+                                                 [disabled]="busyRow() === a.id"
+                                                 [hint]="a.ownerSuggestions.length ? 'People who fit the owner in the minutes are listed first.' : null"
+                                                 (selectedChange)="patchDraft(a.id, { assignees: $event })" />
+                              @if (a.suggestedAssigneeIds.length) {
+                                <p class="mr-help mt-1">
+                                  Suggested from the minutes: <span dir="auto">{{ suggestionNames(a) }}</span>.
+                                  <button type="button" class="btn btn-link btn-sm p-0 align-baseline" [id]="'mr-use-' + a.id"
+                                          [attr.aria-label]="'Use the suggestion ' + suggestionNames(a) + ' for ' + rowName(a)"
+                                          (click)="useSuggestion(a)">Use suggestion</button>
+                                </p>
+                              }
+                            </div>
+
+                            <div class="mr-field">
+                              <label class="form-label mr-label" [for]="'mr-start-' + a.id">Planned start <span class="mr-optional">(optional)</span></label>
+                              <input [id]="'mr-start-' + a.id" type="date" class="form-control form-control-sm"
+                                     [value]="draft.plannedStart" [disabled]="busyRow() === a.id"
+                                     (input)="patchDraft(a.id, { plannedStart: $any($event.target).value })" />
+                              <app-working-day-hint field="Planned start" [calendar]="calendar()" [date]="draft.plannedStart"
+                                                    [original]="a.plannedStart" (useDate)="patchDraft(a.id, { plannedStart: $event })" />
+                            </div>
+                            <div class="mr-field">
+                              <label class="form-label mr-label" [for]="'mr-end-' + a.id">Planned end</label>
+                              <input [id]="'mr-end-' + a.id" type="date" class="form-control form-control-sm"
+                                     [value]="draft.plannedEnd" [disabled]="busyRow() === a.id"
+                                     (input)="patchDraft(a.id, { plannedEnd: $any($event.target).value })" />
+                              <app-working-day-hint field="Planned end" [calendar]="calendar()" [date]="draft.plannedEnd"
+                                                    [original]="a.plannedEnd" (useDate)="patchDraft(a.id, { plannedEnd: $event })" />
+                            </div>
+
+                            <div class="mr-field">
+                              <label class="form-label mr-label" [for]="'mr-priority-' + a.id">Priority</label>
+                              <select [id]="'mr-priority-' + a.id" class="form-select form-select-sm" [disabled]="busyRow() === a.id"
+                                      (change)="patchDraft(a.id, { priority: +$any($event.target).value })">
+                                @for (p of priorities; track p.value) {
+                                  <option [value]="p.value" [selected]="p.value === draft.priority">{{ p.label }}</option>
+                                }
+                              </select>
+                            </div>
+                            <div class="mr-field">
+                              <label class="form-label mr-label" [for]="'mr-milestone-' + a.id">Milestone</label>
+                              <select [id]="'mr-milestone-' + a.id" class="form-select form-select-sm" [disabled]="busyRow() === a.id"
+                                      (change)="patchDraft(a.id, { milestoneId: $any($event.target).value })">
+                                <option value="" [selected]="!draft.milestoneId">None — the General milestone</option>
+                                @for (m of r.milestones; track m.id) {
+                                  <option [value]="m.id" [selected]="m.id === draft.milestoneId">{{ m.milestoneCode }} {{ m.name }}</option>
+                                }
+                              </select>
+                            </div>
+
+                            @if (rowError(a.id); as e) {
+                              <div class="mr-callout mr-field--wide" [id]="'mr-row-error-' + a.id" role="alert" tabindex="-1">{{ e }}</div>
+                            }
+                            <div class="mr-buttons mr-field--wide">
+                              <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busyRow() === a.id"
+                                      [attr.aria-label]="'Cancel the changes to ' + rowName(a)" (click)="cancelEditor(a)">Cancel</button>
+                              <button type="submit" class="btn btn-sm btn-primary" [id]="'mr-save-' + a.id" [disabled]="busyRow() === a.id"
+                                      [attr.aria-label]="'Save ' + rowName(a)">Save</button>
+                            </div>
+                          </form>
+                        }
+                      </div>
+                    </li>
+                  }
+                </ol>
+
+                <!-- ── Create and finish: always in reach on a long list ── -->
+                @if (r.canConvert || r.canComplete) {
+                  <div class="mr-bar">
+                    @if (r.canConvert && canCreatePerm() && canEditPerm()) {
+                      <span class="mr-bar__count">{{ toCreate().length }} ticked</span>
+                      <button *appHasPermission="'ActionItems'; action: 'Create'" type="button" id="mr-create"
+                              class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
+                              [disabled]="!toCreate().length || !!createBlockedReason() || converting()"
+                              [attr.aria-describedby]="createBlockedReason() ? 'mr-create-why' : null"
+                              (click)="askCreate()">
+                        @if (converting()) {
+                          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Creating…
+                        } @else {
+                          <i class="bi bi-plus-circle" aria-hidden="true"></i>Create {{ toCreate().length }} action item{{ toCreate().length === 1 ? '' : 's' }}
+                        }
+                      </button>
+                    }
+                    @if (r.canComplete) {
+                      <button *appHasPermission="'Projects'; action: 'Edit'" type="button" id="mr-finish"
+                              class="btn btn-sm mr-btn ms-auto" [disabled]="finishing() || converting()" (click)="askFinish()">
+                        <i class="bi bi-flag" aria-hidden="true"></i>Finish review
+                      </button>
+                    }
+                    @if (r.canConvert && createBlockedReason(); as why) {
+                      <p id="mr-create-why" class="mr-bar__why">{{ why }}</p>
+                    }
+                    @if (convertError(); as e) {
+                      <div id="mr-convert-error" class="mr-callout mr-bar__why" role="alert" tabindex="-1">{{ e }}</div>
+                    }
+                    @if (r.status !== 'completed' && finishError(); as e) {
+                      <div id="mr-finish-error" class="mr-callout mr-bar__why" role="alert" tabindex="-1">{{ e }}</div>
+                    }
+                  </div>
+                }
+              </section>
+            } @else {
+              <!-- ── Read-only: whoever sees the project ────────────── -->
+              <section class="mr-card mr-actions" aria-labelledby="mr-actions-heading">
+                <div class="mr-actions__head">
+                  <h2 id="mr-actions-heading" class="mr-h2">Proposed actions</h2>
+                  <p class="mr-counts">{{ d.proposedCount }} proposed · {{ d.createdCount }} created · {{ d.skippedCount }} skipped</p>
+                </div>
+                @if (reviewProblem(); as p) {
+                  <p class="mr-note" role="note"><i class="bi bi-info-circle" aria-hidden="true"></i><span>{{ p }}</span></p>
+                }
+                @if (!readRows().length) {
+                  <p class="mr-muted mb-0">No actions were proposed from these minutes.</p>
+                }
+                <ol class="mr-rows" aria-label="Proposed actions">
+                  @for (a of readRows(); track a.id) {
+                    <li class="mr-row" [class.mr-row--created]="a.state === 'created'" [class.mr-row--skipped]="a.state === 'skipped'">
+                      <div class="mr-row__body">
+                        <div class="mr-row__top">
+                          <span class="mr-num">{{ a.extractedNumber || a.sortOrder }}</span>
+                          <span class="mr-row__title">
+                            @if (a.title) { <span dir="auto">{{ a.title }}</span> } @else { <em class="mr-muted">No title</em> }
+                          </span>
+                          @switch (a.state) {
+                            @case ('created') {
+                              <span class="mr-state mr-state--created">Created
+                                @if (a.createdActionItemId) {
+                                  <a class="mr-link" [routerLink]="['/actions', a.createdActionItemId, 'view']"
+                                     [attr.aria-label]="'Open the action item created from ' + rowName(a)">Open</a>
+                                }
+                              </span>
+                            }
+                            @case ('skipped') { <span class="mr-state">Skipped</span> }
+                            @default { <span class="mr-state">Proposed</span> }
+                          }
+                        </div>
+                        <p class="mr-row__facts">
+                          @if (a.extractedOwner) { <span>Owner in the minutes: <span dir="auto">{{ a.extractedOwner }}</span></span> }
+                          <span>Planned end: {{ dayLabel(a.plannedEnd) ?? 'none' }}</span>
+                          <app-priority-badge [priority]="a.priority" />
+                        </p>
+                      </div>
+                    </li>
+                  }
+                </ol>
+              </section>
+            }
+          }
+        }
+      }
+    }
+  }
+</div>
+
+<app-confirm-dialog #convertDialog
+                    title="Create action items"
+                    [message]="convertMessage()"
+                    [confirmLabel]="confirmCount() === 1 ? 'Create 1 action item' : 'Create ' + confirmCount() + ' action items'"
+                    (confirmed)="onCreateAnswer($event)" />
+
+<app-confirm-dialog #finishDialog
+                    title="Finish the review"
+                    [message]="finishMessage()"
+                    confirmLabel="Finish review"
+                    (confirmed)="onFinishAnswer($event)" />
+
+<app-confirm-dialog #leaveDialog
+                    title="Unsaved changes"
+                    message="Some changes on this page are not saved. Leave and lose them?"
+                    confirmLabel="Leave" cancelLabel="Stay" [danger]="true"
+                    (confirmed)="onLeaveAnswer($event)" />

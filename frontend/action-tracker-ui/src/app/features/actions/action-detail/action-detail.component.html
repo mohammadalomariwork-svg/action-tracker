@@ -138,6 +138,8 @@
       <app-email-origin entityType="ActionItem" [entityId]="ai.id" />
       <!-- WO-2026-15 CM-2: the committee action this item was created from in the committee inbox, if any -->
       <app-committee-origin [actionItemId]="ai.id" [source]="ai.source" />
+      <!-- WO-2026-14 MM-5: the meeting minutes this item was created from, if any -->
+      <app-meeting-origin [actionItemId]="ai.id" [source]="ai.source" />
     </div>
 
     <!-- ── Details Section ─────────────────────────────── -->

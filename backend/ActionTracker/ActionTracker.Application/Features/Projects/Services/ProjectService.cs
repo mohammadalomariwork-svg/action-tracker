@@ -328,6 +328,16 @@ public class ProjectService : IProjectService
         return dto;
     }
 
+    public async Task<ProjectResponseDto?> GetByIdWithMeetingCountAsync(Guid id, CancellationToken ct)
+    {
+        var dto = await GetByIdAsync(id, ct);
+        if (dto is null) return null;
+        // WO-2026-14 MM-5: through the meeting's own query filter — its soft delete and the project's (deleted,
+        // private workspace with the project-role clause) — never IgnoreQueryFilters().
+        dto.MeetingCount = await _db.ProjectMeetings.CountAsync(m => m.ProjectId == id, ct);
+        return dto;
+    }
+
     public async Task<ProjectResponseDto> CreateAsync(ProjectCreateDto dto, string userId, CancellationToken ct)
     {
         // Validate strategic objective requirement

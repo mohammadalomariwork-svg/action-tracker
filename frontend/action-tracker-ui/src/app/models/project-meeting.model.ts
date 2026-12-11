@@ -150,3 +150,163 @@ export interface ProjectMeetingDuplicate {
   uploadedByName: string;
   uploadedAt: string;
 }
+
+// ── WO-2026-14 MM-5: review and convert (the MM-3 API) ───────────────────────────────────────────
+
+/** A milestone a proposed action can be placed in (`MeetingReviewMilestoneDto`) — General first when the project has one. */
+export interface MeetingReviewMilestone {
+  id: string;
+  milestoneCode: string;
+  name: string;
+  /** `yyyy-MM-dd`. */
+  plannedStart: string;
+  plannedDue: string;
+  isGeneral: boolean;
+}
+
+/** One person the owner matcher offers (`OwnerCandidateDto`) — always someone of the reviewer's assignee pool. */
+export interface MeetingOwnerCandidate {
+  userId: string;
+  userName: string;
+  email: string;
+}
+
+/**
+ * One part of the minutes' owner text (`OwnerSuggestionDto`): `match` = one person of the pool,
+ * `candidates` = several fit (never pre-selected), `department` = a unit, not a person, `none` = nobody fits.
+ */
+export interface MeetingOwnerSuggestion {
+  text: string;
+  kind: 'match' | 'candidates' | 'none' | 'department';
+  /** `email`, `name` or `attendee`. */
+  matchedBy?: string;
+  users: MeetingOwnerCandidate[];
+}
+
+export interface MeetingPossiblyTracked {
+  actionItemId: string;
+  actionItemCode: string;
+  title: string;
+}
+
+/** What the server found on a row (`MeetingActionFlagsDto`); `blocked` = it cannot be ticked now. */
+export interface MeetingActionFlags {
+  needsDate: boolean;
+  needsAssignee: boolean;
+  assigneeNotInPool: boolean;
+  /** The working-day rule's sentence for a planned date that is not a working day. */
+  nonWorkingDate?: string;
+  /** The nesting rule's sentence for dates outside the milestone. */
+  outsideMilestone?: string;
+  /** The milestone chosen is no longer one of the project's. */
+  milestoneUnavailable?: string;
+  pastDate: boolean;
+  completedInMinutes: boolean;
+  possiblyTracked?: MeetingPossiblyTracked;
+  blocked: boolean;
+}
+
+/** A proposed action as the review shows it (`MeetingReviewActionDto`). */
+export interface MeetingReviewAction extends ProjectMeetingAction {
+  ownerSuggestions: MeetingOwnerSuggestion[];
+  /** The matcher's suggestion — **not** an assignment: the row is assigned only once saved with them. */
+  suggestedAssigneeIds: string[];
+  flags: MeetingActionFlags;
+  /** Proposed, not blocked, not completed in the minutes, not possibly tracked already. */
+  startsTicked: boolean;
+  createdActionItemCode?: string;
+}
+
+/** One person of the reviewer's assignee pool (`AssignableUserDto`). */
+export interface MeetingAssignableUser {
+  userId: string;
+  userName: string;
+  email: string;
+  orgUnitName?: string;
+  sources: string[];
+}
+
+/** `GET …/meetings/{id}/review` and the answer of every review write (`MeetingReviewDto`). */
+export interface MeetingReview {
+  meetingId: string;
+  projectId: string;
+  status: ProjectMeetingStatusName;
+  title: string;
+  meetingNumber?: string;
+  meetingDate?: string;
+  /** "MoM <number, else title>" — what each created item carries as its source reference. */
+  sourceReference: string;
+  /** Why the meeting's date cannot be the items' source date (missing, after today) — convert is refused while set. */
+  sourceDateProblem?: string;
+  /** Today in the workspace calendar's time zone, `yyyy-MM-dd`. */
+  today: string;
+  canEdit: boolean;
+  canConvert: boolean;
+  canComplete: boolean;
+  canReopen: boolean;
+  closedReason?: string;
+  proposedCount: number;
+  createdCount: number;
+  skippedCount: number;
+  milestones: MeetingReviewMilestone[];
+  assignableUsers: MeetingAssignableUser[];
+  actions: MeetingReviewAction[];
+}
+
+/** `PUT …/meetings/{id}` — the meeting's own fields (all three replaced). */
+export interface MeetingReviewMeetingUpdate {
+  title: string;
+  meetingNumber: string | null;
+  meetingDate: string | null;
+}
+
+/** `PUT …/meetings/{id}/actions/{actionId}` — the reviewer's fields, all replaced. */
+export interface MeetingReviewActionUpdate {
+  title: string;
+  description: string | null;
+  assigneeIds: string[];
+  plannedStart: string | null;
+  plannedEnd: string | null;
+  /** `ActionPriority` as a number (Low 1 … Critical 4). */
+  priority: number;
+  milestoneId: string | null;
+}
+
+/** One row's outcome of a convert (`MeetingConvertRowDto`). */
+export interface MeetingConvertRow {
+  actionId: string;
+  outcome: 'created' | 'refused';
+  /** Created by an earlier press: answered as created, nothing made again. */
+  alreadyCreated: boolean;
+  actionItemId?: string;
+  actionItemCode?: string;
+  /** The web create route's status for a refusal. */
+  status?: number;
+  message?: string;
+  /** The web create route's validation errors (field → texts). */
+  errors?: Record<string, string[]>;
+}
+
+/** `POST …/meetings/{id}/convert` (`MeetingConvertResultDto`). */
+export interface MeetingConvertResult {
+  results: MeetingConvertRow[];
+  created: number;
+  refused: number;
+  review: MeetingReview;
+}
+
+/** `GET /api/action-items/{id}/meeting` (`ActionItemMeetingDto`) — the meeting an item was created from. */
+export interface ActionItemMeeting {
+  actionItemId: string;
+  meetingId: string;
+  projectId: string;
+  projectCode: string;
+  projectName: string;
+  title: string;
+  meetingNumber?: string;
+  meetingDate?: string;
+  status: ProjectMeetingStatusName;
+  actionNumber?: string;
+  /** The server's link (`/projects/{id}?view=meetings&meeting={id}`). */
+  url: string;
+}

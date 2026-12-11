@@ -7,6 +7,12 @@ public interface IProjectService
 {
     Task<PagedResult<ProjectResponseDto>> GetAllAsync(ProjectFilterDto filter, CancellationToken ct);
     Task<ProjectResponseDto?> GetByIdAsync(Guid id, CancellationToken ct);
+
+    /// <summary>
+    /// WO-2026-14 MM-5: <see cref="GetByIdAsync"/> plus <see cref="ProjectResponseDto.MeetingCount"/> — the answer of
+    /// <c>GET /api/projects/{id}</c> only; null when the caller cannot see the project.
+    /// </summary>
+    Task<ProjectResponseDto?> GetByIdWithMeetingCountAsync(Guid id, CancellationToken ct);
     Task<ProjectResponseDto> CreateAsync(ProjectCreateDto dto, string userId, CancellationToken ct);
     Task<ProjectResponseDto> UpdateAsync(Guid id, ProjectUpdateDto dto, CancellationToken ct);
     Task DeleteAsync(Guid id, CancellationToken ct);

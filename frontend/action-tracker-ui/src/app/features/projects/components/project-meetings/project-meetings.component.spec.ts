@@ -1,6 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
+import { provideRouter } from '@angular/router';
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 
 import { ProjectMeetingsComponent } from './project-meetings.component';
@@ -65,6 +66,7 @@ describe('ProjectMeetingsComponent (WO-2026-14 MM-4)', () => {
     TestBed.configureTestingModule({
       imports: [ProjectMeetingsComponent],
       providers: [
+        provideRouter([]),   // MM-5: a read meeting links to its review page
         { provide: ProjectMeetingService, useValue: svc },
         { provide: DocumentService, useValue: docSvc },
         { provide: ToastService, useValue: toast },
@@ -157,6 +159,23 @@ describe('ProjectMeetingsComponent (WO-2026-14 MM-4)', () => {
     setup(F.listManager.data!, ['Projects.Edit']);
     expect(el.querySelector('.mtg')).toBeNull();
     expect(svc.list).not.toHaveBeenCalled();
+  });
+
+  it('links each meeting whose minutes were read to its review page: "Review" for whoever may work on it, else "Open" (MM-5)', () => {
+    setup(F.listManager.data!);
+    const link = (id: string) => el.querySelector<HTMLAnchorElement>(`#mtg-open-${id}`);
+    expect(text(link(F.ids.ready))).toContain('Review');
+    expect(link(F.ids.ready)!.getAttribute('href')).toBe(`/projects/${F.ids.project}/meetings/${F.ids.ready}`);
+    expect(text(link(F.ids.completed))).toContain('Open');
+    expect(link(F.ids.processing)).toBeNull();
+    expect(link(F.ids.failedMine)).toBeNull();
+    expect(link(F.ids.ready)!.querySelector('.visually-hidden')!.textContent).toContain(
+      F.listManager.data!.items.find(m => m.id === F.ids.ready)!.title);
+  });
+
+  it('a reader gets "Open" on a meeting waiting for review (MM-5)', () => {
+    setup(F.listViewer.data!, ['Projects.View']);
+    expect(text(el.querySelector(`#mtg-open-${F.ids.ready}`))).toContain('Open');
   });
 
   it('lists the meetings in the server order with their status, counts and uploader', () => {
