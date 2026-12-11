@@ -18,7 +18,7 @@ import { HasPermissionDirective } from '../../../../shared/directives/has-permis
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { showErrorHere } from '../../../../core/http/server-reason';
 import {
-  MEETING_FILE_ACCEPT, MEETING_POLL_MS, MEETING_TITLE_MAX, MEETING_UPLOAD_DESTINATION,
+  MEETING_FILE_ACCEPT, MEETING_POLL_MS, MEETING_TITLE_MAX, MEETING_UPLOAD_CONFIDENTIAL, MEETING_UPLOAD_DESTINATION,
   meetingCountsLabel, meetingDayLabel, meetingFileProblem, meetingProgressLabel, meetingStatusLabel, meetingUploadTitle,
 } from '../../../../shared/utils/project-meeting-rules.util';
 import { formatFileSize } from '../../../../shared/utils/staged-files.util';
@@ -95,6 +95,7 @@ export class ProjectMeetingsComponent {
   readonly accept = MEETING_FILE_ACCEPT;
   readonly titleMax = MEETING_TITLE_MAX;
   readonly destination = MEETING_UPLOAD_DESTINATION;
+  readonly confidentialNote = MEETING_UPLOAD_CONFIDENTIAL;
 
   // ── State ───────────────────────────────────────────────────────────────
   readonly list       = signal<ProjectMeetingList | null>(null);

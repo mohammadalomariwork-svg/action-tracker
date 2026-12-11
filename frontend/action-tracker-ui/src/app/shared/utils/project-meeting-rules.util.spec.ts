@@ -1,5 +1,5 @@
 import {
-  MEETING_FILE_MAX_BYTES, MEETING_UPLOAD_DESTINATION, meetingCountsLabel, meetingDayLabel, meetingFileProblem,
+  MEETING_FILE_MAX_BYTES, MEETING_UPLOAD_CONFIDENTIAL, MEETING_UPLOAD_DESTINATION, meetingCountsLabel, meetingDayLabel, meetingFileProblem,
   meetingProgressLabel, meetingStatusLabel, meetingUploadFile, meetingUploadTitle,
 } from './project-meeting-rules.util';
 // Generated from the DTOs with the API's JSON options (scratch apishape-mm4): the server's own sentences and limits.
@@ -49,6 +49,11 @@ describe('project-meeting-rules.util (WO-2026-14 MM-4)', () => {
     expect(MEETING_UPLOAD_DESTINATION).toContain('ConverterAPI');
     expect(MEETING_UPLOAD_DESTINATION).toContain('hosted outside the university');
     expect(MEETING_UPLOAD_DESTINATION.toLowerCase()).not.toMatch(/stays|within the university|inside the university|on campus|internal/);
+  });
+
+  it('asks, in a second sentence, that minutes marked confidential are not uploaded (the owner\'s words)', () => {
+    expect(MEETING_UPLOAD_CONFIDENTIAL).toBe('Do not upload minutes that are marked confidential.');
+    expect(MEETING_UPLOAD_CONFIDENTIAL.toLowerCase()).not.toMatch(/stays|within the university|inside the university|on campus|internal/);
   });
 
   it('words the status, the progress, the counts and a date-only day', () => {

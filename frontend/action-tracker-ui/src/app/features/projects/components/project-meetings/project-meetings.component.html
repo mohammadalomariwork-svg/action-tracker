@@ -142,16 +142,20 @@
 @if (dialogOpen()) {
   <div class="mtg-backdrop" (click)="closeImport()"></div>
   <div #panel class="mtg-drawer" role="dialog" aria-modal="true" aria-labelledby="mtg-dialog-title"
-       aria-describedby="mtg-destination" (keydown)="trapTab($event, panel)">
+       aria-describedby="mtg-destination mtg-confidential" (keydown)="trapTab($event, panel)">
     <div class="mtg-drawer__header">
       <h2 id="mtg-dialog-title" class="mtg-drawer__title">Import meeting minutes</h2>
       <button type="button" class="mtg-close" aria-label="Close" [disabled]="uploading()" (click)="closeImport()">&#x2715;</button>
     </div>
 
     <form class="mtg-drawer__body" novalidate (submit)="$event.preventDefault(); submitImport()">
-      <p id="mtg-destination" class="mtg-destination">
-        <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i><span>{{ destination }}</span>
-      </p>
+      <div class="mtg-destination">
+        <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+        <div>
+          <p id="mtg-destination">{{ destination }}</p>
+          <p id="mtg-confidential">{{ confidentialNote }}</p>
+        </div>
+      </div>
 
       <div class="mtg-field">
         <label class="form-label mtg-label" for="mtg-f-file">Minutes file <span aria-hidden="true">*</span></label>

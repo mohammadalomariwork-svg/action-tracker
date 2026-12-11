@@ -11,7 +11,7 @@ import { DocumentService } from '../../../../core/services/document.service';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { isShownHere } from '../../../../core/http/server-reason';
 import { ProjectMeetingList } from '../../../../models/project-meeting.model';
-import { MEETING_POLL_MS, MEETING_UPLOAD_DESTINATION } from '../../../../shared/utils/project-meeting-rules.util';
+import { MEETING_POLL_MS, MEETING_UPLOAD_CONFIDENTIAL, MEETING_UPLOAD_DESTINATION } from '../../../../shared/utils/project-meeting-rules.util';
 // Generated from the DTOs with the API's JSON options (scratch apishape-mm4) — not written by hand.
 import { Mm4Fixtures, mm4 } from '../../../../shared/testing/mm4-fixtures';
 
@@ -262,15 +262,21 @@ describe('ProjectMeetingsComponent (WO-2026-14 MM-4)', () => {
   });
 
   // ── The import dialog ─────────────────────────────────────────────────
-  it('says where the document goes (Q3) — never that it stays inside the university', () => {
+  it('says where the document goes (Q3) — never that it stays inside the university — then that confidential minutes are not uploaded', () => {
     setup(F.listEmpty.data!);
     openDialog();
     const sentence = text(byId('mtg-destination'));
     expect(sentence).toBe(MEETING_UPLOAD_DESTINATION);
     expect(sentence).toContain('outside the university');
     expect(sentence.toLowerCase()).not.toMatch(/stays|within the university|inside the university|on campus|internal/);
+    expect(text(byId('mtg-confidential'))).toBe('Do not upload minutes that are marked confidential.');
+    expect(text(byId('mtg-confidential'))).toBe(MEETING_UPLOAD_CONFIDENTIAL);
+    // the second sentence below the first, before the file field
+    const box = byId('mtg-destination')!.closest('.mtg-destination')!;
+    expect(Array.from(box.querySelectorAll('p')).map(p => p.id)).toEqual(['mtg-destination', 'mtg-confidential']);
+    expect(box.compareDocumentPosition(byId('mtg-f-file')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(byId('mtg-f-file')!.getAttribute('accept')).toBe('.pdf,.docx');
-    expect(document.querySelector('.mtg-drawer')!.getAttribute('aria-describedby')).toBe('mtg-destination');
+    expect(document.querySelector('.mtg-drawer')!.getAttribute('aria-describedby')).toBe('mtg-destination mtg-confidential');
   });
 
   it('checks the file before sending it, in the server\'s words', () => {

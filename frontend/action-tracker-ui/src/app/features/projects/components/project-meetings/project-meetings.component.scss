@@ -277,6 +277,8 @@
   font-size: 13px;
   color: var(--t1);
   i { color: var(--t1); flex-shrink: 0; }
+  p { margin: 0; }
+  p + p { margin-top: 0.35rem; font-weight: 600; }   // the second sentence: do not upload confidential minutes
 }
 
 .mtg-field { margin-bottom: 0.8rem; }

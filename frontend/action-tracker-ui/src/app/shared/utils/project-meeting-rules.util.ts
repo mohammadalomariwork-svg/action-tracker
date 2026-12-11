@@ -32,6 +32,9 @@ export const MEETING_FILE_SIZE = 'The file is larger than 10 MB.';
 export const MEETING_UPLOAD_DESTINATION =
   'The file is sent to the document parsing service (ConverterAPI), which passes it to an AI model hosted outside the university to be read.';
 
+/** The second sentence before an upload, below the first (the owner's words, 2026-12-11). */
+export const MEETING_UPLOAD_CONFIDENTIAL = 'Do not upload minutes that are marked confidential.';
+
 /** A Processing row refreshes itself this often while the Meetings view is on screen (WO-2026-14 MM-4). */
 export const MEETING_POLL_MS = 5000;
 
