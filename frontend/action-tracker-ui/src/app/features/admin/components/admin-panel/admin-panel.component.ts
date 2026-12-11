@@ -93,6 +93,15 @@ export class AdminPanelComponent {
       permissionArea:  'DataSync',
     },
     {
+      id:              'document-ai',
+      title:           'AI document parsing',
+      description:     'Connect the document parsing service that reads meeting minutes imported to projects, switch importing on or off and set its limits.',
+      icon:            'bi-file-earmark-richtext',
+      route:           '/admin/document-ai',
+      color:           'info',
+      permissionArea:  'DocumentAi',
+    },
+    {
       id:              'calendars',
       title:           'Calendars',
       description:     'Define working days, working hours and holidays. Workspaces use the default calendar unless another is chosen.',

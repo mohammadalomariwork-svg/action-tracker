@@ -1,0 +1,931 @@
+{
+  "ids": {
+    "project": "f4000000-0000-4000-8000-000000000001",
+    "closedProject": "f4000000-0000-4000-8000-000000000002",
+    "me": "b0000000-0000-4000-8000-0000000000a1",
+    "other": "b0000000-0000-4000-8000-0000000000a2",
+    "processing": "f4000000-0000-4000-8000-000000000101",
+    "ready": "f4000000-0000-4000-8000-000000000102",
+    "completed": "f4000000-0000-4000-8000-000000000103",
+    "failedMine": "f4000000-0000-4000-8000-000000000104",
+    "failedOther": "f4000000-0000-4000-8000-000000000105",
+    "arabic": "f4000000-0000-4000-8000-000000000106",
+    "new": "f4000000-0000-4000-8000-000000000201"
+  },
+  "limits": {
+    "titleMax": 255,
+    "extensions": [
+      ".pdf",
+      ".docx"
+    ],
+    "fileMaxBytes": 10485760,
+    "maxWaitMin": 5,
+    "maxWaitMax": 120,
+    "importsMin": 1,
+    "importsMax": 100,
+    "baseUrlMax": 500,
+    "apiKeyMax": 500
+  },
+  "messages": {
+    "fileMissing": "Choose the minutes file to import.",
+    "fileEmpty": "The file is empty.",
+    "fileType": "Only PDF and Word (.docx) files can be imported as minutes.",
+    "fileSize": "The file is larger than 10 MB."
+  },
+  "configNew": {
+    "success": true,
+    "data": {
+      "baseUrl": "",
+      "isEnabled": false,
+      "isActive": false,
+      "maxWaitMinutes": 30,
+      "importsPerUserPerHour": 10,
+      "hasApiKey": false,
+      "canEnable": false,
+      "problems": [
+        "The document service's address is not set.",
+        "No API key is saved."
+      ]
+    }
+  },
+  "configOn": {
+    "success": true,
+    "data": {
+      "baseUrl": "https://converter.example.invalid/OConverter",
+      "isEnabled": true,
+      "isActive": true,
+      "maxWaitMinutes": 30,
+      "importsPerUserPerHour": 10,
+      "hasApiKey": true,
+      "canEnable": true,
+      "problems": [],
+      "updatedAt": "2026-12-10T12:30:00.000Z",
+      "updatedBy": "a0000000-0000-4000-8000-0000000000ad"
+    }
+  },
+  "configOff": {
+    "success": true,
+    "data": {
+      "baseUrl": "https://converter.example.invalid/OConverter",
+      "isEnabled": false,
+      "isActive": false,
+      "maxWaitMinutes": 45,
+      "importsPerUserPerHour": 5,
+      "hasApiKey": true,
+      "canEnable": true,
+      "problems": [],
+      "updatedAt": "2026-12-10T12:30:00.000Z",
+      "updatedBy": "a0000000-0000-4000-8000-0000000000ad"
+    }
+  },
+  "configNoProtector": {
+    "success": true,
+    "data": {
+      "baseUrl": "https://converter.example.invalid/OConverter",
+      "isEnabled": true,
+      "isActive": false,
+      "maxWaitMinutes": 30,
+      "importsPerUserPerHour": 10,
+      "hasApiKey": true,
+      "canEnable": false,
+      "problems": [
+        "The server has no secret-protection key. Set SecretProtection:Key (a 256-bit key in Base64, the same on every server) and restart the API."
+      ],
+      "updatedAt": "2026-12-10T12:30:00.000Z",
+      "updatedBy": "a0000000-0000-4000-8000-0000000000ad"
+    }
+  },
+  "configKeyUnreadable": {
+    "success": true,
+    "data": {
+      "baseUrl": "https://converter.example.invalid/OConverter",
+      "isEnabled": false,
+      "isActive": false,
+      "maxWaitMinutes": 30,
+      "importsPerUserPerHour": 10,
+      "hasApiKey": true,
+      "canEnable": false,
+      "problems": [
+        "The saved API key cannot be read on this server: The saved value cannot be read with this server's key version 1: the key differs from the one that protected it, or the value was changed. Enter the API key again."
+      ],
+      "updatedAt": "2026-12-10T12:30:00.000Z",
+      "updatedBy": "a0000000-0000-4000-8000-0000000000ad"
+    }
+  },
+  "saved": {
+    "success": true,
+    "data": {
+      "baseUrl": "https://converter.example.invalid/OConverter",
+      "isEnabled": true,
+      "isActive": true,
+      "maxWaitMinutes": 30,
+      "importsPerUserPerHour": 10,
+      "hasApiKey": true,
+      "canEnable": true,
+      "problems": [],
+      "updatedAt": "2026-12-10T12:30:00.000Z",
+      "updatedBy": "a0000000-0000-4000-8000-0000000000ad"
+    },
+    "message": "AI document parsing settings saved."
+  },
+  "savedOff": {
+    "success": true,
+    "data": {
+      "baseUrl": "https://converter.example.invalid/OConverter",
+      "isEnabled": false,
+      "isActive": false,
+      "maxWaitMinutes": 45,
+      "importsPerUserPerHour": 5,
+      "hasApiKey": true,
+      "canEnable": true,
+      "problems": [],
+      "updatedAt": "2026-12-10T12:30:00.000Z",
+      "updatedBy": "a0000000-0000-4000-8000-0000000000ad"
+    },
+    "message": "AI document parsing settings saved."
+  },
+  "invalid": {
+    "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+    "title": "One or more validation errors occurred.",
+    "status": 400,
+    "errors": {
+      "BaseUrl": [
+        "The address must start with https://."
+      ],
+      "MaxWaitMinutes": [
+        "The longest wait must be from 5 to 120 minutes."
+      ]
+    },
+    "traceId": "00-mm4fixture000000000000000000000-0000000000000000-00"
+  },
+  "cannotEnable": {
+    "success": false,
+    "message": "AI document parsing cannot be switched on: The document service's address is not set. No API key is saved."
+  },
+  "keyCannotBeSaved": {
+    "success": false,
+    "message": "The API key cannot be saved: The server has no secret-protection key. Set SecretProtection:Key (a 256-bit key in Base64, the same on every server) and restart the API."
+  },
+  "saveConflict": {
+    "success": false,
+    "message": "Someone else saved these settings at the same moment. Reload them and save again."
+  },
+  "testOk": {
+    "success": true,
+    "data": {
+      "ok": true,
+      "testedAt": "2026-12-11T09:30:00.000Z",
+      "baseUrl": "https://converter.example.invalid/OConverter",
+      "reachable": true,
+      "serverTime": "2026-12-11 13:30:05 (+04:00) — converter host",
+      "keyAccepted": true,
+      "documentExtensions": [
+        ".pdf",
+        ".docx",
+        ".doc",
+        ".txt",
+        ".png",
+        ".jpg"
+      ],
+      "maxPdfSizeMB": 50,
+      "maxPagesLimit": 200,
+      "readsPdfAndDocx": true,
+      "jobsNote": "Whether the job calls (StartExtractData) are set up on the document service cannot be known without sending a file; the first import will show it."
+    }
+  },
+  "testBadKey": {
+    "success": true,
+    "data": {
+      "ok": false,
+      "testedAt": "2026-12-11T09:30:00.000Z",
+      "baseUrl": "https://converter.example.invalid/OConverter",
+      "reachable": true,
+      "serverTime": "2026-12-11 13:30:05 (+04:00) — converter host",
+      "keyAccepted": false,
+      "documentExtensions": [],
+      "jobsNote": "Whether the job calls (StartExtractData) are set up on the document service cannot be known without sending a file; the first import will show it.",
+      "failure": {
+        "step": "capabilities",
+        "kind": "Unauthorized",
+        "statusCode": 401,
+        "message": "The document service did not accept the application's key. Ask an administrator to check AI document parsing in the Admin Panel.",
+        "serviceMessage": "Invalid API key. <b>Check</b> the X-API-Key header."
+      }
+    }
+  },
+  "testUnreachable": {
+    "success": true,
+    "data": {
+      "ok": false,
+      "testedAt": "2026-12-11T09:30:00.000Z",
+      "baseUrl": "https://converter.example.invalid/OConverter",
+      "reachable": false,
+      "documentExtensions": [],
+      "jobsNote": "Whether the job calls (StartExtractData) are set up on the document service cannot be known without sending a file; the first import will show it.",
+      "failure": {
+        "step": "serverTime",
+        "kind": "Unreachable",
+        "message": "The document service could not be reached. Check its address, and that this server may connect to it."
+      }
+    }
+  },
+  "testNoAddress": {
+    "success": true,
+    "data": {
+      "ok": false,
+      "testedAt": "2026-12-11T09:30:00.000Z",
+      "baseUrl": "",
+      "documentExtensions": [],
+      "jobsNote": "Whether the job calls (StartExtractData) are set up on the document service cannot be known without sending a file; the first import will show it.",
+      "failure": {
+        "step": "address",
+        "message": "The document service's address is not set. Save the address first."
+      }
+    }
+  },
+  "statusOn": {
+    "success": true,
+    "data": {
+      "enabled": true
+    }
+  },
+  "statusOff": {
+    "success": true,
+    "data": {
+      "enabled": false
+    }
+  },
+  "listManager": {
+    "success": true,
+    "data": {
+      "items": [
+        {
+          "id": "f4000000-0000-4000-8000-000000000101",
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "title": "IT Steering Committee — minutes 14",
+          "status": "processing",
+          "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a1",
+          "uploadedByName": "Omar Manager",
+          "createdAt": "2026-12-11T09:00:00.000Z",
+          "pagesDone": 2,
+          "pagesTotal": 5,
+          "proposedCount": 0,
+          "createdCount": 0,
+          "skippedCount": 0,
+          "documentId": "d4000000-0000-4000-8000-000000000101",
+          "fileName": "ITSC-14-minutes.pdf",
+          "canRetry": false,
+          "canDelete": true
+        },
+        {
+          "id": "f4000000-0000-4000-8000-000000000104",
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "title": "Budget memo",
+          "status": "failed",
+          "failureMessage": "This document was not recognised as meeting minutes.",
+          "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a1",
+          "uploadedByName": "Omar Manager",
+          "createdAt": "2026-12-10T15:00:00.000Z",
+          "proposedCount": 0,
+          "createdCount": 0,
+          "skippedCount": 0,
+          "documentId": "d4000000-0000-4000-8000-000000000104",
+          "fileName": "budget-memo.docx",
+          "canRetry": true,
+          "canDelete": true
+        },
+        {
+          "id": "f4000000-0000-4000-8000-000000000102",
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "title": "<b>Board</b> & <script>alert(1)</script> minutes",
+          "meetingNumber": "13",
+          "meetingDate": "2026-12-08",
+          "status": "readyForReview",
+          "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a2",
+          "uploadedByName": "Sara Second",
+          "createdAt": "2026-12-09T10:00:00.000Z",
+          "readyAt": "2026-12-09T10:04:00.000Z",
+          "pagesDone": 5,
+          "pagesTotal": 5,
+          "proposedCount": 6,
+          "createdCount": 0,
+          "skippedCount": 0,
+          "documentId": "d4000000-0000-4000-8000-000000000102",
+          "fileName": "ITSC-13.pdf",
+          "canRetry": false,
+          "canDelete": true
+        },
+        {
+          "id": "f4000000-0000-4000-8000-000000000106",
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "title": "محضر اجتماع لجنة تقنية المعلومات",
+          "meetingNumber": "١٢",
+          "meetingDate": "2026-12-01",
+          "status": "readyForReview",
+          "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a2",
+          "uploadedByName": "سارة",
+          "createdAt": "2026-12-02T08:00:00.000Z",
+          "readyAt": "2026-12-02T08:07:00.000Z",
+          "pagesDone": 9,
+          "pagesTotal": 9,
+          "proposedCount": 3,
+          "createdCount": 0,
+          "skippedCount": 0,
+          "documentId": "d4000000-0000-4000-8000-000000000106",
+          "fileName": "محضر-١٢.pdf",
+          "canRetry": false,
+          "canDelete": true
+        },
+        {
+          "id": "f4000000-0000-4000-8000-000000000103",
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "title": "Steering committee 11",
+          "meetingNumber": "11",
+          "meetingDate": "2026-11-24",
+          "status": "completed",
+          "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a2",
+          "uploadedByName": "Sara Second",
+          "createdAt": "2026-11-25T09:00:00.000Z",
+          "readyAt": "2026-11-25T09:05:00.000Z",
+          "completedAt": "2026-11-26T11:00:00.000Z",
+          "pagesDone": 4,
+          "pagesTotal": 4,
+          "proposedCount": 0,
+          "createdCount": 4,
+          "skippedCount": 1,
+          "documentId": "d4000000-0000-4000-8000-000000000103",
+          "fileName": "ITSC-11.docx",
+          "canRetry": false,
+          "canDelete": true
+        },
+        {
+          "id": "f4000000-0000-4000-8000-000000000105",
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "title": "Steering committee 10",
+          "status": "failed",
+          "failureMessage": "Reading the document took too long. Press Retry.",
+          "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a2",
+          "uploadedByName": "Sara Second",
+          "createdAt": "2026-11-10T09:00:00.000Z",
+          "proposedCount": 0,
+          "createdCount": 0,
+          "skippedCount": 0,
+          "documentId": "d4000000-0000-4000-8000-000000000105",
+          "fileName": "ITSC-10.pdf",
+          "canRetry": false,
+          "canDelete": true
+        }
+      ],
+      "canImport": true
+    }
+  },
+  "listViewer": {
+    "success": true,
+    "data": {
+      "items": [
+        {
+          "id": "f4000000-0000-4000-8000-000000000101",
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "title": "IT Steering Committee — minutes 14",
+          "status": "processing",
+          "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a1",
+          "uploadedByName": "Omar Manager",
+          "createdAt": "2026-12-11T09:00:00.000Z",
+          "pagesDone": 2,
+          "pagesTotal": 5,
+          "proposedCount": 0,
+          "createdCount": 0,
+          "skippedCount": 0,
+          "documentId": "d4000000-0000-4000-8000-000000000101",
+          "fileName": "ITSC-14-minutes.pdf",
+          "canRetry": false,
+          "canDelete": false
+        },
+        {
+          "id": "f4000000-0000-4000-8000-000000000104",
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "title": "Budget memo",
+          "status": "failed",
+          "failureMessage": "This document was not recognised as meeting minutes.",
+          "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a1",
+          "uploadedByName": "Omar Manager",
+          "createdAt": "2026-12-10T15:00:00.000Z",
+          "proposedCount": 0,
+          "createdCount": 0,
+          "skippedCount": 0,
+          "documentId": "d4000000-0000-4000-8000-000000000104",
+          "fileName": "budget-memo.docx",
+          "canRetry": false,
+          "canDelete": false
+        },
+        {
+          "id": "f4000000-0000-4000-8000-000000000102",
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "title": "<b>Board</b> & <script>alert(1)</script> minutes",
+          "meetingNumber": "13",
+          "meetingDate": "2026-12-08",
+          "status": "readyForReview",
+          "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a2",
+          "uploadedByName": "Sara Second",
+          "createdAt": "2026-12-09T10:00:00.000Z",
+          "readyAt": "2026-12-09T10:04:00.000Z",
+          "pagesDone": 5,
+          "pagesTotal": 5,
+          "proposedCount": 6,
+          "createdCount": 0,
+          "skippedCount": 0,
+          "documentId": "d4000000-0000-4000-8000-000000000102",
+          "fileName": "ITSC-13.pdf",
+          "canRetry": false,
+          "canDelete": false
+        },
+        {
+          "id": "f4000000-0000-4000-8000-000000000106",
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "title": "محضر اجتماع لجنة تقنية المعلومات",
+          "meetingNumber": "١٢",
+          "meetingDate": "2026-12-01",
+          "status": "readyForReview",
+          "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a2",
+          "uploadedByName": "سارة",
+          "createdAt": "2026-12-02T08:00:00.000Z",
+          "readyAt": "2026-12-02T08:07:00.000Z",
+          "pagesDone": 9,
+          "pagesTotal": 9,
+          "proposedCount": 3,
+          "createdCount": 0,
+          "skippedCount": 0,
+          "documentId": "d4000000-0000-4000-8000-000000000106",
+          "fileName": "محضر-١٢.pdf",
+          "canRetry": false,
+          "canDelete": false
+        },
+        {
+          "id": "f4000000-0000-4000-8000-000000000103",
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "title": "Steering committee 11",
+          "meetingNumber": "11",
+          "meetingDate": "2026-11-24",
+          "status": "completed",
+          "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a2",
+          "uploadedByName": "Sara Second",
+          "createdAt": "2026-11-25T09:00:00.000Z",
+          "readyAt": "2026-11-25T09:05:00.000Z",
+          "completedAt": "2026-11-26T11:00:00.000Z",
+          "pagesDone": 4,
+          "pagesTotal": 4,
+          "proposedCount": 0,
+          "createdCount": 4,
+          "skippedCount": 1,
+          "documentId": "d4000000-0000-4000-8000-000000000103",
+          "fileName": "ITSC-11.docx",
+          "canRetry": false,
+          "canDelete": false
+        },
+        {
+          "id": "f4000000-0000-4000-8000-000000000105",
+          "projectId": "f4000000-0000-4000-8000-000000000001",
+          "title": "Steering committee 10",
+          "status": "failed",
+          "failureMessage": "Reading the document took too long. Press Retry.",
+          "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a2",
+          "uploadedByName": "Sara Second",
+          "createdAt": "2026-11-10T09:00:00.000Z",
+          "proposedCount": 0,
+          "createdCount": 0,
+          "skippedCount": 0,
+          "documentId": "d4000000-0000-4000-8000-000000000105",
+          "fileName": "ITSC-10.pdf",
+          "canRetry": false,
+          "canDelete": false
+        }
+      ],
+      "canImport": false
+    }
+  },
+  "listClosed": {
+    "success": true,
+    "data": {
+      "items": [
+        {
+          "id": "f4000000-0000-4000-8000-000000000101",
+          "projectId": "f4000000-0000-4000-8000-000000000002",
+          "title": "IT Steering Committee — minutes 14",
+          "status": "processing",
+          "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a1",
+          "uploadedByName": "Omar Manager",
+          "createdAt": "2026-12-11T09:00:00.000Z",
+          "pagesDone": 2,
+          "pagesTotal": 5,
+          "proposedCount": 0,
+          "createdCount": 0,
+          "skippedCount": 0,
+          "documentId": "d4000000-0000-4000-8000-000000000101",
+          "fileName": "ITSC-14-minutes.pdf",
+          "canRetry": false,
+          "canDelete": true
+        },
+        {
+          "id": "f4000000-0000-4000-8000-000000000104",
+          "projectId": "f4000000-0000-4000-8000-000000000002",
+          "title": "Budget memo",
+          "status": "failed",
+          "failureMessage": "This document was not recognised as meeting minutes.",
+          "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a1",
+          "uploadedByName": "Omar Manager",
+          "createdAt": "2026-12-10T15:00:00.000Z",
+          "proposedCount": 0,
+          "createdCount": 0,
+          "skippedCount": 0,
+          "documentId": "d4000000-0000-4000-8000-000000000104",
+          "fileName": "budget-memo.docx",
+          "canRetry": false,
+          "canDelete": true
+        },
+        {
+          "id": "f4000000-0000-4000-8000-000000000102",
+          "projectId": "f4000000-0000-4000-8000-000000000002",
+          "title": "<b>Board</b> & <script>alert(1)</script> minutes",
+          "meetingNumber": "13",
+          "meetingDate": "2026-12-08",
+          "status": "readyForReview",
+          "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a2",
+          "uploadedByName": "Sara Second",
+          "createdAt": "2026-12-09T10:00:00.000Z",
+          "readyAt": "2026-12-09T10:04:00.000Z",
+          "pagesDone": 5,
+          "pagesTotal": 5,
+          "proposedCount": 6,
+          "createdCount": 0,
+          "skippedCount": 0,
+          "documentId": "d4000000-0000-4000-8000-000000000102",
+          "fileName": "ITSC-13.pdf",
+          "canRetry": false,
+          "canDelete": true
+        },
+        {
+          "id": "f4000000-0000-4000-8000-000000000106",
+          "projectId": "f4000000-0000-4000-8000-000000000002",
+          "title": "محضر اجتماع لجنة تقنية المعلومات",
+          "meetingNumber": "١٢",
+          "meetingDate": "2026-12-01",
+          "status": "readyForReview",
+          "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a2",
+          "uploadedByName": "سارة",
+          "createdAt": "2026-12-02T08:00:00.000Z",
+          "readyAt": "2026-12-02T08:07:00.000Z",
+          "pagesDone": 9,
+          "pagesTotal": 9,
+          "proposedCount": 3,
+          "createdCount": 0,
+          "skippedCount": 0,
+          "documentId": "d4000000-0000-4000-8000-000000000106",
+          "fileName": "محضر-١٢.pdf",
+          "canRetry": false,
+          "canDelete": true
+        },
+        {
+          "id": "f4000000-0000-4000-8000-000000000103",
+          "projectId": "f4000000-0000-4000-8000-000000000002",
+          "title": "Steering committee 11",
+          "meetingNumber": "11",
+          "meetingDate": "2026-11-24",
+          "status": "completed",
+          "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a2",
+          "uploadedByName": "Sara Second",
+          "createdAt": "2026-11-25T09:00:00.000Z",
+          "readyAt": "2026-11-25T09:05:00.000Z",
+          "completedAt": "2026-11-26T11:00:00.000Z",
+          "pagesDone": 4,
+          "pagesTotal": 4,
+          "proposedCount": 0,
+          "createdCount": 4,
+          "skippedCount": 1,
+          "documentId": "d4000000-0000-4000-8000-000000000103",
+          "fileName": "ITSC-11.docx",
+          "canRetry": false,
+          "canDelete": true
+        },
+        {
+          "id": "f4000000-0000-4000-8000-000000000105",
+          "projectId": "f4000000-0000-4000-8000-000000000002",
+          "title": "Steering committee 10",
+          "status": "failed",
+          "failureMessage": "Reading the document took too long. Press Retry.",
+          "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a2",
+          "uploadedByName": "Sara Second",
+          "createdAt": "2026-11-10T09:00:00.000Z",
+          "proposedCount": 0,
+          "createdCount": 0,
+          "skippedCount": 0,
+          "documentId": "d4000000-0000-4000-8000-000000000105",
+          "fileName": "ITSC-10.pdf",
+          "canRetry": false,
+          "canDelete": true
+        }
+      ],
+      "canImport": false,
+      "closedReason": "This project is completed: its milestones and action items cannot be added, changed or removed."
+    }
+  },
+  "listEmpty": {
+    "success": true,
+    "data": {
+      "items": [],
+      "canImport": true
+    }
+  },
+  "listEmptyViewer": {
+    "success": true,
+    "data": {
+      "items": [],
+      "canImport": false
+    }
+  },
+  "uploaded": {
+    "success": true,
+    "data": {
+      "isConfidentialInDocument": false,
+      "promptVersion": "committee-sample-2026-12",
+      "attendees": [],
+      "agendaItems": [],
+      "discussionItems": [],
+      "statistics": {
+        "attendees": 0,
+        "present": 0,
+        "absent": 0,
+        "guests": 0,
+        "agendaItems": 0,
+        "agendaItemsDiscussed": 0,
+        "discussionItems": 0,
+        "decisions": 0,
+        "actionItems": 0
+      },
+      "actions": [],
+      "id": "f4000000-0000-4000-8000-000000000201",
+      "projectId": "f4000000-0000-4000-8000-000000000001",
+      "title": "minutes-15",
+      "status": "processing",
+      "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a1",
+      "uploadedByName": "Omar Manager",
+      "createdAt": "2026-12-11T09:30:00.000Z",
+      "proposedCount": 0,
+      "createdCount": 0,
+      "skippedCount": 0,
+      "documentId": "d4000000-0000-4000-8000-000000000201",
+      "fileName": "minutes-15.pdf",
+      "canRetry": false,
+      "canDelete": true
+    }
+  },
+  "uploadedTitled": {
+    "success": true,
+    "data": {
+      "isConfidentialInDocument": false,
+      "promptVersion": "committee-sample-2026-12",
+      "attendees": [],
+      "agendaItems": [],
+      "discussionItems": [],
+      "statistics": {
+        "attendees": 0,
+        "present": 0,
+        "absent": 0,
+        "guests": 0,
+        "agendaItems": 0,
+        "agendaItemsDiscussed": 0,
+        "discussionItems": 0,
+        "decisions": 0,
+        "actionItems": 0
+      },
+      "actions": [],
+      "id": "f4000000-0000-4000-8000-000000000201",
+      "projectId": "f4000000-0000-4000-8000-000000000001",
+      "title": "Steering committee 15",
+      "status": "processing",
+      "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a1",
+      "uploadedByName": "Omar Manager",
+      "createdAt": "2026-12-11T09:30:00.000Z",
+      "proposedCount": 0,
+      "createdCount": 0,
+      "skippedCount": 0,
+      "documentId": "d4000000-0000-4000-8000-000000000201",
+      "fileName": "minutes-15.pdf",
+      "canRetry": false,
+      "canDelete": true
+    }
+  },
+  "processingPages": {
+    "success": true,
+    "data": {
+      "isConfidentialInDocument": false,
+      "promptVersion": "committee-sample-2026-12",
+      "attendees": [],
+      "agendaItems": [],
+      "discussionItems": [],
+      "statistics": {
+        "attendees": 0,
+        "present": 0,
+        "absent": 0,
+        "guests": 0,
+        "agendaItems": 0,
+        "agendaItemsDiscussed": 0,
+        "discussionItems": 0,
+        "decisions": 0,
+        "actionItems": 0
+      },
+      "actions": [],
+      "id": "f4000000-0000-4000-8000-000000000201",
+      "projectId": "f4000000-0000-4000-8000-000000000001",
+      "title": "minutes-15",
+      "status": "processing",
+      "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a1",
+      "uploadedByName": "Omar Manager",
+      "createdAt": "2026-12-11T09:30:00.000Z",
+      "pagesDone": 3,
+      "pagesTotal": 7,
+      "proposedCount": 0,
+      "createdCount": 0,
+      "skippedCount": 0,
+      "documentId": "d4000000-0000-4000-8000-000000000201",
+      "fileName": "minutes-15.pdf",
+      "canRetry": false,
+      "canDelete": true
+    }
+  },
+  "readyDetail": {
+    "success": true,
+    "data": {
+      "meetingTime": "10:00",
+      "location": "Main campus, room 2.10",
+      "summary": "Progress of the portal; two decisions; four actions.",
+      "isConfidentialInDocument": false,
+      "promptVersion": "committee-sample-2026-12",
+      "attendees": [],
+      "agendaItems": [],
+      "discussionItems": [],
+      "statistics": {
+        "attendees": 8,
+        "present": 7,
+        "absent": 1,
+        "guests": 0,
+        "agendaItems": 0,
+        "agendaItemsDiscussed": 0,
+        "discussionItems": 3,
+        "decisions": 2,
+        "actionItems": 4
+      },
+      "actions": [],
+      "id": "f4000000-0000-4000-8000-000000000201",
+      "projectId": "f4000000-0000-4000-8000-000000000001",
+      "title": "IT Steering Committee — minutes 15",
+      "meetingNumber": "15",
+      "meetingDate": "2026-12-10",
+      "status": "readyForReview",
+      "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a1",
+      "uploadedByName": "Omar Manager",
+      "createdAt": "2026-12-11T09:30:00.000Z",
+      "readyAt": "2026-12-11T09:34:00.000Z",
+      "pagesDone": 7,
+      "pagesTotal": 7,
+      "proposedCount": 4,
+      "createdCount": 0,
+      "skippedCount": 0,
+      "documentId": "d4000000-0000-4000-8000-000000000201",
+      "fileName": "minutes-15.pdf",
+      "canRetry": false,
+      "canDelete": true
+    }
+  },
+  "failedDetail": {
+    "success": true,
+    "data": {
+      "isConfidentialInDocument": false,
+      "promptVersion": "committee-sample-2026-12",
+      "attendees": [],
+      "agendaItems": [],
+      "discussionItems": [],
+      "statistics": {
+        "attendees": 0,
+        "present": 0,
+        "absent": 0,
+        "guests": 0,
+        "agendaItems": 0,
+        "agendaItemsDiscussed": 0,
+        "discussionItems": 0,
+        "decisions": 0,
+        "actionItems": 0
+      },
+      "actions": [],
+      "id": "f4000000-0000-4000-8000-000000000201",
+      "projectId": "f4000000-0000-4000-8000-000000000001",
+      "title": "minutes-15",
+      "status": "failed",
+      "failureMessage": "Reading the document took too long. Press Retry.",
+      "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a1",
+      "uploadedByName": "Omar Manager",
+      "createdAt": "2026-12-11T09:30:00.000Z",
+      "pagesDone": 2,
+      "pagesTotal": 7,
+      "proposedCount": 0,
+      "createdCount": 0,
+      "skippedCount": 0,
+      "documentId": "d4000000-0000-4000-8000-000000000201",
+      "fileName": "minutes-15.pdf",
+      "canRetry": true,
+      "canDelete": true
+    }
+  },
+  "retried": {
+    "success": true,
+    "data": {
+      "isConfidentialInDocument": false,
+      "promptVersion": "committee-sample-2026-12",
+      "attendees": [],
+      "agendaItems": [],
+      "discussionItems": [],
+      "statistics": {
+        "attendees": 0,
+        "present": 0,
+        "absent": 0,
+        "guests": 0,
+        "agendaItems": 0,
+        "agendaItemsDiscussed": 0,
+        "discussionItems": 0,
+        "decisions": 0,
+        "actionItems": 0
+      },
+      "actions": [],
+      "id": "f4000000-0000-4000-8000-000000000104",
+      "projectId": "f4000000-0000-4000-8000-000000000001",
+      "title": "Budget memo",
+      "status": "processing",
+      "uploadedByUserId": "b0000000-0000-4000-8000-0000000000a1",
+      "uploadedByName": "Omar Manager",
+      "createdAt": "2026-12-10T15:00:00.000Z",
+      "proposedCount": 0,
+      "createdCount": 0,
+      "skippedCount": 0,
+      "documentId": "d4000000-0000-4000-8000-000000000104",
+      "fileName": "budget-memo.docx",
+      "canRetry": false,
+      "canDelete": true
+    }
+  },
+  "duplicate": {
+    "success": false,
+    "data": {
+      "meetingId": "f4000000-0000-4000-8000-000000000103",
+      "uploadedByName": "Sara Second",
+      "uploadedAt": "2026-11-25T09:00:00.000Z"
+    },
+    "message": "This file was already imported to this project by Sara Second on 2026-11-25 09:00 UTC. Confirm to import it again."
+  },
+  "inProgress": {
+    "success": false,
+    "message": "Minutes are already being read for this project. Wait until that import has finished, then import the next file."
+  },
+  "limit": {
+    "success": false,
+    "message": "You can import at most 10 minutes files an hour. The next import can start at 10:14 UTC."
+  },
+  "fileType": {
+    "success": false,
+    "message": "Only PDF and Word (.docx) files can be imported as minutes."
+  },
+  "fileContent": {
+    "success": false,
+    "message": "The file is not a readable PDF or Word (.docx) document."
+  },
+  "fileSize": {
+    "success": false,
+    "message": "The file is larger than 10 MB."
+  },
+  "featureOff": {
+    "success": false,
+    "message": "Reading meeting minutes is not available at the moment: AI document parsing is switched off or not set up. Ask an administrator."
+  },
+  "projectClosed": {
+    "success": false,
+    "message": "This project is completed: its milestones and action items cannot be added, changed or removed."
+  },
+  "forbidden": {
+    "title": "Forbidden",
+    "status": 403,
+    "detail": "Forbidden",
+    "message": "Only the project's project managers, the workspace's admins, an Admin or the PMO Head can change this."
+  },
+  "retryUploaderOnly": {
+    "title": "Forbidden",
+    "status": 403,
+    "detail": "Forbidden",
+    "message": "Only the person who imported these minutes can retry the import."
+  },
+  "retryNotFailed": {
+    "success": false,
+    "message": "Only an import that failed can be retried."
+  },
+  "meetingNotFound": {
+    "success": false,
+    "message": "Meeting f4000000-0000-4000-8000-000000000101 not found."
+  }
+}

@@ -1,0 +1,217 @@
+@if (canView()) {
+<section class="mtg" aria-labelledby="mtg-heading">
+
+  <!-- ── Header: import ───────────────────────────────────────── -->
+  <div class="mtg-header">
+    <div class="mtg-header__main">
+      <h2 id="mtg-heading" class="mtg-heading" tabindex="-1">
+        <i class="bi bi-journal-text me-2" aria-hidden="true"></i>Meetings
+      </h2>
+      <p class="mtg-summary">Meetings read from minutes imported to this project, with the actions proposed from them.</p>
+    </div>
+    @if (canImportNow()) {
+      <button *appHasPermission="'Projects'; action: 'Edit'" type="button" id="mtg-import-btn"
+              class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
+              (click)="openImport($any($event.currentTarget))">
+        <i class="bi bi-upload" aria-hidden="true"></i>Import meeting minutes
+      </button>
+    }
+  </div>
+
+  @if (list()?.closedReason; as reason) {
+    <p class="mtg-note" role="note"><i class="bi bi-lock" aria-hidden="true"></i><span>{{ reason }}</span></p>
+  } @else if (list()?.canImport && importEnabled() === false) {
+    <p class="mtg-note" role="note">
+      <i class="bi bi-pause-circle" aria-hidden="true"></i><span>Importing minutes is switched off at the moment.</span>
+    </p>
+  }
+
+  <!-- Said when a row changes on its own (a refresh in the background). -->
+  <p class="visually-hidden" role="status" aria-live="polite">{{ announcement() }}</p>
+
+  @if (loading() && !list()) {
+    <p class="mtg-muted mb-0" role="status">Loading meetings…</p>
+  }
+  @if (loadFailed()) {
+    <div class="mtg-callout" role="alert">
+      Meetings could not be loaded.
+      <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="load()">Try again</button>
+    </div>
+  }
+  @if (pollFailed()) {
+    <div class="mtg-callout" role="alert">
+      The status of the minutes being read could not be refreshed.
+      <button type="button" id="mtg-refresh" class="btn btn-link btn-sm p-0 align-baseline" (click)="refresh()">Refresh</button>
+    </div>
+  }
+
+  @if (list(); as l) {
+    @if (items().length === 0) {
+      <p class="mtg-muted mtg-empty">
+        No meetings yet.
+        @if (canImportNow()) { Import the minutes of a meeting to have its actions proposed. }
+      </p>
+    } @else {
+      <ol class="mtg-list" aria-label="Meetings">
+        @for (m of items(); track m.id) {
+          <li class="mtg-card" [id]="'mtg-' + m.id" tabindex="-1" [attr.aria-busy]="busyId() === m.id"
+              [class.mtg-card--processing]="m.status === 'processing'" [class.mtg-card--failed]="m.status === 'failed'"
+              [attr.aria-labelledby]="'mtg-title-' + m.id">
+            <div class="mtg-card__header">
+              <span class="mtg-date">
+                @if (m.meetingDate) {
+                  <time [attr.datetime]="m.meetingDate">{{ dayLabel(m) }}</time>
+                } @else {
+                  {{ dayLabel(m) }}
+                }
+              </span>
+              <span [class]="'mtg-badge mtg-badge--' + m.status">{{ statusLabel(m) }}</span>
+            </div>
+
+            <h3 class="mtg-title" [id]="'mtg-title-' + m.id" dir="auto">{{ m.title }}</h3>
+            @if (m.meetingNumber) {
+              <p class="mtg-number">Meeting no. <span dir="auto">{{ m.meetingNumber }}</span></p>
+            }
+
+            @switch (m.status) {
+              @case ('processing') {
+                <div class="mtg-progress">
+                  <p class="mtg-progress__text">
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>{{ progressLabel(m) }}
+                  </p>
+                  @let pct = progressPercent(m);
+                  @if (pct !== null) {
+                    <div class="mtg-progress__bar" role="progressbar" [attr.aria-valuenow]="pct" aria-valuemin="0"
+                         aria-valuemax="100" [attr.aria-label]="'Pages read of ' + m.title">
+                      <span [style.width.%]="pct"></span>
+                    </div>
+                  }
+                </div>
+              }
+              @case ('failed') {
+                <p class="mtg-failure">
+                  <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                  <span>{{ m.failureMessage || 'The minutes could not be read.' }}</span>
+                </p>
+              }
+              @default {
+                <p class="mtg-counts">{{ countsLabel(m) }}</p>
+              }
+            }
+
+            <p class="mtg-meta">
+              Imported by <span dir="auto">{{ m.uploadedByName }}</span>,
+              <time [attr.datetime]="m.createdAt">{{ m.createdAt | date:'d MMM y, HH:mm' }}</time>
+            </p>
+
+            @if (rowError(m.id); as e) {
+              <div class="mtg-callout mtg-callout--row" role="alert">{{ e }}</div>
+            }
+
+            <div class="mtg-card__actions">
+              @if (m.documentId) {
+                <button *appHasPermission="'Projects'; action: 'View'" type="button" class="btn btn-sm mtg-btn mtg-btn--file"
+                        [id]="'mtg-file-' + m.id" (click)="download(m)">
+                  <i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i>
+                  <span class="visually-hidden">Download the minutes file </span>
+                  <span class="mtg-file-name" dir="auto">{{ m.fileName || 'Minutes file' }}</span>
+                </button>
+              }
+              @if (canRetry(m)) {
+                <button *appHasPermission="'Projects'; action: 'Edit'" type="button" class="btn btn-sm mtg-btn mtg-btn--primary"
+                        [id]="'mtg-retry-' + m.id" [disabled]="busyId() === m.id" (click)="retry(m)">
+                  <i class="bi bi-arrow-repeat" aria-hidden="true"></i>Retry<span class="visually-hidden"> {{ m.title }}</span>
+                </button>
+              }
+              @if (m.canDelete) {
+                <button *appHasPermission="'Projects'; action: 'Edit'" type="button" class="btn btn-sm mtg-btn mtg-btn--danger"
+                        [id]="'mtg-remove-' + m.id" [disabled]="busyId() === m.id"
+                        (click)="askRemove(m, $any($event.currentTarget))">
+                  <i class="bi bi-trash" aria-hidden="true"></i>Remove<span class="visually-hidden"> {{ m.title }}</span>
+                </button>
+              }
+            </div>
+          </li>
+        }
+      </ol>
+    }
+  }
+</section>
+
+<!-- ── Import dialog ──────────────────────────────────────────── -->
+@if (dialogOpen()) {
+  <div class="mtg-backdrop" (click)="closeImport()"></div>
+  <div #panel class="mtg-drawer" role="dialog" aria-modal="true" aria-labelledby="mtg-dialog-title"
+       aria-describedby="mtg-destination" (keydown)="trapTab($event, panel)">
+    <div class="mtg-drawer__header">
+      <h2 id="mtg-dialog-title" class="mtg-drawer__title">Import meeting minutes</h2>
+      <button type="button" class="mtg-close" aria-label="Close" [disabled]="uploading()" (click)="closeImport()">&#x2715;</button>
+    </div>
+
+    <form class="mtg-drawer__body" novalidate (submit)="$event.preventDefault(); submitImport()">
+      <p id="mtg-destination" class="mtg-destination">
+        <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i><span>{{ destination }}</span>
+      </p>
+
+      <div class="mtg-field">
+        <label class="form-label mtg-label" for="mtg-f-file">Minutes file <span aria-hidden="true">*</span></label>
+        <input id="mtg-f-file" type="file" class="form-control form-control-sm" aria-required="true"
+               [attr.accept]="accept" [disabled]="uploading()"
+               [attr.aria-invalid]="fileProblem() ? true : null"
+               [attr.aria-describedby]="fileProblem() ? 'mtg-file-help mtg-file-problem' : 'mtg-file-help'"
+               (change)="onFileChange($event)" />
+        <p id="mtg-file-help" class="mtg-help">PDF or Word (.docx), up to 10 MB.</p>
+        @if (file(); as f) {
+          @if (!fileProblem()) {
+            <p class="mtg-help mtg-help--file"><span dir="auto">{{ f.name }}</span> · {{ fileSize(f) }}</p>
+          }
+        }
+        @if (fileProblem(); as p) {
+          <p id="mtg-file-problem" class="mtg-problem" role="alert">{{ p }}</p>
+        }
+      </div>
+
+      <div class="mtg-field">
+        <label class="form-label mtg-label" for="mtg-f-title">Title</label>
+        <input id="mtg-f-title" type="text" class="form-control form-control-sm" dir="auto"
+               [attr.maxlength]="titleMax" [value]="title()" [disabled]="uploading()"
+               aria-describedby="mtg-title-help" (input)="onTitleInput($event)" />
+        <p id="mtg-title-help" class="mtg-help">Optional. Left empty, the title is read from the minutes.</p>
+      </div>
+
+      <p class="mtg-help">
+        The minutes are read in the background, which can take a few minutes. The meeting appears in the list at once
+        and its actions are proposed once they have been read — nothing is created and nobody is assigned until they are reviewed.
+      </p>
+
+      @if (dialogError(); as e) {
+        <div id="mtg-dialog-error" class="mtg-callout" role="alert" tabindex="-1">{{ e }}</div>
+      }
+
+      <div class="mtg-drawer__buttons">
+        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="uploading()" (click)="closeImport()">Cancel</button>
+        <button type="submit" id="mtg-import-submit" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
+                [disabled]="uploading()">
+          @if (uploading()) {
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Sending…
+          } @else {
+            <i class="bi bi-upload" aria-hidden="true"></i>Import
+          }
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+<app-confirm-dialog #duplicateDialog
+                    title="Already imported"
+                    [message]="duplicateMessage()"
+                    confirmLabel="Import again"
+                    (confirmed)="onDuplicateAnswer($event)" />
+
+<app-confirm-dialog #removeDialog
+                    title="Remove meeting"
+                    [message]="removeMessage()"
+                    confirmLabel="Remove" [danger]="true"
+                    (confirmed)="onRemoveAnswer($event)" />
+}

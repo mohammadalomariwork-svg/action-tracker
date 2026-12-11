@@ -57,7 +57,7 @@ describe('project-view.util (WO-2026-11 P-3)', () => {
   });
 
   it('knows the Decisions view (WO-2026-12 F-3): deep link from the notifications, stored choice', () => {
-    expect(PROJECT_VIEWS).toEqual(['gantt', 'list', 'details', 'people', 'risks', 'updates', 'decisions']);
+    expect(PROJECT_VIEWS.slice(0, 7)).toEqual(['gantt', 'list', 'details', 'people', 'risks', 'updates', 'decisions']);
     expect(parseProjectView('decisions')).toBe('decisions');
     expect(parseProjectView(' Decisions ')).toBe('decisions');
     expect(resolveProjectView('decisions', 'gantt')).toBe('decisions');
@@ -66,6 +66,17 @@ describe('project-view.util (WO-2026-11 P-3)', () => {
     const store = new Map<string, string>();
     storeProjectView('decisions', { setItem: (k: string, v: string) => { store.set(k, v); } });
     expect(store.get(PROJECT_VIEW_STORAGE_KEY)).toBe('decisions');
+  });
+
+  it('knows the Meetings view (WO-2026-14 MM-4), last: deep link from the import notification, stored choice', () => {
+    expect(PROJECT_VIEWS).toEqual(['gantt', 'list', 'details', 'people', 'risks', 'updates', 'decisions', 'meetings']);
+    expect(parseProjectView(' Meetings ')).toBe('meetings');
+    expect(resolveProjectView('meetings', 'gantt')).toBe('meetings');
+    expect(resolveProjectView(null, 'meetings')).toBe('meetings');
+    expect(resolveProjectView('meeting', null)).toBe('gantt');
+    const store = new Map<string, string>();
+    storeProjectView('meetings', { setItem: (k: string, v: string) => { store.set(k, v); } });
+    expect(store.get(PROJECT_VIEW_STORAGE_KEY)).toBe('meetings');
   });
 
   it('knows the Details and People views (2026-12-08), right after List', () => {

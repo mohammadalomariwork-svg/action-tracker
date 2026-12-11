@@ -1,0 +1,224 @@
+<div class="dai-page">
+
+  <app-admin-breadcrumb
+    [items]="[{ label: 'Admin Panel', route: '/admin' }, { label: 'AI document parsing' }]"
+    class="mb-3 d-block"
+  />
+
+  <app-page-header
+    title="AI document parsing"
+    subtitle="The document parsing service (ConverterAPI) that reads meeting minutes imported to projects"
+    icon="bi bi-file-earmark-richtext"
+  />
+
+  <!-- Said after a save or a test. -->
+  <p class="visually-hidden" role="status" aria-live="polite">{{ announcement() }}</p>
+
+  @if (loading()) {
+    <p class="dai-muted" role="status">Loading the settings…</p>
+  } @else if (loadFailed()) {
+    <div class="dai-callout" role="alert">
+      The settings could not be loaded.
+      <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="load()">Try again</button>
+    </div>
+  } @else if (config(); as c) {
+
+    <!-- ── State ──────────────────────────────────────────────────── -->
+    <section class="dai-card" aria-labelledby="dai-state-heading">
+      <h2 id="dai-state-heading" class="dai-heading">State</h2>
+      <p class="dai-state">
+        <span class="dai-badge" [class.dai-badge--on]="c.isActive" [class.dai-badge--warn]="c.isEnabled && !c.isActive">
+          {{ statusWord() }}
+        </span>
+        <span>
+          @if (c.isActive) {
+            Project managers can import meeting minutes.
+          } @else if (c.isEnabled) {
+            Importing minutes is not offered until the problems below are solved.
+          } @else {
+            Importing minutes is not offered.
+          }
+        </span>
+      </p>
+      @if (c.problems.length > 0) {
+        <ul class="dai-problems" aria-label="Problems">
+          @for (p of c.problems; track p) { <li>{{ p }}</li> }
+        </ul>
+      }
+      @if (c.updatedAt) {
+        <p class="dai-muted mb-0">Last saved <time [attr.datetime]="c.updatedAt">{{ c.updatedAt | date:'d MMM y, HH:mm' }}</time>.</p>
+      }
+    </section>
+
+    <!-- ── Settings ───────────────────────────────────────────────── -->
+    <section class="dai-card" aria-labelledby="dai-settings-heading">
+      <h2 id="dai-settings-heading" class="dai-heading">Connection and limits</h2>
+      @if (!canEdit()) {
+        <p class="dai-note" role="note">
+          <i class="bi bi-lock" aria-hidden="true"></i>
+          <span>You can view these settings. Changing them needs the permission to edit AI document parsing.</span>
+        </p>
+      }
+
+      <form novalidate autocomplete="off" (submit)="$event.preventDefault(); save()">
+        <fieldset [disabled]="!canEdit() || saving()">
+          <legend class="visually-hidden">AI document parsing settings</legend>
+
+          <div class="dai-field">
+            <label class="form-label dai-label" for="dai-base-url">Address of the document service</label>
+            <input id="dai-base-url" type="url" class="form-control form-control-sm" inputmode="url" spellcheck="false"
+                   autocapitalize="off" [attr.maxlength]="baseUrlMax" placeholder="https://server/OConverter"
+                   [value]="form().baseUrl" [attr.aria-invalid]="fieldErrors().baseUrl ? true : null"
+                   [attr.aria-describedby]="describedBy('baseUrl', 'dai-base-url-help')"
+                   (input)="setText('baseUrl', $event)" />
+            <p id="dai-base-url-help" class="dai-help">An https address, such as https://server/OConverter. Empty = not set.</p>
+            @if (fieldErrors().baseUrl; as e) { <p id="dai-base-url-error" class="dai-problem">{{ e }}</p> }
+          </div>
+
+          <div class="dai-field">
+            <label class="form-label dai-label" for="dai-api-key">API key</label>
+            <input id="dai-api-key" type="password" class="form-control form-control-sm" autocomplete="new-password"
+                   spellcheck="false" autocapitalize="off" [attr.maxlength]="apiKeyMax"
+                   [attr.placeholder]="c.hasApiKey ? 'A key is saved' : 'No key is saved'"
+                   [value]="form().apiKey" [attr.aria-invalid]="fieldErrors().apiKey ? true : null"
+                   [attr.aria-describedby]="describedBy('apiKey', 'dai-api-key-help')"
+                   (input)="setText('apiKey', $event)" />
+            <p id="dai-api-key-help" class="dai-help">
+              @if (c.hasApiKey) {
+                A key is saved. It is never shown. Leave the field empty to keep it, or type a new key to replace it.
+              } @else {
+                No key is saved. The key is never shown once saved.
+              }
+            </p>
+            @if (fieldErrors().apiKey; as e) { <p id="dai-api-key-error" class="dai-problem">{{ e }}</p> }
+          </div>
+
+          <div class="dai-field form-check form-switch">
+            <input id="dai-enabled" class="form-check-input" type="checkbox" role="switch"
+                   [checked]="form().isEnabled" aria-describedby="dai-enabled-help" (change)="setEnabled($event)" />
+            <label class="form-check-label dai-label" for="dai-enabled">Importing meeting minutes is on</label>
+            <p id="dai-enabled-help" class="dai-help">
+              Switched on, project managers see "Import meeting minutes" on their projects' Meetings view.
+              It can be on only while an address and a key are saved and readable.
+            </p>
+          </div>
+
+          <div class="dai-row">
+            <div class="dai-field">
+              <label class="form-label dai-label" for="dai-max-wait">Longest wait for one document (minutes)</label>
+              <input id="dai-max-wait" type="number" class="form-control form-control-sm dai-number" inputmode="numeric"
+                     [attr.min]="waitMin" [attr.max]="waitMax" step="1" [value]="form().maxWaitMinutes"
+                     [attr.aria-invalid]="fieldErrors().maxWaitMinutes ? true : null"
+                     [attr.aria-describedby]="describedBy('maxWaitMinutes', 'dai-max-wait-help')"
+                     (input)="setText('maxWaitMinutes', $event)" />
+              <p id="dai-max-wait-help" class="dai-help">From {{ waitMin }} to {{ waitMax }}. Longer, an import is marked failed.</p>
+              @if (fieldErrors().maxWaitMinutes; as e) { <p id="dai-max-wait-error" class="dai-problem">{{ e }}</p> }
+            </div>
+            <div class="dai-field">
+              <label class="form-label dai-label" for="dai-imports">Imports per user per hour</label>
+              <input id="dai-imports" type="number" class="form-control form-control-sm dai-number" inputmode="numeric"
+                     [attr.min]="importsMin" [attr.max]="importsMax" step="1" [value]="form().importsPerUserPerHour"
+                     [attr.aria-invalid]="fieldErrors().importsPerUserPerHour ? true : null"
+                     [attr.aria-describedby]="describedBy('importsPerUserPerHour', 'dai-imports-help')"
+                     (input)="setText('importsPerUserPerHour', $event)" />
+              <p id="dai-imports-help" class="dai-help">From {{ importsMin }} to {{ importsMax }}.</p>
+              @if (fieldErrors().importsPerUserPerHour; as e) { <p id="dai-imports-error" class="dai-problem">{{ e }}</p> }
+            </div>
+          </div>
+        </fieldset>
+
+        @if (saveError(); as e) {
+          <div id="dai-save-error" class="dai-callout" role="alert" tabindex="-1">
+            {{ e }}
+            @if (saveConflict()) {
+              <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="load()">Reload the settings</button>
+            }
+          </div>
+        }
+
+        <div *appHasPermission="'DocumentAi'; action: 'Edit'" class="dai-buttons">
+          <button type="submit" id="dai-save" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
+                  [disabled]="saving() || !dirty()">
+            @if (saving()) {
+              <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Saving…
+            } @else {
+              <i class="bi bi-floppy" aria-hidden="true"></i>Save
+            }
+          </button>
+          <button type="button" id="dai-discard" class="btn btn-sm btn-outline-secondary" [disabled]="saving() || !dirty()"
+                  (click)="discard()">Discard changes</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ── Connection test ────────────────────────────────────────── -->
+    <section *appHasPermission="'DocumentAi'; action: 'Edit'" class="dai-card" aria-labelledby="dai-test-heading">
+      <h2 id="dai-test-heading" class="dai-heading">Connection test</h2>
+      <p class="dai-help mt-0">
+        Asks the service for its time, then — with the key — what it reads. No document is sent.
+        The test uses the saved settings.
+      </p>
+      <div class="dai-buttons">
+        <button type="button" id="dai-test" class="btn btn-sm dai-btn d-inline-flex align-items-center gap-1"
+                [disabled]="testing() || dirty() || saving()" [attr.aria-describedby]="dirty() ? 'dai-test-unsaved' : null"
+                (click)="test()">
+          @if (testing()) {
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Testing…
+          } @else {
+            <i class="bi bi-plug" aria-hidden="true"></i>Test connection
+          }
+        </button>
+        @if (dirty()) {
+          <span id="dai-test-unsaved" class="dai-help m-0">Save or discard the changes first.</span>
+        }
+      </div>
+
+      @if (testError(); as e) {
+        <div id="dai-test-result" class="dai-callout mt-3 mb-0" role="alert" tabindex="-1">{{ e }}</div>
+      } @else if (testResult(); as t) {
+        <div id="dai-test-result" class="dai-result" [class.dai-result--ok]="t.ok" [class.dai-result--failed]="!t.ok" tabindex="-1">
+          <p class="dai-result__title">
+            <i class="bi" [class.bi-check-circle]="t.ok" [class.bi-x-circle]="!t.ok" aria-hidden="true"></i>
+            {{ t.ok ? 'Connection test passed' : 'Connection test failed' }}
+          </p>
+          <dl class="dai-facts">
+            <div><dt>Tested</dt><dd><span dir="ltr">{{ t.baseUrl || 'No address' }}</span>,
+              <time [attr.datetime]="t.testedAt">{{ t.testedAt | date:'d MMM y, HH:mm:ss' }}</time></dd></div>
+            @if (t.reachable !== undefined) {
+              <div><dt>Service reached</dt><dd>{{ t.reachable ? 'Yes' : 'No' }}</dd></div>
+            }
+            @if (t.serverTime) {
+              <div><dt>Service time</dt><dd>{{ t.serverTime }}</dd></div>
+            }
+            @if (t.keyAccepted !== undefined) {
+              <div><dt>Key accepted</dt><dd>{{ t.keyAccepted ? 'Yes' : 'No' }}</dd></div>
+            }
+            @if (t.readsPdfAndDocx !== undefined) {
+              <div><dt>Reads PDF and Word (.docx)</dt><dd>{{ t.readsPdfAndDocx ? 'Yes' : 'No' }}</dd></div>
+            }
+            @if (t.documentExtensions.length > 0) {
+              <div><dt>File types it reads</dt><dd>{{ t.documentExtensions.join(', ') }}</dd></div>
+            }
+            @if (t.maxPdfSizeMB !== undefined) {
+              <div><dt>Largest PDF</dt><dd>{{ t.maxPdfSizeMB }} MB</dd></div>
+            }
+            @if (t.maxPagesLimit !== undefined) {
+              <div><dt>Most pages</dt><dd>{{ t.maxPagesLimit }}</dd></div>
+            }
+          </dl>
+          @if (t.failure; as f) {
+            <div class="dai-failure">
+              <p class="mb-1"><strong>{{ stepLabel(f.step) }}:</strong> {{ f.message }}</p>
+              @if (f.statusCode) { <p class="dai-help mb-1">Answer: HTTP {{ f.statusCode }}@if (f.kind) { ({{ f.kind }}) }</p> }
+              @if (f.serviceMessage) {
+                <p class="dai-help mb-0">The service said:</p>
+                <p class="dai-service-text" dir="auto">{{ f.serviceMessage }}</p>
+              }
+            </div>
+          }
+          <p class="dai-help mb-0">{{ t.jobsNote }}</p>
+        </div>
+      }
+    </section>
+  }
+</div>

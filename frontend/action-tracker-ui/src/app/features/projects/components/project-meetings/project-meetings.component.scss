@@ -1,0 +1,293 @@
+// Project meetings (WO-2026-14 MM-4). Theme tokens only — works in dark and light.
+// Text on a tint stays --t1 (the plain tones fall under 4.5:1 on a tint — the rule of the
+// Status updates and Decisions views); the tone is carried by the border.
+
+:host { display: block; }
+
+.mtg {
+  background: var(--sf);
+  border: 1px solid var(--bd);
+  border-radius: var(--r-md);
+  padding: 1.25rem 1.5rem;
+  backdrop-filter: blur(16px);
+}
+
+// ── Header ──────────────────────────────────────────────────────────────────
+.mtg-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding-bottom: 0.85rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--bd);
+
+  &__main { min-width: 0; flex: 1 1 18rem; }
+}
+
+.mtg-heading {
+  margin: 0 0 0.25rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--th);
+  &:focus { outline: none; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm, 0.25rem); }
+  i { color: var(--accent); }
+}
+
+.mtg-summary { margin: 0; font-size: 13px; color: var(--t1); }
+
+.mtg-note {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.8rem;
+  border-left: 3px solid var(--warn);
+  border-radius: var(--r-md);
+  background: rgba(var(--warnr), 0.14);
+  color: var(--t1);
+  font-size: 13px;
+  i { color: var(--t1); flex-shrink: 0; }
+}
+
+.mtg-muted { color: var(--t2); font-size: 12px; }
+.mtg-empty { margin: 0; font-size: 13px; }
+
+.mtg-callout {
+  margin-bottom: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--bd);
+  border-left: 3px solid var(--err);
+  border-radius: var(--r-md);
+  background: rgba(var(--errr), 0.12);
+  color: var(--t1);
+  font-size: 13px;
+  &:focus { outline: none; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  &--row { margin: 0.5rem 0 0; }
+}
+
+// ── Cards ───────────────────────────────────────────────────────────────────
+.mtg-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.mtg-card {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-md);
+  background: var(--el);
+
+  // the wider edge takes 2px of the padding, so the text lines up with the other cards
+  &--processing { border-left: 3px solid var(--accent); padding-left: calc(0.9rem - 2px); }
+  &--failed { border-left: 3px solid var(--err); padding-left: calc(0.9rem - 2px); }
+  &[aria-busy='true'] { opacity: 0.7; }
+  &:focus { outline: none; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  &__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.6rem;
+    margin-bottom: 0.4rem;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.6rem;
+  }
+}
+
+.mtg-date {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--t2);
+  font-variant-numeric: tabular-nums;
+}
+
+.mtg-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--t1);
+  overflow-wrap: anywhere;
+}
+
+.mtg-number { margin: 0.15rem 0 0; font-size: 12px; color: var(--t2); overflow-wrap: anywhere; }
+
+.mtg-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.5rem;
+  border: 1px solid var(--bd);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.7;
+  color: var(--t1);
+  white-space: nowrap;
+
+  &--processing     { background: rgba(var(--ar), 0.16); border-color: var(--accent); }
+  &--readyForReview { background: rgba(var(--warnr), 0.16); border-color: var(--warn); }
+  &--completed      { background: rgba(var(--okr), 0.16); border-color: var(--ok); }
+  &--failed         { background: rgba(var(--errr), 0.16); border-color: var(--err); }
+}
+
+.mtg-progress {
+  margin-top: 0.45rem;
+
+  &__text {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+    font-size: 13px;
+    color: var(--t1);
+    .spinner-border { width: 0.85rem; height: 0.85rem; border-width: 0.15em; color: var(--accent); flex-shrink: 0; }
+  }
+
+  &__bar {
+    height: 6px;
+    margin-top: 0.4rem;
+    max-width: 20rem;
+    border-radius: 999px;
+    background: var(--bd);
+    overflow: hidden;
+
+    span { display: block; height: 100%; background: var(--accent-fill); transition: width 0.3s ease; }
+  }
+}
+
+.mtg-failure {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin: 0.45rem 0 0;
+  padding: 0.45rem 0.7rem;
+  border-left: 3px solid var(--err);
+  border-radius: var(--r-md);
+  background: rgba(var(--errr), 0.1);
+  font-size: 13px;
+  color: var(--t1);
+  overflow-wrap: anywhere;
+  i { flex-shrink: 0; }
+}
+
+.mtg-counts { margin: 0.45rem 0 0; font-size: 13px; color: var(--t1); font-variant-numeric: tabular-nums; }
+
+.mtg-meta { margin: 0.35rem 0 0; font-size: 12px; color: var(--t2); overflow-wrap: anywhere; }
+
+.mtg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 100%;
+  border: 1px solid var(--bd);
+  background: var(--sf);
+  color: var(--t1);
+  font-size: 12px;
+
+  &:hover:not(:disabled), &:focus-visible { border-color: var(--accent); color: var(--accent); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  &:disabled { opacity: 0.5; }
+
+  &--primary { border-color: var(--accent); }
+  &--danger:hover:not(:disabled), &--danger:focus-visible {
+    border-color: var(--err); color: var(--t1); background: rgba(var(--errr), 0.16);
+  }
+}
+
+.mtg-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// ── Import dialog (a drawer, like the Raise decision drawer) ────────────────
+.mtg-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--ov, rgba(0, 0, 0, 0.4));
+  z-index: 1040;
+}
+
+.mtg-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 520px;
+  max-width: 100vw;
+  z-index: 1045;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);   // opaque raised surface (--sf is a translucent card tint in dark)
+  border-left: 1px solid var(--bd);
+  box-shadow: var(--sh-modal);
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--bd);
+  }
+
+  &__title { margin: 0; font-size: 1rem; font-weight: 800; color: var(--t1); }
+
+  &__body { flex: 1 1 auto; overflow-y: auto; padding: 1rem 1.25rem; }
+
+  &__buttons { display: flex; justify-content: flex-end; gap: 0.4rem; margin-top: 0.5rem; }
+}
+
+.mtg-close {
+  background: none;
+  border: none;
+  font-size: 1rem;
+  color: var(--t2);
+  cursor: pointer;
+  padding: 0.25rem;
+  line-height: 1;
+  &:hover:not(:disabled) { color: var(--t1); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+}
+
+.mtg-destination {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.8rem;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-md);
+  background: rgba(var(--ar), 0.1);
+  font-size: 13px;
+  color: var(--t1);
+  i { color: var(--t1); flex-shrink: 0; }
+}
+
+.mtg-field { margin-bottom: 0.8rem; }
+.mtg-label { font-size: 12px; font-weight: 600; margin-bottom: 0.2rem; color: var(--t1); }
+.mtg-help { margin: 0.25rem 0 0; font-size: 12px; color: var(--t2); overflow-wrap: anywhere; }
+.mtg-help--file { color: var(--t1); }
+.mtg-problem { margin: 0.3rem 0 0; font-size: 12px; font-weight: 600; color: var(--t1); border-left: 3px solid var(--err); padding-left: 0.5rem; }
+
+// ── Mobile ──────────────────────────────────────────────────────────────────
+@media (max-width: 575.98px) {
+  .mtg { padding: 1rem; }
+  .mtg-header > .btn { width: 100%; justify-content: center; }
+  .mtg-drawer__buttons .btn { flex: 1 1 0; justify-content: center; }
+}

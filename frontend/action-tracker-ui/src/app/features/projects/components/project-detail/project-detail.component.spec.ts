@@ -36,6 +36,10 @@ import { todayInTimeZone } from '../../../../shared/utils/actual-dates.util';
 // WO-2026-15 ST-2: project responses and objective options generated from the DTOs (apishape St2Fixtures).
 import { st2 } from '../../../../shared/testing/st2-fixtures';
 import { StrategicObjectiveSelectComponent } from '../../../../shared/components/strategic-objective-select/strategic-objective-select.component';
+import { ProjectMeetingService } from '../../../../services/project-meeting.service';
+import { isShownHere } from '../../../../core/http/server-reason';
+// WO-2026-14 MM-4: AI document parsing status and meeting lists generated from the DTOs (apishape-mm4).
+import { mm4 } from '../../../../shared/testing/mm4-fixtures';
 
 /** The register itself is covered by its own spec; here only what the page hands it. */
 @Component({ selector: 'app-risk-register-section', standalone: true, template: '' })
@@ -129,6 +133,8 @@ class StubEmailOriginComponent {
 }
 
 const decisionStatsSvc = () => ({ stats: () => of({ success: true, data: F3.stats }) });
+/** WO-2026-14 MM-4: AI document parsing off and no meetings — the page as before the Meetings view. */
+const meetingsOffSvc = () => ({ featureStatus: () => of(mm4().statusOff), list: () => of(mm4().listEmptyViewer) });
 
 const riskStats = (openRisks: number): ProjectRiskStats => ({
   totalRisks: openRisks + 2, openRisks, criticalCount: 0, highCount: 1, mediumCount: 1, lowCount: 0,
@@ -185,6 +191,7 @@ describe('ProjectDetailComponent — Risks view (WO-2026-11 P-5)', () => {
         { provide: ProjectPeopleService, useValue: {} },
         { provide: ProjectRiskService, useValue: riskSvc },
         { provide: ProjectDecisionService, useValue: decisionStatsSvc() },
+        { provide: ProjectMeetingService, useValue: meetingsOffSvc() },
         { provide: WorkspaceCalendarService, useValue: { get: () => of(null), getViaProject: () => of(null) } },
         { provide: PermissionStateService, useValue: { permissions$: new BehaviorSubject<unknown[]>([]), hasPermission: () => true } },
       ],
@@ -324,6 +331,7 @@ describe('ProjectDetailComponent — Status updates and the stale badge (WO-2026
         { provide: ProjectPeopleService, useValue: {} },
         { provide: ProjectRiskService, useValue: { getRiskStats: () => of({ success: true, data: riskStats(1) }) } },
         { provide: ProjectDecisionService, useValue: decisionStatsSvc() },
+        { provide: ProjectMeetingService, useValue: meetingsOffSvc() },
         { provide: WorkspaceCalendarService, useValue: {
           get: () => of(opts.timeZoneId ? { calendar: { timeZoneId: opts.timeZoneId, days: [], exceptions: [] } } : null),
           getViaProject: () => of(null),
@@ -430,6 +438,7 @@ describe('ProjectDecisions view on the project page (WO-2026-12 F-3)', () => {
         { provide: ProjectPeopleService, useValue: {} },
         { provide: ProjectRiskService, useValue: { getRiskStats: () => of({ success: true, data: riskStats(1) }) } },
         { provide: ProjectDecisionService, useValue: decisionSvc },
+        { provide: ProjectMeetingService, useValue: meetingsOffSvc() },
         { provide: WorkspaceCalendarService, useValue: { get: () => of(null), getViaProject: () => of(null) } },
         { provide: PermissionStateService, useValue: { permissions$: new BehaviorSubject<unknown[]>([]), hasPermission: () => true } },
       ],
@@ -503,6 +512,177 @@ describe('ProjectDecisions view on the project page (WO-2026-12 F-3)', () => {
   });
 });
 
+/** WO-2026-14 MM-4: the Meetings view has its own spec; here only what the page hands it and takes back. */
+@Component({ selector: 'app-project-meetings', standalone: true, template: '' })
+class StubProjectMeetingsComponent {
+  readonly projectId = input('');
+  readonly importEnabled = input<boolean | null>(null);
+  readonly focusMeetingId = input<string | null>(null);
+  readonly countChange = output<number>();
+}
+
+// WO-2026-14 MM-4: the Meetings view, last on the switch — offered while AI document parsing is on or
+// the project has meetings; with the feature off and no meetings the page is as before.
+describe('ProjectDetailComponent — Meetings view (WO-2026-14 MM-4)', () => {
+  let fixture: ComponentFixture<ProjectDetailComponent>;
+  let meetingSvc: jasmine.SpyObj<ProjectMeetingService>;
+  let router: jasmine.SpyObj<Router>;
+  let host: HTMLElement;
+  const F = mm4();
+  let statusErr: HttpErrorResponse;
+  let listErr: HttpErrorResponse;
+
+  async function render(opts: {
+    query?: Record<string, string>; enabled?: boolean | 'fail'; meetings?: 'none' | 'some' | 'fail'; stored?: string;
+  } = {}): Promise<void> {
+    localStorage.removeItem(PROJECT_VIEW_STORAGE_KEY);
+    if (opts.stored) localStorage.setItem(PROJECT_VIEW_STORAGE_KEY, opts.stored);
+    meetingSvc = jasmine.createSpyObj<ProjectMeetingService>('ProjectMeetingService', ['featureStatus', 'list']);
+    statusErr = new HttpErrorResponse({ status: 500 });
+    listErr = new HttpErrorResponse({ status: 500 });
+    meetingSvc.featureStatus.and.returnValue(opts.enabled === 'fail'
+      ? throwError(() => statusErr)
+      : of((opts.enabled ? F.statusOn : F.statusOff) as any));
+    meetingSvc.list.and.returnValue(opts.meetings === 'fail'
+      ? throwError(() => listErr)
+      : of((opts.meetings === 'some' ? F.listViewer : F.listEmptyViewer) as any));
+    router = jasmine.createSpyObj<Router>('Router', ['navigate']);
+    router.navigate.and.returnValue(Promise.resolve(true));
+    await TestBed.configureTestingModule({
+      imports: [ProjectDetailComponent],
+      providers: [
+        { provide: ActivatedRoute, useValue: {
+          snapshot: { paramMap: convertToParamMap({ id: 'P1' }) },
+          queryParamMap: new BehaviorSubject(convertToParamMap(opts.query ?? {})),
+        } },
+        { provide: Router, useValue: router },
+        { provide: ProjectService, useValue: {
+          getById: () => of({ success: true, data: project }),
+          getStats: () => of({ success: true, data: null }),
+        } },
+        { provide: ActionItemService, useValue: {} },
+        { provide: WorkspaceService, useValue: { getAssignableUsers: () => of({ success: true, data: [] }) } },
+        { provide: ProjectWorkflowService, useValue: {
+          getApprovalRequestsForProject: () => of({ success: true, data: [] }),
+          canReviewProject: () => of({ success: true, data: { canReview: false } }),
+        } },
+        { provide: AuthService, useValue: { currentUser$: of(null) } },
+        { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error']) },
+        { provide: ProjectPeopleService, useValue: {} },
+        { provide: ProjectRiskService, useValue: { getRiskStats: () => of({ success: true, data: riskStats(1) }) } },
+        { provide: ProjectDecisionService, useValue: decisionStatsSvc() },
+        { provide: ProjectMeetingService, useValue: meetingSvc },
+        { provide: WorkspaceCalendarService, useValue: { get: () => of(null), getViaProject: () => of(null) } },
+        { provide: PermissionStateService, useValue: { permissions$: new BehaviorSubject<unknown[]>([]), hasPermission: () => true } },
+      ],
+    })
+      .overrideComponent(ProjectDetailComponent, {
+        set: {
+          imports: [CommonModule, FormsModule, HasPermissionDirective, StubRiskRegisterSectionComponent,
+            StubProjectStatusUpdatesComponent, StubProjectDecisionsComponent, StubProjectMeetingsComponent],
+          schemas: [NO_ERRORS_SCHEMA],
+        },
+      })
+      .compileComponents();
+    fixture = TestBed.createComponent(ProjectDetailComponent);
+    fixture.detectChanges();
+    host = fixture.nativeElement;
+  }
+
+  afterEach(() => localStorage.removeItem(PROJECT_VIEW_STORAGE_KEY));
+
+  const btn = () => host.querySelector('#pd-view-meetings') as HTMLButtonElement | null;
+  const ids = () => [...host.querySelectorAll('.pd-view-switch__btn')].map(b => b.id);
+  const view = () => fixture.debugElement.query(d => d.componentInstance instanceof StubProjectMeetingsComponent)
+    ?.componentInstance as StubProjectMeetingsComponent | undefined;
+
+  it('offers no Meetings view while the feature is off and the project has no meetings', async () => {
+    await render();
+    expect(btn()).toBeNull();
+    expect(ids()).toEqual(['pd-view-gantt', 'pd-view-list', 'pd-view-details', 'pd-view-people', 'pd-view-risks', 'pd-view-updates', 'pd-view-decisions']);
+    expect(meetingSvc.featureStatus).toHaveBeenCalledTimes(1);
+    expect(meetingSvc.list).toHaveBeenCalledOnceWith('P1');
+    expect(view()).toBeUndefined();
+  });
+
+  it('offers it last while the feature is on, without reading the list itself', async () => {
+    await render({ enabled: true });
+    expect(ids()[ids().length - 1]).toBe('pd-view-meetings');
+    expect(btn()!.getAttribute('aria-pressed')).toBe('false');
+    expect(meetingSvc.list).not.toHaveBeenCalled();
+    expect(view()).toBeUndefined();
+  });
+
+  it('offers it while the feature is off when the project has meetings (imported before)', async () => {
+    await render({ meetings: 'some' });
+    expect(btn()).not.toBeNull();
+  });
+
+  it('offers nothing new when the status or the list cannot be read, and toasts neither failure', async () => {
+    await render({ enabled: 'fail', meetings: 'fail' });
+    expect(btn()).toBeNull();
+    expect(isShownHere(statusErr)).toBeTrue();
+    expect(isShownHere(listErr)).toBeTrue();
+  });
+
+  it('still reads the list when the status cannot be read: a project with meetings keeps the view', async () => {
+    await render({ enabled: 'fail', meetings: 'some' });
+    expect(meetingSvc.list).toHaveBeenCalledOnceWith('P1');
+    expect(btn()).not.toBeNull();
+  });
+
+  it('opens on ?view=meetings&meeting= (the import notification) with the feature state and the meeting', async () => {
+    await render({ enabled: true, query: { view: 'meetings', meeting: F.ids.ready } });
+    expect(btn()!.getAttribute('aria-pressed')).toBe('true');
+    expect(host.querySelector('app-project-gantt')).toBeNull();
+    expect(view()?.projectId()).toBe('P1');
+    expect(view()?.importEnabled()).toBeTrue();
+    expect(view()?.focusMeetingId()).toBe(F.ids.ready);
+  });
+
+  it('keeps a link to the view even with the feature off, and passes "off" to it', async () => {
+    await render({ query: { view: 'meetings' } });
+    expect(btn()!.getAttribute('aria-pressed')).toBe('true');
+    expect(view()?.importEnabled()).toBeFalse();
+  });
+
+  it('opens the Gantt instead of a stored Meetings choice it does not offer, and keeps the choice', async () => {
+    await render({ stored: 'meetings' });
+    expect(btn()).toBeNull();
+    expect(view()).toBeUndefined();
+    expect((host.querySelector('#pd-view-gantt') as HTMLElement).getAttribute('aria-pressed')).toBe('true');
+    expect(localStorage.getItem(PROJECT_VIEW_STORAGE_KEY)).toBe('meetings');
+  });
+
+  it('remembers a choice of Meetings; choosing another view drops the notification\'s ?meeting=', async () => {
+    await render({ enabled: true, query: { view: 'meetings', meeting: F.ids.ready } });
+    (host.querySelector('#pd-view-decisions') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(router.navigate).toHaveBeenCalledWith([], jasmine.objectContaining({
+      queryParams: { view: 'decisions', meeting: null }, queryParamsHandling: 'merge', replaceUrl: true,
+    }));
+    btn()!.click();
+    fixture.detectChanges();
+    expect(localStorage.getItem(PROJECT_VIEW_STORAGE_KEY)).toBe('meetings');
+    expect(router.navigate).toHaveBeenCalledWith([], jasmine.objectContaining({ queryParams: { view: 'meetings' } }));
+  });
+
+  it('follows the count the view reports: offered while there are meetings, gone after the last is removed (feature off)', async () => {
+    await render({ query: { view: 'meetings' } });
+    view()!.countChange.emit(2);
+    fixture.detectChanges();
+    (host.querySelector('#pd-view-gantt') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(btn()).not.toBeNull();
+    btn()!.click();
+    fixture.detectChanges();
+    view()!.countChange.emit(0);
+    (host.querySelector('#pd-view-gantt') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(btn()).toBeNull();
+  });
+});
+
 // 2026-12-08: Details and People are views after List; only the stats cards (with the header and
 // the warnings) stay above the switch.
 describe('ProjectDetailComponent — Details and People views (2026-12-08)', () => {
@@ -544,6 +724,7 @@ describe('ProjectDetailComponent — Details and People views (2026-12-08)', () 
         { provide: ProjectPeopleService, useValue: {} },
         { provide: ProjectRiskService, useValue: { getRiskStats: () => of({ success: true, data: riskStats(1) }) } },
         { provide: ProjectDecisionService, useValue: decisionStatsSvc() },
+        { provide: ProjectMeetingService, useValue: meetingsOffSvc() },
         { provide: WorkspaceCalendarService, useValue: { get: () => of(null), getViaProject: () => of(null) } },
         { provide: PermissionStateService, useValue: { permissions$: new BehaviorSubject<unknown[]>([]), hasPermission: () => true } },
       ],
@@ -774,6 +955,7 @@ describe('ProjectDetailComponent — header facts and the actual end (2026-12-08
         { provide: ProjectPeopleService, useValue: { get: () => of({ success: true, data: people }) } },
         { provide: ProjectRiskService, useValue: { getRiskStats: () => of({ success: true, data: riskStats(0) }) } },
         { provide: ProjectDecisionService, useValue: decisionStatsSvc() },
+        { provide: ProjectMeetingService, useValue: meetingsOffSvc() },
         { provide: WorkspaceCalendarService, useValue: { get: () => of(null), getViaProject: () => of(null) } },
         { provide: PermissionStateService, useValue: { permissions$: new BehaviorSubject<unknown[]>([]), hasPermission: () => true } },
       ],
@@ -1017,6 +1199,7 @@ describe('ProjectDetailComponent — Completion and Actions done (WO-2026-15 PC-
         { provide: ProjectPeopleService, useValue: { get: () => of({ success: true, data: null }) } },
         { provide: ProjectRiskService, useValue: { getRiskStats: () => of({ success: true, data: riskStats(0) }) } },
         { provide: ProjectDecisionService, useValue: decisionStatsSvc() },
+        { provide: ProjectMeetingService, useValue: meetingsOffSvc() },
         { provide: WorkspaceCalendarService, useValue: { get: () => of(null), getViaProject: () => of(null) } },
         { provide: PermissionStateService, useValue: { permissions$: new BehaviorSubject<unknown[]>([]), hasPermission: () => true } },
       ],
@@ -1165,6 +1348,7 @@ describe('ProjectDetailComponent — strategic objective and its strategy (WO-20
         { provide: ProjectPeopleService, useValue: { get: () => of({ success: true, data: people }) } },
         { provide: ProjectRiskService, useValue: { getRiskStats: () => of({ success: true, data: riskStats(0) }) } },
         { provide: ProjectDecisionService, useValue: decisionStatsSvc() },
+        { provide: ProjectMeetingService, useValue: meetingsOffSvc() },
         { provide: WorkspaceCalendarService, useValue: { get: () => of(null), getViaProject: () => of(null) } },
         { provide: PermissionStateService, useValue: { permissions$: new BehaviorSubject<unknown[]>([]), hasPermission: () => true } },
       ],

@@ -16,6 +16,15 @@ const OUTLOOK_USE: AreaActionMappingDto = {
   actionName: 'Use',
   actionDisplayName: 'Use',
 };
+/** WO-2026-14 MM-4: the catalogue's ids of `DocumentAi.View` / `.Edit` (PermissionCatalogSeeder: area 1000001e, actions 20000001 / 20000003). */
+const DOCUMENT_AI_VIEW: AreaActionMappingDto = {
+  id: 'm-docai-view', areaId: '1000001e-0000-0000-0000-000000000000', areaName: 'DocumentAi', areaDisplayName: 'AI Document Parsing',
+  actionId: '20000001-0000-0000-0000-000000000000', actionName: 'View', actionDisplayName: 'View',
+};
+const DOCUMENT_AI_EDIT: AreaActionMappingDto = {
+  id: 'm-docai-edit', areaId: '1000001e-0000-0000-0000-000000000000', areaName: 'DocumentAi', areaDisplayName: 'AI Document Parsing',
+  actionId: '20000003-0000-0000-0000-000000000000', actionName: 'Edit', actionDisplayName: 'Edit',
+};
 const ITEMS_VIEW: AreaActionMappingDto = {
   id: 'm-items-view', areaId: 'a-items', areaName: 'ActionItems', areaDisplayName: 'Action Items',
   actionId: 'x-view', actionName: 'View', actionDisplayName: 'View',
@@ -34,7 +43,7 @@ describe('UserOverrideFormComponent — the Outlook add-in per user (WO-2026-13 
       imports: [UserOverrideFormComponent],
       providers: [
         { provide: UserPermissionService, useValue: { createOverride: created, updateOverride: () => of({ success: true }) } },
-        { provide: PermissionCatalogService, useValue: { getMappings: () => of([ITEMS_VIEW, OUTLOOK_USE]) } },
+        { provide: PermissionCatalogService, useValue: { getMappings: () => of([ITEMS_VIEW, OUTLOOK_USE, DOCUMENT_AI_VIEW, DOCUMENT_AI_EDIT]) } },
       ],
     });
   });
@@ -58,6 +67,30 @@ describe('UserOverrideFormComponent — the Outlook add-in per user (WO-2026-13 
     expect(options(select(host, 'area'))).toContain('OutlookAddin');
     expect(options(select(host, 'action'))).toContain('Use');
   });
+
+  it('offers the DocumentAi area (WO-2026-14 MM-4)', () => {
+    const f = open();
+    expect(options(select(f.nativeElement as HTMLElement, 'area'))).toContain('DocumentAi');
+  });
+
+  for (const [action, mapping] of [[PermissionAction.View, DOCUMENT_AI_VIEW], [PermissionAction.Edit, DOCUMENT_AI_EDIT]] as const) {
+    it(`grants DocumentAi.${mapping.actionName} for one user with the catalogue's ids (WO-2026-14 MM-4)`, () => {
+      const f = open();
+      const host = f.nativeElement as HTMLElement;
+      const area = select(host, 'area');
+      area.value = String(PermissionArea.DocumentAi);
+      area.dispatchEvent(new Event('change'));
+      const act = select(host, 'action');
+      act.value = String(action);
+      act.dispatchEvent(new Event('change'));
+      f.componentInstance.form.controls.isGranted.setValue(true);
+      f.componentInstance.submit();
+      expect(created).toHaveBeenCalledOnceWith(jasmine.objectContaining({
+        userId: 'u-1', areaId: mapping.areaId, actionId: mapping.actionId, isGranted: true,
+      }));
+      expect(f.componentInstance.error()).toBeNull();
+    });
+  }
 
   for (const granted of [true, false]) {
     it(`${granted ? 'grants' : 'withholds'} OutlookAddin.Use for one user with the catalogue's ids`, () => {

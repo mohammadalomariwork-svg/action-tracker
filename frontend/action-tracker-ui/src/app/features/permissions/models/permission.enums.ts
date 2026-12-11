@@ -29,6 +29,8 @@ export enum PermissionArea {
   StrategicPlans        = 15,
   /** WO-2026-13 O-6: the Outlook add-in (`OutlookAddin.Use`), so it can be granted or withheld per user too. */
   OutlookAddin          = 16,
+  /** WO-2026-14 MM-4: AI document parsing settings (`DocumentAi.View` / `DocumentAi.Edit`, MM-1). */
+  DocumentAi            = 17,
 }
 
 export const PERMISSION_AREA_LABELS: Record<PermissionArea, string> = {
@@ -49,6 +51,7 @@ export const PERMISSION_AREA_LABELS: Record<PermissionArea, string> = {
   [PermissionArea.Notifications]:         'Notifications',
   [PermissionArea.StrategicPlans]:        'StrategicPlans',
   [PermissionArea.OutlookAddin]:          'OutlookAddin',
+  [PermissionArea.DocumentAi]:            'DocumentAi',
 };
 
 // ── Permission Actions ───────────────────────────────────────────────────────

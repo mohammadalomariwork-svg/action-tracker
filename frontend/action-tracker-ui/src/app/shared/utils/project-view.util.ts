@@ -8,11 +8,13 @@
  * WO-2026-12 F-3: a fifth, Decisions (`?view=decisions` — the decision notifications link there).
  * 2026-12-08: Details (the project's fields and approval history) and People (the People panel)
  * after List — they used to sit above the switch, which now has only the stats cards above it.
+ * WO-2026-14 MM-4: Meetings, last (`?view=meetings` — the import notification links there); the
+ * page offers it only while AI document parsing is on or the project has meetings.
  */
-export type ProjectView = 'gantt' | 'list' | 'details' | 'people' | 'risks' | 'updates' | 'decisions';
+export type ProjectView = 'gantt' | 'list' | 'details' | 'people' | 'risks' | 'updates' | 'decisions' | 'meetings';
 
 /** In the order of the switch's buttons. */
-export const PROJECT_VIEWS: readonly ProjectView[] = ['gantt', 'list', 'details', 'people', 'risks', 'updates', 'decisions'];
+export const PROJECT_VIEWS: readonly ProjectView[] = ['gantt', 'list', 'details', 'people', 'risks', 'updates', 'decisions', 'meetings'];
 
 export const DEFAULT_PROJECT_VIEW: ProjectView = 'gantt';
 export const PROJECT_VIEW_STORAGE_KEY = 'ku-project-view';

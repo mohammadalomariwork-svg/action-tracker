@@ -71,6 +71,15 @@ export const ADMIN_ROUTES: Routes = [
         .then(m => m.DataSyncComponent),
   },
   {
+    // AI document parsing (WO-2026-14 MM-4): the ConverterAPI connection of MM-1
+    path: 'document-ai',
+    canActivate: [permissionGuard],
+    data: { requiredArea: 'DocumentAi', requiredAction: 'View' },
+    loadComponent: () =>
+      import('./document-ai/document-ai-settings.component')
+        .then(m => m.DocumentAiSettingsComponent),
+  },
+  {
     path: 'calendars',
     canActivate: [permissionGuard],
     data: { requiredArea: 'Calendars', requiredAction: 'View' },

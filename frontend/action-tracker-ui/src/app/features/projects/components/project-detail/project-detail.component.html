@@ -415,6 +415,13 @@
             <span class="visually-hidden">(none pending)</span>
           }
         </button>
+        @if (meetingsOffered()) {
+          <!-- WO-2026-14 MM-4: only while AI document parsing is on or the project has meetings. -->
+          <button type="button" id="pd-view-meetings" class="pd-view-switch__btn" [class.is-active]="view() === 'meetings'"
+                  [attr.aria-pressed]="view() === 'meetings'" (click)="setView('meetings')">
+            <i class="bi bi-journal-text" aria-hidden="true"></i>Meetings
+          </button>
+        }
       </div>
     </div>
 
@@ -716,6 +723,10 @@
       <!-- WO-2026-12 F-3: decisions (the notifications link to ?view=decisions) -->
       <app-project-decisions class="mb-4" [projectId]="project.id" [calendar]="calendar()"
                              [stats]="decisionStats()" (changed)="loadDecisionStats()" />
+    } @else if (view() === 'meetings') {
+      <!-- WO-2026-14 MM-4: meetings read from imported minutes (the import notification links to ?view=meetings&meeting=) -->
+      <app-project-meetings class="mb-4" [projectId]="project.id" [importEnabled]="meetingImportEnabled()"
+                            [focusMeetingId]="focusMeetingId()" (countChange)="onMeetingCount($event)" />
     } @else {
       <div class="mb-4">
         <app-milestone-section

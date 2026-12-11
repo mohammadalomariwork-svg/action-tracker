@@ -1,0 +1,186 @@
+// Admin Panel → AI document parsing (WO-2026-14 MM-4). Theme tokens only — works in dark and light.
+// Text on a tint stays --t1; the tone is carried by the border (the plain tones fall under 4.5:1 on a tint).
+
+:host { display: block; }
+
+.dai-page { padding: 0.5rem 0 2rem; max-width: 60rem; }
+
+.dai-card {
+  margin-bottom: 1rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--sf);
+  border: 1px solid var(--bd);
+  border-radius: var(--r-md);
+  backdrop-filter: blur(16px);
+}
+
+.dai-heading {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--th);
+}
+
+.dai-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 0.5rem;
+  font-size: 13px;
+  color: var(--t1);
+}
+
+.dai-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.6rem;
+  border: 1px solid var(--bd);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.8;
+  color: var(--t1);
+  background: var(--el);
+
+  &--on   { background: rgba(var(--okr), 0.16); border-color: var(--ok); }
+  &--warn { background: rgba(var(--warnr), 0.16); border-color: var(--warn); }
+}
+
+.dai-problems {
+  margin: 0 0 0.5rem;
+  padding: 0.5rem 0.8rem 0.5rem 1.8rem;
+  border-left: 3px solid var(--warn);
+  border-radius: var(--r-md);
+  background: rgba(var(--warnr), 0.12);
+  color: var(--t1);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.dai-note {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.8rem;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-md);
+  background: rgba(var(--ar), 0.1);
+  color: var(--t1);
+  font-size: 13px;
+  i { flex-shrink: 0; }
+}
+
+.dai-muted { color: var(--t2); font-size: 12px; }
+
+.dai-callout {
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--bd);
+  border-left: 3px solid var(--err);
+  border-radius: var(--r-md);
+  background: rgba(var(--errr), 0.12);
+  color: var(--t1);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  &:focus { outline: none; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+
+.dai-field { margin-bottom: 0.9rem; min-width: 0; }
+.dai-label { font-size: 12px; font-weight: 600; margin-bottom: 0.2rem; color: var(--t1); }
+.dai-help { margin: 0.25rem 0 0; font-size: 12px; color: var(--t2); overflow-wrap: anywhere; }
+.dai-problem {
+  margin: 0.3rem 0 0;
+  padding-left: 0.5rem;
+  border-left: 3px solid var(--err);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--t1);
+}
+.dai-number { max-width: 9rem; }
+
+.dai-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0 1.5rem;
+}
+
+.form-switch.dai-field { padding-left: 2.5em; }
+
+.dai-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.dai-btn {
+  border: 1px solid var(--accent);
+  background: var(--sf);
+  color: var(--t1);
+  &:hover:not(:disabled), &:focus-visible { color: var(--accent); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  &:disabled { opacity: 0.5; }
+}
+
+.dai-result {
+  margin-top: 1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-md);
+  background: var(--el);
+  color: var(--t1);
+  font-size: 13px;
+
+  &--ok     { border-left: 3px solid var(--ok); }
+  &--failed { border-left: 3px solid var(--err); }
+  &:focus { outline: none; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0 0 0.5rem;
+    font-weight: 700;
+  }
+}
+
+.dai-facts {
+  margin: 0 0 0.5rem;
+
+  > div { display: flex; flex-wrap: wrap; gap: 0 0.5rem; padding: 0.1rem 0; }
+  dt { margin: 0; font-weight: 600; color: var(--t2); font-size: 12px; min-width: 11rem; }
+  dd { margin: 0; color: var(--t1); overflow-wrap: anywhere; min-width: 0; }
+}
+
+.dai-failure {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--err);
+  border-radius: var(--r-md);
+  background: rgba(var(--errr), 0.1);
+}
+
+.dai-service-text {
+  margin: 0.2rem 0 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-sm, 0.25rem);
+  background: var(--bg);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 575.98px) {
+  .dai-card { padding: 1rem; }
+  .dai-buttons .btn { flex: 1 1 auto; justify-content: center; }
+  .dai-facts dt { min-width: 0; width: 100%; }
+}

@@ -87,6 +87,8 @@ import { ProjectGanttComponent } from '../project-gantt/project-gantt.component'
 import { ProjectStatusUpdatesComponent } from '../project-status-updates/project-status-updates.component';
 import { ProjectDecisionsComponent } from '../project-decisions/project-decisions.component';
 import { ProjectDependenciesComponent } from '../project-dependencies/project-dependencies.component';
+import { ProjectMeetingsComponent } from '../project-meetings/project-meetings.component';
+import { ProjectMeetingService } from '../../../../services/project-meeting.service';
 import { EmailOriginComponent } from '../../../../shared/components/email-origin/email-origin.component';
 import { ProjectDecisionService } from '../../../../services/project-decision.service';
 import { ProjectDecisionStats } from '../../../../models/project-decision.model';
@@ -94,7 +96,7 @@ import { ProjectStatusUpdateState } from '../../../../models/project-status-upda
 import { daysAgoLabel } from '../../../../shared/utils/project-status-update-rules.util';
 import { loadAllActionItems, missingCount } from '../../../../shared/utils/load-all-pages.util';
 import {
-  ProjectView, readStoredProjectView, resolveProjectView, storeProjectView,
+  DEFAULT_PROJECT_VIEW, ProjectView, parseProjectView, readStoredProjectView, resolveProjectView, storeProjectView,
 } from '../../../../shared/utils/project-view.util';
 
 @Component({
@@ -108,6 +110,7 @@ import {
     StrategicObjectiveSelectComponent, ProjectPeoplePanelComponent, ProjectPeopleFieldsComponent, ProjectDateConflictsComponent,
     ScheduleReasonComponent, BaselineVarianceComponent, ProjectScheduleChangesComponent,
     ProjectGanttComponent, ProjectStatusUpdatesComponent, ProjectDecisionsComponent, ProjectDependenciesComponent,
+    ProjectMeetingsComponent,
   ],
   templateUrl: './project-detail.component.html',
   styleUrl: './project-detail.component.scss',
@@ -125,6 +128,7 @@ export class ProjectDetailComponent implements OnInit {
   private readonly peopleSvc          = inject(ProjectPeopleService);
   private readonly riskService        = inject(ProjectRiskService);
   private readonly decisionService    = inject(ProjectDecisionService);
+  private readonly meetingService     = inject(ProjectMeetingService);
 
   projectId!: string;
   project: ProjectResponse | null = null;
@@ -165,6 +169,22 @@ export class ProjectDetailComponent implements OnInit {
   readonly earlierFiles    = signal(0);
   readonly hasEarlier      = computed(() => this.earlierComments() > 0 || this.earlierFiles() > 0);
   readonly pendingDecisionCount = computed(() => this.decisionStats()?.pending ?? null);
+
+  /**
+   * WO-2026-14 MM-4: the Meetings view. AI document parsing on or off (`GET /api/document-ai/status`,
+   * once per page load; null until it answers or when it could not be read); while it is off the
+   * page asks once whether the project has meetings. The view is offered while the feature is on
+   * or the project has meetings — with the feature off and no meetings the page looks as before.
+   */
+  readonly meetingImportEnabled = signal<boolean | null>(null);
+  /** The project's meetings (from the page's probe, then from the view); null = not known. */
+  readonly meetingCount = signal<number | null>(null);
+  readonly meetingsOffered = computed(() =>
+    this.meetingImportEnabled() === true || (this.meetingCount() ?? 0) > 0 || this.view() === 'meetings');
+  /** The import notification's `?meeting=`: the row the view brings into sight. */
+  readonly focusMeetingId = signal<string | null>(null);
+  /** The view came from `?view=` (a link), not from the stored choice. */
+  private viewFromAddress = false;
 
   /** WO-2026-12 F-2: the stale rule's day count, from the Status updates view once it has loaded (default 14). */
   staleAfterDays = 14;
@@ -225,12 +245,16 @@ export class ProjectDetailComponent implements OnInit {
   ngOnInit(): void {
     this.projectId = this.route.snapshot.paramMap.get('id')!;
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.viewFromAddress = parseProjectView(params.get('view')) !== null;
       this.view.set(resolveProjectView(params.get('view'), readStoredProjectView()));
+      this.focusMeetingId.set(params.get('meeting'));
+      this.leaveMeetingsIfNotOffered();
     });
     this.loadProject();
     this.loadStats();
     this.loadRiskStats();
     this.loadDecisionStats();
+    this.loadMeetingState();
     this.loadApprovalRequests();
     this.loadCanReview();
     this.authService.currentUser$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(u => {
@@ -291,6 +315,59 @@ export class ProjectDetailComponent implements OnInit {
         next: res => this.decisionStats.set(res.success ? res.data ?? null : null),
         error: () => this.decisionStats.set(null),
       });
+  }
+
+  /**
+   * WO-2026-14 MM-4: whether importing minutes is on; when it is off, whether the project has
+   * meetings. A failure of either counts as "off" / "none" and is not toasted — the view is then
+   * simply not offered (opened through a link, it shows its own failure).
+   */
+  private loadMeetingState(): void {
+    this.meetingService.featureStatus()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: res => {
+          const on = !!res.data?.enabled;
+          this.meetingImportEnabled.set(on);
+          if (on) return;
+          this.loadMeetingCount();
+        },
+        error: err => {
+          showErrorHere(err);
+          this.meetingImportEnabled.set(false);
+          this.loadMeetingCount();
+        },
+      });
+  }
+
+  private loadMeetingCount(): void {
+    this.meetingService.list(this.projectId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: res => {
+          this.meetingCount.update(n => n ?? (res.data?.items?.length ?? 0));
+          this.leaveMeetingsIfNotOffered();
+        },
+        error: err => {
+          showErrorHere(err);
+          this.meetingCount.update(n => n ?? 0);
+          this.leaveMeetingsIfNotOffered();
+        },
+      });
+  }
+
+  /** The view reports its meetings after each load or change. */
+  onMeetingCount(count: number): void {
+    this.meetingCount.set(count);
+  }
+
+  /**
+   * A stored choice of Meetings on a project where it is not offered (feature off, no meetings)
+   * opens the Gantt instead — without changing the stored choice. A link (`?view=meetings`) is kept.
+   */
+  private leaveMeetingsIfNotOffered(): void {
+    if (this.view() !== 'meetings' || this.viewFromAddress) return;
+    if (this.meetingImportEnabled() === false && this.meetingCount() === 0) this.view.set(DEFAULT_PROJECT_VIEW);
   }
 
   private loadUsers(workspaceId: string): void {
@@ -822,7 +899,8 @@ export class ProjectDetailComponent implements OnInit {
     this.view.set(view);
     this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { view },
+      // A notification's ?meeting= belongs to the Meetings view: dropped when another view is chosen.
+      queryParams: view !== 'meetings' && this.focusMeetingId() ? { view, meeting: null } : { view },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
