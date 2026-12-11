@@ -26,6 +26,11 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <!-- HK-2-04: transitive packages with advisories, raised to fixed versions. Hangfire.Core asks for
+         Newtonsoft.Json 11.0.1, MimeKit for System.Security.Cryptography.Pkcs 8.0.1. Remove a line once
+         its package asks for a fixed version itself. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="9.0.21" />
   </ItemGroup>
 
   <PropertyGroup>

@@ -35,6 +35,11 @@
     <PackageReference Include="Serilog.Sinks.Console" Version="6.0.0" />
     <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="7.3.1" />
+    <!-- HK-2-04: transitive packages with advisories, raised to fixed versions. Microsoft.Identity.Web's
+         token cache asks for System.Security.Cryptography.Pkcs and .Xml 9.0.18. Remove a line once its
+         package asks for a fixed version itself. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="9.0.21" />
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="9.0.21" />
   </ItemGroup>
 
   <ItemGroup>
