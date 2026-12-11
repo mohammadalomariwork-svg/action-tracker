@@ -14,6 +14,7 @@ public static class ProjectMeetingServiceCollectionExtensions
     public static IServiceCollection AddProjectMeetingServices(this IServiceCollection services, IHostEnvironment environment)
     {
         services.AddScoped<IProjectMeetingService, ProjectMeetingService>();
+        services.AddScoped<IProjectMeetingReviewService, ProjectMeetingReviewService>();   // MM-3
         services.AddScoped<IMeetingExtractionJob, MeetingExtractionJob>();
         services.AddScoped<IProjectMeetingImportLock, ProjectMeetingImportLock>();
         services.AddScoped<MeetingExtractionHangfireJob>();

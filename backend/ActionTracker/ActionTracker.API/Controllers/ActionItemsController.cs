@@ -213,24 +213,13 @@ public class ActionItemsController : ControllerBase
         {
             created = await _service.CreateAsync(dto, userId, ct);
         }
-        catch (NonWorkingDateException ex)
+        catch (Exception ex) when (ActionItemCreateRefusals.Handled(ex) is { } refusal)
         {
-            // Returned here because the exception middleware hides the
-            // message in Production, and the user needs to see which date.
-            return BadRequest(ApiResponse<ActionItemResponseDto>.Fail(ex.Message));
-        }
-        catch (TagRuleException ex)
-        {
-            return BadRequest(ApiResponse<ActionItemResponseDto>.Fail(ex.Message));
-        }
-        catch (ActionSourceRuleException ex)
-        {
-            // WO-2026-12 F-5: a refused source value (reference length, date after today).
-            return BadRequest(ApiResponse<ActionItemResponseDto>.Fail(ex.Message));
-        }
-        catch (TagsUnavailableException ex)
-        {
-            return TagsUnavailable<ActionItemResponseDto>(ex);
+            // The refusals answered here rather than by the exception middleware, which hides the
+            // message in Production: a non-working date (which date), a tag rule, a source value
+            // (WO-2026-12 F-5) — 400; the tag tables missing — 503. One list, shared with the meeting
+            // convert (WO-2026-14 MM-3): ActionItemCreateRefusals.
+            return StatusCode(refusal.Status, ApiResponse<ActionItemResponseDto>.Fail(refusal.Message));
         }
 
         _logger.LogInformation("ActionItem {ActionId} created", created.ActionId);
