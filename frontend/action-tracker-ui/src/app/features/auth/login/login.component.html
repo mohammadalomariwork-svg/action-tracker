@@ -35,6 +35,8 @@
     }
 
     <!-- ── SECTION A: Sign in with KU Account (Azure AD) ──────── -->
+    <!-- DEMO-1: not offered in the demo build — the demo signs in demo accounts only. -->
+    @if (!demoMode) {
     <section class="login-section">
       <button
         type="button"
@@ -56,6 +58,7 @@
     <div class="or-divider" role="separator">
       <span>OR</span>
     </div>
+    }
 
     <!-- ── SECTION B: System Account Login ────────────────────── -->
     <section class="login-section">

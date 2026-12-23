@@ -30,6 +30,7 @@
     <ProjectReference Include="..\ActionTracker.Application\ActionTracker.Application.csproj" />
     <ProjectReference Include="..\ActionTracker.Infrastructure\ActionTracker.Infrastructure.csproj" />
     <ProjectReference Include="..\ActionTracker.Domain\ActionTracker.Domain.csproj" />
+    <ProjectReference Include="..\ActionTracker.Tools.DemoData\ActionTracker.Tools.DemoData.csproj" />
   </ItemGroup>
 
 </Project>

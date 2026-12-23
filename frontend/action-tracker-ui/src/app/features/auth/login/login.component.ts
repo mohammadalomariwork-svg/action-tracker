@@ -8,6 +8,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { LoginRequest } from '../../../core/models/auth.models';
 import { ThemeService } from '../../../services/theme.service';
 import { environment } from '../../../../environments/environment';
+import { DEMO_MODE } from '../../../../environments/demo-mode';
 import { showErrorHere } from '../../../core/http/server-reason';
 
 const MSAL_CONFIGURED =
@@ -32,6 +33,9 @@ export class LoginComponent implements OnInit {
     email:    ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(6)]],
   });
+
+  /** DEMO-1: the demo build offers the system-account sign-in only. */
+  protected readonly demoMode = DEMO_MODE;
 
   readonly loading     = signal(false);
   readonly msalLoading = signal(false);
