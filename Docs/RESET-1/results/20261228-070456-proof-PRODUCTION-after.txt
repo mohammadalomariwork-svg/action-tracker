@@ -1,0 +1,413 @@
+RESET-1 step: proof   mode: PRODUCTION   phase: after   finish: -
+started (UTC): 2026-12-28 07:04:56   initial catalogue: ActionsCenter   target: the database server
+script SHA-256:
+  68fdbf3994e99a92d20595f88e7225a95d7bc63e1e7931b794f6a344e58e8973  RESET-1-proof.sql
+  edba421df06f0a75faa8b0a72e1b32aeb9cfc83fe03b2aa8e23408439fd25497  RESET-1-common.sql
+  e6b86f482d13bc776ff9e041e1965b3a2b3ca8c6b71e522f5efe91c054aeea7f  RESET-1-counts.sql
+----------------------------------------------------------------------------------------------------
+DB ActionsCenter | RESET-1 mode PRODUCTION
+DB ActionsCenter | P1 identity
+Part|DatabaseName|Phase|Mode|RecoveryModel|AtUtc
+----|------------|-----|----|-------------|-----
+P1|ActionsCenter|after|PRODUCTION|FULL|2026-12-28 07:04:57.082
+DB ActionsCenter | P2 row counts
+Part|Category|TableName|RowsNow
+----|--------|---------|-------
+P2|emptied|dbo.ActionItemAssignees|0
+P2|emptied|dbo.ActionItemComments|0
+P2|emptied|dbo.ActionItemEscalations|0
+P2|emptied|dbo.ActionItems|0
+P2|emptied|dbo.ActionItemSubItemAssignees|0
+P2|emptied|dbo.ActionItemSubItems|0
+P2|emptied|dbo.ActionItemTags|0
+P2|emptied|dbo.ActionItemWorkflowRequests|0
+P2|emptied|dbo.DashboardWidgetWorkspaces|0
+P2|emptied|dbo.DashboardWorkspaces|0
+P2|emptied|dbo.EmailLinks|0
+P2|emptied|dbo.Milestones|0
+P2|emptied|dbo.ProjectApprovalRequests|0
+P2|emptied|dbo.ProjectDecisions|0
+P2|emptied|dbo.ProjectDependencies|0
+P2|emptied|dbo.ProjectMeetingActions|0
+P2|emptied|dbo.ProjectMeetings|0
+P2|emptied|dbo.ProjectMembers|0
+P2|emptied|dbo.ProjectRisks|0
+P2|emptied|dbo.Projects|0
+P2|emptied|dbo.ProjectScheduleChanges|0
+P2|emptied|dbo.ProjectSnapshots|0
+P2|emptied|dbo.ProjectSponsors|0
+P2|emptied|dbo.ProjectStatusUpdateRequests|0
+P2|emptied|dbo.ProjectStatusUpdates|0
+P2|emptied|dbo.Tags|0
+P2|emptied|dbo.WorkspaceAdmins|0
+P2|emptied|dbo.WorkspaceMembers|0
+P2|emptied|dbo.WorkspaceOfficeStaff|0
+P2|emptied|dbo.WorkspaceProjectClassifications|0
+P2|emptied|dbo.WorkspaceProjectManagers|0
+P2|emptied|dbo.Workspaces|0
+P2|emptied|dbo.WorkspaceStrategicPlans|0
+P2|emptied|dbo.WorkspaceStrategicProjectApprovers|0
+P2|other app|dbo.AA_Academic|10928
+P2|other app|dbo.AA_AlumniProfile|9830
+P2|other app|dbo.AA_AlumniSegment|0
+P2|other app|dbo.AA_AnnouncementAsset|0
+P2|other app|dbo.AA_ApplicationStatus|29
+P2|other app|dbo.AA_ApplicationStudy|61
+P2|other app|dbo.AA_AuditEvent|4129
+P2|other app|dbo.AA_AwardApplication|33
+P2|other app|dbo.AA_AwardCategory|5
+P2|other app|dbo.AA_AwardCycle|5
+P2|other app|dbo.AA_AwardProgram|2
+P2|other app|dbo.AA_AwardProgramKind|2
+P2|other app|dbo.AA_Certificate|2
+P2|other app|dbo.AA_CommunicationPreference|0
+P2|other app|dbo.AA_ConfigSetting|100
+P2|other app|dbo.AA_ConsentRecord|45
+P2|other app|dbo.AA_Contact|9830
+P2|other app|dbo.AA_CycleAwardCategory|7
+P2|other app|dbo.AA_Document|158
+P2|other app|dbo.AA_EligibilityRule|0
+P2|other app|dbo.AA_EmployeeRecord|0
+P2|other app|dbo.AA_EngagementActivity|0
+P2|other app|dbo.AA_Evaluation|74
+P2|other app|dbo.AA_EvaluationScore|296
+P2|other app|dbo.AA_FormRule|0
+P2|other app|dbo.AA_IdentityMatch|0
+P2|other app|dbo.AA_KnowledgeBaseEntry|9
+P2|other app|dbo.AA_Nomination|33
+P2|other app|dbo.AA_NotificationLog|217
+P2|other app|dbo.AA_NotificationTemplate|50
+P2|other app|dbo.AA_Panel|12
+P2|other app|dbo.AA_PanelMember|24
+P2|other app|dbo.AA_PendingCorrection|0
+P2|other app|dbo.AA_Permission|19
+P2|other app|dbo.AA_Professional|1
+P2|other app|dbo.AA_RefreshToken|1992
+P2|other app|dbo.AA_Result|17
+P2|other app|dbo.AA_Role|10
+P2|other app|dbo.AA_RolePermission|38
+P2|other app|dbo.AA_RubricCriterion|21
+P2|other app|dbo.AA_ScreeningDecision|21
+P2|other app|dbo.AA_Segment|5
+P2|other app|dbo.AA_ShortlistAssignment|0
+P2|other app|dbo.AA_SourceRecord|4
+P2|other app|dbo.AA_StatusTransition|41
+P2|other app|dbo.AA_SyncLog|812
+P2|other app|dbo.AA_Theme|19
+P2|other app|dbo.AA_User|11485
+P2|other app|dbo.AA_UserRole|11523
+P2|other app|dbo.AA_Vote|0
+P2|other app|dbo.AA_VotingModel|2
+P2|other app|dbo.CT_ApprovalDelegations|0
+P2|other app|dbo.CT_AspNetRoleClaims|0
+P2|other app|dbo.CT_AspNetRoles|6
+P2|other app|dbo.CT_AspNetUserClaims|0
+P2|other app|dbo.CT_AspNetUserLogins|0
+P2|other app|dbo.CT_AspNetUserRoles|18
+P2|other app|dbo.CT_AspNetUsers|19
+P2|other app|dbo.CT_AspNetUserTokens|0
+P2|other app|dbo.CT_AuditLogs|282
+P2|other app|dbo.CT_Buildings|3
+P2|other app|dbo.CT_Campuses|1
+P2|other app|dbo.CT_ChemicalDisposals|5
+P2|other app|dbo.CT_ChemicalInventories|28
+P2|other app|dbo.CT_ChemicalRequests|6
+P2|other app|dbo.CT_Chemicals|437
+P2|other app|dbo.CT_ChemicalTransfers|8
+P2|other app|dbo.CT_ConsumptionLogs|6
+P2|other app|dbo.CT_EmailSettings|0
+P2|other app|dbo.CT_FeedbackAttachments|5
+P2|other app|dbo.CT_FeedbackItems|11
+P2|other app|dbo.CT_FeedbackSettings|1
+P2|other app|dbo.CT_LabCustodians|20
+P2|other app|dbo.CT_Laboratories|12
+P2|other app|dbo.CT_Notifications|147
+P2|other app|dbo.CT_RolePermissions|84
+P2|other app|dbo.CT_SafetyDataSheets|442
+P2|other app|dbo.CT_StorageLocations|209
+P2|other app|dbo.CT_WorkflowActions|78
+P2|other app|dbo.CT_WorkflowSettings|1
+P2|other app|HangFire.AggregatedCounter|15
+P2|other app|HangFire.Counter|0
+P2|other app|HangFire.Hash|55
+P2|other app|HangFire.Job|86
+P2|other app|HangFire.JobParameter|339
+P2|other app|HangFire.JobQueue|0
+P2|other app|HangFire.List|0
+P2|other app|HangFire.Schema|1
+P2|other app|HangFire.Server|0
+P2|other app|HangFire.Set|7
+P2|other app|HangFire.State|1239
+P2|partly|dbo.AppNotifications|17
+P2|partly|dbo.Comments|0
+P2|partly|dbo.Dashboards|42
+P2|partly|dbo.Documents|5
+P2|stays|dbo.__EFMigrationsHistory|49
+P2|stays|dbo.AreaPermissionMappings|93
+P2|stays|dbo.AspNetRoleClaims|0
+P2|stays|dbo.AspNetRoles|13
+P2|stays|dbo.AspNetUserClaims|0
+P2|stays|dbo.AspNetUserLogins|0
+P2|stays|dbo.AspNetUserRoles|1706
+P2|stays|dbo.AspNetUsers|1698
+P2|stays|dbo.AspNetUserTokens|0
+P2|stays|dbo.CMT_ActionsInbox|4
+P2|stays|dbo.DashboardAssignments|64
+P2|stays|dbo.DashboardUserLayouts|2
+P2|stays|dbo.DashboardWidgetAudiences|1
+P2|stays|dbo.DashboardWidgets|167
+P2|stays|dbo.DataSyncJobRuns|149
+P2|stays|dbo.DataSyncJobs|2
+P2|stays|dbo.DocumentAiConfigs|1
+P2|stays|dbo.EmailLogs|544
+P2|stays|dbo.EmailTemplates|37
+P2|stays|dbo.KpiActuals|0
+P2|stays|dbo.Kpis|97
+P2|stays|dbo.KpiTargets|262
+P2|stays|dbo.ku_employee_info|1693
+P2|stays|dbo.MailServerConfigs|1
+P2|stays|dbo.OrgUnits|193
+P2|stays|dbo.PermissionActions|9
+P2|stays|dbo.PermissionAreas|24
+P2|stays|dbo.PlanningPeriods|9
+P2|stays|dbo.RefreshTokens|3100
+P2|stays|dbo.RolePermissions|1001
+P2|stays|dbo.StrategicObjectives|25
+P2|stays|dbo.StrategicPlanApprovalRequests|4
+P2|stays|dbo.StrategicPlanApprovers|4
+P2|stays|dbo.StrategicPlans|6
+P2|stays|dbo.UserGroupMembers|0
+P2|stays|dbo.UserGroups|0
+P2|stays|dbo.UserPermissionOverrides|5
+P2|stays|dbo.WorkCalendarDays|7
+P2|stays|dbo.WorkCalendarExceptions|1
+P2|stays|dbo.WorkCalendars|1
+P2|stays|HangFireKUmmand.AggregatedCounter|8
+P2|stays|HangFireKUmmand.Counter|0
+P2|stays|HangFireKUmmand.Hash|9
+P2|stays|HangFireKUmmand.Job|1
+P2|stays|HangFireKUmmand.JobParameter|3
+P2|stays|HangFireKUmmand.JobQueue|0
+P2|stays|HangFireKUmmand.List|0
+P2|stays|HangFireKUmmand.Schema|1
+P2|stays|HangFireKUmmand.Server|1
+P2|stays|HangFireKUmmand.Set|1
+P2|stays|HangFireKUmmand.State|3
+Part|Category|Tables|RowsNow
+----|--------|------|-------
+P2 totals|emptied|34|0
+P2 totals|other app|91|65462
+P2 totals|partly|4|64
+P2 totals|stays|51|10999
+DB ActionsCenter | P3 the plan
+Part|Step|TableName|Action|Gate1|Expected|FoundNow|SinceGate1
+----|----|---------|------|-----|--------|--------|----------
+P3|1|DashboardWidgetWorkspaces|DELETE|0|0|0|as gate 1
+P3|2|DashboardWorkspaces|DELETE|6|6|0|not as gate 1
+P3|3|Dashboards|CLEAR_PIN|NULL|17|0|
+P3|4|ActionItemSubItemAssignees|DELETE|2|2|0|not as gate 1
+P3|5|ActionItemComments|DELETE|9|9|0|not as gate 1
+P3|6|ActionItemSubItems|DELETE|3|3|0|not as gate 1
+P3|7|ActionItemAssignees|DELETE|122|122|0|not as gate 1
+P3|8|ActionItemTags|DELETE|6|6|0|not as gate 1
+P3|9|ActionItemEscalations|DELETE|3|3|0|not as gate 1
+P3|10|ActionItemWorkflowRequests|DELETE|8|8|0|not as gate 1
+P3|11|ActionItems|DELETE|105|105|0|not as gate 1
+P3|12|ProjectMeetingActions|DELETE|10|10|0|not as gate 1
+P3|13|ProjectMeetings|DELETE|2|2|0|not as gate 1
+P3|14|ProjectDependencies|DELETE|25|25|0|not as gate 1
+P3|15|ProjectDecisions|DELETE|19|19|0|not as gate 1
+P3|16|ProjectStatusUpdates|DELETE|7|7|0|not as gate 1
+P3|17|ProjectStatusUpdateRequests|DELETE|1|1|0|not as gate 1
+P3|18|ProjectScheduleChanges|DELETE|15|15|0|not as gate 1
+P3|19|ProjectSnapshots|DELETE|0|0|0|as gate 1
+P3|20|ProjectApprovalRequests|DELETE|36|36|0|not as gate 1
+P3|21|ProjectRisks|DELETE|9|9|0|not as gate 1
+P3|22|ProjectMembers|DELETE|20|20|0|not as gate 1
+P3|23|ProjectSponsors|DELETE|78|78|0|not as gate 1
+P3|24|Milestones|DELETE|39|39|0|not as gate 1
+P3|25|Projects|DELETE|79|79|0|not as gate 1
+P3|26|Tags|DELETE|6|6|0|not as gate 1
+P3|27|WorkspaceProjectClassifications|DELETE|2|2|0|not as gate 1
+P3|28|WorkspaceStrategicPlans|DELETE|2|2|0|not as gate 1
+P3|29|WorkspaceStrategicProjectApprovers|DELETE|5|5|0|not as gate 1
+P3|30|WorkspaceProjectManagers|DELETE|9|9|0|not as gate 1
+P3|31|WorkspaceOfficeStaff|DELETE|1|1|0|not as gate 1
+P3|32|WorkspaceMembers|DELETE|113|113|0|not as gate 1
+P3|33|WorkspaceAdmins|DELETE|7|7|0|not as gate 1
+P3|34|Workspaces|DELETE|4|4|0|not as gate 1
+P3|35|Documents|DELETE|15|15|0|not as gate 1
+P3|36|Comments|DELETE|12|12|0|not as gate 1
+P3|37|EmailLinks|DELETE|2|2|0|not as gate 1
+P3|38|AppNotifications|DELETE|NULL|332|0|
+Part|Action|Expected|FoundNow
+----|------|--------|--------
+P3 totals|CLEAR_PIN|17|0
+P3 totals|DELETE|1114|0
+Part|StepAndCountFound
+----|-----------------
+P3 counts|(1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (7, 0), (8, 0), (9, 0), (10, 0), (11, 0), (12, 0), (13, 0), (14, 0), (15, 0), (16, 0), (17, 0), (18, 0), (19, 0), (20, 0), (21, 0), (22, 0), (23, 0), (24, 0), (25, 0), (26, 0), (27, 0), (28, 0), (29, 0), (30, 0), (31, 0), (32, 0), (33, 0), (34, 0), (35, 0), (36, 0), (37, 0), (38, 0)
+DB ActionsCenter | P3b record types of files, comments and notifications
+Part|TableName|RelatedEntityType|RowsNow|Fate
+----|---------|-----------------|-------|----
+P3b|AppNotifications|StrategicObjective|1|stays
+P3b|AppNotifications|StrategicPlan|16|stays
+P3b|Documents|KpiTarget|5|stays
+DB ActionsCenter | P3c dashboards that lose a workspace link or their office pin
+Part|Id|Name|IsSystem|IsActive|IsDeleted|Pinned|WorkspaceLinks|WidgetWorkspaceLinks
+----|--|----|--------|--------|---------|------|--------------|--------------------
+DB ActionsCenter | P4 fingerprints
+Part|Category|Label|RowsCounted|Fingerprint
+----|--------|-----|-----------|-----------
+P4|schema|(schema)|0|A58C1FBEE35D0BB1B4362FF9945C2163C3EB91261B5FF052BD75F80F587FFD51
+P4|ours|AppNotifications (other types)|17|1F415B6D8D8C9E82046BC423BC59EAE472CFB17616D5389EE796B4C14780AEF1
+P4|ours|CMT_ActionsInbox (rows 1, 2, 10, 11)|4|61613543D36DEAEAF86FDDA61F101D7D693524052C929200E6E804170CEFFF2F
+P4|ours|Comments (other types)|0|E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+P4|ours|Dashboards (every row, without OfficeWorkspaceId)|42|94F37C77304375D054107D22AA728F22FF82EF6F6A6DC90915FEAD397E17AE4A
+P4|ours|dbo.__EFMigrationsHistory|49|05CA5FF1F02999B0B535C15278FDA70F7A75D876CC843248365268BBEA633798
+P4|ours|dbo.AreaPermissionMappings|93|A78CFC1116269EF31551F2F531B0B0534E7F2FCC3EC8689A06DE62E988DE338A
+P4|ours|dbo.AspNetRoleClaims|0|E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+P4|ours|dbo.AspNetRoles|13|871A8377B9D38FB8FC325C52960E93F937B710B5D936592BC0A03C0F41117D56
+P4|ours|dbo.AspNetUserClaims|0|E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+P4|ours|dbo.AspNetUserLogins|0|E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+P4|ours|dbo.AspNetUserRoles|1706|1AAE529560BFDD017215A91477628B6B3AE54C542A8B3CB485CF0BDBDD1FD7F1
+P4|ours|dbo.AspNetUsers|1698|902FD036C18ECF7554FF83847FA5232E9474002C70EF9AB184F3E8A1AAC716C0
+P4|ours|dbo.AspNetUserTokens|0|E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+P4|ours|dbo.DashboardAssignments|64|0329D7F0F455FE5AFD7899A6DEE9684FE11909BC13822BD60E96082E57174040
+P4|ours|dbo.DashboardUserLayouts|2|1D92AA12BDBCD0723E3965D0D5204AE0D92B557B0DA23D63A26B24DF9AFAEA0E
+P4|ours|dbo.DashboardWidgetAudiences|1|CB8BCD15D774CA39F50183D86399DE96E6002BC68301F0CC402EC2A3B640500E
+P4|ours|dbo.DashboardWidgets|167|C5CDFA6854101ECD289CFC1E904241877D8F7FA937A433187EFD6B32BA226AF1
+P4|ours|dbo.DataSyncJobRuns|149|6DF7C341E4FBAEF8867BA07204AB851FE938C5D00C49766E80F597D8DB11CF64
+P4|ours|dbo.DataSyncJobs|2|253D11ACC60D9EDBD008F2E68BF4E59A300529DCA76840E3625F0141E5DC08B9
+P4|ours|dbo.DocumentAiConfigs|1|315BC5CD659E6DDD4A8D9561AF214B55F1D4B32BA880076FABD92E16D894E4DA
+P4|ours|dbo.EmailLogs|544|8964341D0C1B99FB861B1E06C30F523389B9ACCAE01479567D59A23B33DAB502
+P4|ours|dbo.EmailTemplates|37|266185E3FF490F350B781ED66FCF9D94CBAD54BB3C9714DAB46D47B8FE9EEA8E
+P4|ours|dbo.KpiActuals|0|E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+P4|ours|dbo.Kpis|97|A35E94D4AB2FA006F3A72E2F12524B56848CC1076B37CC040E2AC2D93AADA730
+P4|ours|dbo.KpiTargets|262|3C85E1FDD974FDC8E478050C6F8414555E13635CC4891CFBE35DF327FC7AEE12
+P4|ours|dbo.ku_employee_info|1693|56B9975AB87CC3091EA560D5E550099FE50472AF6A504D4D26AA2969AC083E79
+P4|ours|dbo.MailServerConfigs|1|A2BF836DC4149D22C1D8BAF51D611EF41EA04583C63E209C71A694F177EA7512
+P4|ours|dbo.OrgUnits|193|A0BDE55B99E92048B6630BAA4B23E0FBF211341A6EC4044926DE29D3F9F39497
+P4|ours|dbo.PermissionActions|9|485B26140AA12DB276E6FFBE6C218D07D9F1E3650C4C1DEF1F6769366194DAC9
+P4|ours|dbo.PermissionAreas|24|7FE2A1D659135D57DE896CCCA85C0FBFE74CEDB879A055DC97AF6FBCF9C03799
+P4|ours|dbo.PlanningPeriods|9|6BF8890279E0D8EB770208145743D74D76C4B61C7B76D644ED1761D247613E68
+P4|ours|dbo.RefreshTokens|3100|26ABDB048217D60554BA7ACEB6D2252CFA1D6F0DAE3F40F442268D5F7F871EBC
+P4|ours|dbo.RolePermissions|1001|CECA78B5D87FCFD7EE897AE7A76D5561118945154AD9D372780B432BDADDBC12
+P4|ours|dbo.StrategicObjectives|25|2AF166A7534ADE860E26B048ACB1BCEF0632B77332996E39A8A5444F51B3750B
+P4|ours|dbo.StrategicPlanApprovalRequests|4|D71FEF91C9A7D3BAF0B8D59BE5B2D9B7C0963E0BE4244C9B0299F0FCAF347CDA
+P4|ours|dbo.StrategicPlanApprovers|4|7429F639A1F32F626FBE943318070385E9853FAC221599E7044739B8985C683E
+P4|ours|dbo.StrategicPlans|6|F6CBBAD9F0BEA1560E0B8D6E9D1BB087E1FE8026C978A85449ABEE69BD0ACB44
+P4|ours|dbo.UserGroupMembers|0|E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+P4|ours|dbo.UserGroups|0|E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+P4|ours|dbo.UserPermissionOverrides|5|0AE0C61109BD4E4A1EC626AD475875D8C15E914808C563D45A087F0C17E5C1F2
+P4|ours|dbo.WorkCalendarDays|7|A3CAC8D91BA6800D60F2757458F2B2D805FCCF78B92B263FD3F3E9D32F510867
+P4|ours|dbo.WorkCalendarExceptions|1|E3273C886B63448C46EFFE94AA1F8D1D220B8094138E70A6DE1A999448ADBDA2
+P4|ours|dbo.WorkCalendars|1|9697EF480A8435EF83B4E1BFB0D8E3538BCA2C08CB6AF6FA827C23F9E90521BF
+P4|ours|Documents (other types: strategy files)|5|ECDD29EDB70D8A79404FC4880BD8538FA99E48F18155B7636343A2AF3BD1A62C
+P4|ours|HangFireKUmmand.AggregatedCounter|8|39E3A06A14784BBC96C4F5A849EC5E2E6C598764BF9F474AC70139BD2A48CCBD
+P4|ours|HangFireKUmmand.Counter|0|E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+P4|ours|HangFireKUmmand.Hash|9|541569D296775E62301D09668726AFAB4C65B51BD48F83D89D2D188750B6C27E
+P4|ours|HangFireKUmmand.Job|1|C8A3FB6F5C70ECFBCD9B06D97B7EF27CC753A486ADFFFE1740DF8CCC90486D27
+P4|ours|HangFireKUmmand.JobParameter|3|892255FB93D080017B0BE77D677E1D011F63AB0E4271BABCBC672111E4C693C1
+P4|ours|HangFireKUmmand.JobQueue|0|E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+P4|ours|HangFireKUmmand.List|0|E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+P4|ours|HangFireKUmmand.Schema|1|15FDF13AF1C283140F30701DF7CB63AD3CF38E309A58C6109D17DDD74C223579
+P4|ours|HangFireKUmmand.Server|1|6CA64ED22F96512D94899FBF0E6AA72C753F18721746E1A479CC747F7DB7DEFC
+P4|ours|HangFireKUmmand.Set|1|394D5DB8B0CF52F9A2535292E0A76DF9EFE7FC69541404EB20763C29999EB110
+P4|ours|HangFireKUmmand.State|3|47996E24EAE8BFF9064E661737F41A9FC64570CAD45394BE9B5AA6476E6C8F1B
+DB ActionsCenter | P5 references to records that exist nowhere
+Part|Label|ColumnName|Kind|Unresolved
+----|-----|----------|----|----------
+P5|AppNotifications (other types)|CreatedByUserId|text id|1
+P5|AppNotifications (other types)|RelatedEntityId|guid|0
+P5|AppNotifications (other types)|UserId|text id|1
+P5|Comments (other types)|RelatedEntityId|guid|0
+P5|Dashboards (every row, without OfficeWorkspaceId)|CreatedByUserId|text id|0
+P5|Dashboards (every row, without OfficeWorkspaceId)|UpdatedByUserId|text id|0
+P5|dbo.AreaPermissionMappings|ActionId|guid|0
+P5|dbo.AreaPermissionMappings|AreaId|guid|0
+P5|dbo.AreaPermissionMappings|CreatedBy|text id|93
+P5|dbo.AspNetUsers|OrgUnitId|guid|0
+P5|dbo.DashboardAssignments|CreatedByUserId|text id|0
+P5|dbo.DashboardAssignments|TargetId|text id|0
+P5|dbo.DashboardWidgetAudiences|CreatedByUserId|text id|0
+P5|dbo.DashboardWidgetAudiences|TargetId|text id|0
+P5|dbo.DashboardWidgets|CreatedByUserId|text id|0
+P5|dbo.DashboardWidgets|UpdatedByUserId|text id|0
+P5|dbo.DataSyncJobRuns|TriggeredBy|text id|0
+P5|dbo.DataSyncJobs|UpdatedBy|text id|0
+P5|dbo.DocumentAiConfigs|CreatedBy|text id|0
+P5|dbo.DocumentAiConfigs|UpdatedBy|text id|0
+P5|dbo.EmailLogs|RelatedEntityId|guid|519
+P5|dbo.EmailLogs|SentByUserId|text id|17
+P5|dbo.KpiActuals|AssignedReviewerUserId|text id|0
+P5|dbo.KpiActuals|CreatedByUserId|text id|0
+P5|dbo.KpiActuals|ModifiedByUserId|text id|0
+P5|dbo.KpiActuals|ReviewedByUserId|text id|0
+P5|dbo.KpiActuals|SubmittedByUserId|text id|0
+P5|dbo.Kpis|CreatedBy|text id|32
+P5|dbo.Kpis|DeletedBy|text id|1
+P5|dbo.Kpis|UpdatedBy|text id|0
+P5|dbo.KpiTargets|CreatedBy|text id|83
+P5|dbo.KpiTargets|UpdatedBy|text id|2
+P5|dbo.MailServerConfigs|CreatedBy|text id|0
+P5|dbo.MailServerConfigs|UpdatedBy|text id|0
+P5|dbo.OrgUnits|CreatedBy|text id|0
+P5|dbo.OrgUnits|DeletedBy|text id|135
+P5|dbo.OrgUnits|UpdatedBy|text id|20
+P5|dbo.PermissionActions|CreatedBy|text id|9
+P5|dbo.PermissionAreas|CreatedBy|text id|24
+P5|dbo.PlanningPeriods|CreatedBy|text id|0
+P5|dbo.PlanningPeriods|UpdatedBy|text id|0
+P5|dbo.RolePermissions|ActionId|guid|0
+P5|dbo.RolePermissions|AreaId|guid|0
+P5|dbo.RolePermissions|CreatedBy|text id|393
+P5|dbo.RolePermissions|UpdatedBy|text id|0
+P5|dbo.StrategicObjectives|CreatedBy|text id|11
+P5|dbo.StrategicObjectives|DeletedBy|text id|0
+P5|dbo.StrategicObjectives|UpdatedBy|text id|2
+P5|dbo.StrategicPlanApprovalRequests|AssignedReviewerUserId|text id|0
+P5|dbo.StrategicPlanApprovalRequests|RequestedByUserId|text id|0
+P5|dbo.StrategicPlanApprovalRequests|ReviewedByUserId|text id|0
+P5|dbo.StrategicPlanApprovers|CreatedBy|text id|0
+P5|dbo.StrategicPlanApprovers|UserId|text id|0
+P5|dbo.StrategicPlans|ApprovedByUserId|text id|0
+P5|dbo.StrategicPlans|CreatedBy|text id|0
+P5|dbo.StrategicPlans|DeletedBy|text id|0
+P5|dbo.StrategicPlans|UpdatedBy|text id|0
+P5|dbo.UserGroupMembers|AddedByUserId|text id|0
+P5|dbo.UserGroups|CreatedByUserId|text id|0
+P5|dbo.UserGroups|UpdatedByUserId|text id|0
+P5|dbo.UserPermissionOverrides|ActionId|guid|0
+P5|dbo.UserPermissionOverrides|AreaId|guid|0
+P5|dbo.UserPermissionOverrides|CreatedBy|text id|5
+P5|dbo.UserPermissionOverrides|OrgUnitId|guid|0
+P5|dbo.UserPermissionOverrides|UpdatedBy|text id|5
+P5|dbo.UserPermissionOverrides|UserId|text id|0
+P5|dbo.WorkCalendars|CreatedBy|text id|1
+P5|dbo.WorkCalendars|UpdatedBy|text id|0
+P5|Documents (other types: strategy files)|RelatedEntityId|guid|0
+DB ActionsCenter | P6 DBCC CHECKCONSTRAINTS
+Part|Result
+----|------
+P6|DBCC CHECKCONSTRAINTS WITH ALL_CONSTRAINTS ran; any violation is listed just above this line
+DB ActionsCenter | P7 CMT_ActionsInbox
+Part|InboxId|IsRead|ReadDate|HasKummandLine
+----|-------|------|--------|--------------
+P7|1|0|NULL|0
+P7|2|0|NULL|0
+P7|10|0|NULL|0
+P7|11|0|NULL|0
+Part|RowsAll|RowsAbove11|HighestInboxId
+----|-------|-----------|--------------
+P7 totals|4|0|11
+DB ActionsCenter | P8 the next codes
+Part|Item|Basis|NextCode
+----|----|-----|--------
+P8|action item|ActionItems rows (deleted included): 0|ACT-001
+P8|project|Projects coded PRJ-2026-… (deleted included): 0|PRJ-2026-001
+P8|milestone|highest MS-2026-… number (deleted included): 0|MS-2026-001
+DB ActionsCenter | proof done (read-only; rolled back)
+
+----------------------------------------------------------------------------------------------------
+finished (UTC): 2026-12-28 07:04:59   sqlcmd exit code: 0

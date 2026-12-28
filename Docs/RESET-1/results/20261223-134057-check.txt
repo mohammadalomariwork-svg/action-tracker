@@ -1,0 +1,27 @@
+RESET-1 step: check   mode: -   phase: -   finish: -
+started (UTC): 2026-12-23 13:40:57   initial catalogue: ActionsCenter   target: the database server
+script SHA-256:
+  f309538cc52e984d29c864e1c551ed961d5e931ed0bae6a9265e2515cc6a42fe  RESET-1-check.sql
+----------------------------------------------------------------------------------------------------
+DB ActionsCenter | check for a running API
+DatabaseName|NowUtc
+------------|------
+ActionsCenter|2026-12-23 13:40:57.740
+Check|ServerId|LastHeartbeatUtc|SecondsAgo|State
+-----|--------|----------------|----------|-----
+HangFireKUmmand servers|lpku1401-new:data-sync:19612:40bb46de-4beb-422a-abc8-e58bd0d5cf6d|2026-12-23 09:07:55.403|16382|silent
+Check|Servers
+-----|-------
+servers reporting in the last 5 minutes|0
+Check|Latest
+-----|------
+latest refresh token issued (UTC)|2026-12-23 08:49:27.428
+Check|Latest
+-----|------
+latest data-sync run started (UTC)|2026-12-23 09:00:15.218
+Check|Sessions
+-----|--------
+my own sessions visible to me|1
+
+----------------------------------------------------------------------------------------------------
+finished (UTC): 2026-12-23 13:40:57   sqlcmd exit code: 0

@@ -1,0 +1,15 @@
+RESET-1 step: proof   mode: PRODUCTION   phase: recount   finish: -
+started (UTC): 2026-12-23 11:14:28   initial catalogue: ActionsCenter   target: the database server
+script SHA-256:
+  68fdbf3994e99a92d20595f88e7225a95d7bc63e1e7931b794f6a344e58e8973  RESET-1-proof.sql
+  edba421df06f0a75faa8b0a72e1b32aeb9cfc83fe03b2aa8e23408439fd25497  RESET-1-common.sql
+  f9c68cd23cba3852d7190c528b7bc2dfb0e44fb515f70064d02312400feabdda  RESET-1-counts.sql
+----------------------------------------------------------------------------------------------------
+Sqlcmd: Error: Microsoft ODBC Driver 17 for SQL Server : Named Pipes Provider: Could not open a connection to SQL Server [53]. .
+Sqlcmd: Error: Microsoft ODBC Driver 17 for SQL Server : Named Pipes Provider: Could not open a connection to SQL Server [53]. .
+Sqlcmd: Error: Microsoft ODBC Driver 17 for SQL Server : Login timeout expired.
+Sqlcmd: Error: Microsoft ODBC Driver 17 for SQL Server : A network-related or instance-specific error has occurred while establishing a connection to SQL Server. Server is not found or not accessible. Check if instance name is correct and if SQL Server is configured to allow remote connections. For more information see SQL Server Books Online..
+Sqlcmd: Error: Microsoft ODBC Driver 17 for SQL Server : A network-related or instance-specific error has occurred while establishing a connection to SQL Server. Server is not found or not accessible. Check if instance name is correct and if SQL Server is configured to allow remote connections. For more information see SQL Server Books Online..
+
+----------------------------------------------------------------------------------------------------
+finished (UTC): 2026-12-23 11:14:38   sqlcmd exit code: 1
