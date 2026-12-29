@@ -642,7 +642,7 @@
               inputId="editInternalClassification"
               formControlName="internalClassificationId"
               [workspaceId]="editWorkspaceId()"
-              [locked]="!editCanOpenWorkspace"
+              [locked]="!editCanReadWorkspaceLists"
               [current]="editCurrentClassification" />
           </div>
 
@@ -662,7 +662,7 @@
                 formControlName="strategicObjectiveId"
                 [workspaceId]="editWorkspaceId()"
                 [current]="editCurrentObjective"
-                [locked]="!editCanOpenWorkspace"
+                [locked]="!editCanReadWorkspaceLists"
                 [showErrors]="editTriedSave" />
             </div>
           }

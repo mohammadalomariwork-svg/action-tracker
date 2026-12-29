@@ -35,6 +35,7 @@ import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/bread
 import { WorkingDayHintComponent } from '../../../shared/components/working-day-hint/working-day-hint.component';
 import { WorkingDaysComponent } from '../../../shared/components/working-days/working-days.component';
 import { nonWorkingDatesMessage, workingDayValidator } from '../../../shared/validators/working-day.validator';
+import { isInWorkspaceList } from '../../../shared/utils/workspace-list-access.util';
 import { injectWorkspaceCalendar } from '../../../services/workspace-calendar.service';
 import { actualDatesPatch, actualDatesProblem, todayInTimeZone, toDateInput } from '../../../shared/utils/actual-dates.util';
 import { withCurrentStatus } from '../../../shared/utils/action-enum.util';
@@ -186,7 +187,23 @@ export class ActionFormComponent implements OnInit, OnDestroy {
   /** Calendar of the chosen workspace: drives the date hints and the save guard. */
   readonly calendar = injectWorkspaceCalendar(
     () => this.selectedWorkspaceId(),
-    () => (this.editItem()?.viaProjectRole ? this.editItem()?.projectId : null));
+    () => null,
+    () => this.itemRoutesId(this.selectedWorkspaceId() ?? ''));
+  /**
+   * WO-2026-16 SW-2b: the edited item's id while its own workspace is chosen and that workspace is not in the caller's
+   * list — calendar and assignees then come through the item (the workspace's routes answer 404). Null otherwise.
+   */
+  itemRoutesId(workspaceId: string): string | null {
+    const item = this.editItem();
+    return item && item.workspaceId === workspaceId && !isInWorkspaceList(item) ? item.id : null;
+  }
+  /** The workspaces to choose from: the caller's list, and the edited item's own when it is not in it. */
+  readonly workspaceChoices = computed<{ id: string; title: string }[]>(() => {
+    const item = this.editItem();
+    const list = this.workspaces();
+    return item && !isInWorkspaceList(item) && !list.some(w => w.id === item.workspaceId)
+      ? [{ id: item.workspaceId, title: item.workspaceTitle }, ...list] : list;
+  });
   /** WO-2026-11 P-2: reached only through a project role — read-only tags without suggestions (D5). */
   readonly viaProjectRole = computed(() => !!this.editItem()?.viaProjectRole);
   /**
@@ -249,7 +266,9 @@ export class ActionFormComponent implements OnInit, OnDestroy {
     // A project's item (WO-2026-11 P-2): the workspace's assignable users plus
     // the project's team, or only the project's people through a project role (D4).
     const projectId = this.editItem()?.projectId;
-    const source = projectId ? this.peopleSvc.assignableUsers(projectId) : this.workspaceSvc.getAssignableUsers(workspaceId);
+    const viaItem = this.itemRoutesId(workspaceId);
+    const source = viaItem ? this.peopleSvc.itemAssignableUsers(viaItem)
+      : projectId ? this.peopleSvc.assignableUsers(projectId) : this.workspaceSvc.getAssignableUsers(workspaceId);
     source.subscribe({
       next: r => {
         const list = [...(r.data ?? [])];

@@ -1,3 +1,4 @@
+import { isInWorkspaceList } from '../../../../../shared/utils/workspace-list-access.util';
 import {
   AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input,
   output, signal, viewChild,
@@ -188,6 +189,9 @@ export class GanttPanelComponent implements AfterViewInit {
 
   // ── Item tabs' bindings (the action page's rules) ───────
   readonly viaProjectRole = computed(() => !!this.item()?.viaProjectRole || this.project().canOpenWorkspace === false);
+  /** WO-2026-16 SW-2b: tag suggestions come from the workspace, for callers who have it in their list. */
+  readonly tagWorkspaceId = computed(() =>
+    this.viaProjectRole() || !isInWorkspaceList(this.project()) ? null : this.project().workspaceId);
   readonly tagsLockedNote = computed(() => {
     if (this.itemDone()) return 'Tags cannot be changed on a completed action item.';
     if (this.viaProjectRole()) return 'Through your project role the tags are read-only.';

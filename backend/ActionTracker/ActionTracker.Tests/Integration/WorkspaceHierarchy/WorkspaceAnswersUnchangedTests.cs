@@ -53,7 +53,8 @@ public class WorkspaceAnswersUnchangedTests : IClassFixture<ActionTrackerWebAppl
 
     private static readonly string[] Sw1Fields =
         { "parentWorkspaceId", "parentWorkspaceTitle", "subWorkspaceCount", "canAddSubWorkspace", "canChangeParent", "orgUnitOutsideParent",
-          "accessVia" };   // WO-2026-16 SW-2
+          "accessVia",   // WO-2026-16 SW-2
+          "inWorkspaceList" };   // WO-2026-16 SW-2b
 
     public sealed record Call(string Who, string Method, string Url, JsonNode? Body, int Status, string Answer);
 
@@ -215,10 +216,19 @@ public class WorkspaceAnswersUnchangedTests : IClassFixture<ActionTrackerWebAppl
         if (text.StartsWith('{') || text.StartsWith('['))
         {
             var node = JsonNode.Parse(text)!;
+            if (url.StartsWith("/api/workspaces/summary", StringComparison.OrdinalIgnoreCase)) TakeTopLevelFlag(node);   // only there (SW-2b)
             Clean(node, ref newFields);
             text = node.ToJsonString(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         }
         return ((int)response.StatusCode, Stable(text), newFields);
+    }
+
+    /// <summary>WO-2026-16 SW-2b: the summary's flag — only ever true, and in no other answer (a dashboard would fail here).</summary>
+    private static void TakeTopLevelFlag(JsonNode answer)
+    {
+        if (answer["data"] is not JsonObject data || !data.ContainsKey("canCreateTopLevelWorkspace")) return;
+        data["canCreateTopLevelWorkspace"]!.GetValue<bool>().Should().BeTrue("it is left out otherwise");
+        data.Remove("canCreateTopLevelWorkspace");
     }
 
     private static void Clean(JsonNode? node, ref int newFields)
@@ -237,6 +247,7 @@ public class WorkspaceAnswersUnchangedTests : IClassFixture<ActionTrackerWebAppl
                 case "subWorkspaceCount": o[field]!.GetValue<int>().Should().Be(0, "no link exists"); break;
                 case "orgUnitOutsideParent": o[field]!.GetValue<bool>().Should().BeFalse("no link exists"); break;
                 case "accessVia": o[field]!.GetValue<string>().Should().Be("direct", "no link exists"); break;
+                case "inWorkspaceList": o[field]!.GetValue<bool>().Should().BeFalse("it is left out for everyone who has the workspace in their list"); break;
                 case "parentWorkspaceId" or "parentWorkspaceTitle": Assert.Fail($"{field} is left out when there is no parent"); break;
             }
             o.Remove(field);

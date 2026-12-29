@@ -38,6 +38,7 @@ import { DocumentsSectionComponent } from '../../../../shared/components/documen
 import { WorkingDayHintComponent } from '../../../../shared/components/working-day-hint/working-day-hint.component';
 import { WorkingDaysComponent } from '../../../../shared/components/working-days/working-days.component';
 import { nonWorkingDatesMessage } from '../../../../shared/validators/working-day.validator';
+import { isInWorkspaceList } from '../../../../shared/utils/workspace-list-access.util';
 import { injectWorkspaceCalendar } from '../../../../services/workspace-calendar.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ActualDatesFieldsComponent } from '../../../../shared/components/actual-dates-fields/actual-dates-fields.component';
@@ -135,6 +136,8 @@ export class MilestoneDetailComponent implements OnInit {
   }
   /** WO-2026-11 P-2: the caller sees the workspace only through a project role (no link; calendar through the project). */
   viaProjectRole = false;
+  /** WO-2026-16 SW-2b: the workspace is in the caller's list — only then is it a link. */
+  inWorkspaceList = true;
 
   // Working calendar of the project's workspace (WO-2026-11 C-3)
   private readonly calendarWorkspaceId = signal<string | null>(null);
@@ -270,7 +273,8 @@ export class MilestoneDetailComponent implements OnInit {
           this.projectDatesFrozen = !!res.data?.plannedDatesFrozen;   // per caller since WO-2026-11 P-4b
           this.projectHasBaseline = !!res.data?.hasBaseline;
           this.viaProjectRole = res.data?.canOpenWorkspace === false;
-          this.calendarViaProject.set(this.viaProjectRole ? this.projectId : null);
+          this.inWorkspaceList = isInWorkspaceList(res.data);
+          this.calendarViaProject.set(this.projectId);
           this.calendarWorkspaceId.set(this.workspaceId);
           this.workspaceTitle = res.data?.workspaceTitle ?? null;
           this.projectName = res.data?.name ?? null;
@@ -297,8 +301,8 @@ export class MilestoneDetailComponent implements OnInit {
 
   get breadcrumbItems(): { label: string; route?: string }[] {
     return [
-      this.viaProjectRole ? { label: 'My Projects', route: '/projects/my' } : { label: 'Workspaces', route: '/workspaces' },
-      this.viaProjectRole
+      !this.inWorkspaceList ? { label: 'My Projects', route: '/projects/my' } : { label: 'Workspaces', route: '/workspaces' },
+      !this.inWorkspaceList
         ? { label: this.workspaceTitle ?? '…' }
         : { label: this.workspaceTitle ?? '…', route: '/workspaces/' + (this.workspaceId ?? '') },
       { label: this.projectName ?? '…', route: '/projects/' + this.projectId },

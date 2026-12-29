@@ -341,6 +341,38 @@ public class OwnershipRuleTests
         (await new ProjectAccessService(check.As(PmoHead)).GetManageableWorkspaceIdsAsync(new[] { Pub, Priv })).Should().BeEmpty("B1: PMO Head does not change workspace settings");
     }
 
+    /// <summary>WO-2026-16 SW-2b: <c>canCreateTopLevelWorkspace</c> equals its guard — the Admin and PMO Head roles, nobody else.</summary>
+    [Fact]
+    public void The_top_level_workspace_flag_equals_its_guard()
+    {
+        using var ctx = new Ctx();
+        var may = new List<string>();
+        foreach (var user in People)
+        {
+            var access = new ProjectAccessService(ctx.As(user));
+            var refused = Record.Exception(access.EnsureCanCreateTopLevelWorkspace);
+            (refused is null).Should().Be(access.CanCreateTopLevelWorkspace(), user);
+            if (refused is null) may.Add(user);
+            else refused.Should().BeOfType<ProjectAccessDeniedException>().Which.Message.Should().Be(ProjectAccessDeniedException.TopLevelWorkspaceRolesOnly);
+        }
+        may.Should().BeEquivalentTo(AdminRole, PmoHead);
+        new ProjectAccessService(ctx.As(null)).CanCreateTopLevelWorkspace().Should().BeTrue("the system context");
+    }
+
+    /// <summary>WO-2026-16 SW-2b: who has which workspace in their list, for <c>inWorkspaceList</c> (that the routes agree: WorkspaceReadAccessIntegrationTests).</summary>
+    [Fact]
+    public async Task The_workspace_list_holds_what_was_decided()
+    {
+        using var ctx = new Ctx();
+        async Task<IEnumerable<Guid>> List(string? user) => await new ProjectAccessService(ctx.As(user)).GetListedWorkspaceIdsAsync(AllWorkspaces);
+        foreach (var user in new[] { AdminRole, PmoHead, PmoAnalyst }) (await List(user)).Should().BeEquivalentTo(new[] { Pub, Div, Sub, Sibling }, user);
+        foreach (var user in new[] { DivAdmin, DivMember, Both }) (await List(user)).Should().BeEquivalentTo(new[] { Div, Sub, Sibling }, user);
+        foreach (var user in new[] { DeptAdmin, DeptMember }) (await List(user)).Should().BeEquivalentTo(new[] { Sub }, user);
+        foreach (var user in new[] { PrivAdmin, PrivMember }) (await List(user)).Should().BeEquivalentTo(new[] { Priv }, user);
+        foreach (var user in new[] { Lead, AddPm, Sponsor, Viewer, Team, Outsider, PrivLead, PrivTeam }) (await List(user)).Should().BeEmpty(user);
+        (await List(null)).Should().BeEquivalentTo(AllWorkspaces, "the system context");
+    }
+
     /// <summary>
     /// WO-2026-16 SW-1: <c>canAddSubWorkspace</c> and <c>canChangeParent</c> equal their guards for everyone, on a
     /// workspace in every state the parent-link rules know.

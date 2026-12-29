@@ -5,7 +5,6 @@ import {
 import { FormsModule } from '@angular/forms';
 
 import { ProjectPeopleService } from '../../../../services/project-people.service';
-import { WorkspaceService } from '../../../workspaces/services/workspace.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { showErrorHere } from '../../../../core/http/server-reason';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
@@ -42,12 +41,10 @@ interface PeopleGroup {
 })
 export class ProjectPeoplePanelComponent implements OnInit {
   private readonly peopleSvc    = inject(ProjectPeopleService);
-  private readonly workspaceSvc = inject(WorkspaceService);
   private readonly toast        = inject(ToastService);
   private readonly injector     = inject(Injector);
 
   readonly projectId   = input.required<string>();
-  readonly workspaceId = input<string | null>(null);
   /** Emitted after an add or remove, so the page can reload the project. */
   readonly changed = output<void>();
 
@@ -132,11 +129,10 @@ export class ProjectPeoplePanelComponent implements OnInit {
     });
   }
 
-  /** The workspace's Project Managers list — only for callers who see the workspace (D4). */
+  /** The workspace's Project Managers list, through the project — only for callers who may add project managers (D4). */
   private loadPmOptions(): void {
-    const ws = this.workspaceId();
-    if (!this.people()?.canAddProjectManagers || !ws || this.pmOptions() !== null) return;
-    this.workspaceSvc.getProjectManagers(ws).subscribe({
+    if (!this.people()?.canAddProjectManagers || this.pmOptions() !== null) return;
+    this.peopleSvc.projectManagers(this.projectId()).subscribe({
       next: res => this.pmOptions.set(userListOptions(res.data)),
       error: err => { showErrorHere(err); this.pmOptions.set([]); },
     });

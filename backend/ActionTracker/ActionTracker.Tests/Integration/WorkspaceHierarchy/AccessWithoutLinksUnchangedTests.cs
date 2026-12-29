@@ -26,7 +26,8 @@ namespace ActionTracker.Tests.Integration.WorkspaceHierarchy;
 /// inbox's places, the workspace reads and the refused writes. Asked as every role combination of production's active
 /// users (<see cref="SystemDashboardEquivalenceTests.ProductionCombinations"/>), the Workspace Admin role alone and a VP, each
 /// as an admin, a member and an outsider of the workspaces. <c>answers-before-sw2.json</c> holds the status and the
-/// SHA-256 of each answer of commit c494059, recorded by this class.
+/// SHA-256 of each answer of commit c494059, recorded by this class; SW-2b recorded again the 112 it changed on purpose — reads of a
+/// workspace by somebody without it in their list, now 404.
 /// <para>The one SW-2 field (<c>accessVia</c>) is taken out before comparing, and must be "direct" or absent here.
 /// Dashboard figures depend on the day they are asked, so they are not in the file: record and replay on the same day
 /// with <c>SW2_RECORD</c> / <c>SW2_REPLAY</c> = a path (whole answers, dashboards included).</para>
@@ -201,10 +202,19 @@ public class AccessWithoutLinksUnchangedTests : IClassFixture<ActionTrackerWebAp
         if (text.StartsWith('{') || text.StartsWith('['))
         {
             var node = JsonNode.Parse(text)!;
+            if (url.StartsWith("/api/workspaces/summary", StringComparison.OrdinalIgnoreCase)) TakeTopLevelFlag(node);   // only there (SW-2b)
             Clean(node);
             text = node.ToJsonString(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         }
         return ((int)response.StatusCode, Stable(text));
+    }
+
+    /// <summary>WO-2026-16 SW-2b: the summary's flag — only ever true, and in no other answer (a dashboard would fail here).</summary>
+    private static void TakeTopLevelFlag(JsonNode answer)
+    {
+        if (answer["data"] is not JsonObject data || !data.ContainsKey("canCreateTopLevelWorkspace")) return;
+        data["canCreateTopLevelWorkspace"]!.GetValue<bool>().Should().BeTrue("it is left out otherwise");
+        data.Remove("canCreateTopLevelWorkspace");
     }
 
     private void Clean(JsonNode? node)
@@ -218,6 +228,12 @@ public class AccessWithoutLinksUnchangedTests : IClassFixture<ActionTrackerWebAp
             o["accessVia"]!.GetValue<string>().Should().Be("direct", "no link exists");
             _directSeen++;
             o.Remove("accessVia");
+        }
+        // WO-2026-16 SW-2b: sent only as false (outside the workspace list).
+        if (o.ContainsKey("inWorkspaceList"))
+        {
+            o["inWorkspaceList"]!.GetValue<bool>().Should().BeFalse();
+            o.Remove("inWorkspaceList");
         }
         foreach (var (_, child) in o) Clean(child);
     }

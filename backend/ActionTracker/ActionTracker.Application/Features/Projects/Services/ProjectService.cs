@@ -224,6 +224,7 @@ public class ProjectService : IProjectService
         if (items.Count == 0) return;
         var access = await _access.GetManyAsync(items
             .Select(i => new ProjectFacts(i.Id, i.WorkspaceId, i.ProjectManagerUserId, i.Status)).ToList());
+        var listed = await _access.GetListedWorkspaceIdsAsync(items.Select(i => i.WorkspaceId).ToList());   // WO-2026-16 SW-2b
 
         foreach (var item in items)
         {
@@ -232,6 +233,7 @@ public class ProjectService : IProjectService
             item.CanManage = a.CanManage;
             item.CanSubmit = a.CanSubmit;
             item.CanOpenWorkspace = a.WorkspaceLevel;
+            item.InWorkspaceList = listed.Contains(item.WorkspaceId) ? null : false;
             item.AllowedStatuses = ProjectStatusRules.AllowedTargets(item.Status).ToList();
             // WO-2026-11 P-4
             item.CanManageItems = a.CanManageItems;

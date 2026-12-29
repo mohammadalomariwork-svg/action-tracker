@@ -92,6 +92,8 @@ export interface ProjectResponse {
   canManage: boolean;
   /** The caller sees the project's workspace itself (false = only through a project role). */
   canOpenWorkspace: boolean;
+  /** WO-2026-16 SW-2b: false when its workspace is not in the caller's workspace list (left out otherwise): no link to it, and its own routes answer 404. */
+  inWorkspaceList?: boolean | null;
   /**
    * WO-2026-11 P-2b (B5): the caller may press Submit for Approval — a PM of the
    * project or the Admin role. Whether the project is ready is `validate-submit`'s job.

@@ -89,7 +89,7 @@
           <div class="field field--full">
             <!-- WO-2026-11 P-2 (D5): read-only, without suggestions, for project-only callers -->
             <app-tag-input inputId="action-tags" [(tags)]="tags"
-                           [workspaceId]="viaProjectRole() ? null : selectedWorkspaceId()"
+                           [workspaceId]="viaProjectRole() || itemRoutesId(selectedWorkspaceId()) ? null : selectedWorkspaceId()"
                            [disabled]="viaProjectRole()"
                            lockedNote="Tags are set by the workspace's admins and members." />
           </div>
@@ -127,7 +127,7 @@
                   formControlName="workspaceId"
                 >
                   <option value="">— Select workspace —</option>
-                  @for (ws of workspaces(); track ws.id) {
+                  @for (ws of workspaceChoices(); track ws.id) {
                     <option [value]="ws.id">{{ ws.title }}</option>
                   }
                 </select>

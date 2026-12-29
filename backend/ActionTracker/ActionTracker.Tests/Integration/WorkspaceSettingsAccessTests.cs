@@ -180,12 +180,8 @@ public class WorkspaceSettingsAccessTests : ProjectPeopleIntegrationTestBase, IC
             detail.CanCreateActionItems.Should().BeTrue();
         }
 
-        // Someone who reads the public workspace by id but is not part of it may not create there.
+        // Someone who is not part of it does not read it by id (SW-2b).
         var stranger = await SignInAsync($"p2b.flag.stranger.{n}", AppRoles.WorkspaceAdmin);
-        var seen = await ReadAsync<ActionTracker.Application.Features.Workspaces.DTOs.WorkspaceResponseDto>(
-            await SendAsync(HttpMethod.Get, $"/api/workspaces/{ws}", stranger));
-        seen.CanManageSettings.Should().BeFalse();
-        seen.CanCreateProjects.Should().BeFalse();
-        seen.CanCreateActionItems.Should().BeFalse();
+        (await StatusAsync(HttpMethod.Get, $"/api/workspaces/{ws}", stranger)).Should().Be(HttpStatusCode.NotFound);
     }
 }

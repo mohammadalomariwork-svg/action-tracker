@@ -8,9 +8,14 @@
     subtitle="Manage and organize team workspaces across your organization units."
     icon="bi bi-briefcase"
   >
-    <button *appHasPermission="'Workspaces'; action: 'Create'" class="btn btn-primary" (click)="onCreateNew()">
-      <i class="bi bi-plus-circle me-1"></i>New Workspace
-    </button>
+    <!-- WO-2026-16 SW-2b: a top-level workspace — the Admin and PMO Head roles only (the server's flag) -->
+    <ng-container *appHasPermission="'Workspaces'; action: 'Create'">
+      @if (summary?.canCreateTopLevelWorkspace) {
+        <button class="btn btn-primary" (click)="onCreateNew()">
+          <i class="bi bi-plus-circle me-1"></i>New Workspace
+        </button>
+      }
+    </ng-container>
   </app-page-header>
 
   <!-- ── Summary Cards ───────────────────────────────────────────────────── -->
@@ -405,9 +410,13 @@
       <div class="wl-empty">
         <i class="bi bi-inbox wl-empty-icon text-muted"></i>
         <p class="text-muted mt-3 mb-3">No workspaces found.</p>
-        <button *appHasPermission="'Workspaces'; action: 'Create'" class="btn btn-primary btn-sm" (click)="onCreateNew()">
-          <i class="bi bi-plus-circle me-1"></i>Create First Workspace
-        </button>
+        <ng-container *appHasPermission="'Workspaces'; action: 'Create'">
+          @if (summary?.canCreateTopLevelWorkspace) {
+            <button class="btn btn-primary btn-sm" (click)="onCreateNew()">
+              <i class="bi bi-plus-circle me-1"></i>Create First Workspace
+            </button>
+          }
+        </ng-container>
       </div>
     }
   }

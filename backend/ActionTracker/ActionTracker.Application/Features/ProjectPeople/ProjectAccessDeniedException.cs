@@ -53,6 +53,19 @@ public sealed class ProjectAccessDeniedException : UnauthorizedAccessException
     public const string SubWorkspaceAdminsOnly =
         "Only the parent workspace's admins or an Admin can create a sub-workspace in it.";
 
+    /// <summary>WO-2026-16 SW-2b: create a workspace without a parent.</summary>
+    public const string TopLevelWorkspaceRolesOnly =
+        "Only the Admin and PMO Head roles can create a top-level workspace. " +
+        "You can create a sub-workspace under a division you manage.";
+
+    /// <summary>WO-2026-16 SW-2b: the PM picker of a project reached only through a project role (D4).</summary>
+    public const string ProjectManagersListHidden =
+        "Through your project role you cannot change the project's managers.";
+
+    /// <summary>WO-2026-16 SW-2b: an item's calendar or assignees where only its project gives access.</summary>
+    public const string ProjectsViewNeeded =
+        "You need the Projects.View permission for this.";
+
     /// <summary>P-2b (B2): a standalone action item.</summary>
     public const string CreateItemMembersOnly =
         "Only the workspace's admins and members can add action items to it.";

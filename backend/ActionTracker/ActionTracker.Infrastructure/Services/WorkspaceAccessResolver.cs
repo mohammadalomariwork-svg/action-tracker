@@ -1,5 +1,4 @@
 using ActionTracker.Application.Helpers;
-using ActionTracker.Domain.Constants;
 using ActionTracker.Domain.Entities;
 using ActionTracker.Infrastructure.Data;
 using Microsoft.AspNetCore.Identity;
@@ -10,14 +9,6 @@ namespace ActionTracker.Infrastructure.Services;
 /// <inheritdoc />
 public class WorkspaceAccessResolver : IWorkspaceAccessResolver
 {
-    // Roles that retain full cross-workspace visibility regardless of membership.
-    private static readonly string[] PrivilegedRoles =
-    {
-        AppRoles.Admin,
-        AppRoles.PmoHead,
-        AppRoles.PmoAnalyst,
-    };
-
     private readonly AppDbContext _db;
     private readonly UserManager<ApplicationUser> _userManager;
 
@@ -37,18 +28,9 @@ public class WorkspaceAccessResolver : IWorkspaceAccessResolver
             return new List<Guid>();
 
         var roles = await _userManager.GetRolesAsync(user);
-        if (roles.Any(r => PrivilegedRoles.Contains(r)))
-            return null; // unrestricted
-
-        var adminIds  = _db.WorkspaceAdmins.Where(a => a.AdminUserId == userId).Select(a => a.WorkspaceId);
-        var memberIds = _db.WorkspaceMembers.Where(m => m.UserId == userId).Select(m => m.WorkspaceId);
-
-        var own = await adminIds.Concat(memberIds).Distinct().ToListAsync();
-
-        // WO-2026-16 SW-2: and the sub-workspaces of the divisions they are an admin or member of.
-        var inherited = _db.InheritedWorkspacesOf(userId);
-        own.AddRange(inherited.AdminOf.Concat(inherited.MemberOf).Except(own).OrderBy(id => id).ToList());
-        return own;
+        return WorkspaceListAccess.SeesEvery(roles)
+            ? null // unrestricted
+            : await WorkspaceListAccess.LinkedAsync(_db, userId);
     }
 
     /// <inheritdoc />

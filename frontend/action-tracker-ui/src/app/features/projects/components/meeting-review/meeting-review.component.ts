@@ -117,12 +117,11 @@ export class MeetingReviewComponent implements LeaveGuarded {
       && !!this.project()?.canManage && this.canEditPerm();
   });
 
-  /** The project's calendar — read only while rows can be edited (through the project for a role-only caller). */
+  /** The project's calendar — read only while rows can be edited (through the project). */
   protected readonly calendar = injectWorkspaceCalendar(
     () => this.review()?.canEdit ? this.project()?.workspaceId : null,
     () => {
-      const p = this.project();
-      return this.review()?.canEdit && p && !p.canOpenWorkspace ? p.id : null;
+      return this.review()?.canEdit ? this.project()?.id : null;
     },
   );
 

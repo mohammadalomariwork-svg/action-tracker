@@ -4,6 +4,7 @@ import { Observable, map } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { ApiResponse } from '../core/models/api-response.model';
 import { AssignableUser } from '../core/models/action-item.model';
+import { WorkspaceProjectManager } from '../features/workspaces/models/workspace.model';
 import {
   PeopleLookupUser, PersonOption, ProjectPeople, ProjectPersonRole,
 } from '../models/project-people.model';
@@ -21,6 +22,10 @@ import {
  * - `GET /projects/:id/assignable-users` — the assignee pool of the project's
  *   items: workspace pool + team, or only the project's people for a caller who
  *   reaches the project through a role (D4)
+ * - `GET /projects/:id/project-managers` — the workspace's Project Managers list for whoever manages the project
+ *   (`Projects.Edit`; WO-2026-16 SW-2b)
+ * - `GET /action-items/:id/assignable-users` — the assignee pool of one item, for someone who works on it without
+ *   having its workspace in their list (SW-2b)
  */
 @Injectable({ providedIn: 'root' })
 export class ProjectPeopleService {
@@ -52,5 +57,13 @@ export class ProjectPeopleService {
 
   assignableUsers(projectId: string): Observable<ApiResponse<AssignableUser[]>> {
     return this.http.get<ApiResponse<AssignableUser[]>>(`${this.base}/${projectId}/assignable-users`);
+  }
+
+  projectManagers(projectId: string): Observable<ApiResponse<WorkspaceProjectManager[]>> {
+    return this.http.get<ApiResponse<WorkspaceProjectManager[]>>(`${this.base}/${projectId}/project-managers`);
+  }
+
+  itemAssignableUsers(actionItemId: string): Observable<ApiResponse<AssignableUser[]>> {
+    return this.http.get<ApiResponse<AssignableUser[]>>(`${environment.apiUrl}/action-items/${actionItemId}/assignable-users`);
   }
 }

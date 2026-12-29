@@ -27,7 +27,7 @@ namespace ActionTracker.API.Controllers;
 [ApiController]
 [Route("api/workspaces/{workspaceId:guid}/project-classifications")]
 [Authorize(AuthenticationSchemes = "LocalBearer,AzureAD")]
-[WorkspaceLevelAccess] // P-2: a workspace's classification list stays workspace-level
+[WorkspaceLevelAccess] // the workspace list, and for the GET its Project Managers list (P-1, declared since SW-2b)
 public class WorkspaceProjectClassificationsController : ControllerBase
 {
     private readonly IProjectClassificationService _service;
@@ -49,6 +49,7 @@ public class WorkspaceProjectClassificationsController : ControllerBase
     /// <c>Workspaces.View</c> (403 otherwise).
     /// </summary>
     [HttpGet]
+    [ProjectManagersListMayRead]
     [Authorize(Policy = "LocalOrAzureAD")]
     [ProducesResponseType(typeof(ApiResponse<List<ProjectClassificationDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status403Forbidden)]

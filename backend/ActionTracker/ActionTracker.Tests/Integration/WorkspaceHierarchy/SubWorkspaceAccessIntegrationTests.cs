@@ -221,8 +221,8 @@ public class SubWorkspaceAccessIntegrationTests : ProjectPeopleIntegrationTestBa
     public async Task The_workspace_responses_say_how_each_person_got_in_and_what_they_may_do()
     {
         var w = await BuildAsync();
-        // via, settings, projects, items — on D, S, Sib; "404" = not in the list (GET by id of a public workspace answers, with nothing allowed).
-        const string own = "direct TTT", ownRead = "direct FTT", adminDown = "parent TTT", readDown = "parent FFF", none = " FFF";
+        // via, settings, projects, items — on D, S, Sib; none = not in the list, and 404 by id (SW-2b).
+        const string own = "direct TTT", ownRead = "direct FTT", adminDown = "parent TTT", readDown = "parent FFF", none = "404";
         foreach (var (name, who, d, s, sib) in new[]
                  {
                      ("division admin", w.DivAdmin, own, adminDown, adminDown), ("division member", w.DivMember, ownRead, readDown, readDown),
@@ -236,11 +236,16 @@ public class SubWorkspaceAccessIntegrationTests : ProjectPeopleIntegrationTestBa
             var list = await WorkspacesAsync(who);
             foreach (var (id, expected) in new[] { (w.D, d), (w.S, s), (w.Sib, sib) })
             {
+                if (expected == none)
+                {
+                    (await Get($"/api/workspaces/{id}", who)).StatusCode.Should().Be(HttpStatusCode.NotFound, $"{name}, by id");
+                    list.Should().NotContain(x => x.Id == id, $"{name}, in the list");
+                    continue;
+                }
                 var one = await WorkspaceAsync(who, id);
                 Say(one.AccessVia, one.CanManageSettings, one.CanCreateProjects, one.CanCreateActionItems).Should().Be(expected, $"{name}, by id");
-                var row = list.SingleOrDefault(x => x.Id == id);
-                (row is not null).Should().Be(expected != none, $"{name}, in the list");
-                if (row is not null) (row.AccessVia, row.CanManageSettings).Should().Be((one.AccessVia, one.CanManageSettings), $"{name}, in the list");
+                var row = list.Should().ContainSingle(x => x.Id == id, $"{name}, in the list").Subject;
+                (row.AccessVia, row.CanManageSettings).Should().Be((one.AccessVia, one.CanManageSettings), $"{name}, in the list");
             }
             var subs = await Get($"/api/workspaces/{w.D}/sub-workspaces", who);
             if (d == none) { subs.StatusCode.Should().Be(HttpStatusCode.NotFound, name); continue; }
@@ -278,10 +283,8 @@ public class SubWorkspaceAccessIntegrationTests : ProjectPeopleIntegrationTestBa
 
     // ── Upward and sideways ──────────────────────────────────────────────────
 
-    /// <summary>
-    /// The GET routes of a public workspace that answer anyone with the permission, before SW-2 as after it (housekeeping, status.md section 21).
-    /// </summary>
-    private static readonly string[] OpenToOutsiders =
+    /// <summary>The reads that answered anyone with the permission until SW-2b closed them.</summary>
+    private static readonly string[] ClosedBySw2b =
     {
         "api/workspaces/{id}", "api/workspaces/{id}/stats", "api/workspaces/{id}/members", "api/workspaces/{id}/assignable-users", "api/workspaces/{id}/project-managers",
         "api/workspaces/{id}/strategic-project-approvers", "api/workspaces/{id}/strategies", "api/workspaces/{id}/calendar",
@@ -292,7 +295,7 @@ public class SubWorkspaceAccessIntegrationTests : ProjectPeopleIntegrationTestBa
     {
         var w = await BuildAsync(linked: false);
         var workspaceReads = Routes().Where(r => r.Method == "GET" && Regex.IsMatch(r.Template, @"^api/workspaces/\{(id|workspaceid)\}")).Select(r => r.Template).ToList();
-        workspaceReads.Should().Contain(OpenToOutsiders).And.Contain("api/workspaces/{id}/inherited-people").And.Contain("api/workspaces/{id}/sub-workspaces");
+        workspaceReads.Should().Contain(ClosedBySw2b).And.Contain("api/workspaces/{id}/inherited-people").And.Contain("api/workspaces/{id}/sub-workspaces");
         string Url(string template, Guid ws) => "/" + Regex.Replace(template, @"\{(id|workspaceid)\}", ws.ToString());
 
         var closed = new[] { (w.DeptAdmin, w.D), (w.DeptAdmin, w.Sib), (w.DeptMember, w.D), (w.DeptMember, w.Sib), (w.SibAdmin, w.D), (w.SibAdmin, w.S), (w.Outsider, w.D), (w.Outsider, w.S) };
@@ -331,8 +334,7 @@ public class SubWorkspaceAccessIntegrationTests : ProjectPeopleIntegrationTestBa
         foreach (var t in workspaceReads)
         {
             var answer = await ShapeAsync(await Get(Url(t, ws), who), ws, madeUp);
-            if (OpenToOutsiders.Contains(t)) answer.Should().StartWith("200", t);
-            else answer.Should().StartWith("404", t).And.Be(await ShapeAsync(await Get(Url(t, madeUp), who), ws, madeUp), t);
+            answer.Should().StartWith("404", t).And.Be(await ShapeAsync(await Get(Url(t, madeUp), who), ws, madeUp), t);
         }
     }
 

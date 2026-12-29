@@ -55,7 +55,7 @@
         </div>
 
         <div class="wd-merged-header__actions">
-          @if (canOpenWorkspace) {
+          @if (inWorkspaceList) {
             <a [routerLink]="['/workspaces', project.workspaceId]" class="btn btn-outline-secondary btn-sm">
               <i class="bi bi-arrow-left me-1"></i>Back to Workspace
             </a>
@@ -442,7 +442,7 @@
             <div class="wd-detail-item">
               <span class="wd-detail-label">Workspace</span>
               <span class="wd-detail-value">
-                @if (canOpenWorkspace) {
+                @if (inWorkspaceList) {
                   <a [routerLink]="['/workspaces', project.workspaceId]" class="wa-link">{{ project.workspaceTitle }}</a>
                 } @else {
                   <!-- WO-2026-11 P-2 (D7): the name is shown, the workspace itself cannot be opened -->
@@ -705,13 +705,11 @@
       <!-- 2026-12-08: the People panel (WO-2026-11 P-2; it sat above the switch) -->
       <app-project-people-panel class="d-block mb-4"
                                 [projectId]="project.id"
-                                [workspaceId]="canOpenWorkspace ? project.workspaceId : null"
                                 (changed)="onPeopleChanged()" />
     } @else if (view() === 'risks') {
       <!-- WO-2026-11 P-5: the risk register is the Risks view (it used to sit below Schedule changes) -->
       <div class="mb-4 pd-risks-view">
-        <app-risk-register-section [projectId]="project.id" [workspaceId]="project.workspaceId"
-                                   [canManage]="canManage" [viaProjectRole]="!canOpenWorkspace"
+        <app-risk-register-section [projectId]="project.id" [canManage]="canManage"
                                    [stats]="riskStats()" (changed)="loadRiskStats()" />
       </div>
     } @else if (view() === 'updates') {
@@ -737,7 +735,6 @@
           [itemsLockedReason]="project.itemsLockedReason"
           [plannedDatesFrozen]="!!project.plannedDatesFrozen"
           [projectHasBaseline]="!!project.hasBaseline"
-          [viaProjectRole]="!canOpenWorkspace"
           (changed)="dateConflictsToken = dateConflictsToken + 1"
         />
       </div>
@@ -821,7 +818,7 @@
           name="editPrjInternalClassification"
           [(ngModel)]="editForm.internalClassificationId"
           [workspaceId]="project?.workspaceId"
-          [locked]="!canOpenWorkspace"
+          [locked]="!canReadWorkspaceLists"
           [current]="currentClassification" />
       </div>
 
@@ -844,7 +841,7 @@
             [(ngModel)]="editForm.strategicObjectiveId"
             [workspaceId]="project?.workspaceId"
             [current]="currentObjective"
-            [locked]="!project?.canOpenWorkspace"
+            [locked]="!canReadWorkspaceLists"
             [showErrors]="editTriedSave" />
         </div>
       }

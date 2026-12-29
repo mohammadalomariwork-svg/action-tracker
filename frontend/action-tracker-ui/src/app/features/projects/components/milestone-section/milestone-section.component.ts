@@ -69,15 +69,13 @@ export class MilestoneSectionComponent implements OnInit {
   readonly projectHasBaseline = input(false);
   /** P-4: a milestone or action item was saved or removed (the page reloads its date-conflicts banner). */
   readonly changed = output<void>();
-  /** WO-2026-11 P-2: the caller sees the workspace only through a project role (calendar through the project). */
-  readonly viaProjectRole = input(false);
 
   private readonly milestoneSvc       = inject(MilestoneService);
   private readonly projectSvc         = inject(ProjectService);
   private readonly toastSvc           = inject(ToastService);
 
-  /** Working calendar of the project's workspace (WO-2026-11 C-3). */
-  readonly calendar = injectWorkspaceCalendar(() => this.workspaceId(), () => (this.viaProjectRole() ? this.projectId() : null));
+  /** Working calendar of the project's workspace (WO-2026-11 C-3), through the project (WO-2026-16 SW-2b). */
+  readonly calendar = injectWorkspaceCalendar(() => this.workspaceId(), () => this.projectId());
   private readonly actionItemSvc      = inject(ActionItemService);
   private readonly peopleSvc          = inject(ProjectPeopleService);
 

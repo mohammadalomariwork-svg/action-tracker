@@ -6,7 +6,6 @@ import { BehaviorSubject, of, throwError } from 'rxjs';
 
 import { ProjectPeoplePanelComponent } from './project-people-panel.component';
 import { ProjectPeopleService } from '../../../../services/project-people.service';
-import { WorkspaceService } from '../../../workspaces/services/workspace.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { PermissionStateService } from '../../../permissions/services/permission-state.service';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
@@ -48,19 +47,17 @@ function people(over: Partial<ProjectPeople> = {}): ProjectPeople {
 describe('ProjectPeoplePanelComponent (WO-2026-11 P-2)', () => {
   let fixture: ComponentFixture<ProjectPeoplePanelComponent>;
   let svc: jasmine.SpyObj<ProjectPeopleService>;
-  let wsSvc: jasmine.SpyObj<WorkspaceService>;
   let toast: jasmine.SpyObj<ToastService>;
   let granted: Set<string>;
   let host: HTMLElement;
 
-  async function render(data: ProjectPeople, opts: { perms?: string[]; workspaceId?: string | null } = {}): Promise<void> {
+  async function render(data: ProjectPeople, opts: { perms?: string[] } = {}): Promise<void> {
     granted = new Set(opts.perms ?? ['Projects.View', 'Projects.Edit']);
     svc.get.and.returnValue(of({ success: true, data } as any));
     await TestBed.configureTestingModule({
       imports: [ProjectPeoplePanelComponent],
       providers: [
         { provide: ProjectPeopleService, useValue: svc },
-        { provide: WorkspaceService, useValue: wsSvc },
         { provide: ToastService, useValue: toast },
         {
           provide: PermissionStateService,
@@ -78,7 +75,6 @@ describe('ProjectPeoplePanelComponent (WO-2026-11 P-2)', () => {
       .compileComponents();
     fixture = TestBed.createComponent(ProjectPeoplePanelComponent);
     fixture.componentRef.setInput('projectId', 'P1');
-    fixture.componentRef.setInput('workspaceId', opts.workspaceId === undefined ? 'W1' : opts.workspaceId);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -90,10 +86,9 @@ describe('ProjectPeoplePanelComponent (WO-2026-11 P-2)', () => {
   const roleOptions = () => [...host.querySelectorAll('#ppl-add-role option')].map(o => (o as HTMLOptionElement).value);
 
   beforeEach(() => {
-    svc = jasmine.createSpyObj<ProjectPeopleService>('ProjectPeopleService', ['get', 'add', 'remove', 'lookup']);
+    svc = jasmine.createSpyObj<ProjectPeopleService>('ProjectPeopleService', ['get', 'add', 'remove', 'lookup', 'projectManagers']);
     svc.lookup.and.returnValue(of([]));
-    wsSvc = jasmine.createSpyObj<WorkspaceService>('WorkspaceService', ['getProjectManagers']);
-    wsSvc.getProjectManagers.and.returnValue(of({ success: true, data: [
+    svc.projectManagers.and.returnValue(of({ success: true, data: [
       { userId: 'pm3', userName: 'Pia Third', email: 'pm3@ku.ac.ae', orgUnitName: 'DS', addedAt: '' },
     ] } as any));
     toast = jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error', 'info', 'warning']);
@@ -109,7 +104,7 @@ describe('ProjectPeoplePanelComponent (WO-2026-11 P-2)', () => {
     expect(removeBtn('Remove Layla Lead as lead project manager')).toBeNull();
     expect(removeBtn('Remove Pavel Second as project manager')).not.toBeNull();
     expect(roleOptions()).toEqual(['projectManager', 'sponsor', 'viewer', 'teamMember']);
-    expect(wsSvc.getProjectManagers).toHaveBeenCalledWith('W1');
+    expect(svc.projectManagers).withContext('through the project (WO-2026-16 SW-2b)').toHaveBeenCalledOnceWith('P1');
   });
 
   it('removes a person after the confirmation and focuses the heading again', async () => {
@@ -187,9 +182,9 @@ describe('ProjectPeoplePanelComponent (WO-2026-11 P-2)', () => {
   });
 
   it('a project-only PM (D4) is not offered project managers and the PM list is never requested', async () => {
-    await render(people({ canAddProjectManagers: false, myRoles: ['projectManager'] }), { workspaceId: null });
+    await render(people({ canAddProjectManagers: false, myRoles: ['projectManager'] }));
     expect(roleOptions()).toEqual(['sponsor', 'viewer', 'teamMember']);
-    expect(wsSvc.getProjectManagers).not.toHaveBeenCalled();
+    expect(svc.projectManagers).not.toHaveBeenCalled();
     expect(host.textContent).toContain("Only the workspace's admins and members can add project managers.");
     expect(removeBtn('Remove Pavel Second as project manager')).not.toBeNull();   // removing is allowed
   });
@@ -199,7 +194,7 @@ describe('ProjectPeoplePanelComponent (WO-2026-11 P-2)', () => {
     expect(host.querySelector('form.ppl__add')).toBeNull();
     expect(host.querySelectorAll('.ppl__remove').length).toBe(0);
     expect(host.textContent).toContain('Your role: Viewer');
-    expect(wsSvc.getProjectManagers).not.toHaveBeenCalled();
+    expect(svc.projectManagers).not.toHaveBeenCalled();
   });
 
   it('without Projects.Edit there is nothing to change even for a manager', async () => {
@@ -216,7 +211,6 @@ describe('ProjectPeoplePanelComponent (WO-2026-11 P-2)', () => {
       imports: [ProjectPeoplePanelComponent],
       providers: [
         { provide: ProjectPeopleService, useValue: svc },
-        { provide: WorkspaceService, useValue: wsSvc },
         { provide: ToastService, useValue: toast },
         { provide: PermissionStateService, useValue: { permissions$: new BehaviorSubject([]), hasPermission: () => true } },
       ],

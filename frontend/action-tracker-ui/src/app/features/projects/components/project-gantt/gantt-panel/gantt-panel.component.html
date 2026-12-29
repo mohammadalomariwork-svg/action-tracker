@@ -67,7 +67,7 @@
       <div [id]="panelId('tags')" role="tabpanel" [attr.aria-labelledby]="tabId('tags')" [hidden]="tab() !== 'tags'">
         @if (itemForm(); as form) {
           <app-tag-input inputId="gp-item-tags" [tags]="form.tags()" (tagsChange)="form.tags.set($event)"
-                         [workspaceId]="viaProjectRole() ? null : project().workspaceId"
+                         [workspaceId]="tagWorkspaceId()"
                          [disabled]="!!tagsLockedNote()" [lockedNote]="tagsLockedNote()" />
           <p class="gp-hint">Tags are saved with the action item when you press Save.</p>
         }

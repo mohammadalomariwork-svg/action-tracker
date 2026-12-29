@@ -16,7 +16,7 @@ namespace ActionTracker.API.Controllers;
 [ApiController]
 [Route("api/projects")]
 [Authorize(AuthenticationSchemes = "LocalBearer,AzureAD")]
-[WorkspaceLevelAccess] // P-2: strategic-objectives-for-workspace/{workspaceId} stays workspace-level
+[WorkspaceLevelAccess] // strategic-objectives-for-workspace/{workspaceId}: the workspace list, and its Project Managers list (SW-2b)
 public class ProjectsController : ControllerBase
 {
     private readonly IProjectService _service;
@@ -188,6 +188,7 @@ public class ProjectsController : ControllerBase
 
     /// <summary>Returns strategic objectives scoped to the workspace's org unit (with parent fallback).</summary>
     [HttpGet("strategic-objectives-for-workspace/{workspaceId:guid}")]
+    [ProjectManagersListMayRead]
     [Authorize(Policy = PermissionPolicies.ProjectsView)]   // WO-2026-11 P-2 (D11)
     [ProducesResponseType(typeof(ApiResponse<List<StrategicObjectiveOptionDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<List<StrategicObjectiveOptionDto>>), StatusCodes.Status404NotFound)]

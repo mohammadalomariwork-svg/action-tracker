@@ -4,7 +4,6 @@ import { of, throwError } from 'rxjs';
 
 import { RiskFormComponent } from './risk-form.component';
 import { ProjectRiskService } from '../../../services/project-risk.service';
-import { WorkspaceService } from '../../workspaces/services/workspace.service';
 import { ProjectPeopleService } from '../../../services/project-people.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ProjectRisk, UpdateProjectRisk, CreateProjectRisk } from '../../../models/project-risk.model';
@@ -39,14 +38,12 @@ describe('RiskFormComponent (WO-2026-11 P-5)', () => {
       imports: [RiskFormComponent],
       providers: [
         { provide: ProjectRiskService, useValue: svc },
-        { provide: WorkspaceService, useValue: { getAssignableUsers: () => of({ success: true, data: [] }) } },
         { provide: ProjectPeopleService, useValue: { assignableUsers: () => of({ success: true, data: [] }) } },
         { provide: ToastService, useValue: toast },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(RiskFormComponent);
     fixture.componentInstance.projectId = 'P1';
-    fixture.componentInstance.workspaceId = 'W1';
     fixture.componentInstance.risk = existing;
     fixture.detectChanges();
     host = fixture.nativeElement;

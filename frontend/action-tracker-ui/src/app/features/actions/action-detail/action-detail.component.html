@@ -153,8 +153,8 @@
         <div class="wd-detail-item">
           <span class="wd-detail-label">Workspace</span>
           <span class="wd-detail-value">
-            @if (viaProjectRole()) {
-              <!-- WO-2026-11 P-2 (D7): shown, not a link — the workspace itself cannot be opened -->
+            @if (!inWorkspaceList()) {
+              <!-- WO-2026-11 P-2 (D7), SW-2b: shown, not a link — the workspace itself cannot be opened -->
               <span>{{ ai.workspaceTitle }}</span>
             } @else {
               <a [routerLink]="['/workspaces', ai.workspaceId]" class="wa-link">{{ ai.workspaceTitle }}</a>
@@ -517,7 +517,7 @@
       <div class="mb-3">
         <!-- WO-2026-11 P-2 (D5): read-only, without suggestions, for project-only callers -->
         <app-tag-input inputId="ad-edit-tags" [(tags)]="editTags"
-                       [workspaceId]="viaProjectRole() ? null : item()?.workspaceId"
+                       [workspaceId]="inWorkspaceList() ? item()?.workspaceId : null"
                        [disabled]="viaProjectRole()"
                        lockedNote="Tags are set by the workspace's admins and members." />
       </div>

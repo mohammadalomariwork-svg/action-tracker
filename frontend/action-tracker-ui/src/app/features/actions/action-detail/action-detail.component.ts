@@ -33,6 +33,7 @@ import { WorkflowReviewDialogComponent } from '../../../shared/components/workfl
 import { WorkingDayHintComponent } from '../../../shared/components/working-day-hint/working-day-hint.component';
 import { WorkingDaysComponent } from '../../../shared/components/working-days/working-days.component';
 import { nonWorkingDatesMessage } from '../../../shared/validators/working-day.validator';
+import { isInWorkspaceList } from '../../../shared/utils/workspace-list-access.util';
 import { injectWorkspaceCalendar } from '../../../services/workspace-calendar.service';
 import { HasPermissionDirective } from '../../../shared';
 import { PermissionStateService } from '../../permissions/services/permission-state.service';
@@ -135,6 +136,9 @@ export class ActionDetailComponent implements OnInit {
   /** WO-2026-11 P-2: reached only through a project role — no workspace link, read-only tags (D5). */
   readonly viaProjectRole = computed(() => !!this.item()?.viaProjectRole);
 
+  /** WO-2026-16 SW-2b: the workspace can be opened — a link, and its own routes; otherwise text, and the item's routes. */
+  readonly inWorkspaceList = computed(() => isInWorkspaceList(this.item()));
+
   // ── Planned dates after the baseline (WO-2026-11 P-4b) ─
   /**
    * The request option: a project item whose planned dates this caller cannot change directly
@@ -166,7 +170,8 @@ export class ActionDetailComponent implements OnInit {
   // ── Working calendar (WO-2026-11 C-3) ─────────────────
   readonly calendar = injectWorkspaceCalendar(
     () => this.workspaceId(),
-    () => (this.viaProjectRole() ? this.item()?.projectId : null));
+    () => null,
+    () => (this.inWorkspaceList() ? null : this.item()?.id));
   /** Dates the item holds now; unchanged dates are never flagged (Q8). */
   readonly originalStartDate = computed(() => this.item()?.startDate?.slice(0, 10) ?? null);
   readonly originalDueDate   = computed(() => this.item()?.dueDate?.slice(0, 10) ?? null);
@@ -183,13 +188,14 @@ export class ActionDetailComponent implements OnInit {
 
   readonly breadcrumbItems = computed(() => {
     const ai = this.item();
-    const viaRole = !!ai?.viaProjectRole;
+    const outside = !!ai && !this.inWorkspaceList();
     const items: { label: string; route?: string }[] = [
-      viaRole ? { label: 'My Projects', route: '/projects/my' } : { label: 'Workspaces', route: '/workspaces' },
+      outside ? (ai?.projectId ? { label: 'My Projects', route: '/projects/my' } : { label: 'My Actions', route: '/actions' })
+        : { label: 'Workspaces', route: '/workspaces' },
     ];
     if (ai) {
-      // WO-2026-11 P-2 (D7): the workspace's name is shown; it is not a link for project-only callers.
-      items.push(viaRole ? { label: ai.workspaceTitle || '…' } : { label: ai.workspaceTitle || '…', route: '/workspaces/' + ai.workspaceId });
+      // WO-2026-11 P-2 (D7): the workspace's name is shown; it is not a link for callers without it in their list (SW-2b).
+      items.push(outside ? { label: ai.workspaceTitle || '…' } : { label: ai.workspaceTitle || '…', route: '/workspaces/' + ai.workspaceId });
       if (ai.projectId) {
         items.push({ label: ai.projectName || '…', route: '/projects/' + ai.projectId });
       }
@@ -208,14 +214,14 @@ export class ActionDetailComponent implements OnInit {
     if (ai?.milestoneId && ai?.projectId) {
       return ['/projects', ai.projectId, 'milestones', ai.milestoneId];
     }
-    if (ai?.viaProjectRole && ai.projectId) return ['/projects', ai.projectId];
+    if (ai && !this.inWorkspaceList()) return ai.projectId ? ['/projects', ai.projectId] : ['/actions'];
     return ['/workspaces', ai?.workspaceId ?? ''];
   });
 
   readonly backLabel = computed(() => {
     const ai = this.item();
     if (ai?.milestoneId) return 'Back to Milestone';
-    if (ai?.viaProjectRole && ai.projectId) return 'Back to Project';
+    if (ai && !this.inWorkspaceList()) return ai.projectId ? 'Back to Project' : 'Back to My Actions';
     return 'Back to Workspace';
   });
 
@@ -315,15 +321,18 @@ export class ActionDetailComponent implements OnInit {
    * The assignee picker. A project's item (WO-2026-11 P-2): the workspace's
    * assignable users plus the project's team, or — for a caller who reaches it
    * through a project role — only the project's people (D4); current assignees
-   * are always kept.
+   * are always kept. Without the workspace in the caller's list: the item's own
+   * route (WO-2026-16 SW-2b).
    */
   private loadUsers(workspaceId: string): void {
-    const projectId = this.item()?.projectId;
+    const item = this.item();
+    const projectId = item?.projectId;
     if (!workspaceId && !projectId) {
       this.allUsers = [];
       return;
     }
-    const source = projectId ? this.peopleSvc.assignableUsers(projectId) : this.workspaceSvc.getAssignableUsers(workspaceId);
+    const source = item && !this.inWorkspaceList() ? this.peopleSvc.itemAssignableUsers(item.id)
+      : projectId ? this.peopleSvc.assignableUsers(projectId) : this.workspaceSvc.getAssignableUsers(workspaceId);
     source.subscribe({
       next: r => {
         const list = [...(r.data ?? [])];

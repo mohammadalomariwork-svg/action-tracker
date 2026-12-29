@@ -207,8 +207,6 @@
     @if (showEdit()) {
       <app-risk-form
         [projectId]="projectId"
-        [workspaceId]="workspaceId"
-        [viaProjectRole]="viaProjectRole()"
         [risk]="risk()"
         (saved)="onEditSaved($event)"
         (cancelled)="onEditCancelled()"

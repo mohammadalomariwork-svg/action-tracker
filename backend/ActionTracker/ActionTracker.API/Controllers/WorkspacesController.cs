@@ -5,6 +5,7 @@ using ActionTracker.API.Models;
 using ActionTracker.Application.Features.ActionItems.DTOs;
 using ActionTracker.Application.Features.Calendars.DTOs;
 using ActionTracker.Application.Features.Calendars.Interfaces;
+using ActionTracker.Application.Features.ProjectPeople.Interfaces;
 using ActionTracker.Application.Features.Workspaces;
 using ActionTracker.Application.Features.Workspaces.DTOs;
 using ActionTracker.Application.Features.Workspaces.Interfaces;
@@ -21,24 +22,27 @@ namespace ActionTracker.API.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Policy = "LocalOrAzureAD")]
-// P-2: every route with {id} keeps the workspace-level rule (404 for project-only people).
+// SW-2b: a route with {id} answers only people who have the workspace in their list; everyone else 404, as an unknown id.
 [WorkspaceLevelAccess("id")]
 public class WorkspacesController : ControllerBase
 {
     private readonly IWorkspaceService _workspaceService;
     private readonly IWorkspaceAccessResolver _accessResolver;
     private readonly IWorkCalendarService _calendarService;
+    private readonly IProjectAccessService _access;
     private readonly ILogger<WorkspacesController> _logger;
 
     public WorkspacesController(
         IWorkspaceService workspaceService,
         IWorkspaceAccessResolver accessResolver,
         IWorkCalendarService calendarService,
+        IProjectAccessService access,
         ILogger<WorkspacesController> logger)
     {
         _workspaceService = workspaceService;
         _accessResolver   = accessResolver;
         _calendarService  = calendarService;
+        _access           = access;
         _logger           = logger;
     }
 
@@ -101,6 +105,8 @@ public class WorkspacesController : ControllerBase
         }
 
         var summary = await _workspaceService.GetSummaryAsync(effectiveWorkspaceIds);
+        // WO-2026-16 SW-2b: sent only when true (a null is left out of the JSON).
+        summary.CanCreateTopLevelWorkspace = _access.CanCreateTopLevelWorkspace() ? true : null;
         return Ok(ApiResponse<WorkspaceSummaryDto>.Ok(summary));
     }
 
@@ -120,7 +126,7 @@ public class WorkspacesController : ControllerBase
 
         var stats = await _workspaceService.GetWorkspaceStatsAsync(id);
         if (stats is null)
-            return NotFound(ApiResponse<string>.Fail($"Workspace '{id}' not found."));
+            return NotFound(ApiResponse<string>.Fail($"Workspace {id} not found."));
 
         return Ok(ApiResponse<WorkspaceStatsDto>.Ok(stats));
     }
@@ -141,7 +147,7 @@ public class WorkspacesController : ControllerBase
 
         var workspace = await _workspaceService.GetWorkspaceByIdAsync(id);
         if (workspace is null)
-            return NotFound(ApiResponse<string>.Fail($"Workspace '{id}' not found."));
+            return NotFound(ApiResponse<string>.Fail($"Workspace {id} not found."));
 
         return Ok(ApiResponse<WorkspaceResponseDto>.Ok(workspace));
     }
@@ -151,7 +157,7 @@ public class WorkspacesController : ControllerBase
     // -------------------------------------------------------------------------
 
     /// <summary>
-    /// Returns all active workspaces where the specified user is the admin.
+    /// Returns the active workspaces of the caller's own workspace list where the specified user is an admin (SW-2b).
     /// </summary>
     /// <param name="adminUserId">The AspNetUsers.Id of the admin user.</param>
     [HttpGet("by-admin/{adminUserId}")]
@@ -169,7 +175,10 @@ public class WorkspacesController : ControllerBase
     // POST api/workspaces
     // -------------------------------------------------------------------------
 
-    /// <summary>Creates a new workspace.</summary>
+    /// <summary>
+    /// Creates a new workspace: a top-level one only as Admin or PMO Head (403 with the reason, SW-2b), one under a
+    /// <c>parentWorkspaceId</c> as whoever may change that workspace's settings (SW-1).
+    /// </summary>
     [HttpPost]
     [Authorize(Policy = PermissionPolicies.WorkspacesCreate)]
     [ProducesResponseType(typeof(ApiResponse<WorkspaceResponseDto>), StatusCodes.Status201Created)]
@@ -229,7 +238,7 @@ public class WorkspacesController : ControllerBase
 
         var updated = await _workspaceService.UpdateWorkspaceAsync(id, dto);
         if (updated is null)
-            return NotFound(ApiResponse<string>.Fail($"Workspace '{id}' not found."));
+            return NotFound(ApiResponse<string>.Fail($"Workspace {id} not found."));
 
         return Ok(ApiResponse<WorkspaceResponseDto>.Ok(updated));
     }
@@ -361,7 +370,7 @@ public class WorkspacesController : ControllerBase
 
         var deleted = await _workspaceService.DeleteWorkspaceAsync(id);
         if (!deleted)
-            return NotFound(ApiResponse<string>.Fail($"Workspace '{id}' not found."));
+            return NotFound(ApiResponse<string>.Fail($"Workspace {id} not found."));
 
         return NoContent();
     }
@@ -383,7 +392,7 @@ public class WorkspacesController : ControllerBase
 
         var restored = await _workspaceService.RestoreWorkspaceAsync(id);
         if (!restored)
-            return NotFound(ApiResponse<string>.Fail($"Workspace '{id}' not found."));
+            return NotFound(ApiResponse<string>.Fail($"Workspace {id} not found."));
 
         return NoContent();
     }
@@ -504,7 +513,7 @@ public class WorkspacesController : ControllerBase
         {
             var updated = await _workspaceService.SetStrategyAsync(id, dto.StrategicPlanId);
             if (updated is null)
-                return NotFound(ApiResponse<string>.Fail($"Workspace '{id}' not found."));
+                return NotFound(ApiResponse<string>.Fail($"Workspace {id} not found."));
             return Ok(ApiResponse<WorkspaceResponseDto>.Ok(updated));
         }
         catch (KeyNotFoundException ex)
@@ -529,7 +538,7 @@ public class WorkspacesController : ControllerBase
     {
         var links = await _workspaceService.GetStrategiesAsync(id, ct);
         if (links is null)
-            return NotFound(ApiResponse<string>.Fail($"Workspace '{id}' not found."));
+            return NotFound(ApiResponse<string>.Fail($"Workspace {id} not found."));
         return Ok(ApiResponse<List<WorkspaceStrategicPlanDto>>.Ok(links));
     }
 
@@ -553,7 +562,7 @@ public class WorkspacesController : ControllerBase
         {
             var links = await _workspaceService.SetStrategiesAsync(id, dto.StrategicPlanIds, ct);
             if (links is null)
-                return NotFound(ApiResponse<string>.Fail($"Workspace '{id}' not found."));
+                return NotFound(ApiResponse<string>.Fail($"Workspace {id} not found."));
             return Ok(ApiResponse<List<WorkspaceStrategicPlanDto>>.Ok(links));
         }
         catch (KeyNotFoundException ex)
@@ -587,12 +596,13 @@ public class WorkspacesController : ControllerBase
     /// <summary>
     /// The calendar that applies to the workspace, with the exceptions in
     /// <paramref name="from"/>..<paramref name="to"/> (default: one year back
-    /// to three years ahead, at most 3660 days). Read by every date form of
-    /// the workspace, so it is open to any signed-in user like the other
-    /// form lookups (assignable-users, project-managers); a private workspace
-    /// the caller is not part of returns 404.
+    /// to three years ahead, at most 3660 days). For people who have the workspace
+    /// in their list and those on its Project Managers list (SW-2b); a form of an
+    /// existing record reads it through the project or the action item instead
+    /// (<c>GET /api/projects/{id}/calendar</c>, <c>GET /api/action-items/{id}/calendar</c>).
     /// </summary>
     [HttpGet("{id:guid}/calendar")]
+    [ProjectManagersListMayRead]
     [Authorize(Policy = "LocalOrAzureAD")]
     [ProducesResponseType(typeof(ApiResponse<WorkspaceCalendarDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<string>),               StatusCodes.Status400BadRequest)]
@@ -649,8 +659,12 @@ public class WorkspacesController : ControllerBase
     // Project Managers (gating list for project create/edit)
     // -------------------------------------------------------------------------
 
-    /// <summary>Returns the users eligible to be picked as Project Manager in this workspace.</summary>
+    /// <summary>
+    /// Returns the users eligible to be picked as Project Manager in this workspace. Also for people on that list
+    /// (SW-2b); an existing project's edit form reads <c>GET /api/projects/{id}/project-managers</c>.
+    /// </summary>
     [HttpGet("{id:guid}/project-managers")]
+    [ProjectManagersListMayRead]
     [Authorize(Policy = "LocalOrAzureAD")]
     [ProducesResponseType(typeof(ApiResponse<IEnumerable<WorkspaceProjectManagerDto>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetProjectManagers(Guid id)

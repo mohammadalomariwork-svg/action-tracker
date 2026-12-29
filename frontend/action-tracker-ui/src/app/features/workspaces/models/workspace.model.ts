@@ -150,6 +150,8 @@ export interface WorkspaceSummary {
   projectOnTimeDeliveryRate: number;
   standaloneCompletionRate: number;
   standaloneOnTimeDeliveryRate: number;
+  /** WO-2026-16 SW-2b: the caller may create a top-level workspace (the Admin and PMO Head roles); left out otherwise. */
+  canCreateTopLevelWorkspace?: boolean | null;
 }
 
 /**

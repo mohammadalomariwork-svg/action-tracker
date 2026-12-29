@@ -1,6 +1,6 @@
 <div class="pf-page">
 
-  <app-breadcrumb [items]="canOpenWorkspace
+  <app-breadcrumb [items]="inWorkspaceList
     ? [{ label: 'Workspaces', route: '/workspaces' }, { label: isEditMode ? 'Edit Project' : 'New Project' }]
     : [{ label: 'My Projects', route: '/projects/my' }, { label: 'Edit Project' }]" />
 
@@ -10,7 +10,7 @@
     [icon]="isEditMode ? 'bi bi-pencil-square' : 'bi bi-plus-circle'"
   >
     <button class="btn btn-link text-decoration-none p-0" (click)="onCancel()">
-      <i class="bi bi-arrow-left me-1"></i>{{ canOpenWorkspace ? 'Back to Workspace' : 'Back to Project' }}
+      <i class="bi bi-arrow-left me-1"></i>{{ inWorkspaceList ? 'Back to Workspace' : 'Back to Project' }}
     </button>
   </app-page-header>
 
@@ -94,7 +94,7 @@
               inputId="pfInternalClassification"
               formControlName="internalClassificationId"
               [workspaceId]="needsWorkspaceSelector ? form.get('selectedWorkspaceId')?.value : workspaceId"
-              [locked]="!canOpenWorkspace"
+              [locked]="!canReadWorkspaceLists"
               [current]="currentClassification" />
           </div>
 
@@ -128,7 +128,7 @@
                 formControlName="strategicObjectiveId"
                 [workspaceId]="needsWorkspaceSelector ? form.get('selectedWorkspaceId')?.value : workspaceId"
                 [current]="currentObjective"
-                [locked]="!canOpenWorkspace"
+                [locked]="!canReadWorkspaceLists"
                 [showErrors]="triedSave || isInvalid('strategicObjectiveId')" />
             </div>
           </div>
@@ -140,7 +140,7 @@
 
           <div class="mb-3">
             <label for="pfPM" class="form-label">Lead project manager <span class="text-danger">*</span></label>
-            @if (isEditMode && !canOpenWorkspace) {
+            @if (isEditMode && (!canOpenWorkspace || cannotEdit)) {
               <input id="pfPM" type="text" class="form-control" [value]="leadPmName" readonly aria-describedby="pfPMLocked" />
               <div class="pf-locked-note" id="pfPMLocked">
                 <i class="bi bi-lock" aria-hidden="true"></i> Only the workspace's admins and members can change the lead project manager.

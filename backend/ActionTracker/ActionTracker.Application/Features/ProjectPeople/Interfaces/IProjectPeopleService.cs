@@ -59,6 +59,27 @@ public interface IProjectPeopleService
     Task<List<AssignableUserDto>> GetAssignableUsersAsync(Guid projectId);
 
     /// <summary>
+    /// WO-2026-16 SW-2b: the Project Managers list of the project's workspace, for whoever may change the project's
+    /// managers: 404 hidden, 403 for a caller who does not manage it, or manages it only through a project role in a
+    /// private workspace (decision D4).
+    /// </summary>
+    Task<List<WorkspaceProjectManagerDto>> GetProjectManagerOptionsAsync(Guid projectId);
+
+    /// <summary>
+    /// WO-2026-16 SW-2b: the workspace of an action item the caller can open (404 otherwise), for its calendar. An
+    /// item reached only through a project role needs <paramref name="canViewProjects"/> (<c>Projects.View</c>, 403),
+    /// as the project's own calendar route does.
+    /// </summary>
+    Task<Guid> GetItemWorkspaceAsync(Guid actionItemId, bool canViewProjects);
+
+    /// <summary>
+    /// WO-2026-16 SW-2b: the assignee picker of an action item, for whoever may work on it (404 / 403): a project item
+    /// = <see cref="GetAssignableUsersAsync"/> of its project, a standalone one = the workspace's assignable users.
+    /// Without <paramref name="canViewProjects"/> the project's own people are left out (403 where they are all there is).
+    /// </summary>
+    Task<List<AssignableUserDto>> GetAssignableUsersForItemAsync(Guid actionItemId, bool canViewProjects);
+
+    /// <summary>
     /// The server-side assignee pool: the workspace's assignable users, plus the
     /// project's team members when <paramref name="projectId"/> is given.
     /// </summary>

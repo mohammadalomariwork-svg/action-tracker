@@ -77,6 +77,15 @@ public class WorkspaceCalendarIntegrationTests
         return JsonSerializer.Deserialize<ApiResponse<T>>(json, JsonOptions)!;
     }
 
+    private async Task AddTeamMemberToAsync(Guid workspaceId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var user = await db.Users.SingleAsync(u => u.Email == TeamMemberEmail);
+        db.WorkspaceMembers.Add(new WorkspaceMember { WorkspaceId = workspaceId, UserId = user.Id, UserName = "m", AddedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+    }
+
     /// <summary>Adds a workspace directly (system context, no query filters in the way).</summary>
     private async Task<Guid> AddWorkspaceAsync(Guid? calendarId = null, bool isPrivate = false)
     {
@@ -139,10 +148,12 @@ public class WorkspaceCalendarIntegrationTests
     // ── GET /api/workspaces/{id}/calendar ─────────────────────────────────────
 
     [Fact]
-    public async Task GetCalendar_AsTeamMember_Returns200_WithTheInheritedDefault()
+    public async Task GetCalendar_AsAMemberOfTheWorkspace_Returns200_WithTheInheritedDefault()
     {
         var workspaceId = await AddWorkspaceAsync();
         await SignInAsTeamMemberAsync();
+        (await _client.GetAsync($"/api/workspaces/{workspaceId}/calendar")).StatusCode.Should().Be(HttpStatusCode.NotFound, "SW-2b: not in their list");
+        await AddTeamMemberToAsync(workspaceId);
 
         var response = await _client.GetAsync($"/api/workspaces/{workspaceId}/calendar");
 
@@ -179,6 +190,7 @@ public class WorkspaceCalendarIntegrationTests
         (await _client.GetAsync($"/api/workspaces/{workspaceId}/calendar")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         await SignInAsTeamMemberAsync();
+        await AddTeamMemberToAsync(workspaceId);
         (await _client.GetAsync($"/api/workspaces/{workspaceId}/calendar?from=2026-12-31&to=2026-12-01"))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }

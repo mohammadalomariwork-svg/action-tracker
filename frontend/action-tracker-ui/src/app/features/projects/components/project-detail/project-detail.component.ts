@@ -7,7 +7,6 @@ import * as XLSX from 'xlsx';
 
 import { ProjectService } from '../../services/project.service';
 import { ActionItemService } from '../../../../core/services/action-item.service';
-import { WorkspaceService } from '../../../workspaces/services/workspace.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ProjectWorkflowService } from '../../../../services/project-workflow.service';
 import { ProjectRiskService } from '../../../../services/project-risk.service';
@@ -18,9 +17,7 @@ import {
   ProjectType, ProjectStatus, ProjectPriority,
 } from '../../models/project.models';
 import { ProjectApprovalRequest } from '../../models/project-approval.models';
-import {
-  ActionStatus, AssignableUser,
-} from '../../../../core/models/action-item.model';
+import { ActionStatus } from '../../../../core/models/action-item.model';
 import { BreadcrumbComponent } from '../../../../shared/components/breadcrumb/breadcrumb.component';
 import { CommentsSectionComponent } from '../../../../shared/components/comments-section/comments-section.component';
 import { DocumentsSectionComponent } from '../../../../shared/components/documents-section/documents-section.component';
@@ -35,6 +32,7 @@ import {
   PROJECT_ACTUAL_END_HINT, PROJECT_ACTUAL_END_LOCKED_HINT, projectActualEndPatch, projectActualEndProblem, toDay,
 } from '../../../../shared/utils/project-actual-dates.util';
 import { todayInTimeZone } from '../../../../shared/utils/actual-dates.util';
+import { canReadWorkspaceFormLists, isInWorkspaceList } from '../../../../shared/utils/workspace-list-access.util';
 import { injectWorkspaceCalendar } from '../../../../services/workspace-calendar.service';
 import {
   CurrentProjectClassification, ProjectClassificationSelectComponent,
@@ -118,7 +116,6 @@ import {
 export class ProjectDetailComponent implements OnInit {
   private readonly projectService     = inject(ProjectService);
   private readonly actionService      = inject(ActionItemService);
-  private readonly workspaceSvc       = inject(WorkspaceService);
   private readonly workflowService    = inject(ProjectWorkflowService);
   private readonly authService        = inject(AuthService);
   private readonly route              = inject(ActivatedRoute);
@@ -135,7 +132,7 @@ export class ProjectDetailComponent implements OnInit {
 
   // Working calendar of the project's workspace (WO-2026-11 C-3)
   private readonly calendarWorkspaceId = signal<string | null>(null);
-  /** Set when the caller sees the workspace only through a project role (D6). */
+  /** An existing project's calendar always comes through the project (WO-2026-16 SW-2b). */
   private readonly calendarViaProject = signal<string | null>(null);
   readonly calendar = injectWorkspaceCalendar(() => this.calendarWorkspaceId(), () => this.calendarViaProject());
   stats: ProjectStats | null = null;
@@ -198,7 +195,6 @@ export class ProjectDetailComponent implements OnInit {
   showEditForm    = false;
   saving          = false;
   saveEditError: string | null = null;
-  allUsers: AssignableUser[] = [];
   editForm: EditFormData = this.emptyEditForm();
 
   // ── People block of the edit drawer (WO-2026-11 P-2) ──
@@ -279,13 +275,8 @@ export class ProjectDetailComponent implements OnInit {
             this.leaveMeetingsIfNotOffered();
           }
           this.calendarWorkspaceId.set(this.project?.workspaceId ?? null);
-          this.calendarViaProject.set(this.project && !this.project.canOpenWorkspace ? this.project.id : null);
+          this.calendarViaProject.set(this.project?.id ?? null);
           this.isLoading = false;
-          // The workspace's lists answer 404 to callers who reach the project only
-          // through a project role (WO-2026-11 P-2), so they are not asked for.
-          if (this.project?.workspaceId && this.project.canOpenWorkspace && this.project.canManage) {
-            this.loadUsers(this.project.workspaceId);
-          }
         },
         error: (err) => {
           this.errorMessage = showErrorHere(err) ?? 'Failed to load project details.';
@@ -358,15 +349,6 @@ export class ProjectDetailComponent implements OnInit {
     if (this.meetingImportEnabled() === false && this.meetingCount() === 0) this.view.set(DEFAULT_PROJECT_VIEW);
   }
 
-  private loadUsers(workspaceId: string): void {
-    this.workspaceSvc.getAssignableUsers(workspaceId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (res) => { this.allUsers = res.data ?? []; },
-        error: () => { this.allUsers = []; },
-      });
-  }
-
   // ── Approval workflow methods ──────────────────────────
   loadApprovalRequests(): void {
     this.workflowService.getApprovalRequestsForProject(this.projectId)
@@ -410,10 +392,20 @@ export class ProjectDetailComponent implements OnInit {
     return this.project?.canOpenWorkspace !== false;
   }
 
+  /** WO-2026-16 SW-2b: the workspace is in the caller's list — only then is it a link. */
+  get inWorkspaceList(): boolean {
+    return isInWorkspaceList(this.project);
+  }
+
+  /** SW-2b: the drawer may offer the workspace's classifications and objectives (else they keep the project's values). */
+  get canReadWorkspaceLists(): boolean {
+    return canReadWorkspaceFormLists(this.project, this.workspacePmOptions, this.currentUserId);
+  }
+
   get breadcrumbItems(): { label: string; route?: string }[] {
     const prj = this.project;
     const items: { label: string; route?: string }[] = [];
-    if (this.canOpenWorkspace) {
+    if (this.inWorkspaceList) {
       items.push({ label: 'Workspaces', route: '/workspaces' });
       items.push({ label: prj?.workspaceTitle ?? '…', route: '/workspaces/' + (prj?.workspaceId ?? '') });
     } else {
@@ -648,7 +640,7 @@ export class ProjectDetailComponent implements OnInit {
       },
     });
     if (prj.canOpenWorkspace && this.workspacePmOptions === null) {
-      this.workspaceSvc.getProjectManagers(prj.workspaceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      this.peopleSvc.projectManagers(prj.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: res => { this.workspacePmOptions = userListOptions(res.data); this.refreshLeadPmChoices(); },
         error: err => { showErrorHere(err); this.workspacePmOptions = []; this.refreshLeadPmChoices(); },
       });

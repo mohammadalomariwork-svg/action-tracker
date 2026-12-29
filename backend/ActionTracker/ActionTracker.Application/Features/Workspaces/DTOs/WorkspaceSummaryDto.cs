@@ -16,4 +16,11 @@ public class WorkspaceSummaryDto
     public decimal ProjectOnTimeDeliveryRate { get; set; }
     public decimal StandaloneCompletionRate { get; set; }
     public decimal StandaloneOnTimeDeliveryRate { get; set; }
+
+    /// <summary>
+    /// WO-2026-16 SW-2b: true when the caller's role creates top-level workspaces (Admin, PMO Head); left out
+    /// otherwise. The <c>Workspaces.Create</c> permission is still needed. Filled by <c>GET /api/workspaces/summary</c>
+    /// only — the portfolio widget uses the same figures and carries no flag.
+    /// </summary>
+    public bool? CanCreateTopLevelWorkspace { get; set; }
 }

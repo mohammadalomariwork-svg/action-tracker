@@ -418,7 +418,7 @@ public class ProjectPeopleAccessIntegrationTests
         (await MessageAsync(msPut)).Should().Be(ProjectAccessDeniedException.ManagersOnly);
         (await StatusAsync(HttpMethod.Get, $"/api/action-items/{pub.ItemOtherId}", outsider)).Should().Be(HttpStatusCode.OK);
         (await (await SendAsync(HttpMethod.Get, "/api/projects?pageSize=500", outsider)).Content.ReadAsStringAsync()).Should().NotContain(pub.ProjectId.ToString());
-        (await StatusAsync(HttpMethod.Get, $"/api/workspaces/{pub.WorkspaceId}/assignable-users", outsider)).Should().Be(HttpStatusCode.OK);
+        (await StatusAsync(HttpMethod.Get, $"/api/workspaces/{pub.WorkspaceId}/assignable-users", outsider)).Should().Be(HttpStatusCode.NotFound);   // SW-2b: not in their list
     }
 
     // ── Gaps closed with P-2 (decision D12) ─────────────────────────────────

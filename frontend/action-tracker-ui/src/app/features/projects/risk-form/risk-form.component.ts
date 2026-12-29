@@ -14,7 +14,6 @@ import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormControl, FormGroup, Validators } from '@angular/forms';
 
 import { ProjectRiskService } from '../../../services/project-risk.service';
-import { WorkspaceService } from '../../workspaces/services/workspace.service';
 import { ProjectPeopleService } from '../../../services/project-people.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ProjectRisk, RiskKind, RISK_CATEGORIES, RISK_KINDS, RISK_STATUSES } from '../../../models/project-risk.model';
@@ -57,21 +56,13 @@ interface RiskForm {
 })
 export class RiskFormComponent implements OnInit {
   @Input({ required: true }) projectId!: string;
-  @Input({ required: true }) workspaceId!: string;
   @Input() risk: ProjectRisk | null = null;
-  /**
-   * WO-2026-11 P-2: the caller sees the workspace only through a project role —
-   * owners come from the project's people (`GET /projects/:id/assignable-users`)
-   * instead of the workspace's list, which answers 404 to them.
-   */
-  @Input() viaProjectRole = false;
 
   saved = output<ProjectRisk>();
   cancelled = output<void>();
 
   private readonly fb           = inject(FormBuilder);
   private readonly riskService  = inject(ProjectRiskService);
-  private readonly workspaceSvc = inject(WorkspaceService);
   private readonly peopleSvc    = inject(ProjectPeopleService);
   private readonly toast        = inject(ToastService);
   private readonly injector     = inject(Injector);
@@ -133,12 +124,10 @@ export class RiskFormComponent implements OnInit {
       this.form.controls.dueDate.updateValueAndValidity({ emitEvent: false });
     }
 
-    if (this.viaProjectRole && this.projectId) {
+    // Owners through the project (WO-2026-16 SW-2b): the workspace's pool and the project's team, or only the
+    // project's people for a caller who reaches it through a project role.
+    if (this.projectId) {
       this.peopleSvc.assignableUsers(this.projectId).subscribe({
-        next: res => { if (res.success) this.users.set(res.data); },
-      });
-    } else if (this.workspaceId) {
-      this.workspaceSvc.getAssignableUsers(this.workspaceId).subscribe({
         next: res => { if (res.success) this.users.set(res.data); },
       });
     }

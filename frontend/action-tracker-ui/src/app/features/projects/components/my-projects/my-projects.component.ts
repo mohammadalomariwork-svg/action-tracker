@@ -15,6 +15,7 @@ import { ActionItemService } from '../../../../core/services/action-item.service
 import { WorkspaceService } from '../../../workspaces/services/workspace.service';
 import { WorkspaceList } from '../../../workspaces/models/workspace.model';
 import { ToastService } from '../../../../core/services/toast.service';
+import { canReadWorkspaceFormLists } from '../../../../shared/utils/workspace-list-access.util';
 import { injectWorkspaceCalendar } from '../../../../services/workspace-calendar.service';
 import { WorkingDayHintComponent } from '../../../../shared/components/working-day-hint/working-day-hint.component';
 import { WorkingDaysComponent } from '../../../../shared/components/working-days/working-days.component';
@@ -191,6 +192,12 @@ export class MyProjectsComponent implements OnInit {
   editTriedSave = false;
   /** False when the caller reaches the edited project only through a project role (D4). */
   editCanOpenWorkspace = true;
+  private editInWorkspaceList: boolean | null = null;
+  /** SW-2b: the drawer may offer the workspace's classifications and objectives (else they keep the project's values). */
+  get editCanReadWorkspaceLists(): boolean {
+    return canReadWorkspaceFormLists(
+      { inWorkspaceList: this.editInWorkspaceList, canOpenWorkspace: this.editCanOpenWorkspace }, this.editPmOptions, this.currentUser()?.userId);
+  }
   editLeadPmName = '';
   /** WO-2026-15 ST-2: the edited project's objective, for the shared objective field. */
   editCurrentObjective: CurrentStrategicObjective | null = null;
@@ -204,7 +211,7 @@ export class MyProjectsComponent implements OnInit {
   // ── Working calendars (WO-2026-11 C-3) ────────────────
   private readonly createWorkspaceId = signal('');
   readonly editWorkspaceId           = signal('');
-  /** Set when the edited project's workspace can only be reached through the project (D6). */
+  /** The edited project: its calendar comes through it (WO-2026-16 SW-2b). */
   private readonly editViaProject     = signal<string | null>(null);
   /** Calendar of the workspace picked in the create drawer. */
   readonly createCalendar = injectWorkspaceCalendar(() => this.createWorkspaceId());
@@ -664,7 +671,8 @@ export class MyProjectsComponent implements OnInit {
           this.editHasBaseline = !!p.hasBaseline;
           this.editScheduleReason = '';
           this.editCanOpenWorkspace = p.canOpenWorkspace !== false;
-          this.editViaProject.set(this.editCanOpenWorkspace ? null : p.id);
+          this.editInWorkspaceList = p.inWorkspaceList ?? null;
+          this.editViaProject.set(p.id);
           this.editLeadPmName = p.projectManagerName;
           this.loadEditPeople(p);
           this.editOriginalClassificationId = p.internalClassificationId ?? null;
@@ -721,7 +729,7 @@ export class MyProjectsComponent implements OnInit {
           else this.editForm.get('projectManagerUserId')!.disable();
 
           if (this.editCanOpenWorkspace) {
-            this.workspaceSvc.getProjectManagers(p.workspaceId).subscribe({
+            this.peopleSvc.projectManagers(p.id).subscribe({
               next: res => {
                 this.editPmOptions = userListOptions(res.data);
                 this.editLeadPmChoices = leadPmOptions(this.editPmOptions, this.editLeadPmUserId, this.editLeadPmName);

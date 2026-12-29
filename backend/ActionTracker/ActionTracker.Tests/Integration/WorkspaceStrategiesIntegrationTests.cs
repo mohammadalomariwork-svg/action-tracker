@@ -387,7 +387,13 @@ public class WorkspaceStrategiesIntegrationTests
         (await StoredLinksAsync(ws)).Should().BeEquivalentTo(new[] { one.Id, two.Id });
         (await OldColumnAsync(ws)).Should().BeNull("the workspace PUT writes no plan, not even to the old column");
 
-        // POST /api/workspaces: a sent plan is the first link, under the rules of a new link.
+        // POST /api/workspaces: a sent plan is the first link, under the rules of a new link. (Top-level: a PMO Head — SW-2b.)
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var u = await users.FindByIdAsync(admin.UserId);
+            (await users.AddToRoleAsync(u!, AppRoles.PmoHead)).Succeeded.Should().BeTrue();
+        }
         object Body(Guid? planId) => new
         {
             title = "ST-1 new " + Guid.NewGuid().ToString("N")[..6], organizationUnit = "Integration", strategicPlanId = planId,

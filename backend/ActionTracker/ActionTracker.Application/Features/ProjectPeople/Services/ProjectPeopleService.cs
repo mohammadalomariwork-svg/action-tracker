@@ -337,6 +337,45 @@ public class ProjectPeopleService : IProjectPeopleService
         return result.Values.OrderBy(u => u.UserName, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
+    public async Task<List<WorkspaceProjectManagerDto>> GetProjectManagerOptionsAsync(Guid projectId)
+    {
+        var access = await _access.EnsureCanManageAsync(projectId);
+        if (!access.WorkspaceLevel)
+            throw new ProjectAccessDeniedException(ProjectAccessDeniedException.ProjectManagersListHidden);
+        return (await _workspaces.GetProjectManagersAsync(access.WorkspaceId)).ToList();
+    }
+
+    public async Task<Guid> GetItemWorkspaceAsync(Guid actionItemId, bool canViewProjects)
+    {
+        var item = await FindItemAsync(actionItemId);
+        if (!canViewProjects && !await _access.IsWorkspaceLevelAsync(item.WorkspaceId))
+            throw new ProjectAccessDeniedException(ProjectAccessDeniedException.ProjectsViewNeeded);
+        return item.WorkspaceId;
+    }
+
+    public async Task<List<AssignableUserDto>> GetAssignableUsersForItemAsync(Guid actionItemId, bool canViewProjects)
+    {
+        await _access.EnsureCanWorkOnItemAsync(actionItemId);
+        var item = await FindItemAsync(actionItemId);
+        if (item.ProjectId is { } projectId && canViewProjects)
+            return await GetAssignableUsersAsync(projectId);
+        if (!await _access.IsWorkspaceLevelAsync(item.WorkspaceId))
+            throw new ProjectAccessDeniedException(ProjectAccessDeniedException.ProjectsViewNeeded);
+        return (await _workspaces.GetAssignableUsersAsync(item.WorkspaceId))
+            .OrderBy(u => u.UserName, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>Through the query filters: an item the caller cannot open is not found, like an unknown id.</summary>
+    private async Task<(Guid WorkspaceId, Guid? ProjectId)> FindItemAsync(Guid actionItemId)
+    {
+        var item = await _db.ActionItems.AsNoTracking()
+            .Where(a => a.Id == actionItemId)
+            .Select(a => new { a.WorkspaceId, a.ProjectId })
+            .FirstOrDefaultAsync()
+            ?? throw new KeyNotFoundException($"ActionItem {actionItemId} not found.");
+        return (item.WorkspaceId, item.ProjectId);
+    }
+
     public async Task<HashSet<string>> GetAssigneePoolAsync(Guid workspaceId, Guid? projectId)
     {
         var pool = (await _workspaces.GetAssignableUsersAsync(workspaceId))

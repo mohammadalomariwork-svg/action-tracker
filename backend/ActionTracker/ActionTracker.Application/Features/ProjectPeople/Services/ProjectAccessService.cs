@@ -21,6 +21,9 @@ public class ProjectAccessService : IProjectAccessService
     /// <summary>System roles that may create in every workspace they see (P-2b, B2).</summary>
     private static readonly string[] CreateRoles = { AppRoles.Admin, AppRoles.PmoHead, AppRoles.PmoAnalyst };
 
+    /// <summary>System roles that create a workspace without a parent (WO-2026-16 SW-2b).</summary>
+    private static readonly string[] TopLevelWorkspaceRoles = { AppRoles.Admin, AppRoles.PmoHead };
+
     private readonly IAppDbContext _db;
 
     /// <summary>
@@ -549,6 +552,33 @@ public class ProjectAccessService : IProjectAccessService
         return nodes.Values.ToDictionary(n => n.Id, n => new WorkspaceParentRights(
             CanAddSubWorkspace: WorkspaceHierarchyRules.ParentRefusal(n, units) is null,
             CanChangeParent: mayMove && (n.ParentWorkspaceId is not null || WorkspaceHierarchyRules.PlacingRefusal(n, units) is null)));
+    }
+
+    // ── The workspace list and top-level workspaces (WO-2026-16 SW-2b) ────────
+
+    /// <inheritdoc />
+    public void EnsureCanCreateTopLevelWorkspace()
+    {
+        if (!CanCreateTopLevelWorkspace())
+            throw new ProjectAccessDeniedException(ProjectAccessDeniedException.TopLevelWorkspaceRolesOnly);
+    }
+
+    /// <inheritdoc />
+    public bool CanCreateTopLevelWorkspace()
+        => _db.CurrentUserId == null || HasRole(TopLevelWorkspaceRoles);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlySet<Guid>> GetListedWorkspaceIdsAsync(IReadOnlyCollection<Guid> workspaceIds)
+    {
+        var ids = workspaceIds.Distinct().ToList();
+        if (ids.Count == 0) return new HashSet<Guid>();
+        var userId = _db.CurrentUserId;
+        if (userId == null) return ids.ToHashSet();
+
+        var level = await WorkspaceLevelSetAsync(userId, ids);
+        if (WorkspaceListAccess.SeesEvery(_db.CurrentUserRoles)) return level;
+        level.IntersectWith(await WorkspaceListAccess.LinkedAsync(_db, userId));
+        return level;
     }
 
     // ── Rules ────────────────────────────────────────────────────────────────

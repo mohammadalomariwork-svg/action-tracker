@@ -117,7 +117,7 @@
     "Url": "/api/Workspaces/by-admin/5a100000-0000-4000-8000-000000000103",
     "Body": null,
     "Status": 200,
-    "Answer": "{\"success\":true,\"data\":[{\"id\":\"5a100000-0000-4000-8000-000000000001\",\"title\":\"Public\",\"organizationUnit\":\"Digital Services\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":2,\"milestoneCount\":1,\"actionItemCount\":1,\"openActionItemCount\":1,\"canManageSettings\":false,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]}]}"
+    "Answer": "{\"success\":true,\"data\":[]}"
   },
   {
     "Who": "admin",
@@ -157,7 +157,7 @@
     "Url": "/api/Workspaces/by-admin/5a100000-0000-4000-8000-000000000103",
     "Body": null,
     "Status": 200,
-    "Answer": "{\"success\":true,\"data\":[{\"id\":\"5a100000-0000-4000-8000-000000000001\",\"title\":\"Public\",\"organizationUnit\":\"Digital Services\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":2,\"milestoneCount\":1,\"actionItemCount\":1,\"openActionItemCount\":1,\"canManageSettings\":false,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]}]}"
+    "Answer": "{\"success\":true,\"data\":[]}"
   },
   {
     "Who": "admin",
@@ -356,8 +356,8 @@
     "Method": "GET",
     "Url": "/api/Workspaces/5a100000-0000-4000-8000-000000000001",
     "Body": null,
-    "Status": 200,
-    "Answer": "{\"success\":true,\"data\":{\"id\":\"5a100000-0000-4000-8000-000000000001\",\"title\":\"Public\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"strategicPlans\":[],\"admins\":[{\"userId\":\"5a100000-0000-4000-8000-000000000103\",\"userName\":\"wsAdmin\",\"email\":\"sw1.wsAdmin@integration.test\",\"orgUnitName\":\"\"}],\"members\":[{\"userId\":\"5a100000-0000-4000-8000-000000000104\",\"userName\":\"member\",\"email\":\"sw1.member@integration.test\",\"orgUnitName\":\"\",\"addedAt\":\"<near now>\"}],\"projectManagers\":[{\"userId\":\"5a100000-0000-4000-8000-000000000104\",\"userName\":\"member\",\"email\":\"sw1.member@integration.test\",\"orgUnitName\":\"\",\"addedAt\":\"<near now>\"}],\"strategicProjectApprovers\":[{\"userId\":\"5a100000-0000-4000-8000-000000000103\",\"userName\":\"wsAdmin\",\"email\":\"sw1.wsAdmin@integration.test\",\"orgUnitName\":\"\",\"order\":1,\"addedAt\":\"<near now>\"}],\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"canManageSettings\":false,\"canCreateProjects\":false,\"canCreateActionItems\":false}}"
+    "Status": 404,
+    "Answer": "{\"success\":false,\"message\":\"Workspace 5a100000-0000-4000-8000-000000000001 not found.\"}"
   },
   {
     "Who": "admin",
@@ -436,8 +436,8 @@
     "Method": "GET",
     "Url": "/api/Workspaces/5a100000-0000-4000-8000-000000000001/assignable-users",
     "Body": null,
-    "Status": 200,
-    "Answer": "{\"success\":true,\"data\":[{\"userId\":\"5a100000-0000-4000-8000-000000000104\",\"userName\":\"member SW-1\",\"email\":\"sw1.member@integration.test\",\"sources\":[\"Member\",\"ProjectManager\"]},{\"userId\":\"5a100000-0000-4000-8000-000000000103\",\"userName\":\"wsAdmin SW-1\",\"email\":\"sw1.wsAdmin@integration.test\",\"sources\":[\"Admin\"]}]}"
+    "Status": 404,
+    "Answer": "{\"success\":false,\"message\":\"Workspace 5a100000-0000-4000-8000-000000000001 not found.\"}"
   },
   {
     "Who": "admin",
@@ -516,8 +516,8 @@
     "Method": "GET",
     "Url": "/api/Workspaces/5a100000-0000-4000-8000-000000000001/calendar?from=2030-06-01&to=2030-06-30",
     "Body": null,
-    "Status": 200,
-    "Answer": "{\"success\":true,\"data\":{\"workspaceId\":\"5a100000-0000-4000-8000-000000000001\",\"calendarId\":\"<id 1>\",\"calendarName\":\"KU Standard\",\"timeZoneId\":\"Asia/Dubai\",\"isDefault\":true,\"isInherited\":true,\"from\":\"2030-06-01\",\"to\":\"2030-06-30\",\"days\":[{\"dayOfWeek\":\"sunday\",\"isWorkingDay\":false},{\"dayOfWeek\":\"monday\",\"isWorkingDay\":true,\"startTime\":\"08:00:00\",\"endTime\":\"17:00:00\"},{\"dayOfWeek\":\"tuesday\",\"isWorkingDay\":true,\"startTime\":\"08:00:00\",\"endTime\":\"17:00:00\"},{\"dayOfWeek\":\"wednesday\",\"isWorkingDay\":true,\"startTime\":\"08:00:00\",\"endTime\":\"17:00:00\"},{\"dayOfWeek\":\"thursday\",\"isWorkingDay\":true,\"startTime\":\"08:00:00\",\"endTime\":\"17:00:00\"},{\"dayOfWeek\":\"friday\",\"isWorkingDay\":true,\"startTime\":\"08:00:00\",\"endTime\":\"17:00:00\"},{\"dayOfWeek\":\"saturday\",\"isWorkingDay\":false}],\"exceptions\":[]}}"
+    "Status": 404,
+    "Answer": "{\"success\":false,\"message\":\"Workspace 5a100000-0000-4000-8000-000000000001 not found.\"}"
   },
   {
     "Who": "admin",
@@ -596,8 +596,8 @@
     "Method": "GET",
     "Url": "/api/Workspaces/5a100000-0000-4000-8000-000000000001/members",
     "Body": null,
-    "Status": 200,
-    "Answer": "{\"success\":true,\"data\":[{\"userId\":\"5a100000-0000-4000-8000-000000000104\",\"userName\":\"member\",\"email\":\"sw1.member@integration.test\",\"orgUnitName\":\"\",\"addedAt\":\"<near now>\"}]}"
+    "Status": 404,
+    "Answer": "{\"success\":false,\"message\":\"Workspace 5a100000-0000-4000-8000-000000000001 not found.\"}"
   },
   {
     "Who": "admin",
@@ -676,8 +676,8 @@
     "Method": "GET",
     "Url": "/api/Workspaces/5a100000-0000-4000-8000-000000000001/project-managers",
     "Body": null,
-    "Status": 200,
-    "Answer": "{\"success\":true,\"data\":[{\"userId\":\"5a100000-0000-4000-8000-000000000104\",\"userName\":\"member\",\"email\":\"sw1.member@integration.test\",\"orgUnitName\":\"\",\"addedAt\":\"<near now>\"}]}"
+    "Status": 404,
+    "Answer": "{\"success\":false,\"message\":\"Workspace 5a100000-0000-4000-8000-000000000001 not found.\"}"
   },
   {
     "Who": "admin",
@@ -756,8 +756,8 @@
     "Method": "GET",
     "Url": "/api/Workspaces/5a100000-0000-4000-8000-000000000001/stats",
     "Body": null,
-    "Status": 200,
-    "Answer": "{\"success\":true,\"data\":{\"totalProjects\":2,\"strategicProjects\":1,\"baselinedProjects\":0,\"nonBaselinedProjects\":2,\"projectCompletionRate\":0,\"projectOnTimeDeliveryRate\":0,\"totalActionItems\":1,\"standaloneActionItems\":0,\"escalatedActionItems\":0,\"standaloneCompletionRate\":0,\"standaloneOnTimeDeliveryRate\":0}}"
+    "Status": 404,
+    "Answer": "{\"success\":false,\"message\":\"Workspace 5a100000-0000-4000-8000-000000000001 not found.\"}"
   },
   {
     "Who": "admin",
@@ -836,8 +836,8 @@
     "Method": "GET",
     "Url": "/api/Workspaces/5a100000-0000-4000-8000-000000000001/strategic-project-approvers",
     "Body": null,
-    "Status": 200,
-    "Answer": "{\"success\":true,\"data\":[{\"userId\":\"5a100000-0000-4000-8000-000000000103\",\"userName\":\"wsAdmin\",\"email\":\"sw1.wsAdmin@integration.test\",\"orgUnitName\":\"\",\"order\":1,\"addedAt\":\"<near now>\"}]}"
+    "Status": 404,
+    "Answer": "{\"success\":false,\"message\":\"Workspace 5a100000-0000-4000-8000-000000000001 not found.\"}"
   },
   {
     "Who": "admin",
@@ -916,8 +916,8 @@
     "Method": "GET",
     "Url": "/api/Workspaces/5a100000-0000-4000-8000-000000000001/strategies",
     "Body": null,
-    "Status": 200,
-    "Answer": "{\"success\":true,\"data\":[]}"
+    "Status": 404,
+    "Answer": "{\"success\":false,\"message\":\"Workspace 5a100000-0000-4000-8000-000000000001 not found.\"}"
   },
   {
     "Who": "admin",
@@ -1116,8 +1116,8 @@
     "Method": "GET",
     "Url": "/api/projects/strategic-objectives-for-workspace/5a100000-0000-4000-8000-000000000001",
     "Body": null,
-    "Status": 200,
-    "Answer": "{\"success\":true,\"data\":[]}"
+    "Status": 404,
+    "Answer": "{\"success\":false,\"message\":\"Workspace 5a100000-0000-4000-8000-000000000001 not found.\"}"
   },
   {
     "Who": "admin",
@@ -5993,8 +5993,8 @@
       ],
       "isPrivate": false
     },
-    "Status": 201,
-    "Answer": "{\"success\":true,\"data\":{\"id\":\"<id 1>\",\"title\":\"New by outsider\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"strategicPlans\":[],\"admins\":[{\"userId\":\"5a100000-0000-4000-8000-000000000103\",\"userName\":\"wsAdmin\",\"email\":\"sw1.wsAdmin@integration.test\",\"orgUnitName\":\"\"}],\"members\":[],\"projectManagers\":[],\"strategicProjectApprovers\":[],\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"canManageSettings\":false,\"canCreateProjects\":false,\"canCreateActionItems\":false}}"
+    "Status": 403,
+    "Answer": "{\"title\":\"Forbidden\",\"status\":403,\"detail\":\"Only the Admin and PMO Head roles can create a top-level workspace. You can create a sub-workspace under a division you manage.\",\"message\":\"Only the Admin and PMO Head roles can create a top-level workspace. You can create a sub-workspace under a division you manage.\"}"
   },
   {
     "Who": "outsider",
@@ -6014,8 +6014,8 @@
       ],
       "isPrivate": true
     },
-    "Status": 201,
-    "Answer": "{\"success\":true,\"data\":{\"id\":\"<id 1>\",\"title\":\"New private by outsider\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"strategicPlans\":[],\"admins\":[{\"userId\":\"5a100000-0000-4000-8000-000000000103\",\"userName\":\"wsAdmin\",\"email\":\"sw1.wsAdmin@integration.test\",\"orgUnitName\":\"\"}],\"members\":[],\"projectManagers\":[],\"strategicProjectApprovers\":[],\"isActive\":true,\"isPrivate\":true,\"createdAt\":\"<near now>\",\"canManageSettings\":false,\"canCreateProjects\":false,\"canCreateActionItems\":false}}"
+    "Status": 403,
+    "Answer": "{\"title\":\"Forbidden\",\"status\":403,\"detail\":\"Only the Admin and PMO Head roles can create a top-level workspace. You can create a sub-workspace under a division you manage.\",\"message\":\"Only the Admin and PMO Head roles can create a top-level workspace. You can create a sub-workspace under a division you manage.\"}"
   },
   {
     "Who": "outsider",
@@ -6153,7 +6153,7 @@
       ]
     },
     "Status": 404,
-    "Answer": "{\"success\":false,\"message\":\"Workspace '5a100000-0000-4000-8000-000000000099' not found.\"}"
+    "Answer": "{\"success\":false,\"message\":\"Workspace 5a100000-0000-4000-8000-000000000099 not found.\"}"
   },
   {
     "Who": "outsider",
@@ -6161,7 +6161,7 @@
     "Url": "/api/Workspaces/5a100000-0000-4000-8000-000000000099",
     "Body": null,
     "Status": 404,
-    "Answer": "{\"success\":false,\"message\":\"Workspace '5a100000-0000-4000-8000-000000000099' not found.\"}"
+    "Answer": "{\"success\":false,\"message\":\"Workspace 5a100000-0000-4000-8000-000000000099 not found.\"}"
   },
   {
     "Who": "outsider",
@@ -6449,8 +6449,8 @@
       ],
       "isPrivate": false
     },
-    "Status": 201,
-    "Answer": "{\"success\":true,\"data\":{\"id\":\"<id 1>\",\"title\":\"New by wsAdmin\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"strategicPlans\":[],\"admins\":[{\"userId\":\"5a100000-0000-4000-8000-000000000103\",\"userName\":\"wsAdmin\",\"email\":\"sw1.wsAdmin@integration.test\",\"orgUnitName\":\"\"}],\"members\":[],\"projectManagers\":[],\"strategicProjectApprovers\":[],\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"canManageSettings\":false,\"canCreateProjects\":false,\"canCreateActionItems\":false}}"
+    "Status": 403,
+    "Answer": "{\"title\":\"Forbidden\",\"status\":403,\"detail\":\"Only the Admin and PMO Head roles can create a top-level workspace. You can create a sub-workspace under a division you manage.\",\"message\":\"Only the Admin and PMO Head roles can create a top-level workspace. You can create a sub-workspace under a division you manage.\"}"
   },
   {
     "Who": "wsAdmin",
@@ -6470,8 +6470,8 @@
       ],
       "isPrivate": true
     },
-    "Status": 201,
-    "Answer": "{\"success\":true,\"data\":{\"id\":\"<id 1>\",\"title\":\"New private by wsAdmin\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"strategicPlans\":[],\"admins\":[{\"userId\":\"5a100000-0000-4000-8000-000000000103\",\"userName\":\"wsAdmin\",\"email\":\"sw1.wsAdmin@integration.test\",\"orgUnitName\":\"\"}],\"members\":[],\"projectManagers\":[],\"strategicProjectApprovers\":[],\"isActive\":true,\"isPrivate\":true,\"createdAt\":\"<near now>\",\"canManageSettings\":false,\"canCreateProjects\":false,\"canCreateActionItems\":false}}"
+    "Status": 403,
+    "Answer": "{\"title\":\"Forbidden\",\"status\":403,\"detail\":\"Only the Admin and PMO Head roles can create a top-level workspace. You can create a sub-workspace under a division you manage.\",\"message\":\"Only the Admin and PMO Head roles can create a top-level workspace. You can create a sub-workspace under a division you manage.\"}"
   },
   {
     "Who": "wsAdmin",
@@ -6609,7 +6609,7 @@
       ]
     },
     "Status": 404,
-    "Answer": "{\"success\":false,\"message\":\"Workspace '5a100000-0000-4000-8000-000000000099' not found.\"}"
+    "Answer": "{\"success\":false,\"message\":\"Workspace 5a100000-0000-4000-8000-000000000099 not found.\"}"
   },
   {
     "Who": "wsAdmin",
@@ -6617,7 +6617,7 @@
     "Url": "/api/Workspaces/5a100000-0000-4000-8000-000000000099",
     "Body": null,
     "Status": 404,
-    "Answer": "{\"success\":false,\"message\":\"Workspace '5a100000-0000-4000-8000-000000000099' not found.\"}"
+    "Answer": "{\"success\":false,\"message\":\"Workspace 5a100000-0000-4000-8000-000000000099 not found.\"}"
   },
   {
     "Who": "wsAdmin",
@@ -6837,7 +6837,7 @@
       ]
     },
     "Status": 404,
-    "Answer": "{\"success\":false,\"message\":\"Workspace '5a100000-0000-4000-8000-000000000099' not found.\"}"
+    "Answer": "{\"success\":false,\"message\":\"Workspace 5a100000-0000-4000-8000-000000000099 not found.\"}"
   },
   {
     "Who": "pmoHead",
@@ -6845,7 +6845,7 @@
     "Url": "/api/Workspaces/5a100000-0000-4000-8000-000000000099",
     "Body": null,
     "Status": 404,
-    "Answer": "{\"success\":false,\"message\":\"Workspace '5a100000-0000-4000-8000-000000000099' not found.\"}"
+    "Answer": "{\"success\":false,\"message\":\"Workspace 5a100000-0000-4000-8000-000000000099 not found.\"}"
   },
   {
     "Who": "pmoHead",
@@ -7065,7 +7065,7 @@
       ]
     },
     "Status": 404,
-    "Answer": "{\"success\":false,\"message\":\"Workspace '5a100000-0000-4000-8000-000000000099' not found.\"}"
+    "Answer": "{\"success\":false,\"message\":\"Workspace 5a100000-0000-4000-8000-000000000099 not found.\"}"
   },
   {
     "Who": "admin",
@@ -7073,7 +7073,7 @@
     "Url": "/api/Workspaces/5a100000-0000-4000-8000-000000000099",
     "Body": null,
     "Status": 404,
-    "Answer": "{\"success\":false,\"message\":\"Workspace '5a100000-0000-4000-8000-000000000099' not found.\"}"
+    "Answer": "{\"success\":false,\"message\":\"Workspace 5a100000-0000-4000-8000-000000000099 not found.\"}"
   },
   {
     "Who": "admin",
@@ -7713,7 +7713,7 @@
     "Url": "/api/Workspaces",
     "Body": null,
     "Status": 200,
-    "Answer": "{\"success\":true,\"data\":[{\"id\":\"<id 1>\",\"title\":\"New by admin\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"<id 2>\",\"title\":\"New by pmoHead\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"<id 3>\",\"title\":\"New by wsAdmin\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"<id 4>\",\"title\":\"New by outsider\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"5a100000-0000-4000-8000-000000000003\",\"title\":\"Closed\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":false,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]}]}"
+    "Answer": "{\"success\":true,\"data\":[{\"id\":\"<id 1>\",\"title\":\"New by admin\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"<id 2>\",\"title\":\"New by pmoHead\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"5a100000-0000-4000-8000-000000000003\",\"title\":\"Closed\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":false,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]}]}"
   },
   {
     "Who": "pmoHead",
@@ -7721,7 +7721,7 @@
     "Url": "/api/Workspaces",
     "Body": null,
     "Status": 200,
-    "Answer": "{\"success\":true,\"data\":[{\"id\":\"<id 1>\",\"title\":\"New by admin\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":false,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"<id 2>\",\"title\":\"New by pmoHead\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":false,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"<id 3>\",\"title\":\"New by wsAdmin\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":false,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"<id 4>\",\"title\":\"New by outsider\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":false,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"5a100000-0000-4000-8000-000000000003\",\"title\":\"Closed\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":false,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":false,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]}]}"
+    "Answer": "{\"success\":true,\"data\":[{\"id\":\"<id 1>\",\"title\":\"New by admin\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":false,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"<id 2>\",\"title\":\"New by pmoHead\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":false,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"5a100000-0000-4000-8000-000000000003\",\"title\":\"Closed\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":false,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":false,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]}]}"
   },
   {
     "Who": "wsAdmin",
@@ -7729,7 +7729,7 @@
     "Url": "/api/Workspaces",
     "Body": null,
     "Status": 200,
-    "Answer": "{\"success\":true,\"data\":[{\"id\":\"<id 1>\",\"title\":\"New private by admin\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":true,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"<id 2>\",\"title\":\"New by admin\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"<id 3>\",\"title\":\"New private by pmoHead\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":true,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"<id 4>\",\"title\":\"New by pmoHead\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"<id 5>\",\"title\":\"New private by wsAdmin\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":true,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"<id 6>\",\"title\":\"New by wsAdmin\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"<id 7>\",\"title\":\"New private by outsider\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":true,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"<id 8>\",\"title\":\"New by outsider\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"5a100000-0000-4000-8000-000000000003\",\"title\":\"Closed\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":false,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"5a100000-0000-4000-8000-000000000002\",\"title\":\"Private\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":true,\"createdAt\":\"<near now>\",\"projectCount\":1,\"milestoneCount\":0,\"actionItemCount\":1,\"openActionItemCount\":1,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"5a100000-0000-4000-8000-000000000001\",\"title\":\"Public private\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":true,\"createdAt\":\"<near now>\",\"projectCount\":3,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]}]}"
+    "Answer": "{\"success\":true,\"data\":[{\"id\":\"<id 1>\",\"title\":\"New private by admin\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":true,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"<id 2>\",\"title\":\"New by admin\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"<id 3>\",\"title\":\"New private by pmoHead\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":true,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"<id 4>\",\"title\":\"New by pmoHead\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"5a100000-0000-4000-8000-000000000003\",\"title\":\"Closed\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":false,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"projectCount\":0,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"5a100000-0000-4000-8000-000000000002\",\"title\":\"Private\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":true,\"createdAt\":\"<near now>\",\"projectCount\":1,\"milestoneCount\":0,\"actionItemCount\":1,\"openActionItemCount\":1,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]},{\"id\":\"5a100000-0000-4000-8000-000000000001\",\"title\":\"Public private\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"adminUserNames\":\"wsAdmin\",\"isActive\":true,\"isPrivate\":true,\"createdAt\":\"<near now>\",\"projectCount\":3,\"milestoneCount\":0,\"actionItemCount\":0,\"openActionItemCount\":0,\"canManageSettings\":true,\"admins\":[{\"name\":\"wsAdmin\",\"department\":\"\"}]}]}"
   },
   {
     "Who": "member",
@@ -7753,7 +7753,7 @@
     "Url": "/api/Workspaces/summary",
     "Body": null,
     "Status": 200,
-    "Answer": "{\"success\":true,\"data\":{\"totalWorkspaces\":5,\"activeWorkspaces\":4,\"strategicProjects\":0,\"operationalProjects\":0,\"standaloneActionItems\":0,\"projectActionItems\":0,\"strategicActionItems\":0,\"projectCompletionRate\":0,\"projectOnTimeDeliveryRate\":0,\"standaloneCompletionRate\":0,\"standaloneOnTimeDeliveryRate\":0}}"
+    "Answer": "{\"success\":true,\"data\":{\"totalWorkspaces\":3,\"activeWorkspaces\":2,\"strategicProjects\":0,\"operationalProjects\":0,\"standaloneActionItems\":0,\"projectActionItems\":0,\"strategicActionItems\":0,\"projectCompletionRate\":0,\"projectOnTimeDeliveryRate\":0,\"standaloneCompletionRate\":0,\"standaloneOnTimeDeliveryRate\":0}}"
   },
   {
     "Who": "pmoHead",
@@ -7761,7 +7761,7 @@
     "Url": "/api/Workspaces/summary",
     "Body": null,
     "Status": 200,
-    "Answer": "{\"success\":true,\"data\":{\"totalWorkspaces\":5,\"activeWorkspaces\":4,\"strategicProjects\":0,\"operationalProjects\":0,\"standaloneActionItems\":0,\"projectActionItems\":0,\"strategicActionItems\":0,\"projectCompletionRate\":0,\"projectOnTimeDeliveryRate\":0,\"standaloneCompletionRate\":0,\"standaloneOnTimeDeliveryRate\":0}}"
+    "Answer": "{\"success\":true,\"data\":{\"totalWorkspaces\":3,\"activeWorkspaces\":2,\"strategicProjects\":0,\"operationalProjects\":0,\"standaloneActionItems\":0,\"projectActionItems\":0,\"strategicActionItems\":0,\"projectCompletionRate\":0,\"projectOnTimeDeliveryRate\":0,\"standaloneCompletionRate\":0,\"standaloneOnTimeDeliveryRate\":0}}"
   },
   {
     "Who": "wsAdmin",
@@ -7769,7 +7769,7 @@
     "Url": "/api/Workspaces/summary",
     "Body": null,
     "Status": 200,
-    "Answer": "{\"success\":true,\"data\":{\"totalWorkspaces\":11,\"activeWorkspaces\":10,\"strategicProjects\":1,\"operationalProjects\":3,\"standaloneActionItems\":0,\"projectActionItems\":1,\"strategicActionItems\":0,\"projectCompletionRate\":0,\"projectOnTimeDeliveryRate\":0,\"standaloneCompletionRate\":0,\"standaloneOnTimeDeliveryRate\":0}}"
+    "Answer": "{\"success\":true,\"data\":{\"totalWorkspaces\":7,\"activeWorkspaces\":6,\"strategicProjects\":1,\"operationalProjects\":3,\"standaloneActionItems\":0,\"projectActionItems\":1,\"strategicActionItems\":0,\"projectCompletionRate\":0,\"projectOnTimeDeliveryRate\":0,\"standaloneCompletionRate\":0,\"standaloneOnTimeDeliveryRate\":0}}"
   },
   {
     "Who": "member",
@@ -7904,8 +7904,8 @@
     "Method": "GET",
     "Url": "/api/Workspaces/5a100000-0000-4000-8000-000000000003",
     "Body": null,
-    "Status": 200,
-    "Answer": "{\"success\":true,\"data\":{\"id\":\"5a100000-0000-4000-8000-000000000003\",\"title\":\"Closed\",\"organizationUnit\":\"Digital Services\",\"orgUnitId\":\"5a100000-0000-4000-8000-000000000010\",\"strategicPlans\":[],\"admins\":[{\"userId\":\"5a100000-0000-4000-8000-000000000103\",\"userName\":\"wsAdmin\",\"email\":\"sw1.wsAdmin@integration.test\",\"orgUnitName\":\"\"}],\"members\":[{\"userId\":\"5a100000-0000-4000-8000-000000000104\",\"userName\":\"member\",\"email\":\"sw1.member@integration.test\",\"orgUnitName\":\"\",\"addedAt\":\"<near now>\"}],\"projectManagers\":[{\"userId\":\"5a100000-0000-4000-8000-000000000104\",\"userName\":\"member\",\"email\":\"sw1.member@integration.test\",\"orgUnitName\":\"\",\"addedAt\":\"<near now>\"}],\"strategicProjectApprovers\":[],\"isActive\":false,\"isPrivate\":false,\"createdAt\":\"<near now>\",\"updatedAt\":\"<near now>\",\"canManageSettings\":false,\"canCreateProjects\":false,\"canCreateActionItems\":false}}"
+    "Status": 404,
+    "Answer": "{\"success\":false,\"message\":\"Workspace 5a100000-0000-4000-8000-000000000003 not found.\"}"
   },
   {
     "Who": "admin",

@@ -145,6 +145,12 @@ public class DashboardWidgetDataIntegrationTests : DashboardWidgetTestBase, ICla
             if (SourceOf(key) is not { } source) continue;
 
             var expected = await Endpoint(source.Url);
+            // SW-2b: the route's "New Workspace" flag (Admin, PMO Head) is not a figure and never reaches the widget.
+            if (source.Url.StartsWith("/api/workspaces/summary", StringComparison.Ordinal))
+            {
+                data!.AsObject().ContainsKey("canCreateTopLevelWorkspace").Should().BeFalse(key);
+                expected!.AsObject().Remove("canCreateTopLevelWorkspace");
+            }
             if (source.Whole)
                 Same(data, expected, key);
             else

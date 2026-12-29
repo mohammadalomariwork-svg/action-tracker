@@ -299,6 +299,22 @@ public interface IProjectAccessService
     /// </summary>
     Task<IReadOnlyDictionary<Guid, WorkspaceParentRights>> GetWorkspaceParentRightsAsync(IReadOnlyCollection<Guid> workspaceIds);
 
+    /// <summary>
+    /// WO-2026-16 SW-2b: a workspace without a parent is created by the Admin and PMO Head roles only
+    /// (<see cref="ProjectAccessDeniedException.TopLevelWorkspaceRolesOnly"/>, 403); system context allowed.
+    /// </summary>
+    void EnsureCanCreateTopLevelWorkspace();
+
+    /// <summary>The flag of <see cref="EnsureCanCreateTopLevelWorkspace"/> (<c>canCreateTopLevelWorkspace</c>).</summary>
+    bool CanCreateTopLevelWorkspace();
+
+    /// <summary>
+    /// WO-2026-16 SW-2b: of <paramref name="workspaceIds"/>, those the caller has in their workspace list — whose
+    /// <c>/api/workspaces/{id}/…</c> reads answer them. The rule of <c>IWorkspaceAccessResolver</c>
+    /// (<c>WorkspaceListAccess</c>) with the private-workspace rule on top.
+    /// </summary>
+    Task<IReadOnlySet<Guid>> GetListedWorkspaceIdsAsync(IReadOnlyCollection<Guid> workspaceIds);
+
     /// <summary>The caller's access to each project, for the project response flags (same rule as <see cref="GetAsync"/>).</summary>
     Task<IReadOnlyDictionary<Guid, ProjectAccess>> GetManyAsync(IReadOnlyCollection<ProjectFacts> projects);
 

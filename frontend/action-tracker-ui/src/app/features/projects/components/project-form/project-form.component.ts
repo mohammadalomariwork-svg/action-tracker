@@ -10,7 +10,7 @@ import {
   ValidationErrors,
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 
 import { forkJoin } from 'rxjs';
 
@@ -33,6 +33,8 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
 import { WorkingDayHintComponent } from '../../../../shared/components/working-day-hint/working-day-hint.component';
 import { WorkingDaysComponent } from '../../../../shared/components/working-days/working-days.component';
 import { nonWorkingDatesMessage, workingDayValidator } from '../../../../shared/validators/working-day.validator';
+import { AuthService } from '../../../../core/services/auth.service';
+import { canReadWorkspaceFormLists, isInWorkspaceList } from '../../../../shared/utils/workspace-list-access.util';
 import { injectWorkspaceCalendar } from '../../../../services/workspace-calendar.service';
 import {
   CurrentProjectClassification, ProjectClassificationSelectComponent,
@@ -137,6 +139,14 @@ export class ProjectFormComponent implements OnInit {
    * answer 404 to them, so they are not asked for and those fields keep their value.
    */
   canOpenWorkspace = true;
+  /** WO-2026-16 SW-2b: the workspace is in the caller's list (always on create, where it is chosen from that list). */
+  inWorkspaceList = true;
+  private readonly me = toSignal(inject(AuthService).currentUser$, { initialValue: null });
+  /** SW-2b: the form may offer the workspace's classifications and objectives (else they keep the project's values). */
+  get canReadWorkspaceLists(): boolean {
+    return canReadWorkspaceFormLists(
+      { inWorkspaceList: this.inWorkspaceList, canOpenWorkspace: this.canOpenWorkspace }, this.workspacePms, this.me()?.userId);
+  }
   /** Lead PM's name for the read-only field. */
   leadPmName = '';
   /** The edited project cannot be changed by the caller (a viewer, sponsor or team member — P-2). */
@@ -370,7 +380,7 @@ export class ProjectFormComponent implements OnInit {
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.isLoading = false;
-        this.router.navigate(this.canOpenWorkspace ? ['/workspaces', this.workspaceId] : ['/projects', this.projectId]);
+        this.router.navigate(this.inWorkspaceList ? ['/workspaces', this.workspaceId] : ['/projects', this.projectId]);
       },
       error: (err) => {
         this.errorMessage = showErrorHere(err) ?? err?.error?.detail ?? 'Failed to update project.';
@@ -428,7 +438,7 @@ export class ProjectFormComponent implements OnInit {
   }
 
   onCancel(): void {
-    if (!this.canOpenWorkspace && this.projectId) this.router.navigate(['/projects', this.projectId]);
+    if (!this.inWorkspaceList && this.projectId) this.router.navigate(['/projects', this.projectId]);
     else if (this.workspaceId) this.router.navigate(['/workspaces', this.workspaceId]);
     else if (this.needsWorkspaceSelector) this.router.navigate(['/projects/my']);
     else this.router.navigate(['/workspaces']);
@@ -504,14 +514,15 @@ export class ProjectFormComponent implements OnInit {
   }
 
   /** Loads the workspace's Project Managers — the PM dropdown is bound to this. */
-  loadWorkspacePms(workspaceId: string): void {
+  loadWorkspacePms(workspaceId: string, viaProjectId?: string): void {
     if (!workspaceId) {
       this.workspacePms = [];
       this.workspacePmsLoaded = false;
       return;
     }
     this.workspacePmsLoaded = false;
-    this.workspaceSvc.getProjectManagers(workspaceId)
+    // An existing project: through the project (SW-2b); a new one: the chosen workspace's list.
+    (viaProjectId ? this.peopleSvc.projectManagers(viaProjectId) : this.workspaceSvc.getProjectManagers(workspaceId))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
@@ -571,7 +582,8 @@ export class ProjectFormComponent implements OnInit {
           this.statusOptions = editableStatusOptions(p.status, p.allowedStatuses);
           this.statusHint = statusEditHint(p.status);
           this.canOpenWorkspace = p.canOpenWorkspace !== false;
-          this.calendarViaProject.set(this.canOpenWorkspace ? null : p.id);
+          this.inWorkspaceList = isInWorkspaceList(p);
+          this.calendarViaProject.set(p.id);
           this.leadPmName = p.projectManagerName;
           this.cannotEdit = p.canManage === false;
           if (this.cannotEdit)
@@ -588,7 +600,8 @@ export class ProjectFormComponent implements OnInit {
             start: p.plannedStartDate ? String(p.plannedStartDate).substring(0, 10) : null,
             end:   p.plannedEndDate ? String(p.plannedEndDate).substring(0, 10) : null,
           };
-          if (this.canOpenWorkspace) this.loadWorkspacePms(this.workspaceId);
+          // Only whoever manages the project may read the list (SW-2b); the form cannot be saved by anyone else.
+          if (this.canOpenWorkspace && !this.cannotEdit) this.loadWorkspacePms(this.workspaceId, p.id);
 
           this.form.patchValue({
             name: p.name,

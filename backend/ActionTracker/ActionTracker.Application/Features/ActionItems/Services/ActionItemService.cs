@@ -352,12 +352,14 @@ public class ActionItemService : IActionItemService
         var rights = await _access.GetItemRightsAsync(items
             .Select(i => new ItemFacts(i.Id, i.WorkspaceId, i.ProjectId, i.Assignees.Select(a => a.UserId).ToList(), i.IsDeleted, i.Status))
             .ToList());
+        var listed = await _access.GetListedWorkspaceIdsAsync(items.Select(i => i.WorkspaceId).ToList());   // WO-2026-16 SW-2b
         foreach (var i in items)
         {
             var r = rights[i.Id];
             i.CanWork = r.CanWork;
             i.CanDelete = r.CanDelete;
             i.ViaProjectRole = r.ViaProjectRole;
+            i.InWorkspaceList = listed.Contains(i.WorkspaceId) ? null : false;
             i.CanEdit = r.CanEdit;                       // WO-2026-11 P-4
             i.PlannedDatesFrozen = r.PlannedDatesFrozen; // P-4, per caller since P-4b
             i.CanRequestDateChange = r.CanRequestDateChange; // P-4b

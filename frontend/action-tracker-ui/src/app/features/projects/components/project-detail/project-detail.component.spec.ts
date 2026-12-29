@@ -10,7 +10,6 @@ import { BehaviorSubject, of, throwError } from 'rxjs';
 import { ProjectDetailComponent } from './project-detail.component';
 import { ProjectService } from '../../services/project.service';
 import { ActionItemService } from '../../../../core/services/action-item.service';
-import { WorkspaceService } from '../../../workspaces/services/workspace.service';
 import { ProjectWorkflowService } from '../../../../services/project-workflow.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -46,9 +45,7 @@ import { mm5 } from '../../../../shared/testing/mm5-fixtures';
 @Component({ selector: 'app-risk-register-section', standalone: true, template: '' })
 class StubRiskRegisterSectionComponent {
   readonly projectId = input('');
-  readonly workspaceId = input('');
   readonly canManage = input(true);
-  readonly viaProjectRole = input(false);
   readonly stats = input<ProjectRiskStats | null>(null);
   readonly changed = output<void>();
 }
@@ -74,7 +71,6 @@ class StubProjectDecisionsComponent {
 @Component({ selector: 'app-project-people-panel', standalone: true, template: '' })
 class StubProjectPeoplePanelComponent {
   readonly projectId = input('');
-  readonly workspaceId = input<string | null>(null);
   readonly changed = output<void>();
 }
 
@@ -182,7 +178,6 @@ describe('ProjectDetailComponent — Risks view (WO-2026-11 P-5)', () => {
           getStats: () => of({ success: true, data: null }),
         } },
         { provide: ActionItemService, useValue: {} },
-        { provide: WorkspaceService, useValue: { getAssignableUsers: () => of({ success: true, data: [] }) } },
         { provide: ProjectWorkflowService, useValue: {
           getApprovalRequestsForProject: () => of({ success: true, data: [] }),
           canReviewProject: () => of({ success: true, data: { canReview: false } }),
@@ -228,7 +223,6 @@ describe('ProjectDetailComponent — Risks view (WO-2026-11 P-5)', () => {
     expect(host.querySelector('app-milestone-section')).toBeNull();
     expect(section()?.stats()?.openRisks).toBe(3);
     expect(section()?.canManage()).toBeTrue();
-    expect(section()?.viaProjectRole()).toBeFalse();
   });
 
   it('shows the open count on the Risks button from one stats request, whatever the view', async () => {
@@ -322,7 +316,6 @@ describe('ProjectDetailComponent — Status updates and the stale badge (WO-2026
           getStats: () => of({ success: true, data: null }),
         } },
         { provide: ActionItemService, useValue: {} },
-        { provide: WorkspaceService, useValue: { getAssignableUsers: () => of({ success: true, data: [] }) } },
         { provide: ProjectWorkflowService, useValue: {
           getApprovalRequestsForProject: () => of({ success: true, data: [] }),
           canReviewProject: () => of({ success: true, data: { canReview: false } }),
@@ -334,8 +327,9 @@ describe('ProjectDetailComponent — Status updates and the stale badge (WO-2026
         { provide: ProjectDecisionService, useValue: decisionStatsSvc() },
         { provide: ProjectMeetingService, useValue: meetingsOffSvc() },
         { provide: WorkspaceCalendarService, useValue: {
-          get: () => of(opts.timeZoneId ? { calendar: { timeZoneId: opts.timeZoneId, days: [], exceptions: [] } } : null),
-          getViaProject: () => of(null),
+          // SW-2b: an existing project's calendar comes through the project, never the workspace.
+          get: () => of(null),
+          getViaProject: () => of(opts.timeZoneId ? { calendar: { timeZoneId: opts.timeZoneId, days: [], exceptions: [] } } : null),
         } },
         { provide: PermissionStateService, useValue: { permissions$: new BehaviorSubject<unknown[]>([]), hasPermission: () => true } },
       ],
@@ -429,7 +423,6 @@ describe('ProjectDecisions view on the project page (WO-2026-12 F-3)', () => {
           getStats: () => of({ success: true, data: null }),
         } },
         { provide: ActionItemService, useValue: {} },
-        { provide: WorkspaceService, useValue: { getAssignableUsers: () => of({ success: true, data: [] }) } },
         { provide: ProjectWorkflowService, useValue: {
           getApprovalRequestsForProject: () => of({ success: true, data: [] }),
           canReviewProject: () => of({ success: true, data: { canReview: false } }),
@@ -561,7 +554,6 @@ describe('ProjectDetailComponent — Meetings view (WO-2026-14 MM-4, MM-5)', () 
           getStats: () => of({ success: true, data: null }),
         } },
         { provide: ActionItemService, useValue: {} },
-        { provide: WorkspaceService, useValue: { getAssignableUsers: () => of({ success: true, data: [] }) } },
         { provide: ProjectWorkflowService, useValue: {
           getApprovalRequestsForProject: () => of({ success: true, data: [] }),
           canReviewProject: () => of({ success: true, data: { canReview: false } }),
@@ -715,7 +707,6 @@ describe('ProjectDetailComponent — Details and People views (2026-12-08)', () 
         { provide: Router, useValue: router },
         { provide: ProjectService, useValue: { getById, getStats: () => of({ success: true, data: stats }) } },
         { provide: ActionItemService, useValue: {} },
-        { provide: WorkspaceService, useValue: { getAssignableUsers: () => of({ success: true, data: [] }) } },
         { provide: ProjectWorkflowService, useValue: {
           getApprovalRequestsForProject: () => of({ success: true, data: opts.approvals ?? [] }),
           canReviewProject: () => of({ success: true, data: { canReview: false } }),
@@ -816,7 +807,6 @@ describe('ProjectDetailComponent — Details and People views (2026-12-08)', () 
     await render({ query: { view: 'people' } });
     expect(pressed()).toEqual(['pd-view-people']);
     expect(panel()?.projectId()).toBe('P1');
-    expect(panel()?.workspaceId()).toBe('W1');
     expect(follows(bar(), host.querySelector('app-project-people-panel')!)).toBeTrue();
     expect(details()).toBeNull();
     expect(host.querySelector('app-project-gantt')).toBeNull();
@@ -826,11 +816,6 @@ describe('ProjectDetailComponent — Details and People views (2026-12-08)', () 
     fixture.detectChanges();
     expect(getById).toHaveBeenCalledTimes(2);
     expect(text(host.querySelector('.wd-merged-header__title'))).toBe('Portal v2');
-  });
-
-  it('hands the People panel no workspace id when the project is reached through a project role only', async () => {
-    await render({ query: { view: 'people' }, project: { ...project, canOpenWorkspace: false } });
-    expect(panel()?.workspaceId()).toBeNull();
   });
 
   // 2026-12-08: project comments and files are read-only (status updates and decisions took their place).
@@ -943,17 +928,13 @@ describe('ProjectDetailComponent — header facts and the actual end (2026-12-08
         { provide: ActionItemService, useValue: {
           getAll: () => of({ success: true, data: { items: [], totalCount: 0, pageNumber: 1, pageSize: 100, totalPages: 0 } }),
         } },
-        { provide: WorkspaceService, useValue: {
-          getAssignableUsers: () => of({ success: true, data: [] }),
-          getProjectManagers: () => of({ success: true, data: [] }),
-        } },
         { provide: ProjectWorkflowService, useValue: {
           getApprovalRequestsForProject: () => of({ success: true, data: [] }),
           canReviewProject: () => of({ success: true, data: { canReview: false } }),
         } },
         { provide: AuthService, useValue: { currentUser$: of(null) } },
         { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error']) },
-        { provide: ProjectPeopleService, useValue: { get: () => of({ success: true, data: people }) } },
+        { provide: ProjectPeopleService, useValue: { get: () => of({ success: true, data: people }), projectManagers: () => of({ success: true, data: [] }) } },
         { provide: ProjectRiskService, useValue: { getRiskStats: () => of({ success: true, data: riskStats(0) }) } },
         { provide: ProjectDecisionService, useValue: decisionStatsSvc() },
         { provide: ProjectMeetingService, useValue: meetingsOffSvc() },
@@ -1187,10 +1168,6 @@ describe('ProjectDetailComponent — Completion and Actions done (WO-2026-15 PC-
         { provide: ActionItemService, useValue: {
           getAll: () => of({ success: true, data: { items: [], totalCount: 0, pageNumber: 1, pageSize: 100, totalPages: 0 } }),
         } },
-        { provide: WorkspaceService, useValue: {
-          getAssignableUsers: () => of({ success: true, data: [] }),
-          getProjectManagers: () => of({ success: true, data: [] }),
-        } },
         { provide: ProjectWorkflowService, useValue: {
           getApprovalRequestsForProject: () => of({ success: true, data: [] }),
           canReviewProject: () => of({ success: true, data: { canReview: false } }),
@@ -1336,17 +1313,13 @@ describe('ProjectDetailComponent — strategic objective and its strategy (WO-20
         { provide: ActionItemService, useValue: {
           getAll: () => of({ success: true, data: { items: [], totalCount: 0, pageNumber: 1, pageSize: 100, totalPages: 0 } }),
         } },
-        { provide: WorkspaceService, useValue: {
-          getAssignableUsers: () => of({ success: true, data: [] }),
-          getProjectManagers: () => of({ success: true, data: [] }),
-        } },
         { provide: ProjectWorkflowService, useValue: {
           getApprovalRequestsForProject: () => of({ success: true, data: [] }),
           canReviewProject: () => of({ success: true, data: { canReview: false } }),
         } },
         { provide: AuthService, useValue: { currentUser$: of(null) } },
         { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error']) },
-        { provide: ProjectPeopleService, useValue: { get: () => of({ success: true, data: people }) } },
+        { provide: ProjectPeopleService, useValue: { get: () => of({ success: true, data: people }), projectManagers: () => of({ success: true, data: [] }) } },
         { provide: ProjectRiskService, useValue: { getRiskStats: () => of({ success: true, data: riskStats(0) }) } },
         { provide: ProjectDecisionService, useValue: decisionStatsSvc() },
         { provide: ProjectMeetingService, useValue: meetingsOffSvc() },

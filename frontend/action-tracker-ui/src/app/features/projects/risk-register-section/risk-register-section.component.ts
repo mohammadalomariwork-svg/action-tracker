@@ -65,11 +65,8 @@ export function riskExportRows(risks: readonly ProjectRiskSummary[]): Record<str
 })
 export class RiskRegisterSectionComponent implements OnInit {
   readonly projectId = input.required<string>();
-  readonly workspaceId = input.required<string>();
   /** WO-2026-11 P-2: the caller may add / edit / delete risks (the project's `canManage`). */
   readonly canManage = input(true);
-  /** WO-2026-11 P-2: the caller sees the workspace only through a project role. */
-  readonly viaProjectRole = input(false);
   /**
    * WO-2026-11 P-5: the project's risk stats (`GET /projects/:id/risks/stats`), loaded once by the
    * project page — which also shows the open count on its Risks tab — instead of by this section.

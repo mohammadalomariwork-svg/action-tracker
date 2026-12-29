@@ -167,6 +167,8 @@ export interface ActionItem {
    * workspace itself cannot be opened.
    */
   viaProjectRole: boolean;
+  /** WO-2026-16 SW-2b: false when its workspace is not in the caller's workspace list (left out otherwise): no link to it, and its own routes answer 404. */
+  inWorkspaceList?: boolean | null;
   createdAt: string;
   updatedAt: string;
   daysUntilDue: number;

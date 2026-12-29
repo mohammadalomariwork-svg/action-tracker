@@ -98,6 +98,12 @@ public class ProjectResponseDto
     public bool CanOpenWorkspace { get; set; }
 
     /// <summary>
+    /// WO-2026-16 SW-2b: <c>false</c> when the caller does not have the workspace in their workspace list — show it
+    /// as text and never call a <c>/workspaces/{id}/…</c> route. Left out for everyone else.
+    /// </summary>
+    public bool? InWorkspaceList { get; set; }
+
+    /// <summary>
     /// WO-2026-11 P-4 (AM-3): the caller may add, change and remove the project's milestones
     /// and action items now — <see cref="CanManage"/> on a Draft, Active or On Hold project.
     /// </summary>

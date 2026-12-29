@@ -27,8 +27,6 @@ class StubConfirmDialogComponent {
 @Component({ selector: 'app-risk-form', standalone: true, template: '' })
 class StubRiskFormComponent {
   readonly projectId = input('');
-  readonly workspaceId = input('');
-  readonly viaProjectRole = input(false);
   readonly risk = input<unknown>(null);
   readonly saved = output<unknown>();
   readonly cancelled = output<void>();
@@ -76,7 +74,6 @@ describe('RiskRegisterSectionComponent (WO-2026-11 P-5)', () => {
       .compileComponents();
     fixture = TestBed.createComponent(RiskRegisterSectionComponent);
     fixture.componentRef.setInput('projectId', 'P1');
-    fixture.componentRef.setInput('workspaceId', 'W1');
     fixture.componentRef.setInput('canManage', opts.canManage ?? true);
     fixture.componentRef.setInput('stats', opts.stats === undefined ? stats() : opts.stats);
     fixture.detectChanges();

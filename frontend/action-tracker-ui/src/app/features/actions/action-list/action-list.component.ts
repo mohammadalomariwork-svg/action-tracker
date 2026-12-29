@@ -11,6 +11,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 
 import { ActionItemService } from '../../../core/services/action-item.service';
 import { ToastService }      from '../../../core/services/toast.service';
+import { isInWorkspaceList } from '../../../shared/utils/workspace-list-access.util';
 import { injectWorkspaceCalendar } from '../../../services/workspace-calendar.service';
 import { WorkingDayHintComponent } from '../../../shared/components/working-day-hint/working-day-hint.component';
 import { WorkingDaysComponent } from '../../../shared/components/working-days/working-days.component';
@@ -205,12 +206,13 @@ export class ActionListComponent implements OnInit, OnDestroy {
    * project — calendar and assignees through the project, read-only tags (D5).
    */
   readonly formViaProjectRole = signal(false);
-  private readonly formViaProjectId = signal<string | null>(null);
+  /** WO-2026-16 SW-2b: the edited item, when its workspace is not in the caller's list — calendar and assignees through it. */
+  readonly formViaItemId = signal<string | null>(null);
   /** Source, reference and source date in the panel (WO-2026-12 F-5); on edit sent only when they changed. */
   formSource: ActionSourceForm = emptyActionSourceForm();
   originalSource: ActionSourceForm = emptyActionSourceForm();
   formWorkspaceTitle = '';
-  readonly calendar = injectWorkspaceCalendar(() => this.formWorkspaceId(), () => this.formViaProjectId());
+  readonly calendar = injectWorkspaceCalendar(() => this.formWorkspaceId(), () => null, () => this.formViaItemId());
   /** Dates the edited item holds now; unchanged dates are never flagged (Q8). */
   originalDates: { start: string | null; due: string | null } = { start: null, due: null };
   private originalEscalationText = '';
@@ -547,7 +549,7 @@ export class ActionListComponent implements OnInit, OnDestroy {
     this.actionForm = this.emptyActionForm();
     this.formWorkspaceId.set('');
     this.formViaProjectRole.set(false);
-    this.formViaProjectId.set(null);
+    this.formViaItemId.set(null);
     this.formTags.set([]);
     this.originalTags = [];
     this.formSource = emptyActionSourceForm();
@@ -595,7 +597,7 @@ export class ActionListComponent implements OnInit, OnDestroy {
     this.formWorkspaceId.set(this.actionForm.workspaceId);
     this.formWorkspaceTitle = item.workspaceTitle;
     this.formViaProjectRole.set(!!item.viaProjectRole);
-    this.formViaProjectId.set(item.viaProjectRole ? item.projectId : null);
+    this.formViaItemId.set(isInWorkspaceList(item) ? null : item.id);
     this.originalTags = (item.tags ?? []).map(t => t.name);
     this.formTags.set([...this.originalTags]);
     this.originalSource = actionSourceFormOf(item);
@@ -615,7 +617,9 @@ export class ActionListComponent implements OnInit, OnDestroy {
     // (WO-2026-11 P-2): the workspace's users plus the project's team, or only
     // the project's people through a project role (D4); current assignees stay.
     if (this.actionForm.workspaceId || item.projectId) {
-      const source = item.projectId
+      const source = !isInWorkspaceList(item)
+        ? this.peopleSvc.itemAssignableUsers(item.id)
+        : item.projectId
         ? this.peopleSvc.assignableUsers(item.projectId)
         : this.workspaceSvc.getAssignableUsers(this.actionForm.workspaceId);
       source

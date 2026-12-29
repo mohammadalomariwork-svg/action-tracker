@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/guards/permission-data.guard';
 
+import { topLevelWorkspaceGuard } from './top-level-workspace.guard';
 import { WorkspaceListComponent } from './components/workspace-list/workspace-list.component';
 import { WorkspaceFormComponent } from './components/workspace-form/workspace-form.component';
 import { WorkspaceDetailComponent } from './components/workspace-detail/workspace-detail.component';
@@ -16,7 +17,7 @@ const workspaceRoutes: Routes = [
   {
     path: 'new',
     component: WorkspaceFormComponent,
-    canActivate: [permissionGuard],
+    canActivate: [permissionGuard, topLevelWorkspaceGuard],
     data: { requiredArea: 'Workspaces', requiredAction: 'Create' },
   },
   {

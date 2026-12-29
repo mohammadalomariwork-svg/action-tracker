@@ -146,6 +146,12 @@ public class ActionItemResponseDto
     /// </summary>
     public bool ViaProjectRole { get; set; }
 
+    /// <summary>
+    /// WO-2026-16 SW-2b: <c>false</c> when the caller does not have the workspace in their workspace list — show it
+    /// as text and never call a <c>/workspaces/{id}/…</c> route. Left out for everyone else.
+    /// </summary>
+    public bool? InWorkspaceList { get; set; }
+
     // Multi-assignee info
     public List<AssigneeDto> Assignees { get; set; } = new();
 

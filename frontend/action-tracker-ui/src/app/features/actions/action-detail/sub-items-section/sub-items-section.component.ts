@@ -19,6 +19,7 @@ import { WorkspaceService } from '../../../workspaces/services/workspace.service
 import { ProjectPeopleService } from '../../../../services/project-people.service';
 import { ActionItemSubItemService } from '../../../../services/action-item-sub-item.service';
 import { ActionUpdateService } from '../../../../services/action-update.service';
+import { isInWorkspaceList } from '../../../../shared/utils/workspace-list-access.util';
 import { injectWorkspaceCalendar } from '../../../../services/workspace-calendar.service';
 import {
   ActionItemSubItem, ActionItemSubItemInput, ActionItemSubItemList,
@@ -110,10 +111,12 @@ export class SubItemsSectionComponent {
   private readonly myUserId = toSignal(this.auth.currentUser$.pipe(map(u => u?.userId ?? null)), { initialValue: null });
 
   readonly workspaceId = computed(() => this.actionItem().workspaceId);
-  /** WO-2026-11 P-2: a caller who reaches the item only through a project role reads the calendar through the project. */
+  /** WO-2026-16 SW-2b: without the workspace in the caller's list, calendar and people come through the item. */
+  private readonly inWorkspaceList = computed(() => isInWorkspaceList(this.actionItem()));
   readonly calendar    = injectWorkspaceCalendar(
     () => this.workspaceId(),
-    () => (this.actionItem().viaProjectRole ? this.actionItem().projectId : null));
+    () => null,
+    () => (this.inWorkspaceList() ? null : this.actionItem().id));
 
   /**
    * WO-2026-11 P-2: the caller may work on the parent item (`canWork`): add,
@@ -510,10 +513,12 @@ export class SubItemsSectionComponent {
   private loadAssignableUsers(): void {
     const projectId = this.actionItem().projectId;
     const ws = this.workspaceId();
-    const key = projectId ? `p:${projectId}` : ws;
+    const viaItem = this.inWorkspaceList() ? null : this.actionItem().id;
+    const key = viaItem ? `i:${viaItem}` : projectId ? `p:${projectId}` : ws;
     if (!key || this.usersLoadedFor === key) return;
     this.usersLoadedFor = key;
-    const source = projectId ? this.peopleSvc.assignableUsers(projectId) : this.workspaceSvc.getAssignableUsers(ws);
+    const source = viaItem ? this.peopleSvc.itemAssignableUsers(viaItem)
+      : projectId ? this.peopleSvc.assignableUsers(projectId) : this.workspaceSvc.getAssignableUsers(ws);
     source.subscribe({
       next: r => this.assignableUsers.set(r.data ?? []),
       error: err => { showErrorHere(err); this.usersLoadedFor = null; this.assignableUsers.set([]); },

@@ -149,6 +149,33 @@ public class ProjectPeopleController : ControllerBase
     }
 
     /// <summary>
+    /// WO-2026-16 SW-2b: the people who can be picked as the project's lead or additional project manager — its
+    /// workspace's Project Managers list. For whoever may change them: the project's managers, except those who reach
+    /// a private workspace only through the project (403, decision D4). Not the workspace route, which needs the
+    /// workspace in the caller's list.
+    /// </summary>
+    [HttpGet("{projectId:guid}/project-managers")]
+    [Authorize(Policy = PermissionPolicies.ProjectsEdit)]
+    [ProducesResponseType(typeof(ApiResponse<IEnumerable<WorkspaceProjectManagerDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ProjectManagerOptions(Guid projectId)
+    {
+        try
+        {
+            return Ok(ApiResponse<IEnumerable<WorkspaceProjectManagerDto>>.Ok(await _people.GetProjectManagerOptionsAsync(projectId)));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ApiResponse<IEnumerable<WorkspaceProjectManagerDto>>.Fail(ex.Message));
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, ApiResponse<IEnumerable<WorkspaceProjectManagerDto>>.Fail(ex.Message));
+        }
+    }
+
+    /// <summary>
     /// The working calendar of the project's workspace, for the date forms
     /// (decision D6) — the same shape as <c>GET /api/workspaces/{id}/calendar</c>,
     /// reached through the project so project people get it without seeing the

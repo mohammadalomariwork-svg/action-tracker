@@ -423,16 +423,17 @@ public class WorkspaceService : IWorkspaceService
     }
 
     /// <summary>
-    /// Returns all active workspaces where the given user is one of the admins.
+    /// Returns the active workspaces where the given user is one of the admins — of those in the
+    /// caller's own workspace list (WO-2026-16 SW-2b).
     /// </summary>
     /// <param name="adminUserId">The AspNetUsers.Id of the admin user.</param>
     public async Task<IEnumerable<WorkspaceListDto>> GetWorkspacesByAdminUserIdAsync(string adminUserId)
     {
         try
         {
-            var list = await _db.Workspaces
-                .Include(w => w.Admins)
-                .WhereWorkspaceLevelVisibleTo(_db.CurrentUserId)   // P-2
+            var workspaces = _db.Workspaces.Include(w => w.Admins).WhereWorkspaceLevelVisibleTo(_db.CurrentUserId);   // P-2
+            if (await VisibleIdsAsync() is { } listed) workspaces = workspaces.Where(w => listed.Contains(w.Id));   // SW-2b
+            var list = await workspaces
                 .Where(w => w.IsActive && w.Admins.Any(a => a.AdminUserId == adminUserId))
                 .OrderByDescending(w => w.CreatedAt)
                 .Select(w => new WorkspaceListDto
@@ -493,6 +494,10 @@ public class WorkspaceService : IWorkspaceService
     {
         try
         {
+            // WO-2026-16 SW-2b: a top-level workspace is the Admin's and the PMO Head's (403), before anything else.
+            if (dto.ParentWorkspaceId is null)
+                _access.EnsureCanCreateTopLevelWorkspace();
+
             // WO-2026-15 ST-1: a sent plan becomes the first link, under the rules of any new
             // link (unknown / deleted 404, Archived 409) — checked before anything is written.
             // The old column Workspace.StrategicPlanId is no longer written.

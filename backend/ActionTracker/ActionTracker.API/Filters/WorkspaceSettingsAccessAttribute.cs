@@ -20,8 +20,8 @@ namespace ActionTracker.API.Filters;
 ///
 /// Put it on every write action whose route carries a workspace id and name the
 /// route parameter. Runs after <see cref="WorkspaceLevelAccessAttribute"/> (a hidden
-/// workspace stays 404) and before model validation, so the reason does not depend
-/// on the body. A workspace that does not exist passes through. <c>WorkspaceSettingsAccessTests</c>
+/// workspace and an unknown id stay 404) and before model validation, so the reason does
+/// not depend on the body. <c>WorkspaceSettingsAccessTests</c>
 /// finds every such route by reflection and fails when one is not covered.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
@@ -67,7 +67,9 @@ public sealed class WorkspaceSettingsAccessFilter : IAsyncActionFilter
             }
             catch (KeyNotFoundException)
             {
-                // Missing (or hidden — [WorkspaceLevelAccess] already answered that): the action answers as before.
+                // Missing or hidden: [WorkspaceLevelAccess] answers first; the same words without it (SW-2b).
+                context.Result = WorkspaceLevelAccessFilter.NotFoundResult(workspaceId);
+                return;
             }
             catch (ProjectAccessDeniedException ex)
             {
@@ -76,7 +78,7 @@ public sealed class WorkspaceSettingsAccessFilter : IAsyncActionFilter
                     && (ids == null || ids.Contains(workspaceId));
                 context.Result = visible
                     ? new ObjectResult(ApiResponse<object>.Fail(ex.Message)) { StatusCode = StatusCodes.Status403Forbidden }
-                    : new NotFoundObjectResult(ApiResponse<object>.Fail($"Workspace {workspaceId} not found."));
+                    : WorkspaceLevelAccessFilter.NotFoundResult(workspaceId);
                 return;
             }
         }
