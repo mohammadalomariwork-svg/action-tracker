@@ -6,7 +6,7 @@ namespace ActionTracker.Application.Features.Workspaces.DTOs;
 /// <summary>
 /// Full representation of a workspace returned from the API.
 /// </summary>
-public class WorkspaceResponseDto
+public class WorkspaceResponseDto : IWorkspaceHierarchyFields
 {
     /// <summary>Primary key of the workspace.</summary>
     public Guid Id { get; set; }
@@ -77,4 +77,18 @@ public class WorkspaceResponseDto
     /// member, or the Admin / PMO roles). <c>ActionItems.Create</c> is needed on top.
     /// </summary>
     public bool CanCreateActionItems { get; set; }
+
+    // WO-2026-16 SW-1 — documented on IWorkspaceHierarchyFields.
+    /// <inheritdoc />
+    public Guid? ParentWorkspaceId { get; set; }
+    /// <inheritdoc />
+    public string? ParentWorkspaceTitle { get; set; }
+    /// <inheritdoc />
+    public int SubWorkspaceCount { get; set; }
+    /// <inheritdoc />
+    public bool OrgUnitOutsideParent { get; set; }
+    /// <inheritdoc />
+    public bool CanAddSubWorkspace { get; set; }
+    /// <inheritdoc />
+    public bool CanChangeParent { get; set; }
 }

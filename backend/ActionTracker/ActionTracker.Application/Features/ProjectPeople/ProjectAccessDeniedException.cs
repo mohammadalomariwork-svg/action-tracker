@@ -45,6 +45,14 @@ public sealed class ProjectAccessDeniedException : UnauthorizedAccessException
     public const string WorkspaceAdminsOnly =
         "Only this workspace's admins or an Admin can change its settings.";
 
+    /// <summary>WO-2026-16 SW-1: set, change or clear the parent of an existing workspace.</summary>
+    public const string WorkspaceParentAdminOnly =
+        "Only an Admin can change which workspace this one belongs to.";
+
+    /// <summary>WO-2026-16 SW-1: create a workspace under a division.</summary>
+    public const string SubWorkspaceAdminsOnly =
+        "Only the parent workspace's admins or an Admin can create a sub-workspace in it.";
+
     /// <summary>P-2b (B2): a standalone action item.</summary>
     public const string CreateItemMembersOnly =
         "Only the workspace's admins and members can add action items to it.";

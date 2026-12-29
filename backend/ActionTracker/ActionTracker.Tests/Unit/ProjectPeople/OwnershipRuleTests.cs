@@ -316,6 +316,62 @@ public class OwnershipRuleTests
         (await new ProjectAccessService(check.As(PmoHead)).GetManageableWorkspaceIdsAsync(new[] { Pub, Priv })).Should().BeEmpty("B1: PMO Head does not change workspace settings");
     }
 
+    /// <summary>
+    /// WO-2026-16 SW-1: <c>canAddSubWorkspace</c> and <c>canChangeParent</c> equal their guards for everyone, on a
+    /// workspace in every state the parent-link rules know.
+    /// </summary>
+    [Fact]
+    public async Task The_parent_link_flags_equal_their_guards()
+    {
+        Guid division = Guid.NewGuid(), sub = Guid.NewGuid(), free = Guid.NewGuid(), inactive = Guid.NewGuid(),
+            noUnit = Guid.NewGuid(), deletedUnit = Guid.NewGuid(), unit = Guid.NewGuid(), goneUnit = Guid.NewGuid();
+        var ids = new[] { Pub, Priv, division, sub, free, inactive, noUnit, deletedUnit };
+
+        using var ctx = new Ctx();
+        var seed = ctx.As(null);
+        seed.OrgUnits.AddRange(
+            new OrgUnit { Id = unit, Name = "Unit", Level = 2, CreatedAt = DateTime.UtcNow },
+            new OrgUnit { Id = goneUnit, Name = "Gone", Level = 2, CreatedAt = DateTime.UtcNow, IsDeleted = true });
+        Workspace Ws(Guid id, Guid? orgUnit, bool active = true, Guid? parent = null)
+        {
+            var w = new Workspace { Id = id, Title = "SW-1", OrganizationUnit = "x", OrgUnitId = orgUnit, IsActive = active, ParentWorkspaceId = parent };
+            w.Admins.Add(new WorkspaceAdmin { WorkspaceId = id, AdminUserId = WsAdmin, AdminUserName = WsAdmin });
+            w.Members.Add(new WorkspaceMember { WorkspaceId = id, UserId = Member, UserName = Member });
+            return w;
+        }
+        seed.Workspaces.AddRange(Ws(division, unit), Ws(sub, unit, parent: division), Ws(free, unit),
+            Ws(inactive, unit, active: false), Ws(noUnit, null), Ws(deletedUnit, goneUnit));
+        (await seed.Workspaces.SingleAsync(w => w.Id == Priv)).OrgUnitId = unit;
+        await seed.SaveChangesAsync();
+
+        var mismatches = new List<string>();
+        foreach (var user in People)
+        {
+            var access = new ProjectAccessService(ctx.As(user));
+            var rights = await access.GetWorkspaceParentRightsAsync(ids);
+            foreach (var id in ids)
+            {
+                var flag = rights.GetValueOrDefault(id) ?? new WorkspaceParentRights(false, false);
+                var canAdd = await Succeeds(() => access.EnsureCanAddSubWorkspaceAsync(id));
+                if (flag.CanAddSubWorkspace != canAdd) mismatches.Add($"{user} add under {id}: flag {flag.CanAddSubWorkspace}, guard {canAdd}");
+                // Could be set, or — when it has a parent — cleared.
+                var canChange = await Succeeds(() => access.EnsureCanChangeParentAsync(id, clearing: id == sub));
+                if (flag.CanChangeParent != canChange) mismatches.Add($"{user} parent of {id}: flag {flag.CanChangeParent}, guard {canChange}");
+            }
+        }
+        mismatches.Should().BeEmpty();
+
+        async Task<Guid[]> Adds(string user) => (await new ProjectAccessService(ctx.As(user)).GetWorkspaceParentRightsAsync(ids))
+            .Where(r => r.Value.CanAddSubWorkspace).Select(r => r.Key).ToArray();
+        async Task<Guid[]> Changes(string user) => (await new ProjectAccessService(ctx.As(user)).GetWorkspaceParentRightsAsync(ids))
+            .Where(r => r.Value.CanChangeParent).Select(r => r.Key).ToArray();
+        (await Adds(WsAdmin)).Should().BeEquivalentTo(new[] { division, free }, "active, not private, top-level, with a unit");
+        (await Adds(AdminRole)).Should().BeEquivalentTo(new[] { division, free });
+        (await Changes(AdminRole)).Should().BeEquivalentTo(new[] { sub, free, inactive }, "a division with sub-workspaces cannot become one");
+        foreach (var user in new[] { WsAdmin, PrivAdmin, PmoHead, Member, Outsider }) (await Changes(user)).Should().BeEmpty("only the Admin role: " + user);
+        foreach (var user in new[] { PrivAdmin, PmoHead, PmoAnalyst, Member, Lead, Outsider }) (await Adds(user)).Should().BeEmpty(user);
+    }
+
     [Fact]
     public async Task Submit_is_for_the_projects_PMs_and_the_Admin_role()
     {

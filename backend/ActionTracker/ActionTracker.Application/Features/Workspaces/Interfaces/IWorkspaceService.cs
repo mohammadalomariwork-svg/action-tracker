@@ -17,6 +17,24 @@ public interface IWorkspaceService
     Task<IEnumerable<WorkspaceListDto>> GetAllWorkspacesAsync(List<Guid>? visibleWorkspaceIds = null);
 
     /// <summary>
+    /// WO-2026-16 SW-1: the sub-workspaces of a workspace that the caller sees in the workspace list, by title,
+    /// inactive ones included (<c>isActive</c> says so). Null when the caller does not see the workspace itself there.
+    /// </summary>
+    Task<IEnumerable<WorkspaceListDto>?> GetSubWorkspacesAsync(Guid workspaceId);
+
+    /// <summary>
+    /// WO-2026-16 SW-1: puts a workspace under a parent, or moves it to another one (the Admin role only). Null when
+    /// the workspace does not exist; refusals are the exceptions of <c>WorkspaceHierarchyRules</c>.
+    /// </summary>
+    Task<WorkspaceResponseDto?> SetParentAsync(Guid id, Guid? parentWorkspaceId);
+
+    /// <summary>
+    /// WO-2026-16 SW-1: makes a workspace top-level (the Admin role only). True also when it had no parent; false
+    /// when the workspace does not exist.
+    /// </summary>
+    Task<bool> ClearParentAsync(Guid id);
+
+    /// <summary>
     /// Returns aggregate statistics scoped to the given workspace IDs. A <c>null</c>
     /// value means "no restriction"; an empty list yields zeros.
     /// </summary>

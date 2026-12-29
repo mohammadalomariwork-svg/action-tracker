@@ -235,6 +235,67 @@ public class WorkspacesController : ControllerBase
     }
 
     // -------------------------------------------------------------------------
+    // The parent link (WO-2026-16 SW-1)
+    // -------------------------------------------------------------------------
+
+    /// <summary>
+    /// The sub-workspaces of a workspace that the caller sees in the workspace list, inactive ones included. 404 for a
+    /// workspace outside that list, as for an unknown id.
+    /// </summary>
+    [HttpGet("{id:guid}/sub-workspaces")]
+    [Authorize(Policy = PermissionPolicies.WorkspacesView)]
+    [ProducesResponseType(typeof(ApiResponse<IEnumerable<WorkspaceListDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<string>),                        StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetSubWorkspaces(Guid id)
+    {
+        var items = await _workspaceService.GetSubWorkspacesAsync(id);
+        // The words of [WorkspaceLevelAccess], so a hidden, an unseen and an unknown workspace read alike.
+        if (items is null)
+            return NotFound(ApiResponse<object>.Fail($"Workspace {id} not found."));
+        return Ok(ApiResponse<IEnumerable<WorkspaceListDto>>.Ok(items));
+    }
+
+    /// <summary>
+    /// Puts a workspace under a parent, or moves it to another one — the Admin role only (403). 400 for a missing
+    /// parent or the workspace itself, 404 for a parent the caller does not see, 409 with the reason when the two
+    /// workspaces do not allow it.
+    /// </summary>
+    [HttpPut("{id:guid}/parent")]
+    [WorkspaceSettingsAccess("id")]
+    [Authorize(Policy = PermissionPolicies.WorkspacesEdit)]
+    [ProducesResponseType(typeof(ApiResponse<WorkspaceResponseDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> SetParent(Guid id, [FromBody] SetWorkspaceParentDto dto)
+    {
+        _logger.LogInformation("PUT /api/workspaces/{Id}/parent", id);
+
+        var updated = await _workspaceService.SetParentAsync(id, dto.ParentWorkspaceId);
+        if (updated is null)
+            // The words of [WorkspaceSettingsAccess], so a hidden and an unknown workspace read alike.
+            return NotFound(ApiResponse<string>.Fail($"Workspace {id} not found."));
+        return Ok(ApiResponse<WorkspaceResponseDto>.Ok(updated));
+    }
+
+    /// <summary>Makes a workspace top-level — the Admin role only (403). Succeeds also when it has no parent.</summary>
+    [HttpDelete("{id:guid}/parent")]
+    [WorkspaceSettingsAccess("id")]
+    [Authorize(Policy = PermissionPolicies.WorkspacesEdit)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ClearParent(Guid id)
+    {
+        _logger.LogInformation("DELETE /api/workspaces/{Id}/parent", id);
+
+        if (!await _workspaceService.ClearParentAsync(id))
+            return NotFound(ApiResponse<string>.Fail($"Workspace {id} not found."));
+        return NoContent();
+    }
+
+    // -------------------------------------------------------------------------
     // GET api/workspaces/org-units  (dropdown data)
     // -------------------------------------------------------------------------
 

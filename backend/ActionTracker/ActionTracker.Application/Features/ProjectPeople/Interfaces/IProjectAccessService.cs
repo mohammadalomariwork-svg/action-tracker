@@ -150,6 +150,9 @@ public sealed record DecisionFacts(
 /// </summary>
 public sealed record DecisionRights(bool CanManage, bool CanWithdraw, bool CanDecide, bool CanRestore);
 
+/// <summary>The caller's rights on a workspace's place in the hierarchy (WO-2026-16 SW-1), as on the workspace responses.</summary>
+public sealed record WorkspaceParentRights(bool CanAddSubWorkspace, bool CanChangeParent);
+
 /// <summary>
 /// WO-2026-11 P-2 / P-2b access decisions. Visibility itself is the query filters'
 /// job (a hidden record is 404 before these are asked); these decide what a visible
@@ -273,6 +276,28 @@ public interface IProjectAccessService
 
     /// <summary><see cref="CanManageWorkspaceAsync"/> that throws: 404 when hidden, 403 when not allowed.</summary>
     Task EnsureCanManageWorkspaceAsync(Guid workspaceId);
+
+    /// <summary>
+    /// WO-2026-16 SW-1: create a sub-workspace under <paramref name="parentWorkspaceId"/> — whoever may change that
+    /// workspace's settings (<see cref="EnsureCanManageWorkspaceAsync"/>), while it can have sub-workspaces
+    /// (<see cref="ActionTracker.Application.Features.Workspaces.WorkspaceHierarchyRules.ParentRefusal"/>). 404 when
+    /// hidden, 403 when not allowed, 409 with the reason otherwise.
+    /// </summary>
+    Task EnsureCanAddSubWorkspaceAsync(Guid parentWorkspaceId);
+
+    /// <summary>
+    /// WO-2026-16 SW-1: set, change or clear the parent of an existing workspace — the Admin role only. 404 when
+    /// hidden, 403 otherwise. Setting is also refused (409) while the workspace could not be put under any parent
+    /// (<see cref="ActionTracker.Application.Features.Workspaces.WorkspaceHierarchyRules.PlacingRefusal"/>);
+    /// <paramref name="clearing"/> skips that — making a workspace top-level never breaks a rule.
+    /// </summary>
+    Task EnsureCanChangeParentAsync(Guid workspaceId, bool clearing = false);
+
+    /// <summary>
+    /// The flags <c>canAddSubWorkspace</c> (= <see cref="EnsureCanAddSubWorkspaceAsync"/> succeeds) and
+    /// <c>canChangeParent</c> (= the parent could be set or cleared) of each workspace; a hidden one is left out.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, WorkspaceParentRights>> GetWorkspaceParentRightsAsync(IReadOnlyCollection<Guid> workspaceIds);
 
     /// <summary>The caller's access to each project, for the project response flags (same rule as <see cref="GetAsync"/>).</summary>
     Task<IReadOnlyDictionary<Guid, ProjectAccess>> GetManyAsync(IReadOnlyCollection<ProjectFacts> projects);

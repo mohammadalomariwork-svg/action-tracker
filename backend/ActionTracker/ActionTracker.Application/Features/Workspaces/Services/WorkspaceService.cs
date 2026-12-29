@@ -1,3 +1,4 @@
+using ActionTracker.Application.Features.Projects;
 using ActionTracker.Application.Features.ProjectPeople.Services;
 using ActionTracker.Application.Features.ProjectPeople.Interfaces;
 using System;
@@ -39,6 +40,8 @@ public class WorkspaceService : IWorkspaceService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IRoleManagementService _roleManagementService;
     private readonly IProjectAccessService _access;   // WO-2026-11 P-2b
+    private readonly IWorkspaceAccessResolver _resolver;          // WO-2026-16 SW-1
+    private readonly IWorkspaceHierarchyWriteLock _hierarchyLock;  // WO-2026-16 SW-1
 
     /// <summary>
     /// Initialises a new instance of <see cref="WorkspaceService"/>.
@@ -50,7 +53,9 @@ public class WorkspaceService : IWorkspaceService
         INotificationService notificationService,
         IOptions<AppSettings> appSettings,
         IServiceScopeFactory scopeFactory,
-        IRoleManagementService roleManagementService)
+        IRoleManagementService roleManagementService,
+        IWorkspaceAccessResolver resolver,
+        IWorkspaceHierarchyWriteLock hierarchyLock)
     {
         _db                     = db;
         _logger                 = logger;
@@ -60,7 +65,19 @@ public class WorkspaceService : IWorkspaceService
         _scopeFactory           = scopeFactory;
         _roleManagementService  = roleManagementService;
         _access                 = new ProjectAccessService(db);
+        _resolver               = resolver;
+        _hierarchyLock          = hierarchyLock;
     }
+
+    /// <summary>
+    /// WO-2026-16 SW-1: the workspaces the caller sees in the workspace list (null = not restricted) — what
+    /// decides whether a parent or a sub-workspace is shown to them.
+    /// </summary>
+    private async Task<List<Guid>?> VisibleIdsAsync() =>
+        _db.CurrentUserId is { } userId ? await _resolver.GetVisibleWorkspaceIdsAsync(userId) : null;
+
+    private async Task FillHierarchyAsync(IReadOnlyCollection<IWorkspaceHierarchyFields> responses) =>
+        await new WorkspaceHierarchyLinks(_db).FillAsync(responses, _access, await VisibleIdsAsync());
 
     /// <summary>
     /// WO-2026-11 P-2b (fix 5): the user a PM-list or approver row is for must exist and be
@@ -104,7 +121,22 @@ public class WorkspaceService : IWorkspaceService
     /// <summary>
     /// Returns all workspaces (active and inactive) ordered alphabetically by title.
     /// </summary>
-    public async Task<IEnumerable<WorkspaceListDto>> GetAllWorkspacesAsync(List<Guid>? visibleWorkspaceIds = null)
+    public Task<IEnumerable<WorkspaceListDto>> GetAllWorkspacesAsync(List<Guid>? visibleWorkspaceIds = null)
+        => ListAsync(visibleWorkspaceIds, parentWorkspaceId: null);
+
+    /// <inheritdoc />
+    public async Task<IEnumerable<WorkspaceListDto>?> GetSubWorkspacesAsync(Guid workspaceId)
+    {
+        // A division outside the caller's workspace list answers as an unknown id, also when it is public:
+        // otherwise its sub-workspaces would show the link their own responses leave out.
+        var visible = await VisibleIdsAsync();
+        if ((await new WorkspaceHierarchyLinks(_db).SeenAsync(new[] { workspaceId }, visible)).Count == 0) return null;
+        return (await ListAsync(visible, workspaceId))
+            .OrderBy(w => w.Title, StringComparer.OrdinalIgnoreCase).ThenBy(w => w.Id).ToList();
+    }
+
+    /// <summary>The workspace list, or — with <paramref name="parentWorkspaceId"/> — that workspace's sub-workspaces.</summary>
+    private async Task<IEnumerable<WorkspaceListDto>> ListAsync(List<Guid>? visibleWorkspaceIds, Guid? parentWorkspaceId)
     {
         try
         {
@@ -124,6 +156,8 @@ public class WorkspaceService : IWorkspaceService
                 else
                     baseQuery = baseQuery.Where(w => visibleWorkspaceIds.Contains(w.Id));
             }
+            if (parentWorkspaceId is { } parentId)
+                baseQuery = baseQuery.Where(w => w.ParentWorkspaceId == parentId);
 
             var list = await baseQuery
                 .OrderByDescending(w => w.CreatedAt)
@@ -146,6 +180,7 @@ public class WorkspaceService : IWorkspaceService
 
             await EnrichListAdminsAsync(list);
             await FillCanManageSettingsAsync(list);
+            await FillHierarchyAsync(list);   // WO-2026-16 SW-1
             return list;
         }
         catch (Exception ex)
@@ -347,6 +382,7 @@ public class WorkspaceService : IWorkspaceService
             await new WorkspaceStrategyLinks(_db).FillAsync(dto);   // WO-2026-15 ST-1
 
             await FillCanManageSettingsAsync(dto);
+            await FillHierarchyAsync(new[] { dto });   // WO-2026-16 SW-1
             return dto;
         }
         catch (Exception ex)
@@ -387,6 +423,7 @@ public class WorkspaceService : IWorkspaceService
 
             await EnrichListAdminsAsync(list);
             await FillCanManageSettingsAsync(list);
+            await FillHierarchyAsync(list);   // WO-2026-16 SW-1
             return list;
         }
         catch (Exception ex)
@@ -429,6 +466,11 @@ public class WorkspaceService : IWorkspaceService
             // WO-2026-15 ST-1: a sent plan becomes the first link, under the rules of any new
             // link (unknown / deleted 404, Archived 409) — checked before anything is written.
             // The old column Workspace.StrategicPlanId is no longer written.
+            // WO-2026-16 SW-1: under a parent — seen (404), its settings the caller's (403), then the rules (409 / 400).
+            await using var claim = dto.ParentWorkspaceId is null ? null : await _hierarchyLock.AcquireAsync();
+            if (dto.ParentWorkspaceId is { } newParentId)
+                await EnsureNewSubWorkspaceAsync(newParentId, dto);
+
             var strategyLinks = new WorkspaceStrategyLinks(_db);
             if (dto.StrategicPlanId is { } firstPlanId)
                 await strategyLinks.EnsureCanLinkNewAsync(firstPlanId);
@@ -441,7 +483,8 @@ public class WorkspaceService : IWorkspaceService
                 OrgUnitId        = dto.OrgUnitId,
                 CreatedAt        = DateTime.UtcNow,
                 IsActive         = true,
-                IsPrivate        = dto.IsPrivate
+                IsPrivate        = dto.IsPrivate,
+                ParentWorkspaceId = dto.ParentWorkspaceId
             };
 
             foreach (var a in dto.Admins)
@@ -457,6 +500,7 @@ public class WorkspaceService : IWorkspaceService
             if (dto.StrategicPlanId is { } linkPlanId)
                 strategyLinks.AddNew(workspace.Id, linkPlanId, _db.CurrentUserId);
             await _db.SaveChangesAsync();
+            if (claim is not null) await claim.CommitAsync();
 
             _logger.LogInformation("Workspace {WorkspaceId} created with {AdminCount} admin(s)",
                 workspace.Id, workspace.Admins.Count);
@@ -526,9 +570,10 @@ public class WorkspaceService : IWorkspaceService
             var responseDto = ToResponseDto(workspace);
             await EnrichAdminDtosAsync(responseDto.Admins);
             await strategyLinks.FillAsync(responseDto);
+            await FillHierarchyAsync(new[] { responseDto });
             return responseDto;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not IUserFacingException)
         {
             _logger.LogError(ex, "Error creating workspace");
             throw;
@@ -545,6 +590,7 @@ public class WorkspaceService : IWorkspaceService
     {
         try
         {
+            await using var claim = await _hierarchyLock.AcquireAsync();   // WO-2026-16 SW-1
             var workspace = await _db.Workspaces
                 .Include(w => w.Admins)
                 .FirstOrDefaultAsync(w => w.Id == id);
@@ -554,6 +600,8 @@ public class WorkspaceService : IWorkspaceService
                 _logger.LogWarning("UpdateWorkspaceAsync: workspace {WorkspaceId} not found", id);
                 return null;
             }
+
+            await EnsureLinkAllowsAsync(workspace, dto.IsActive, dto.IsPrivate ?? workspace.IsPrivate, dto.OrgUnitId);
 
             workspace.Title            = dto.Title;
             workspace.OrganizationUnit = dto.OrganizationUnit;
@@ -579,6 +627,7 @@ public class WorkspaceService : IWorkspaceService
             }
 
             await _db.SaveChangesAsync();
+            await claim.CommitAsync();
 
             _logger.LogInformation("Workspace {WorkspaceId} updated with {AdminCount} admin(s)",
                 id, workspace.Admins.Count);
@@ -586,9 +635,10 @@ public class WorkspaceService : IWorkspaceService
             var responseDto = ToResponseDto(workspace);
             await EnrichAdminDtosAsync(responseDto.Admins);
             await new WorkspaceStrategyLinks(_db).FillAsync(responseDto);   // WO-2026-15 ST-1
+            await FillHierarchyAsync(new[] { responseDto });
             return responseDto;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not IUserFacingException)
         {
             _logger.LogError(ex, "Error updating workspace {WorkspaceId}", id);
             throw;
@@ -604,6 +654,7 @@ public class WorkspaceService : IWorkspaceService
     {
         try
         {
+            await using var claim = await _hierarchyLock.AcquireAsync();   // WO-2026-16 SW-1
             var workspace = await _db.Workspaces
                 .FirstOrDefaultAsync(w => w.Id == id);
 
@@ -613,16 +664,19 @@ public class WorkspaceService : IWorkspaceService
                 return false;
             }
 
+            await EnsureLinkAllowsAsync(workspace, isActive: false, workspace.IsPrivate, workspace.OrgUnitId);
+
             workspace.IsActive  = false;
             workspace.UpdatedAt = DateTime.UtcNow;
 
             await _db.SaveChangesAsync();
+            await claim.CommitAsync();
 
             _logger.LogInformation("Workspace {WorkspaceId} soft-deleted", id);
 
             return true;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not IUserFacingException)
         {
             _logger.LogError(ex, "Error deleting workspace {WorkspaceId}", id);
             throw;
@@ -638,6 +692,7 @@ public class WorkspaceService : IWorkspaceService
     {
         try
         {
+            await using var claim = await _hierarchyLock.AcquireAsync();   // WO-2026-16 SW-1
             var workspace = await _db.Workspaces
                 .FirstOrDefaultAsync(w => w.Id == id);
 
@@ -647,20 +702,103 @@ public class WorkspaceService : IWorkspaceService
                 return false;
             }
 
+            await EnsureLinkAllowsAsync(workspace, isActive: true, workspace.IsPrivate, workspace.OrgUnitId);
+
             workspace.IsActive  = true;
             workspace.UpdatedAt = DateTime.UtcNow;
 
             await _db.SaveChangesAsync();
+            await claim.CommitAsync();
 
             _logger.LogInformation("Workspace {WorkspaceId} restored", id);
 
             return true;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not IUserFacingException)
         {
             _logger.LogError(ex, "Error restoring workspace {WorkspaceId}", id);
             throw;
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // The parent link (WO-2026-16 SW-1; rules: WorkspaceHierarchyRules)
+    // -------------------------------------------------------------------------
+
+    /// <inheritdoc />
+    public async Task<WorkspaceResponseDto?> SetParentAsync(Guid id, Guid? parentWorkspaceId)
+    {
+        await using (var claim = await _hierarchyLock.AcquireAsync())
+        {
+            var workspace = await _db.Workspaces.FirstOrDefaultAsync(w => w.Id == id);
+            if (workspace is null) return null;
+
+            // Who before what: a caller without the right learns nothing about the parent they named.
+            await _access.EnsureCanChangeParentAsync(id, clearing: true);
+            var parentId = WorkspaceHierarchyRules.EnsureParentId(id, parentWorkspaceId);
+            var links = new WorkspaceHierarchyLinks(_db);
+            if (!(await links.SeenAsync(new[] { parentId }, await VisibleIdsAsync())).Contains(parentId))
+                throw new ParentWorkspaceNotFoundException();
+
+            // The parent it already has: nothing changes, so nothing is checked.
+            if (workspace.ParentWorkspaceId != parentId)
+            {
+                var nodes = await links.NodesAsync(new[] { id, parentId });
+                WorkspaceHierarchyRules.EnsureCanPlace(nodes[id], nodes[parentId], await links.LiveUnitsAsync());
+                workspace.ParentWorkspaceId = parentId;
+                workspace.UpdatedAt = DateTime.UtcNow;
+                await _db.SaveChangesAsync();
+                await claim.CommitAsync();
+                _logger.LogInformation("Workspace {WorkspaceId} put under {ParentWorkspaceId}", id, parentId);
+            }
+        }
+        return await GetWorkspaceByIdAsync(id);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> ClearParentAsync(Guid id)
+    {
+        await using var claim = await _hierarchyLock.AcquireAsync();
+        var workspace = await _db.Workspaces.FirstOrDefaultAsync(w => w.Id == id);
+        if (workspace is null) return false;
+        await _access.EnsureCanChangeParentAsync(id, clearing: true);
+        if (workspace.ParentWorkspaceId is null) return true;
+
+        workspace.ParentWorkspaceId = null;
+        workspace.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        await claim.CommitAsync();
+        _logger.LogInformation("Workspace {WorkspaceId} made top-level", id);
+        return true;
+    }
+
+    private async Task EnsureNewSubWorkspaceAsync(Guid parentId, CreateWorkspaceDto dto)
+    {
+        var links = new WorkspaceHierarchyLinks(_db);
+        if (!(await links.SeenAsync(new[] { parentId }, await VisibleIdsAsync())).Contains(parentId))
+            throw new ParentWorkspaceNotFoundException();
+        await _access.EnsureCanAddSubWorkspaceAsync(parentId);
+        var parent = await links.NodeAsync(parentId) ?? throw new ParentWorkspaceNotFoundException();
+        WorkspaceHierarchyRules.EnsureNewSubWorkspace(dto.IsPrivate, dto.OrgUnitId, parent, await links.LiveUnitsAsync());
+    }
+
+    /// <summary>
+    /// What an edit, delete or restore would make of a workspace that has a parent or sub-workspaces. Only what
+    /// changes is checked; a workspace without a link passes everything.
+    /// </summary>
+    private async Task EnsureLinkAllowsAsync(Workspace stored, bool isActive, bool isPrivate, Guid? orgUnitId)
+    {
+        var links = new WorkspaceHierarchyLinks(_db);
+        if (await links.NodeAsync(stored.Id) is not { } node || (node.ParentWorkspaceId is null && node.SubWorkspaceCount == 0))
+            return;
+        if (isPrivate && !stored.IsPrivate) WorkspaceHierarchyRules.EnsureCanBePrivate(node);
+        if (!isActive && stored.IsActive) WorkspaceHierarchyRules.EnsureCanDeactivate(node);
+
+        var parent = node.ParentWorkspaceId is { } parentId ? await links.NodeAsync(parentId) : null;
+        if (isActive && !stored.IsActive) WorkspaceHierarchyRules.EnsureCanReactivate(parent?.IsActive);
+        if (orgUnitId != stored.OrgUnitId)
+            WorkspaceHierarchyRules.EnsureCanChangeUnit(
+                node, orgUnitId, parent?.OrgUnitId, await links.SubWorkspaceUnitsAsync(node.Id), await links.LiveUnitsAsync());
     }
 
     // -------------------------------------------------------------------------

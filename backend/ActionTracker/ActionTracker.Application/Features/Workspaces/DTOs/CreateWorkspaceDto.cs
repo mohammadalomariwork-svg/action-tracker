@@ -28,6 +28,13 @@ public class CreateWorkspaceDto
     public Guid? OrgUnitId { get; set; }
 
     /// <summary>
+    /// WO-2026-16 SW-1: optional division workspace the new one is created under. Needs the right to change that
+    /// workspace's settings; the rules are <c>WorkspaceHierarchyRules</c>. (<c>PUT /api/workspaces/{id}</c> has no
+    /// such field and ignores it: an existing workspace moves only through <c>PUT …/parent</c>.)
+    /// </summary>
+    public Guid? ParentWorkspaceId { get; set; }
+
+    /// <summary>
     /// Optional strategic plan to attach to the workspace at creation time.
     /// Pass <c>null</c> for workspaces with no strategy.
     /// WO-2026-15 ST-1: becomes the new workspace's first link, under the rules of any new link

@@ -1,3 +1,5 @@
+using ActionTracker.Application.Features.Workspaces;
+using ActionTracker.Application.Features.Workspaces.Services;
 using ActionTracker.Application.Common.Interfaces;
 using ActionTracker.Application.Features.ActionItems;
 using ActionTracker.Application.Features.ProjectPeople.Interfaces;
@@ -500,6 +502,52 @@ public class ProjectAccessService : IProjectAccessService
         if (HasRole(AppRoles.Admin)) return level;
         var admin = await WorkspaceAdminSetAsync(userId, ids);
         return level.Where(admin.Contains).ToHashSet();
+    }
+
+    // ── The parent link (WO-2026-16 SW-1) ────────────────────────────────────
+
+    /// <inheritdoc />
+    public async Task EnsureCanAddSubWorkspaceAsync(Guid parentWorkspaceId)
+    {
+        switch (await DecideWorkspaceAsync(parentWorkspaceId))
+        {
+            case null:
+                throw new ParentWorkspaceNotFoundException();
+            case false:
+                throw new ProjectAccessDeniedException(ProjectAccessDeniedException.SubWorkspaceAdminsOnly);
+        }
+        var links = new WorkspaceHierarchyLinks(_db);
+        var parent = await links.NodeAsync(parentWorkspaceId) ?? throw new ParentWorkspaceNotFoundException();
+        if (WorkspaceHierarchyRules.ParentRefusal(parent, await links.LiveUnitsAsync()) is { } reason)
+            throw new WorkspaceHierarchyConflictException(reason);
+    }
+
+    /// <inheritdoc />
+    public async Task EnsureCanChangeParentAsync(Guid workspaceId, bool clearing = false)
+    {
+        if (await DecideWorkspaceAsync(workspaceId) is null)
+            throw new KeyNotFoundException($"Workspace {workspaceId} not found.");
+        if (_db.CurrentUserId != null && !HasRole(AppRoles.Admin))
+            throw new ProjectAccessDeniedException(ProjectAccessDeniedException.WorkspaceParentAdminOnly);
+        if (clearing) return;
+        var links = new WorkspaceHierarchyLinks(_db);
+        var workspace = await links.NodeAsync(workspaceId) ?? throw new KeyNotFoundException($"Workspace {workspaceId} not found.");
+        if (WorkspaceHierarchyRules.PlacingRefusal(workspace, await links.LiveUnitsAsync()) is { } reason)
+            throw new WorkspaceHierarchyConflictException(reason);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<Guid, WorkspaceParentRights>> GetWorkspaceParentRightsAsync(IReadOnlyCollection<Guid> workspaceIds)
+    {
+        var manageable = await GetManageableWorkspaceIdsAsync(workspaceIds);
+        var mayMove = _db.CurrentUserId == null || HasRole(AppRoles.Admin);
+        var links = new WorkspaceHierarchyLinks(_db);
+        // An Admin manages every workspace they see, so nobody else can do either.
+        var nodes = await links.NodesAsync(manageable);
+        var units = nodes.Count == 0 ? new Dictionary<Guid, Guid?>() : await links.LiveUnitsAsync();
+        return nodes.Values.ToDictionary(n => n.Id, n => new WorkspaceParentRights(
+            CanAddSubWorkspace: WorkspaceHierarchyRules.ParentRefusal(n, units) is null,
+            CanChangeParent: mayMove && (n.ParentWorkspaceId is not null || WorkspaceHierarchyRules.PlacingRefusal(n, units) is null)));
     }
 
     // ── Rules ────────────────────────────────────────────────────────────────

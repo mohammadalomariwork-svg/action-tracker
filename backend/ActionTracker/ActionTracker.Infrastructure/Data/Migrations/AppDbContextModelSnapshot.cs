@@ -4306,6 +4306,9 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<Guid?>("ParentWorkspaceId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid?>("StrategicPlanId")
                         .HasColumnType("uniqueidentifier");
 
@@ -4323,6 +4326,8 @@ namespace ActionTracker.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("OrganizationUnit");
+
+                    b.HasIndex("ParentWorkspaceId");
 
                     b.HasIndex("StrategicPlanId");
 
@@ -5561,6 +5566,11 @@ namespace ActionTracker.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("ActionTracker.Domain.Entities.Workspace", b =>
                 {
+                    b.HasOne("ActionTracker.Domain.Entities.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("ParentWorkspaceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ActionTracker.Domain.Entities.WorkCalendar", "WorkCalendar")
                         .WithMany()
                         .HasForeignKey("WorkCalendarId")

@@ -25,6 +25,8 @@ namespace ActionTracker.Tests.Integration;
 /// (Workspace Admin role) but is not an admin of that workspace (403 with the
 /// reason), by a non-member with the same role (404, the workspace pages hide it),
 /// by the workspace's own admin and by the Admin role (neither 403 nor 404).
+/// WO-2026-16 SW-1: the two <c>…/parent</c> routes are the only exception — the Admin role only, so the
+/// workspace's own admin gets 403 there.
 /// </summary>
 public class WorkspaceSettingsAccessTests : ProjectPeopleIntegrationTestBase, IClassFixture<ActionTrackerWebApplicationFactory>
 {
@@ -32,6 +34,10 @@ public class WorkspaceSettingsAccessTests : ProjectPeopleIntegrationTestBase, IC
 
     public WorkspaceSettingsAccessTests(ActionTrackerWebApplicationFactory factory, ITestOutputHelper output) : base(factory)
         => _out = output;
+
+    /// <summary>SW-1: which workspace this one belongs to is the Admin role's decision, not its own admin's.</summary>
+    private static readonly string[] AdminRoleOnly =
+        { "DELETE api/Workspaces/{id:guid}/parent", "PUT api/Workspaces/{id:guid}/parent" };
 
     private sealed record Route(string Method, string Template, ControllerActionDescriptor Action);
 
@@ -108,6 +114,7 @@ public class WorkspaceSettingsAccessTests : ProjectPeopleIntegrationTestBase, IC
 
         var routes = WorkspaceWriteRoutes();
         var wrong = new List<string>();
+        var adminRoleOnly = 0;
         foreach (var route in routes)
         {
             var method = new HttpMethod(route.Method);
@@ -129,7 +136,14 @@ public class WorkspaceSettingsAccessTests : ProjectPeopleIntegrationTestBase, IC
                 wrong.Add($"stranger {route.Method} {route.Template} → {(int)asStranger}");
 
             var asWsAdmin = await StatusAsync(method, url, wsAdmin, Body(orgUnitId));
-            if (asWsAdmin is HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
+            if (AdminRoleOnly.Contains($"{route.Method} {route.Template}"))
+            {
+                adminRoleOnly++;
+                var why = await MessageAsync(await SendAsync(method, url, wsAdmin, Body(orgUnitId)));
+                if (asWsAdmin != HttpStatusCode.Forbidden || why != ProjectAccessDeniedException.WorkspaceParentAdminOnly)
+                    wrong.Add($"workspace admin {route.Method} {route.Template} → {(int)asWsAdmin} {why}");
+            }
+            else if (asWsAdmin is HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
                 wrong.Add($"workspace admin {route.Method} {route.Template} → {(int)asWsAdmin}");
 
             var (ws2, userId2, classificationId2, orgUnitId2) = await SeedAsync(wsAdmin, member, other);
@@ -141,6 +155,7 @@ public class WorkspaceSettingsAccessTests : ProjectPeopleIntegrationTestBase, IC
         }
 
         wrong.Should().BeEmpty();
+        adminRoleOnly.Should().Be(AdminRoleOnly.Length, "both exceptions are routes that exist");
     }
 
     [Fact]

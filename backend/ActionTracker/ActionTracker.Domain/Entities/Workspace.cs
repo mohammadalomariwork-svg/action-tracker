@@ -32,6 +32,13 @@ public class Workspace
     public Guid? OrgUnitId { get; set; }
 
     /// <summary>
+    /// WO-2026-16 SW-1: the division workspace this one belongs to; null = top-level. Two levels only, never with
+    /// a private workspace (<c>WorkspaceHierarchyRules</c>). <b>Id only, on purpose no navigation:</b> a query filter
+    /// must never walk Workspace → Workspace → Project. It gives nobody access.
+    /// </summary>
+    public Guid? ParentWorkspaceId { get; set; }
+
+    /// <summary>
     /// The single linked plan before WO-2026-15 ST-1. <b>No longer read or written</b>: the links
     /// are in <see cref="WorkspaceStrategicPlan"/> (migration <c>Add_WorkspaceStrategicPlans</c>
     /// copied every value). Kept mapped so the column and its data are not dropped.

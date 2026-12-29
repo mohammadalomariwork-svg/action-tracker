@@ -355,6 +355,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IStrategicPlanService,      StrategicPlanService>();
         services.AddScoped<IKpiService,                KpiService>();
         services.AddScoped<IWorkspaceService,          WorkspaceService>();
+        // WO-2026-16 SW-1: one workspace write at a time where the parent-link rules look
+        services.AddScoped<ActionTracker.Application.Features.Workspaces.Interfaces.IWorkspaceHierarchyWriteLock, ActionTracker.Infrastructure.Services.WorkspaceHierarchyWriteLock>();
         return services;
     }
 

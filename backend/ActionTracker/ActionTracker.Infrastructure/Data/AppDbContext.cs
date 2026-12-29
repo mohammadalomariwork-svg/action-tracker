@@ -524,6 +524,13 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
             entity.HasIndex(e => e.StrategicPlanId);
             entity.HasIndex(e => e.WorkCalendarId);
 
+            // WO-2026-16 SW-1: the division of a department sub-workspace. No navigation on either
+            // side; Restrict: a parent row cannot be removed from under its sub-workspaces.
+            entity.HasOne<Workspace>()
+                  .WithMany()
+                  .HasForeignKey(e => e.ParentWorkspaceId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
             // Null = the workspace uses the default calendar. Restrict: a
             // calendar a workspace points at cannot be removed from under it.
             entity.HasOne(e => e.WorkCalendar)

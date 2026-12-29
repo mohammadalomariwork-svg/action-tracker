@@ -6,7 +6,7 @@ namespace ActionTracker.Application.Features.Workspaces.DTOs;
 /// <summary>
 /// Lightweight workspace representation used in list views.
 /// </summary>
-public class WorkspaceListDto
+public class WorkspaceListDto : IWorkspaceHierarchyFields
 {
     public Guid Id { get; set; }
     public string Title { get; set; } = string.Empty;
@@ -31,6 +31,20 @@ public class WorkspaceListDto
 
     /// <summary>Structured admin details for avatar rendering in the list.</summary>
     public List<WorkspaceListAdminDto> Admins { get; set; } = new();
+
+    // WO-2026-16 SW-1 — documented on IWorkspaceHierarchyFields.
+    /// <inheritdoc />
+    public Guid? ParentWorkspaceId { get; set; }
+    /// <inheritdoc />
+    public string? ParentWorkspaceTitle { get; set; }
+    /// <inheritdoc />
+    public int SubWorkspaceCount { get; set; }
+    /// <inheritdoc />
+    public bool OrgUnitOutsideParent { get; set; }
+    /// <inheritdoc />
+    public bool CanAddSubWorkspace { get; set; }
+    /// <inheritdoc />
+    public bool CanChangeParent { get; set; }
 }
 
 /// <summary>
