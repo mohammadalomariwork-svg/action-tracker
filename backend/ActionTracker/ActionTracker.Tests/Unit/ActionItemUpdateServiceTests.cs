@@ -442,7 +442,7 @@ public class ActionItemUpdateServiceTests : IDisposable
 
     private WorkflowNotificationHelper Helper(Mock<INotificationService> notifications, Mock<IEmailSender> email) =>
         new(_db, notifications.Object, email.Object,
-            Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost:4200" }),
+            Options.Create(new AppSettings { FrontendBaseUrl = "https://localhost:4200" }),
             NullLogger<WorkflowNotificationHelper>.Instance);
 
     private async Task<ActionItemUpdate> AddRawUpdateAsync(
@@ -487,7 +487,7 @@ public class ActionItemUpdateServiceTests : IDisposable
                 && p["SubjectTitle"] == "Parent <b>&</b>"
                 && p["ImportancePrefix"] == "High importance: "
                 && p["AuthorName"] == "Adam Admin"
-                && p["ItemUrl"] == $"http://localhost:4200/actions/{item.Id}/view"),
+                && p["ItemUrl"] == $"https://localhost:4200/actions/{item.Id}/view"),
             It.IsAny<List<string>>(), "ActionItem", item.Id, Admin), Times.Exactly(2));
         email.Verify(e => e.SendEmailAsync(It.IsAny<string>(), It.IsAny<Dictionary<string, string>>(),
             It.Is<List<string>>(r => r.Contains(Admin + "@test") || r.Contains("user-gone@test")),

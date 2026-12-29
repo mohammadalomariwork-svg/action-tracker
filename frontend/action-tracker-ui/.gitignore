@@ -41,6 +41,9 @@ __screenshots__/
 # Environment (keep only examples, never commit real secrets)
 src/environments/environment.local.ts
 
+# HTTPS certificate and private key of the development server (scripts/dev-cert.mjs); never commit them
+/.ssl/
+
 # System files
 .DS_Store
 Thumbs.db

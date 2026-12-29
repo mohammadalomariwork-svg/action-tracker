@@ -6,7 +6,7 @@
 | `generate.mjs` | `node generate.mjs` writes the two manifests below; `node generate.mjs --check` fails when they differ from the template. |
 | `manifest.localhost.xml` | Development: `https://localhost:4200`, name "KUmmand Center (localhost)". Sideload it on the development machine. |
 | `manifest.production.xml` | Production: `https://apps.ku.ac.ae/actiontracker`. Uploaded by the Microsoft 365 administrator (O-6). |
-| `serve-https.ps1` | Serves the web app on `https://localhost:4200` with the machine's trusted ASP.NET Core development certificate. |
+| `serve-https.ps1` | Serves the web app on `https://localhost:4200` with the machine's trusted ASP.NET Core development certificate. Since 2026-12-28 it only runs `npm start` in `action-tracker-ui`, which always serves HTTPS. |
 
 The manifests differ in their base address, their add-in id and their name, so a development sideload and the pilot
 can be installed side by side. Raise `VERSION` in `generate.mjs` for every change uploaded to Microsoft 365.

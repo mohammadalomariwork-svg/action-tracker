@@ -73,7 +73,7 @@ public class ActionItemActualDatesTests : IDisposable
     }
 
     private static IOptions<AppSettings> Settings() =>
-        Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost:4200" });
+        Options.Create(new AppSettings { FrontendBaseUrl = "https://localhost:4200" });
 
     private ActionItemService NewService() =>
         new(_db, NullLogger<ActionItemService>.Instance, Mock.Of<IEmailSender>(), Mock.Of<INotificationService>(),

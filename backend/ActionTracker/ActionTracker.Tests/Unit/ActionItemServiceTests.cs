@@ -42,7 +42,7 @@ public class ActionItemServiceTests : IDisposable
         _loggerMock = new Mock<ILogger<ActionItemService>>();
         var emailSenderMock = new Mock<IEmailSender>();
         var notificationServiceMock = new Mock<INotificationService>();
-        var appSettings = Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost:4200" });
+        var appSettings = Options.Create(new AppSettings { FrontendBaseUrl = "https://localhost:4200" });
         var scopeFactoryMock = new Mock<IServiceScopeFactory>();
         // Real calendar service over the same database. No calendar is seeded
         // here, so the working-day rule (WO-2026-11 C-3) stands aside and these
@@ -347,7 +347,7 @@ public class ActionItemServiceTests : IDisposable
         var calendars = new WorkCalendarService(
             _dbContext, Mock.Of<IWorkspaceAccessResolver>(), new WorkCalendarCache(), NullLogger<WorkCalendarService>.Instance);
         var service = new ActionItemService(_dbContext, _loggerMock.Object, Mock.Of<IEmailSender>(), Mock.Of<INotificationService>(),
-            Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost:4200" }), scopeFactory.Object, calendars, TagTestHelpers.NewTagService(_dbContext), Mock.Of<IOfficeScopeService>());
+            Options.Create(new AppSettings { FrontendBaseUrl = "https://localhost:4200" }), scopeFactory.Object, calendars, TagTestHelpers.NewTagService(_dbContext), Mock.Of<IOfficeScopeService>());
 
         // Act
         await service.UpdateStatusAsync(entity.Id, ActionStatus.Done, CancellationToken.None);

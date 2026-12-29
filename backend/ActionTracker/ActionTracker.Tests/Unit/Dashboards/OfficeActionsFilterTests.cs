@@ -117,7 +117,7 @@ public class OfficeActionsFilterTests : IDisposable
         factory.Setup(f => f.CreateScope()).Returns(scope.Object);
         var calendars = new WorkCalendarService(_db, new FixedWorkspaceAccess(), new WorkCalendarCache(), NullLogger<WorkCalendarService>.Instance);
         return new ActionItemService(_db, NullLogger<ActionItemService>.Instance, Mock.Of<IEmailSender>(), Mock.Of<INotificationService>(),
-            Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost:4200" }), factory.Object, calendars,
+            Options.Create(new AppSettings { FrontendBaseUrl = "https://localhost:4200" }), factory.Object, calendars,
             TagTestHelpers.NewTagService(_db), Scopes());
     }
 

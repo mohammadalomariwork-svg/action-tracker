@@ -16,9 +16,5 @@ backend/ActionTracker/ActionTracker.API/web.config
 backend/ActionTracker/ActionTracker.API/appsettings.json
 /backend/ActionTracker/ActionTracker.API/appsettings.json
 
-# DEMO-1: the demo settings file and manifest live outside the repository (the loader refuses them inside one)
-appsettings.Demo.json
-demo-manifest.json
-
 # Claude Code's local permission file records approved commands (it held the database password); never commit it
 /.claude/settings.local.json

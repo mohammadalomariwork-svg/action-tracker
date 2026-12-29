@@ -3,8 +3,9 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
+    "dev-cert": "node scripts/dev-cert.mjs",
+    "prestart": "node scripts/dev-cert.mjs",
     "start": "ng serve",
-    "start:demo": "ng serve --configuration demo",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"

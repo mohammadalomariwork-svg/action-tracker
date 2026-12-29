@@ -181,7 +181,7 @@ public class ProjectTimeCompletionTests
             var factory = new Mock<IServiceScopeFactory>();
             factory.Setup(f => f.CreateScope()).Returns(scope.Object);
             var service = new ProjectService(Db, NullLogger<ProjectService>.Instance, Mock.Of<IEmailSender>(), Mock.Of<INotificationService>(),
-                Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost:4200" }), factory.Object, calendars.Object, Classifications(),
+                Options.Create(new AppSettings { FrontendBaseUrl = "https://localhost:4200" }), factory.Object, calendars.Object, Classifications(),
                 ActionTracker.Tests.Unit.ProjectPeople.ProjectPeopleTestHelpers.NewPeopleService(Db, factory.Object),
                 clock: new FixedClock(now));
 

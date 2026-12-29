@@ -833,7 +833,7 @@ public class ProjectDecisionServiceTests : IDisposable
         _user = null;   // the background send runs in the system context (F-2 rule)
         _db.ChangeTracker.Clear();
         return new WorkflowNotificationHelper(_db, notifications.Object, email.Object,
-            Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost:4200" }), NullLogger<WorkflowNotificationHelper>.Instance);
+            Options.Create(new AppSettings { FrontendBaseUrl = "https://localhost:4200" }), NullLogger<WorkflowNotificationHelper>.Instance);
     }
 
     private static IEnumerable<CreateNotificationDto> Sent(Mock<INotificationService> n) =>
@@ -854,7 +854,7 @@ public class ProjectDecisionServiceTests : IDisposable
         email.Verify(e => e.SendEmailAsync(WorkflowNotificationHelper.ProjectDecisionRaisedTemplateKey,
             It.Is<Dictionary<string, string>>(p => p["RecipientName"] == "First-member Last" && p["RaisedByName"] == "First-lead Last"
                 && p["ProjectName"].Contains("&lt;") && p["NeededByText"] == "Needed by 2030-06-03."
-                && p["DecisionUrl"] == $"http://localhost:4200/projects/{ActivePub}?view=decisions"),
+                && p["DecisionUrl"] == $"https://localhost:4200/projects/{ActivePub}?view=decisions"),
             It.Is<List<string>>(r => r.Single() == Member + "@test.invalid"), "Project", ActivePub, Lead), Times.Once);
         email.VerifyNoOtherCalls();
 

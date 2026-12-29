@@ -120,12 +120,15 @@ client and which domain it was, so the list can be corrected and option (b) rest
 ## 5. Development on this machine (localhost)
 
 1. Stop any `ng serve` on port 4200.
-2. `powershell -File frontend\outlook-addin-manifest\serve-https.ps1` — serves the web app on
-   `https://localhost:4200` with the machine's trusted ASP.NET Core development certificate (exported to
-   `%LOCALAPPDATA%\KUmmandCenter\addin-dev-cert`, never into the repository).
+2. `npm start` in `frontend/action-tracker-ui` (or `powershell -File frontend\outlook-addin-manifest\serve-https.ps1`,
+   which runs it) — since 2026-12-28 the development server always serves the web app on `https://localhost:4200`,
+   with the machine's trusted ASP.NET Core development certificate exported by `scripts/dev-cert.mjs` to the
+   git-ignored `frontend/action-tracker-ui/.ssl` folder (never committed). Until 2026-12-28 the certificate was
+   exported to `%LOCALAPPDATA%\KUmmandCenter\addin-dev-cert`; that folder is no longer read.
 3. The API on `https://localhost:7135` must allow the origin `https://localhost:4200`: in the local, git-ignored
-   `ActionTracker.API/appsettings.json`, `"AllowedOrigins"` lists it (done on the owner's machine on 2026-12-09).
-   Production needs no CORS change (same origin).
+   `ActionTracker.API/appsettings.json`, `"AllowedOrigins"` lists it (added on the owner's machine on 2026-12-09;
+   since 2026-12-28 `http://localhost:4200` is no longer listed, and `App:FrontendBaseUrl` is
+   `https://localhost:4200`). Production needs no CORS change (same origin).
 4. Sideload `frontend/outlook-addin-manifest/manifest.localhost.xml`: in Outlook on the web or new Outlook open
    `https://aka.ms/olksideload` → My add-ins → Custom add-ins → Add a custom add-in → Add from file. Classic Outlook:
    Get Add-ins → My add-ins → Add a custom add-in. If "Custom add-ins" is missing, the tenant does not let the user

@@ -169,7 +169,7 @@ public class WorkingDateRuleTests : IDisposable
     }
 
     private static IOptions<AppSettings> Settings() =>
-        Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost:4200" });
+        Options.Create(new AppSettings { FrontendBaseUrl = "https://localhost:4200" });
 
     /// <summary>
     /// Scope factory for the services' fire-and-forget notifications and the

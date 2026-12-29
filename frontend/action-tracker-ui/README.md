@@ -7,10 +7,12 @@ This project was generated using [Angular CLI](https://github.com/angular/angula
 To start a local development server, run:
 
 ```bash
-ng serve
+npm start
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Once the server is running, open your browser and navigate to `https://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+
+The development server serves **HTTPS only** (the Azure AD app registration's redirect addresses are `https://localhost:4200/…`). It uses the ASP.NET Core development certificate this machine already trusts — the one the API on `https://localhost:7135` uses. `npm start` first runs `scripts/dev-cert.mjs`, which exports that certificate to the git-ignored `.ssl` folder when it is missing or out of date; after that `ng serve` works as well. On a machine without a trusted development certificate, run `dotnet dev-certs https --trust` once. Never commit the `.ssl` folder (it holds a private key).
 
 ## Code scaffolding
 

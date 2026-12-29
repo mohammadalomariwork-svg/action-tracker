@@ -67,7 +67,7 @@ public class OverdueRuleTests : IDisposable
         var factory = new Mock<IServiceScopeFactory>();
         factory.Setup(f => f.CreateScope()).Returns(scope.Object);
         return new ActionItemService(_db, NullLogger<ActionItemService>.Instance, Mock.Of<IEmailSender>(),
-            Mock.Of<INotificationService>(), Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost:4200" }),
+            Mock.Of<INotificationService>(), Options.Create(new AppSettings { FrontendBaseUrl = "https://localhost:4200" }),
             factory.Object, _calendars, TagTestHelpers.NewTagService(_db), Mock.Of<IOfficeScopeService>());
     }
 

@@ -87,7 +87,7 @@ public class ActionItemTagTests : IDisposable
 
         var calendars = new WorkCalendarService(_db, new FixedWorkspaceAccess(), new WorkCalendarCache(), NullLogger<WorkCalendarService>.Instance);
         return new ActionItemService(_db, NullLogger<ActionItemService>.Instance, Mock.Of<IEmailSender>(), Mock.Of<INotificationService>(),
-            Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost:4200" }), factory.Object, calendars, Tags(), Mock.Of<IOfficeScopeService>());
+            Options.Create(new AppSettings { FrontendBaseUrl = "https://localhost:4200" }), factory.Object, calendars, Tags(), Mock.Of<IOfficeScopeService>());
     }
 
     /// <summary>Runs as <paramref name="user"/> (the query filters read the current user) on a clean tracker.</summary>

@@ -117,7 +117,7 @@ public class ActionItemSubItemServiceTests : IDisposable
         new(_db, _calendars, _workspaces.Object, ScopeFactory(), NullLogger<ActionItemSubItemService>.Instance);
 
     private static IOptions<AppSettings> Settings() =>
-        Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost:4200" });
+        Options.Create(new AppSettings { FrontendBaseUrl = "https://localhost:4200" });
 
     private ActionItemService ActionItems() =>
         new(_db, NullLogger<ActionItemService>.Instance, Mock.Of<IEmailSender>(), Mock.Of<INotificationService>(),
@@ -641,7 +641,7 @@ public class ActionItemSubItemServiceTests : IDisposable
         notifications.Verify(n => n.CreateAsync(It.IsAny<CreateNotificationDto>()), Times.Once);
         email.Verify(e => e.SendEmailAsync("ActionItem.SubItemAssigned",
             It.Is<Dictionary<string, string>>(p => p["SubItemTitle"] == "Seeded 1" && p["ActorName"] == "Erin Editor"
-                && p["ItemUrl"] == $"http://localhost:4200/actions/{parent.Id}/view"),
+                && p["ItemUrl"] == $"https://localhost:4200/actions/{parent.Id}/view"),
             It.Is<List<string>>(r => r.SequenceEqual(new[] { Alice + "@test" })),
             "ActionItem", parent.Id, Editor), Times.Once);
         email.VerifyNoOtherCalls();
@@ -731,7 +731,7 @@ public class ActionItemSubItemServiceTests : IDisposable
             .Include(s => s.ActionItem).ThenInclude(a => a.Workspace)
             .FirstAsync(s => s.Id == sub.Id);
         var placeholders = WorkflowNotificationHelper.BuildSubItemPlaceholders(
-            loaded, "Erin <Editor>", "Bob O'Neil", "http://localhost:4200/actions/1/view?a=1&b=2",
+            loaded, "Erin <Editor>", "Bob O'Neil", "https://localhost:4200/actions/1/view?a=1&b=2",
             new Dictionary<string, string> { ["DoneCount"] = "1", ["TotalCount"] = "2" });
 
         foreach (var key in new[] { "ActionItem.SubItemAssigned", "ActionItem.SubItemCompleted" })
@@ -749,7 +749,7 @@ public class ActionItemSubItemServiceTests : IDisposable
 
             var body = EmailSender.ResolvePlaceholders(template.HtmlBody, placeholders);
             body.Should().Contain(HostileSubTitleEnc).And.NotContain("<b>panic</b>").And.NotContain("<script>")
-                .And.Contain("Hi Bob O&#39;Neil").And.Contain("href=\"http://localhost:4200/actions/1/view?a=1&amp;b=2\"");
+                .And.Contain("Hi Bob O&#39;Neil").And.Contain("href=\"https://localhost:4200/actions/1/view?a=1&amp;b=2\"");
         }
     }
 

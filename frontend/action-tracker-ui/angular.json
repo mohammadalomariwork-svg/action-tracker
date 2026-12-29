@@ -76,21 +76,6 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
-            },
-            "demo": {
-              "optimization": false,
-              "extractLicenses": false,
-              "sourceMap": true,
-              "fileReplacements": [
-                {
-                  "replace": "src/environments/environment.ts",
-                  "with": "src/environments/environment.demo.ts"
-                },
-                {
-                  "replace": "src/environments/demo-mode.ts",
-                  "with": "src/environments/demo-mode.demo.ts"
-                }
-              ]
             }
           },
           "defaultConfiguration": "production"
@@ -105,12 +90,10 @@
               "buildTarget": "action-tracker-ui:build:production"
             },
             "development": {
-              "buildTarget": "action-tracker-ui:build:development"
-            },
-            "demo": {
-              "buildTarget": "action-tracker-ui:build:demo",
-              "port": 4390,
-              "proxyConfig": "proxy.demo.conf.json"
+              "buildTarget": "action-tracker-ui:build:development",
+              "ssl": true,
+              "sslCert": ".ssl/localhost.pem",
+              "sslKey": ".ssl/localhost.key"
             }
           },
           "defaultConfiguration": "development"

@@ -64,7 +64,7 @@ public class ActionItemStandaloneFlagTests : IDisposable
 
     private ActionItemService NewService() =>
         new(_db, NullLogger<ActionItemService>.Instance, Mock.Of<IEmailSender>(), Mock.Of<INotificationService>(),
-            Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost:4200" }), ScopeFactory(), _calendars, TagTestHelpers.NewTagService(_db), Mock.Of<IOfficeScopeService>());
+            Options.Create(new AppSettings { FrontendBaseUrl = "https://localhost:4200" }), ScopeFactory(), _calendars, TagTestHelpers.NewTagService(_db), Mock.Of<IOfficeScopeService>());
 
     private async Task<Workspace> WorkspaceAsync()
     {

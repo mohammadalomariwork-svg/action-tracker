@@ -714,7 +714,7 @@ public class ProjectStatusUpdateServiceTests : IDisposable
         _user = null;
         _db.ChangeTracker.Clear();
         return new WorkflowNotificationHelper(_db, notifications.Object, email.Object,
-            Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost:4200" }), NullLogger<WorkflowNotificationHelper>.Instance);
+            Options.Create(new AppSettings { FrontendBaseUrl = "https://localhost:4200" }), NullLogger<WorkflowNotificationHelper>.Instance);
     }
 
     [Fact]
@@ -753,7 +753,7 @@ public class ProjectStatusUpdateServiceTests : IDisposable
         email.Verify(e => e.SendEmailAsync(WorkflowNotificationHelper.ProjectStatusUpdateRequestedTemplateKey,
             It.Is<Dictionary<string, string>>(p => p["RequesterName"] == "First-sponsor Last"
                 && p["ProjectName"].Contains("&lt;") && p["LastUpdateText"].StartsWith("No status update")
-                && p["ProjectUrl"] == $"http://localhost:4200/projects/{ActivePub}?view=updates"),
+                && p["ProjectUrl"] == $"https://localhost:4200/projects/{ActivePub}?view=updates"),
             It.Is<List<string>>(r => r.Count == 1), "Project", ActivePub, Sponsor), Times.Exactly(2));
         email.VerifyNoOtherCalls();
     }

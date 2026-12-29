@@ -44,10 +44,6 @@ try
 {
     var builder = WebApplication.CreateBuilder(args);
 
-    // DEMO-1: in the Demo environment only the demo settings file is read, and the API
-    // refuses to start unless it points at a KUmmandDemo database with no mail server.
-    DemoEnvironment.ApplyConfiguration(builder);
-
     // -----------------------------------------------------------------------
     // Serilog — reads full config from appsettings.json "Serilog" section
     // -----------------------------------------------------------------------
@@ -285,7 +281,6 @@ try
     builder.Services.AddUserManagement();
     builder.Services.AddAdminPanelServices();
     builder.Services.AddEmailServices(builder.Configuration);
-    DemoEnvironment.AddDemoServices(builder.Services, builder.Environment);   // DEMO-1: no e-mail ever leaves
     builder.Services.AddDataSyncServices(builder.Configuration, builder.Environment);
     builder.Services.AddDocumentAiServices();   // WO-2026-14 MM-1
     builder.Services.AddProjectMeetingServices(builder.Environment);   // WO-2026-14 MM-2
@@ -352,7 +347,7 @@ try
     // In Development the dev certificate may not be trusted, causing VS to
     // report "Unable to connect to web server 'https'". Use the 'http' profile
     // for local development, or run: dotnet dev-certs https --trust
-    if (!app.Environment.IsDevelopment() && !DemoEnvironment.IsDemo(app.Environment))
+    if (!app.Environment.IsDevelopment())
         app.UseHttpsRedirection();
     app.UseCors("AllowAngularApp");
 
@@ -385,9 +380,7 @@ try
         app.UseHangfireDashboard("/hangfire", new DashboardOptions
         {
             Authorization  = new IDashboardAuthorizationFilter[] { new LocalRequestsOnlyAuthorizationFilter() },
-            DashboardTitle = DemoEnvironment.IsDemo(app.Environment)
-                ? "DEMO — Action Center — Background Jobs"
-                : "Action Center — Background Jobs",
+            DashboardTitle = "Action Center — Background Jobs",
             DisplayStorageConnectionString = false,
         });
     }
@@ -450,12 +443,10 @@ try
             SystemDashboardSeeder.RequiredEntities,
             SystemDashboardSeeder.SeedAsync);
 
-        // Seed bootstrap admin user (idempotent). Never in the Demo environment (DEMO-1):
-        // the demo database holds demo accounts only.
-        if (!DemoEnvironment.IsDemo(app.Environment))
-            await dbStartup.RunSeederAsync(nameof(AdminBootstrapSeeder),
-                [typeof(ApplicationUser), typeof(IdentityRole), typeof(IdentityUserRole<string>)],
-                () => AdminBootstrapSeeder.SeedAsync(app.Services));
+        // Seed bootstrap admin user (idempotent)
+        await dbStartup.RunSeederAsync(nameof(AdminBootstrapSeeder),
+            [typeof(ApplicationUser), typeof(IdentityRole), typeof(IdentityUserRole<string>)],
+            () => AdminBootstrapSeeder.SeedAsync(app.Services));
 
         // Data sync: seed job definitions + push schedules to Hangfire
         await dbStartup.RunSeederAsync("DataSync job registration",
@@ -465,12 +456,6 @@ try
                 using var scope = app.Services.CreateScope();
                 await scope.ServiceProvider.GetRequiredService<IDataSyncService>().EnsureJobsRegisteredAsync();
             });
-
-        // DEMO-1: every start of the Demo environment switches the Data Sync jobs and AI
-        // document parsing off and logs the banner.
-        if (DemoEnvironment.IsDemo(app.Environment))
-            await DemoEnvironment.AfterStartupSeedersAsync(
-                app.Services, builder.Configuration, loggerFactory.CreateLogger(nameof(DemoEnvironment)));
     }
 
     // -----------------------------------------------------------------------
