@@ -256,6 +256,23 @@ public class WorkspacesController : ControllerBase
     }
 
     /// <summary>
+    /// WO-2026-16 SW-2: the people who reach this workspace through its division — read-only, they are changed on the
+    /// division; the workspace's own people are in <c>admins</c> and <c>members</c>. Empty for a workspace without a
+    /// parent. 404 for a workspace outside the caller's workspace list, as for an unknown id.
+    /// </summary>
+    [HttpGet("{id:guid}/inherited-people")]
+    [Authorize(Policy = PermissionPolicies.WorkspacesView)]
+    [ProducesResponseType(typeof(ApiResponse<List<InheritedPersonDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<string>),                   StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetInheritedPeople(Guid id, CancellationToken ct)
+    {
+        var people = await _workspaceService.GetInheritedPeopleAsync(id, ct);
+        if (people is null)
+            return NotFound(ApiResponse<object>.Fail($"Workspace {id} not found."));
+        return Ok(ApiResponse<List<InheritedPersonDto>>.Ok(people));
+    }
+
+    /// <summary>
     /// Puts a workspace under a parent, or moves it to another one — the Admin role only (403). 400 for a missing
     /// parent or the workspace itself, 404 for a parent the caller does not see, 409 with the reason when the two
     /// workspaces do not allow it.

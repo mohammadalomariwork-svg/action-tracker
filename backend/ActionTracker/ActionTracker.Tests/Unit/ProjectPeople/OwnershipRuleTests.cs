@@ -42,12 +42,15 @@ public class OwnershipRuleTests
         Sponsor = "u-sponsor", Viewer = "u-viewer", Team = "u-team", Creator = "u-creator", Assignee = "u-assignee",
         SubAssignee = "u-subassignee", Outsider = "u-outsider", AdminRole = "u-adminrole", PmoHead = "u-pmohead",
         PmoAnalyst = "u-pmoanalyst", PrivAdmin = "u-privadmin", PrivMember = "u-privmember", PrivLead = "u-privlead",
-        PrivTeam = "u-privteam";
+        PrivTeam = "u-privteam",
+        // WO-2026-16 SW-2: a division, its sub-workspace and a sibling department. Both = a direct member of the sub-workspace who is also an admin of the division.
+        DivAdmin = "u-divadmin", DivMember = "u-divmember", DeptAdmin = "u-deptadmin", DeptMember = "u-deptmember", Both = "u-both";
 
     private static readonly string[] People =
     {
         WsAdmin, Member, Lead, AddPm, Sponsor, Viewer, Team, Creator, Assignee, SubAssignee, Outsider,
         AdminRole, PmoHead, PmoAnalyst, PrivAdmin, PrivMember, PrivLead, PrivTeam,
+        DivAdmin, DivMember, DeptAdmin, DeptMember, Both,
     };
 
     private static readonly Guid Pub = Guid.NewGuid(), Priv = Guid.NewGuid(),
@@ -55,6 +58,12 @@ public class OwnershipRuleTests
         ItemTeam = Guid.NewGuid(), ItemOther = Guid.NewGuid(), ItemActive = Guid.NewGuid(), ItemDeleted = Guid.NewGuid(),
         Standalone = Guid.NewGuid(), StandaloneDeleted = Guid.NewGuid(), PrivItem = Guid.NewGuid(), PrivStandalone = Guid.NewGuid(),
         SubOfStandalone = Guid.NewGuid();
+
+    // WO-2026-16 SW-2: Sub and Sibling lie under Div; each holds a project with an item, and a standalone item (creator Creator, assignee Assignee).
+    private static readonly Guid Div = Guid.NewGuid(), Sub = Guid.NewGuid(), Sibling = Guid.NewGuid();
+    private static readonly Guid[] AllWorkspaces = { Pub, Priv, Div, Sub, Sibling };
+    private static readonly Dictionary<Guid, (Guid Project, Guid Item, Guid Standalone, Guid Milestone)> InHierarchy =
+        new[] { Div, Sub, Sibling }.ToDictionary(w => w, _ => (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()));
 
     // WO-2026-11 P-4: a project in every other status, each with an item, and milestones (empty / holding an item).
     private static readonly Guid OnHoldProject = Guid.NewGuid(), PendingProject = Guid.NewGuid(),
@@ -141,6 +150,22 @@ public class OwnershipRuleTests
         var sub = new ActionItemSubItem { Id = SubOfStandalone, ActionItemId = Standalone, Title = "Sub", EndDate = new DateTime(2030, 6, 28) };
         sub.Assignees.Add(new ActionItemSubItemAssignee { SubItemId = SubOfStandalone, UserId = SubAssignee });
         db.ActionItemSubItems.Add(sub);
+
+        foreach (var (id, title, admin, members) in new[]
+                 {
+                     (Div, "Division", DivAdmin, new[] { DivMember }), (Sub, "Department", DeptAdmin, new[] { DeptMember, Both }), (Sibling, "Sibling", WsAdmin, new[] { Member }),
+                 })
+        {
+            var ws = new Workspace { Id = id, Title = title, OrganizationUnit = "x", ParentWorkspaceId = id == Div ? null : Div };
+            ws.Admins.Add(new WorkspaceAdmin { WorkspaceId = id, AdminUserId = admin, AdminUserName = admin });
+            if (id == Div) ws.Admins.Add(new WorkspaceAdmin { WorkspaceId = id, AdminUserId = Both, AdminUserName = Both });
+            foreach (var m in members) ws.Members.Add(new WorkspaceMember { WorkspaceId = id, UserId = m, UserName = m });
+            db.Workspaces.Add(ws);
+            var (project, item, standalone, milestone) = InHierarchy[id];
+            db.Projects.Add(Project(project, id, Lead, ProjectStatus.Active));
+            db.Milestones.Add(Milestone(milestone, project));
+            db.ActionItems.AddRange(Item(item, id, project, creator: Creator, Assignee), Item(standalone, id, null, creator: Creator, Assignee));
+        }
         db.SaveChanges();
     }
 
@@ -298,7 +323,7 @@ public class OwnershipRuleTests
                 if (many[p.ProjectId].CanManage != guard) mismatches.Add($"{user} manage {p.ProjectId}: flag {many[p.ProjectId].CanManage}, guard {guard}");
             }
 
-            var workspaceIds = new[] { Pub, Priv };
+            var workspaceIds = AllWorkspaces;
             var manageable = await access.GetManageableWorkspaceIdsAsync(workspaceIds);
             foreach (var ws in workspaceIds)
             {
@@ -325,7 +350,7 @@ public class OwnershipRuleTests
     {
         Guid division = Guid.NewGuid(), sub = Guid.NewGuid(), free = Guid.NewGuid(), inactive = Guid.NewGuid(),
             noUnit = Guid.NewGuid(), deletedUnit = Guid.NewGuid(), unit = Guid.NewGuid(), goneUnit = Guid.NewGuid();
-        var ids = new[] { Pub, Priv, division, sub, free, inactive, noUnit, deletedUnit };
+        var ids = new[] { Pub, Priv, division, sub, free, inactive, noUnit, deletedUnit, Div, Sub, Sibling };
 
         using var ctx = new Ctx();
         var seed = ctx.As(null);
@@ -355,7 +380,7 @@ public class OwnershipRuleTests
                 var canAdd = await Succeeds(() => access.EnsureCanAddSubWorkspaceAsync(id));
                 if (flag.CanAddSubWorkspace != canAdd) mismatches.Add($"{user} add under {id}: flag {flag.CanAddSubWorkspace}, guard {canAdd}");
                 // Could be set, or — when it has a parent — cleared.
-                var canChange = await Succeeds(() => access.EnsureCanChangeParentAsync(id, clearing: id == sub));
+                var canChange = await Succeeds(() => access.EnsureCanChangeParentAsync(id, clearing: id == sub || id == Sub || id == Sibling));
                 if (flag.CanChangeParent != canChange) mismatches.Add($"{user} parent of {id}: flag {flag.CanChangeParent}, guard {canChange}");
             }
         }
@@ -367,9 +392,57 @@ public class OwnershipRuleTests
             .Where(r => r.Value.CanChangeParent).Select(r => r.Key).ToArray();
         (await Adds(WsAdmin)).Should().BeEquivalentTo(new[] { division, free }, "active, not private, top-level, with a unit");
         (await Adds(AdminRole)).Should().BeEquivalentTo(new[] { division, free });
-        (await Changes(AdminRole)).Should().BeEquivalentTo(new[] { sub, free, inactive }, "a division with sub-workspaces cannot become one");
+        (await Changes(AdminRole)).Should().BeEquivalentTo(new[] { sub, free, inactive, Sub, Sibling }, "a division with sub-workspaces cannot become one");
         foreach (var user in new[] { WsAdmin, PrivAdmin, PmoHead, Member, Outsider }) (await Changes(user)).Should().BeEmpty("only the Admin role: " + user);
         foreach (var user in new[] { PrivAdmin, PmoHead, PmoAnalyst, Member, Lead, Outsider }) (await Adds(user)).Should().BeEmpty(user);
+    }
+
+    /// <summary>
+    /// WO-2026-16 SW-2: the rights each person of a division and of a department has in the division, in the sub-workspace and in
+    /// a sibling department — downward only; an inherited admin is an admin, an inherited member only reads. (That each flag
+    /// equals its guard for the same people is checked by the tests that go through <see cref="People"/>.)
+    /// </summary>
+    [Fact]
+    public async Task Division_and_department_rights_are_as_decided()
+    {
+        using var ctx = new Ctx();
+        // What the person may do: S settings, M manage the project, W / D work on and delete the standalone item, w / d the project's, I / P create items / projects.
+        async Task<string> Rights(string user, Guid ws)
+        {
+            var (project, item, standalone, _) = InHierarchy[ws];
+            var access = new ProjectAccessService(ctx.As(user));
+            var rights = await access.GetItemRightsAsync((await VisibleFactsAsync(ctx.Db, deleted: false)).Where(f => f.WorkspaceId == ws).ToList());
+            var p = await access.GetAsync(project);
+            return string.Concat(
+                (await access.GetManageableWorkspaceIdsAsync(new[] { ws })).Contains(ws) ? "S" : "", p?.CanManage == true ? "M" : "",
+                rights[standalone].CanWork ? "W" : "", rights[standalone].CanDelete ? "D" : "", rights[item].CanWork ? "w" : "", rights[item].CanDelete ? "d" : "",
+                await access.CanCreateInWorkspaceAsync(ws, false) ? "I" : "", await access.CanCreateInWorkspaceAsync(ws, true) ? "P" : "");
+        }
+
+        const string admin = "SMWDwdIP", member = "IP", none = "";
+        foreach (var (user, div, sub, sibling) in new[]
+                 {
+                     (DivAdmin, admin, admin, admin), (DivMember, member, none, none), (DeptAdmin, none, admin, none), (DeptMember, none, member, none),
+                     (Both, admin, admin, admin), (Outsider, none, none, none), (WsAdmin, none, none, admin), (Member, none, none, member),
+                 })
+        {
+            (await Rights(user, Div)).Should().Be(div, user + " in the division");
+            (await Rights(user, Sub)).Should().Be(sub, user + " in the sub-workspace");
+            (await Rights(user, Sibling)).Should().Be(sibling, user + " in the sibling");
+        }
+
+        // On the sub-workspace's Project Managers list: projects as anyone on that list, still no standalone item.
+        ctx.As(null).WorkspaceProjectManagers.Add(new WorkspaceProjectManager { WorkspaceId = Sub, UserId = DivMember, UserName = DivMember });
+        await ctx.Db.SaveChangesAsync();
+        (await Rights(DivMember, Sub)).Should().Be("P");
+        // The new admin of a division has the rights in its departments at once; without the link they are gone.
+        ctx.As(null).WorkspaceAdmins.Add(new WorkspaceAdmin { WorkspaceId = Div, AdminUserId = DivMember, AdminUserName = DivMember });
+        await ctx.Db.SaveChangesAsync();
+        (await Rights(DivMember, Sub)).Should().Be(admin, "a member and an admin of the division: the admin counts");
+        (await ctx.As(null).Workspaces.SingleAsync(w => w.Id == Sub)).ParentWorkspaceId = null;
+        await ctx.Db.SaveChangesAsync();
+        (await Rights(DivMember, Sub)).Should().Be("P");
+        (await Rights(Both, Sub)).Should().Be(member, "what is left is their own membership");
     }
 
     [Fact]
@@ -448,16 +521,16 @@ public class OwnershipRuleTests
         foreach (var project in new[] { false, true })
         foreach (var user in People)
         {
-            var batch = await new ProjectAccessService(ctx.As(user)).GetCreatableWorkspaceIdsAsync(new[] { Pub, Priv }, project);
-            batch.Should().BeSubsetOf(new[] { Pub, Priv });
-            foreach (var ws in new[] { Pub, Priv })
+            var batch = await new ProjectAccessService(ctx.As(user)).GetCreatableWorkspaceIdsAsync(AllWorkspaces, project);
+            batch.Should().BeSubsetOf(AllWorkspaces);
+            foreach (var ws in AllWorkspaces)
             {
                 var guard = await Succeeds(() => new ProjectAccessService(ctx.As(user)).EnsureCanCreateInWorkspaceAsync(ws, project));
-                batch.Contains(ws).Should().Be(guard, $"{user} in {(ws == Pub ? "Pub" : "Priv")} (project: {project})");
+                batch.Contains(ws).Should().Be(guard, $"{user} in workspace {Array.IndexOf(AllWorkspaces, ws)} (project: {project})");
                 checkedPairs++;
             }
         }
-        checkedPairs.Should().Be(People.Length * 4);
+        checkedPairs.Should().Be(People.Length * AllWorkspaces.Length * 2);
 
         // The private workspace's PM list: projects there, never a standalone item; hidden to outsiders.
         (await new ProjectAccessService(ctx.As(PrivLead)).GetCreatableWorkspaceIdsAsync(new[] { Pub, Priv }, true)).Should().BeEmpty(
@@ -833,7 +906,8 @@ public class OwnershipRuleTests
     // ── WO-2026-12 F-3: decisions — every flag equals the real write, for every person and project status ──
 
     private static readonly Guid[] F3Projects =
-        { DraftProject, ActiveProject, PrivProject, OnHoldProject, PendingProject, CompletedProject, CancelledProject };
+        { DraftProject, ActiveProject, PrivProject, OnHoldProject, PendingProject, CompletedProject, CancelledProject,
+          InHierarchy[Div].Project, InHierarchy[Sub].Project, InHierarchy[Sibling].Project };
 
     /// <summary>Per project: a pending decision, a deleted pending one and a decided one (fixed ids, so every copy matches).</summary>
     private static readonly Dictionary<Guid, (Guid Pending, Guid Deleted, Guid Decided)> F3 =
@@ -943,7 +1017,8 @@ public class OwnershipRuleTests
     // ── WO-2026-12 F-4: dependencies — every flag equals the real write, for every person and project status ──
 
     private static readonly Guid[] F4Projects =
-        { DraftProject, ActiveProject, PrivProject, OnHoldProject, PendingProject, CompletedProject, CancelledProject };
+        { DraftProject, ActiveProject, PrivProject, OnHoldProject, PendingProject, CompletedProject, CancelledProject,
+          InHierarchy[Div].Project, InHierarchy[Sub].Project, InHierarchy[Sibling].Project };
 
     /// <summary>
     /// Three public Active projects that are never a subject here: FeedA is the predecessor of every

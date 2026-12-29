@@ -1,3 +1,4 @@
+using ActionTracker.Application.Features.Workspaces;
 using ActionTracker.Application.Permissions;
 using ActionTracker.Application.Permissions.Domain;
 using ActionTracker.Domain.Entities;
@@ -156,6 +157,14 @@ public interface IAppDbContext
     /// (<c>IProjectAccessService</c>) for the Admin and PMO Head rights.
     /// </summary>
     IReadOnlyCollection<string> CurrentUserRoles { get; }
+
+    /// <summary>
+    /// WO-2026-16 SW-2: the sub-workspaces <paramref name="userId"/> reaches through their division
+    /// (<see cref="InheritedWorkspaceAccess"/> — the only copy of the rule). Read once per context for the request
+    /// user and again after a save that touches workspaces, their admins or members; read fresh for anyone else.
+    /// Nothing for <c>null</c> (system context).
+    /// </summary>
+    InheritedWorkspaces InheritedWorkspacesOf(string? userId);
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

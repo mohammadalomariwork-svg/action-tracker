@@ -23,6 +23,12 @@ public interface IWorkspaceService
     Task<IEnumerable<WorkspaceListDto>?> GetSubWorkspacesAsync(Guid workspaceId);
 
     /// <summary>
+    /// WO-2026-16 SW-2: the active people who reach this workspace through its division, admins first, then by name;
+    /// empty without one. Null when the caller does not see the workspace in the workspace list.
+    /// </summary>
+    Task<List<InheritedPersonDto>?> GetInheritedPeopleAsync(Guid workspaceId, CancellationToken ct = default);
+
+    /// <summary>
     /// WO-2026-16 SW-1: puts a workspace under a parent, or moves it to another one (the Admin role only). Null when
     /// the workspace does not exist; refusals are the exceptions of <c>WorkspaceHierarchyRules</c>.
     /// </summary>

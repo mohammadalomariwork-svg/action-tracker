@@ -52,7 +52,8 @@ public class WorkspaceAnswersUnchangedTests : IClassFixture<ActionTrackerWebAppl
     };
 
     private static readonly string[] Sw1Fields =
-        { "parentWorkspaceId", "parentWorkspaceTitle", "subWorkspaceCount", "canAddSubWorkspace", "canChangeParent", "orgUnitOutsideParent" };
+        { "parentWorkspaceId", "parentWorkspaceTitle", "subWorkspaceCount", "canAddSubWorkspace", "canChangeParent", "orgUnitOutsideParent",
+          "accessVia" };   // WO-2026-16 SW-2
 
     public sealed record Call(string Who, string Method, string Url, JsonNode? Body, int Status, string Answer);
 
@@ -235,6 +236,7 @@ public class WorkspaceAnswersUnchangedTests : IClassFixture<ActionTrackerWebAppl
             {
                 case "subWorkspaceCount": o[field]!.GetValue<int>().Should().Be(0, "no link exists"); break;
                 case "orgUnitOutsideParent": o[field]!.GetValue<bool>().Should().BeFalse("no link exists"); break;
+                case "accessVia": o[field]!.GetValue<string>().Should().Be("direct", "no link exists"); break;
                 case "parentWorkspaceId" or "parentWorkspaceTitle": Assert.Fail($"{field} is left out when there is no parent"); break;
             }
             o.Remove(field);

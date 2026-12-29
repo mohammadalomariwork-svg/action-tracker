@@ -1,4 +1,5 @@
 using ActionTracker.Application.Common.Interfaces;
+using ActionTracker.Application.Features.Workspaces;
 using ActionTracker.Application.Permissions;
 using ActionTracker.Application.Permissions.Domain;
 using ActionTracker.Domain.Common;
@@ -119,6 +120,20 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
             return _currentUserRoles;
         }
+    }
+
+    // ── Access from a division to its sub-workspaces (WO-2026-16 SW-2) ───────
+    private string? _inheritedUserId;
+    private InheritedWorkspaces? _inherited;
+
+    /// <inheritdoc />
+    public InheritedWorkspaces InheritedWorkspacesOf(string? userId)
+    {
+        if (string.IsNullOrEmpty(userId)) return InheritedWorkspaces.None;
+        if (userId != CurrentUserId) return InheritedWorkspaceAccess.Load(Workspaces, userId);
+        if (_inherited is null || _inheritedUserId != userId)
+            (_inherited, _inheritedUserId) = (InheritedWorkspaceAccess.Load(Workspaces, userId), userId);
+        return _inherited;
     }
 
     // ── Legacy / shared domain sets ───────────────────────────────────────────
@@ -796,16 +811,20 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
         }
 
         var touchesProjectRoles = TouchesProjectRoles();
+        var touchesWorkspaceAccess = TouchesWorkspaceAccess();
         var result = await base.SaveChangesAsync(cancellationToken);
         if (touchesProjectRoles) ResetProjectRoles();
+        if (touchesWorkspaceAccess) _inherited = null;
         return result;
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         var touchesProjectRoles = TouchesProjectRoles();
+        var touchesWorkspaceAccess = TouchesWorkspaceAccess();
         var result = base.SaveChanges(acceptAllChangesOnSuccess);
         if (touchesProjectRoles) ResetProjectRoles();
+        if (touchesWorkspaceAccess) _inherited = null;
         return result;
     }
 
@@ -820,5 +839,14 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>, IAppDbContext
         return ChangeTracker.Entries<Project>().Any(e => Changed(e.State))
             || ChangeTracker.Entries<ProjectSponsor>().Any(e => Changed(e.State))
             || ChangeTracker.Entries<ProjectMember>().Any(e => Changed(e.State));
+    }
+
+    /// <summary>A save that can change who inherits what (WO-2026-16 SW-2): a workspace (its parent, private), an admin or a member.</summary>
+    private bool TouchesWorkspaceAccess()
+    {
+        static bool Changed(EntityState s) => s is EntityState.Added or EntityState.Modified or EntityState.Deleted;
+        return ChangeTracker.Entries<Workspace>().Any(e => Changed(e.State))
+            || ChangeTracker.Entries<WorkspaceAdmin>().Any(e => Changed(e.State))
+            || ChangeTracker.Entries<WorkspaceMember>().Any(e => Changed(e.State));
     }
 }

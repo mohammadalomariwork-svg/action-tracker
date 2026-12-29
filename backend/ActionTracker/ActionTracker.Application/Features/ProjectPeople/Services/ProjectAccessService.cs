@@ -439,8 +439,9 @@ public class ProjectAccessService : IProjectAccessService
 
     /// <summary>
     /// The create rule (P-2b, B2) for several workspaces at once — the only copy of it: per id,
-    /// null = not seen at workspace level (404); otherwise whether the caller is an admin or member
-    /// of the workspace, holds the Admin / PMO Head / PMO Analyst role, or — for a project — is on
+    /// null = not seen at workspace level (404); otherwise whether the caller is an admin (also through
+    /// its division, SW-2) or a direct member of the workspace — someone who only inherits membership
+    /// reads —, holds the Admin / PMO Head / PMO Analyst role, or — for a project — is on
     /// its Project Managers list. System context: every id allowed.
     /// </summary>
     private async Task<Dictionary<Guid, bool?>> DecideCreateManyAsync(IReadOnlyCollection<Guid> workspaceIds, bool project)
@@ -698,15 +699,19 @@ public class ProjectAccessService : IProjectAccessService
             .Select(w => w.Id)
             .ToListAsync()).ToHashSet();
 
-    private Task<bool> IsWorkspaceAdminAsync(string userId, Guid workspaceId)
-        => _db.WorkspaceAdmins.IgnoreQueryFilters()
-            .AnyAsync(a => a.WorkspaceId == workspaceId && a.AdminUserId == userId);
+    /// <summary>An admin of the workspace: a direct one, or an admin of its division (WO-2026-16 SW-2) — the same rights.</summary>
+    private async Task<bool> IsWorkspaceAdminAsync(string userId, Guid workspaceId)
+        => (await WorkspaceAdminSetAsync(userId, new List<Guid> { workspaceId })).Contains(workspaceId);
 
     private async Task<HashSet<Guid>> WorkspaceAdminSetAsync(string userId, List<Guid> workspaceIds)
-        => (await _db.WorkspaceAdmins.IgnoreQueryFilters()
+    {
+        var admin = (await _db.WorkspaceAdmins.IgnoreQueryFilters()
             .Where(a => a.AdminUserId == userId && workspaceIds.Contains(a.WorkspaceId))
             .Select(a => a.WorkspaceId)
             .ToListAsync()).ToHashSet();
+        admin.UnionWith(workspaceIds.Where(_db.InheritedWorkspacesOf(userId).AdminOf.Contains));
+        return admin;
+    }
 
     private bool HasRole(params string[] roles)
         => roles.Any(r => _db.CurrentUserRoles.Contains(r, StringComparer.OrdinalIgnoreCase));

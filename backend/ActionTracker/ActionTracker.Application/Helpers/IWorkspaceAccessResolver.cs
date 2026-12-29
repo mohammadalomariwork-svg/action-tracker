@@ -7,7 +7,8 @@ namespace ActionTracker.Application.Helpers;
 /// (the resolver returns <c>null</c> meaning "no restriction").
 ///
 /// Other users are restricted to workspaces where they are either an
-/// admin (<c>WorkspaceAdmin</c>) or a member (<c>WorkspaceMember</c>).
+/// admin (<c>WorkspaceAdmin</c>) or a member (<c>WorkspaceMember</c>), and — WO-2026-16
+/// SW-2 — the sub-workspaces of those workspaces (<c>InheritedWorkspaceAccess</c>).
 ///
 /// WO-2026-11 P-2: project people (lead PM, sponsors, additional PMs, viewers,
 /// team members) do not gain the workspace. Lists add their projects through

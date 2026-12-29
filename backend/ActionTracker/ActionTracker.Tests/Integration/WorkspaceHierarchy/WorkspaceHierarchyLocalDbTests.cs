@@ -137,6 +137,61 @@ VALUES (NEWID(), N'One', N'Unit', 1, SYSUTCDATETIME(), 0), (NEWID(), N'Two', N'U
         finally { await DropAsync(cs); }
     }
 
+    /// <summary>WO-2026-16 SW-2: what a user inherits is one query, asked once per request, and SQL Server runs it.</summary>
+    [Fact]
+    public async Task What_a_user_inherits_is_read_with_one_query_per_request()
+    {
+        var cs = await CreateAsync("SW2Access");
+        try
+        {
+            await MigrateAsync(cs);
+            Guid division = Guid.NewGuid(), sub = Guid.NewGuid(), other = Guid.NewGuid(), secret = Guid.NewGuid();
+            await using (var seed = Context(cs))
+            {
+                foreach (var id in new[] { "admin", "member", "both" })
+                    seed.Users.Add(new ApplicationUser { Id = id, UserName = id, Email = id + "@t", FirstName = id, LastName = "x", IsActive = true });
+                foreach (var (id, title, parent, isPrivate) in new[] { (division, "Division", (Guid?)null, false), (sub, "Sub", division, false), (other, "Other", null, false), (secret, "Secret", division, true) })
+                    seed.Workspaces.Add(new Workspace { Id = id, Title = title, OrganizationUnit = "SW-2", IsActive = true, IsPrivate = isPrivate, ParentWorkspaceId = parent, CreatedAt = DateTime.UtcNow });
+                foreach (var id in new[] { "admin", "both" }) seed.WorkspaceAdmins.Add(new WorkspaceAdmin { WorkspaceId = division, AdminUserId = id, AdminUserName = id });
+                foreach (var id in new[] { "member", "both" }) seed.WorkspaceMembers.Add(new WorkspaceMember { WorkspaceId = division, UserId = id, UserName = id });
+                await seed.SaveChangesAsync();
+            }
+
+            var commands = new List<string>();
+            AppDbContext As(string user) => new(new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(cs)
+                .LogTo(line => commands.Add(line), new[] { Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.CommandExecuted }).Options,
+                Mock.Of<ICurrentUserService>(u => u.UserId == user));
+            foreach (var (user, admin) in new[] { ("admin", true), ("member", false), ("both", true) })
+            {
+                await using var db = As(user);
+                commands.Clear();
+                for (var i = 0; i < 3; i++)
+                {
+                    var inherited = db.InheritedWorkspacesOf(user);
+                    inherited.AdminOf.Should().BeEquivalentTo(admin ? new[] { sub } : Array.Empty<Guid>(), user);
+                    inherited.MemberOf.Should().BeEquivalentTo(admin ? Array.Empty<Guid>() : new[] { sub }, user);
+                }
+                var access = new ActionTracker.Application.Features.ProjectPeople.Services.ProjectAccessService(db);
+                (await access.GetManageableWorkspaceIdsAsync(new[] { division, sub, other, secret })).Contains(sub).Should().Be(admin);
+                (await access.GetCreatableWorkspaceIdsAsync(new[] { sub }, false)).Contains(sub).Should().Be(admin);
+                commands.Count(c => c.Contains("[ParentWorkspaceId]") && c.Contains("[WorkspaceAdmins]") && c.Contains("[WorkspaceMembers]")).Should().Be(1, "once per request");
+
+                // A save that touches the links or the people asks again; another one does not.
+                (await db.Workspaces.SingleAsync(w => w.Id == other)).ParentWorkspaceId = division;
+                await db.SaveChangesAsync();
+                db.InheritedWorkspacesOf(user).Contains(other).Should().BeTrue();
+                (await db.Workspaces.SingleAsync(w => w.Id == other)).ParentWorkspaceId = null;
+                await db.SaveChangesAsync();
+                db.InheritedWorkspacesOf(user).Contains(other).Should().BeFalse();
+            }
+            await using var system = Context(cs);
+            system.InheritedWorkspacesOf(null).Should().BeSameAs(InheritedWorkspaces.None);
+            (await InheritedWorkspaceAccess.PeopleAsync(system, sub)).Should().BeEquivalentTo(new[] { new InheritedPerson("admin", true), new InheritedPerson("both", true), new InheritedPerson("member", false) });
+            (await InheritedWorkspaceAccess.PeopleAsync(system, secret)).Should().BeEmpty();
+        }
+        finally { await DropAsync(cs); }
+    }
+
     private static WorkspaceService Service(AppDbContext db) => new(
         db, NullLogger<WorkspaceService>.Instance, Mock.Of<IEmailSender>(), Mock.Of<INotificationService>(),
         Options.Create(new AppSettings { FrontendBaseUrl = "http://localhost" }), Mock.Of<IServiceScopeFactory>(),

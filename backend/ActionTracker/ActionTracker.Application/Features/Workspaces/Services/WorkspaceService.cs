@@ -135,6 +135,36 @@ public class WorkspaceService : IWorkspaceService
             .OrderBy(w => w.Title, StringComparer.OrdinalIgnoreCase).ThenBy(w => w.Id).ToList();
     }
 
+    /// <inheritdoc />
+    public async Task<List<InheritedPersonDto>?> GetInheritedPeopleAsync(Guid workspaceId, CancellationToken ct = default)
+    {
+        // As the sub-workspaces: someone outside the workspace does not read who its division's people are.
+        if ((await new WorkspaceHierarchyLinks(_db).SeenAsync(new[] { workspaceId }, await VisibleIdsAsync(), ct)).Count == 0) return null;
+        var people = await InheritedWorkspaceAccess.PeopleAsync(_db, workspaceId, ct);
+        var ids = people.Select(p => p.UserId).ToList();
+        var users = await _db.Users.AsNoTracking()
+            .Where(u => ids.Contains(u.Id) && u.IsActive)
+            .Select(u => new
+            {
+                u.Id, u.FirstName, u.LastName, u.Email,
+                OrgUnitName = _db.OrgUnits.Where(o => o.Id == u.OrgUnitId).Select(o => o.Name).FirstOrDefault(),
+            })
+            .ToDictionaryAsync(u => u.Id, StringComparer.OrdinalIgnoreCase, ct);
+        return people.Where(p => users.ContainsKey(p.UserId))
+            .Select(p => (Person: p, User: users[p.UserId]))
+            .Select(x => new InheritedPersonDto
+            {
+                UserId      = x.User.Id,
+                UserName    = $"{x.User.FirstName} {x.User.LastName}".Trim(),
+                Email       = x.User.Email ?? string.Empty,
+                OrgUnitName = x.User.OrgUnitName,
+                Role        = x.Person.IsAdmin ? "admin" : "member",
+            })
+            .OrderBy(p => p.Role, StringComparer.Ordinal).ThenBy(p => p.UserName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(p => p.UserId, StringComparer.Ordinal)
+            .ToList();
+    }
+
     /// <summary>The workspace list, or — with <paramref name="parentWorkspaceId"/> — that workspace's sub-workspaces.</summary>
     private async Task<IEnumerable<WorkspaceListDto>> ListAsync(List<Guid>? visibleWorkspaceIds, Guid? parentWorkspaceId)
     {

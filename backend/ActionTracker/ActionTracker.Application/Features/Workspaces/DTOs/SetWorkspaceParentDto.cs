@@ -20,7 +20,7 @@ public interface IWorkspaceHierarchyFields
     /// <summary>The division's title; left out together with <see cref="ParentWorkspaceId"/>.</summary>
     string? ParentWorkspaceTitle { get; set; }
 
-    /// <summary>How many active sub-workspaces of this workspace the caller sees.</summary>
+    /// <summary>How many active sub-workspaces of this workspace the caller sees; 0 for someone who does not see this workspace in their list.</summary>
     int SubWorkspaceCount { get; set; }
 
     /// <summary>
@@ -40,4 +40,11 @@ public interface IWorkspaceHierarchyFields
     /// parent or could be given one. <c>Workspaces.Edit</c> is needed on top.
     /// </summary>
     bool CanChangeParent { get; set; }
+
+    /// <summary>
+    /// WO-2026-16 SW-2: how the caller got in — <c>direct</c> (an admin or member of this workspace, whatever else
+    /// they inherit) or <c>parent</c> (only through its division). Left out for someone who is neither, e.g. the
+    /// Admin role. What they may do is in the flags, not here.
+    /// </summary>
+    string? AccessVia { get; set; }
 }

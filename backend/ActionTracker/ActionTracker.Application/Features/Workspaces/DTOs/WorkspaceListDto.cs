@@ -45,6 +45,8 @@ public class WorkspaceListDto : IWorkspaceHierarchyFields
     public bool CanAddSubWorkspace { get; set; }
     /// <inheritdoc />
     public bool CanChangeParent { get; set; }
+    /// <inheritdoc />
+    public string? AccessVia { get; set; }
 }
 
 /// <summary>

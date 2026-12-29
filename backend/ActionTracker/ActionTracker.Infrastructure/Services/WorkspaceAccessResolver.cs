@@ -43,7 +43,12 @@ public class WorkspaceAccessResolver : IWorkspaceAccessResolver
         var adminIds  = _db.WorkspaceAdmins.Where(a => a.AdminUserId == userId).Select(a => a.WorkspaceId);
         var memberIds = _db.WorkspaceMembers.Where(m => m.UserId == userId).Select(m => m.WorkspaceId);
 
-        return await adminIds.Concat(memberIds).Distinct().ToListAsync();
+        var own = await adminIds.Concat(memberIds).Distinct().ToListAsync();
+
+        // WO-2026-16 SW-2: and the sub-workspaces of the divisions they are an admin or member of.
+        var inherited = _db.InheritedWorkspacesOf(userId);
+        own.AddRange(inherited.AdminOf.Concat(inherited.MemberOf).Except(own).OrderBy(id => id).ToList());
+        return own;
     }
 
     /// <inheritdoc />

@@ -148,8 +148,8 @@ public class WorkspaceHierarchyIntegrationTests : ProjectPeopleIntegrationTestBa
         var expected = new Dictionary<string, (HttpStatusCode, int)>
         {
             ["Admin"] = (HttpStatusCode.OK, 1), ["PMO Head"] = (HttpStatusCode.OK, 1),
-            // Seeing the division gives nobody its departments (access is SW-2).
-            ["division admin"] = (HttpStatusCode.OK, 0), ["division member"] = (HttpStatusCode.OK, 0),
+            // WO-2026-16 SW-2: the division's own people see its departments (before: only the ones they belonged to).
+            ["division admin"] = (HttpStatusCode.OK, 1), ["division member"] = (HttpStatusCode.OK, 1),
             ["department admin"] = (HttpStatusCode.NotFound, 0), ["outsider"] = (HttpStatusCode.NotFound, 0),
         };
         foreach (var (name, who) in w.Everyone)
@@ -226,15 +226,18 @@ public class WorkspaceHierarchyIntegrationTests : ProjectPeopleIntegrationTestBa
     public async Task Only_the_Admin_role_changes_the_parent_of_an_existing_workspace()
     {
         var w = await BuildAsync();
-        foreach (var (who, status) in new[]
+        // WO-2026-16 SW-2: the division's people see S (403 with the reason, before 404); T, which is not under D, stays 404.
+        foreach (var (who, onT, onS) in new[]
                  {
-                     (w.PmoHead, HttpStatusCode.Forbidden), (w.DeptAdmin, HttpStatusCode.Forbidden),
-                     (w.DivAdmin, HttpStatusCode.NotFound), (w.DivMember, HttpStatusCode.NotFound), (w.Outsider, HttpStatusCode.NotFound),
+                     (w.PmoHead, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden), (w.DeptAdmin, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden),
+                     (w.DivAdmin, HttpStatusCode.NotFound, HttpStatusCode.Forbidden), (w.DivMember, HttpStatusCode.NotFound, HttpStatusCode.Forbidden),
+                     (w.Outsider, HttpStatusCode.NotFound, HttpStatusCode.NotFound),
                  })
         {
-            (await PutParentAsync(who, w.T, w.D)).StatusCode.Should().Be(status);
-            (await SendAsync(HttpMethod.Delete, $"/api/workspaces/{w.S}/parent", who)).StatusCode.Should().Be(status);
+            (await PutParentAsync(who, w.T, w.D)).StatusCode.Should().Be(onT);
+            (await SendAsync(HttpMethod.Delete, $"/api/workspaces/{w.S}/parent", who)).StatusCode.Should().Be(onS);
         }
+        await RefusedAsync(await SendAsync(HttpMethod.Delete, $"/api/workspaces/{w.S}/parent", w.DivAdmin), HttpStatusCode.Forbidden, ProjectAccessDeniedException.WorkspaceParentAdminOnly);
         await RefusedAsync(await PutParentAsync(w.DeptAdmin, w.T, w.D), HttpStatusCode.Forbidden, ProjectAccessDeniedException.WorkspaceParentAdminOnly);
         (await StoredAsync(w.T)).ParentWorkspaceId.Should().BeNull();
         (await StoredAsync(w.S)).ParentWorkspaceId.Should().Be(w.D);
@@ -399,10 +402,10 @@ public class WorkspaceHierarchyIntegrationTests : ProjectPeopleIntegrationTestBa
         (await PutParentAsync(w.Admin, w.S, w.D)).StatusCode.Should().Be(HttpStatusCode.OK, "the parent it already has");
     }
 
-    // ── The link gives nobody access (SW-2) ──────────────────────────────────
+    // ── Who the link gives access to (SW-2; what it gives: SubWorkspaceAccessIntegrationTests) ──
 
     [Fact]
-    public async Task The_link_changes_nobodys_workspaces_projects_or_rights()
+    public async Task The_link_changes_only_what_the_divisions_own_people_see_and_may_do()
     {
         var w = await BuildAsync();
         await ChangeAsync(w.S, x => x.ParentWorkspaceId = null);
@@ -433,7 +436,12 @@ public class WorkspaceHierarchyIntegrationTests : ProjectPeopleIntegrationTestBa
         });
         var before = await Everything();
         await ChangeAsync(w.S, x => x.ParentWorkspaceId = w.D);
-        (await Everything()).Should().Equal(before);
+        var after = await Everything();
+        static bool OfDivision(string line) => line.StartsWith("division", StringComparison.Ordinal);
+        after.Where(l => !OfDivision(l)).Should().Equal(before.Where(l => !OfDivision(l)), "nothing goes upward or sideways");
+        before.Where(OfDivision).Should().NotContain(l => l.Contains("SW-1 department project"));
+        after.Should().Contain(l => l.StartsWith("division admin projects ") && l.Contains("SW-1 department project"))
+            .And.Contain(l => l.StartsWith("division member projects ") && l.Contains("SW-1 department project"));
         before.Should().Contain(l => l.Contains("SW-1 department project"), "otherwise the comparison shows nothing about projects");
     }
 }

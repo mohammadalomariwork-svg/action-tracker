@@ -72,7 +72,7 @@ public sealed class WorkspaceHierarchyLinks
             .ToListAsync(ct)).ToHashSet();
     }
 
-    /// <summary>Fills the parent-link fields of workspace responses for the caller.</summary>
+    /// <summary>Fills the parent-link fields and <c>accessVia</c> of workspace responses for the caller.</summary>
     public async Task FillAsync(
         IReadOnlyCollection<IWorkspaceHierarchyFields> responses, IProjectAccessService access,
         IReadOnlyCollection<Guid>? visibleIds, CancellationToken ct = default)
@@ -89,11 +89,23 @@ public sealed class WorkspaceHierarchyLinks
         var parents = await NodesAsync(links.Where(l => ids.Contains(l.Id)).Select(l => l.ParentId).Where(seen.Contains).ToList(), ct);
         var units = parents.Count == 0 ? new Dictionary<Guid, Guid?>() : await LiveUnitsAsync(ct);
 
+        var userId = _db.CurrentUserId;
+        var inherited = _db.InheritedWorkspacesOf(userId);
+        var direct = userId is null ? new HashSet<Guid>() : (await _db.WorkspaceAdmins.AsNoTracking()
+                .Where(a => a.AdminUserId == userId && ids.Contains(a.WorkspaceId)).Select(a => a.WorkspaceId)
+                .Union(_db.WorkspaceMembers.AsNoTracking()
+                    .Where(m => m.UserId == userId && ids.Contains(m.WorkspaceId)).Select(m => m.WorkspaceId))
+                .ToListAsync(ct)).ToHashSet();
+
         foreach (var r in responses)
         {
+            r.AccessVia = direct.Contains(r.Id) ? WorkspaceAccessVia.Direct
+                : inherited.Contains(r.Id) ? WorkspaceAccessVia.Parent : null;
             (r.CanAddSubWorkspace, r.CanChangeParent) = rights.TryGetValue(r.Id, out var right)
                 ? (right.CanAddSubWorkspace, right.CanChangeParent) : (false, false);
-            r.SubWorkspaceCount = links.Count(l => l.ParentId == r.Id && l.IsActive && seen.Contains(l.Id));
+            // Only for who sees the division itself: opened by id by someone else, the count of what they do see under it
+            // would tell a department's admin which division theirs belongs to (SW-2).
+            r.SubWorkspaceCount = seen.Contains(r.Id) ? links.Count(l => l.ParentId == r.Id && l.IsActive && seen.Contains(l.Id)) : 0;
             if (links.FirstOrDefault(l => l.Id == r.Id) is not { } link || !parents.TryGetValue(link.ParentId, out var parent)) continue;
             r.ParentWorkspaceId = parent.Id;
             r.ParentWorkspaceTitle = parent.Title;

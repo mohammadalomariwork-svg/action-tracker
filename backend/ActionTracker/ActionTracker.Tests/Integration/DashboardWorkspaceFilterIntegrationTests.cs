@@ -6,6 +6,7 @@ using ActionTracker.Domain.Entities;
 using ActionTracker.Domain.Enums;
 using ActionTracker.Infrastructure.Data;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using DashboardEntity = ActionTracker.Domain.Entities.Dashboard;
 
@@ -474,11 +475,20 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
     [InlineData("admin", "B")]
     [InlineData("wsadmin", "A")]
     [InlineData("leadpm", "B")]   // B is theirs through a project role only
+    [InlineData("divadmin", "A")]    // WO-2026-16 SW-2: A is theirs only as the admin …
+    [InlineData("divmember", "A")]   // … or a member of the division A belongs to
     public async Task With_a_workspace_chosen_every_widgets_figure_equals_its_drilldown(string persona, string chosen)
     {
         var w = await BuildWorldAsync();
-        var s = persona switch { "admin" => w.Admin, "wsadmin" => w.WsAdmin, _ => w.LeadPm };
+        var inherited = persona.StartsWith("div", StringComparison.Ordinal);
+        var s = inherited ? await SignInAsync($"db1.{persona}.{w.Suffix}", AppRoles.WorkspaceAdmin)
+            : persona switch { "admin" => w.Admin, "wsadmin" => w.WsAdmin, _ => w.LeadPm };
         var ws = chosen == "A" ? w.A : w.B;
+        if (inherited)
+        {
+            var division = await AddWorkspaceAsync("SW-2 division", persona == "divadmin" ? [s.UserId] : [], persona == "divadmin" ? [] : [s.UserId]);
+            await SetParentAsync(ws, division);
+        }
         await GrantStaffAsync(s);
         var keys = WidgetCatalog.All.Select(d => d.Key).ToArray();
         var (dash, ids) = await DashboardForAsync(s.UserId, keys);
@@ -502,6 +512,31 @@ public class DashboardWorkspaceFilterIntegrationTests : DashboardWidgetTestBase,
             Int(DataOf(batch, "actions.stats"), "total").Should().Be(7, "the seven live items of A");
         }
         checkedKeys.Values.Sum().Should().BeGreaterThan(0);
+        if (!inherited) return;
+
+        // And the whole answer is the one of somebody who belongs to A themselves.
+        checkedKeys["actions.stats"].Should().BeGreaterThan(0);
+        Int(DataOf(batch, "actions.stats"), "total").Should().Be(7, "the seven live items of A");
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            if (persona == "divadmin") db.WorkspaceAdmins.Add(new WorkspaceAdmin { WorkspaceId = ws, AdminUserId = s.UserId, AdminUserName = "SW-2" });
+            else db.WorkspaceMembers.Add(new WorkspaceMember { WorkspaceId = ws, UserId = s.UserId, UserName = "SW-2" });
+            await db.SaveChangesAsync();
+        }
+        await SetParentAsync(ws, null);
+        var asOwn = await GetAsync($"/api/dashboards/{dash}/data?workspaceId={ws}", s);
+        foreach (var (a, b) in Arr(batch, "widgets").Zip(Arr(asOwn, "widgets")))
+            a!.ToJsonString().Should().Be(b!.ToJsonString(), a["widgetKey"]!.GetValue<string>());
+        Options(asOwn).Should().Equal(Options(batch));
+    }
+
+    private async Task SetParentAsync(Guid workspace, Guid? parent)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.Workspaces.SingleAsync(x => x.Id == workspace)).ParentWorkspaceId = parent;
+        await db.SaveChangesAsync();
     }
 
     // ── A chosen workspace the viewer cannot see ─────────────────────────────
