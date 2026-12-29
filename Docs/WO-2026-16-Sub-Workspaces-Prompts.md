@@ -6,6 +6,7 @@ Prepared 2026-12-29. Five prompts, to be given one at a time and in order. Each 
 |---|---|---|
 | SW-1 | The parent link, its rules and the API (backend) | `Add_Workspace_Parent` (one nullable column) |
 | SW-2 | Access that flows from a division to its sub-workspaces (backend) | none |
+| SW-2b | The eight open workspace reads closed; top-level creation for Admin and PMO Head only (backend) | none |
 | SW-3 | Inherited calendar and approver chain, with override (backend) | none expected |
 | SW-4 | The screens (frontend) | none |
 | SW-5 | Dashboards, chatbot views, test record, user notes | only if the chatbot views change |
@@ -185,6 +186,79 @@ the commit message (2026-12-29-HHmm-SW-2-01 style) and wait for my yes; do not p
 
 ---
 
+## Prompt 2b — SW-2b: close the open workspace reads; top-level creation (backend)
+
+Added 2026-12-29 after SW-2's report. Owner decisions: do this before SW-3; only the Admin and PMO Head roles create a top-level workspace.
+
+```text
+WO-2026-16 SW-2b — Close the eight open workspace reads; restrict who creates a top-level
+workspace. Backend only, no migration. SW-2 is committed (90fe4ee).
+
+Read CLAUDE.MD first and follow it. Before writing code, reply with your plan, the caller
+inventory described under STEP 1 and any question; wait for my go.
+
+WHY
+SW-2's report lists eight GET routes that answer anyone who knows a non-private workspace's
+id. Role permissions are about to be granted more widely so that division people can use
+sub-workspaces; these reads must be closed first.
+
+DECIDED (do not reopen)
+- A workspace's details are read only by people who have it in their workspace list
+  (IWorkspaceAccessResolver: Admin / PMO roles, its admins and members, direct or inherited).
+  Everyone else gets the same 404 as for a made-up id, with the same text.
+- A person who reaches a project only through a project role keeps exactly what they have
+  today for that project, through the project routes (/projects/{id}/calendar,
+  /assignable-users, people-lookup). They do not read the workspace's routes.
+- Only the Admin and PMO Head roles create a top-level workspace (no parent). Anyone else
+  holding Workspaces.Create can only create a sub-workspace under a division they manage
+  (the SW-1 rule). Refused top-level create: 403 with a sentence that says so.
+- Role permissions on the routes stay as they are. Change no role grants.
+
+STEP 1 — CALLER INVENTORY (report before coding)
+For each of the eight routes (the workspace itself, members, strategic-project-approvers,
+strategies, stats; and the three that need only a sign-in: assignable-users, project-managers,
+calendar), list every caller in the web app, the Outlook add-in pane and the backend, and say
+who calls it today without having the workspace in their list. In particular:
+- the project forms' lead-PM list (project-managers) for someone on the PM list who is not an
+  admin or member: P-1 let PM-list people read classifications for this reason; say whether
+  the same carve-out is needed here and propose the narrowest one;
+- the calendar route for any signed-in user (C-3) and injectWorkspaceCalendar;
+- assignable-users from action forms.
+If closing a route would break a screen for someone who legitimately uses it today, stop and
+propose the fix (a project-scoped route or a narrow carve-out) before coding.
+
+SCOPE
+1. The eight routes answer 404 to callers outside the resolver's list, subject to the
+   carve-outs agreed after STEP 1. Do it in one place (an attribute or the existing
+   [WorkspaceSettingsAccess] / [WorkspaceLevelAccess] machinery), not eight copies.
+2. WorkspaceRouteAccessTests gains the rule so that a new workspace read route cannot be left
+   open again.
+3. The older "not found" wording that lets a hidden private workspace be told from a made-up
+   id (status.md) is fixed on these routes: one text for both.
+4. Top-level creation: the rule lives in IProjectAccessService with a flag
+   (canCreateTopLevelWorkspace on GET /api/workspaces's envelope or the summary: propose
+   where), and OwnershipRuleTests checks flag = guard.
+5. Frontend: only what the inventory shows is needed so that no screen calls a route that now
+   answers 404 for its user. No new screens.
+
+TESTS
+- Every persona (Admin, PMO Head, PMO Analyst, division admin, division member, department
+  admin, department member, PM-list-only, project-role-only, outsider) on each of the eight
+  routes, hidden compared with a made-up id byte for byte.
+- Equivalence: callers who have the workspace in their list get byte for byte the answers of
+  the build before this package (reuse the recorded calls; list every recorded answer that
+  changes and why: each must be an outsider's).
+- Top-level create per role; sub-workspace create unchanged from SW-1.
+
+DONE MEANS
+Build and all tests green; status.md (the two items removed from the open list),
+BACKEND_OVERVIEW.md, FRONTEND_OVERVIEW.md if touched, and CLAUDE.MD updated; a short report:
+what changed, what you decided on your own, what is still open, and which answers changed for
+whom. Show me the commit message and wait for my yes; do not push.
+```
+
+---
+
 ## Prompt 3 — SW-3: inherited calendar and approver chain (backend)
 
 ```text
@@ -192,6 +266,19 @@ WO-2026-16 SW-3 — Sub-workspaces: inherited working calendar and strategic-pro
 chain, each replaceable. Backend only. SW-1 and SW-2 are merged.
 
 Read CLAUDE.MD first and follow it. Reply with your plan and questions first; wait for my go.
+
+WHAT THE EARLIER PACKAGES ESTABLISHED
+- Access to a sub-workspace comes from InheritedWorkspaceAccess (SW-2). An inherited admin may
+  change the sub-workspace's settings, so they may set or clear its own calendar and approvers.
+- Every GET with a workspace id answers only people who have the workspace in their list;
+  people on its Project Managers list keep four reads, calendar among them (SW-2b). Screens
+  now read the calendar through GET /api/projects/{id}/calendar and
+  GET /api/action-items/{id}/calendar. All three calendar routes must give the same resolved
+  calendar.
+- A division is named only to callers who have it in their list. For anyone else an inherited
+  setting is marked inherited without naming where from.
+- Inherited people are on no people list, picker or notification list (SW-2, Q2). The
+  approvers of an inherited chain are the division's own approver rows, used as they are.
 
 DECIDED (do not reopen)
 - A sub-workspace with no working calendar of its own uses its division's calendar; if the
@@ -225,10 +312,13 @@ SCOPE
 TESTS
 Resolution order for both settings; override and back to inherited; cache cleared on each
 trigger; a strategic project submitted in a sub-workspace walks the division's chain, then its
-own once set; equivalence for databases with no parent links.
+own once set; the three calendar routes agree for every persona; equivalence for databases
+with no parent links (reuse the recorded calls).
 
 DONE MEANS
-As SW-1.
+Build and all tests green; status.md, BACKEND_OVERVIEW.md and CLAUDE.MD updated; a short
+report: what changed, what you decided on your own, what is still open. Change no role grants.
+Show me the commit message and wait for my yes; do not push.
 ```
 
 ---
