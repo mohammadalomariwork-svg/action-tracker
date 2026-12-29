@@ -106,6 +106,21 @@ no migration. SW-1 is merged and its migration applied.
 Read CLAUDE.MD first and follow it. Before writing code, reply with (a) your plan and (b) the
 inventory described under STEP 1; wait for my go.
 
+WHAT SW-1 ESTABLISHED (commit a4c31aa; migration applied to ActionsCenter 2026-12-29 09:52 UTC)
+- "Sees a workspace" has two meanings in the code. WhereWorkspaceLevelVisibleTo and the query
+  filters hide only private workspaces. The workspace list, [WorkspaceSettingsAccess] and the
+  scoping of projects and items use IWorkspaceAccessResolver: Admin / PMO roles, plus the
+  workspace's admins and members. SW-2 changes the SECOND meaning only. Private workspaces are
+  outside the hierarchy, so WhereWorkspaceLevelVisibleTo and every query filter stay as they are.
+- The SW-1 fields and routes (parentWorkspaceId / Title, subWorkspaceCount, orgUnitOutsideParent,
+  GET /{id}/sub-workspaces, the 404 for a parent outside the caller's list) already follow the
+  resolver. After SW-2 a division's admins and members see its sub-workspaces through them with
+  no further change; a department's people still get no parent fields. SW-1 tests that pinned
+  "a division member sees only the departments they belong to" change on purpose: list each one.
+- "Sub-workspace" here means the ParentWorkspaceId link. The executive dashboards' org-tree
+  scope (IOfficeScopeService, WO-2026-12 AM-1) is a different thing and must not change.
+- The 926 recorded calls from before SW-1 are the baseline for this package's equivalence test.
+
 DECIDED (do not reopen)
 - Downward only. An admin of a division workspace is an admin of each of its sub-workspaces.
   A member of a division workspace can read each of its sub-workspaces.
@@ -162,8 +177,10 @@ TESTS
   byte for byte the answers of the build before this package.
 
 DONE MEANS
-As SW-1, plus the inventory table kept in BACKEND_OVERVIEW.md as the reference for future
-write paths.
+Build and all tests green; status.md, BACKEND_OVERVIEW.md and CLAUDE.MD updated; the inventory
+table kept in BACKEND_OVERVIEW.md as the reference for future write paths; a short report:
+what changed, what you decided on your own, what is still open. Change no role grants. Show me
+the commit message (2026-12-29-HHmm-SW-2-01 style) and wait for my yes; do not push.
 ```
 
 ---
